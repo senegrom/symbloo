@@ -43,14 +43,14 @@ fn Kernel.quietly(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     .Some(value?)
 }
 /// `Check(x, y, names)`: `y` if one of these messages was said while `x` was worked out, or any at all. Beside what is said there is `$RecursionLimit::reclim` for what needs itself without an end, but only if that is asked for,
-/// and `$IterationLimit::itlim` for what changes without an end.
+/// and `$IterationLimit::itlim`, or that name as well, for what changes without an end.
 fn Kernel.checked_for_messages(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let names: Vec<str> = []
     for a in k.args(t)[2..] { names.append_move(k.message_names(a) ?? []) }
     let (value, said) = k.listen(k.arg(t, 0))
     let heard = said.any({ m => k.len(t) == 2 || is_named(m, names) }) || (match value {
         .Err(e) if e.why == TOO_DEEP => is_named("$$RecursionLimit::reclim", names)
-        .Err(e) if e.why == WITHOUT_END => k.len(t) == 2 || is_named("$$IterationLimit::itlim", names)
+        .Err(e) if e.why == WITHOUT_END => k.len(t) == 2 || is_named("$$IterationLimit::itlim", names) || is_named("$$RecursionLimit::reclim", names)
         _ => false
     })
     for m in said { k.say(m) }

@@ -161,7 +161,7 @@ fn Kernel.call_later(mut k: Kernel, t: Term) -> Option<Term> {
     let name = k.what(k.head(t))
     if name == COMPOSITION { for i in 1..=h.len() { args = [k.apply(h[h.len() - i], args)] }; return if args.len() == 1 { .Some(args[0]) } else { .None } }
     let whole: Vec<Term> = match name {
-        MAP | APPLY | FOLD | FOLD_LIST | MAP_THREAD | MAP_INDEXED | LINEAR_SOLVE if h.len() == 1 => { h.append_move(move args); h }
+        MAP | APPLY | FOLD | FOLD_LIST | MAP_THREAD | MAP_INDEXED | SCAN | LINEAR_SOLVE if h.len() == 1 => { h.append_move(move args); h }
         MATCH_Q | FREE_Q | CASES | REPLACE_ALL | REPLACE_REPEATED | REPLACE | APPEND | PREPEND | SELECT | COUNT | MEMBER_Q | POSITION | DELETE_CASES | DELETE | SORT_BY | ALL_TRUE | ANY_TRUE | NONE_TRUE | BETWEEN | SUBSET_Q | INTERSECTING_Q | DISJOINT_Q | CONTAINS_ALL | CONTAINS_ANY | CONTAINS_NONE | CONTAINS_ONLY | CONTAINS_EXACTLY if h.len() == 1 && args.len() == 1 => [args[0], h[0]]
         INSERT if h.len() == 2 && args.len() == 1 => [args[0], h[0], h[1]]
         MAP_AT if h.len() == 2 && args.len() == 1 => [h[0], args[0], h[1]]

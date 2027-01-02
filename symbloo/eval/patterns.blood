@@ -14,8 +14,10 @@ namespace symbloo
     Share { p: Term, i: u64, xs: Term, head: Term }
     /// The names in `p`, which was left out, stand for `x`.
     Default { p: Term, x: Term }
-    /// This is `True`, as it stands or, if `filled`, with what the names stand for.
-    Holds { t: Term, filled: bool }
+    /// This is `True`, as it stands or with what the names of the pattern `of` stand for: in `{p_, q_ /; q > p}` the condition knows nothing of `p`.
+    Holds { t: Term, of: Option<Term> }
+    /// The patterns in the list `p` from `i` on fit to different ones of the rules in the list `xs`.
+    Keyed { p: Term, i: u64, xs: Term }
     /// The condition in `right`, the right side of the rule for `pattern`, is met.
     Made { right: Term, pattern: Term }
 }
@@ -95,11 +97,18 @@ fn Kernel.solve(mut k: Kernel, mut m: Match, from: u64) -> bool fails { GivenUp 
                 if m.more > 0 && m.made is .Some(y) { m.found.push(y); m.more -= 1; if m.more > 0 { m.made = .None } }
                 Match.go_if(m.made is .Some(_), next)
             }
-            .Holds { t, filled } => { let u = if filled { k.filled(t, m.names, m.left) } else { t }; if k.evaluate(u)? == Term.of(TRUE) { Outcome.Go { at: next } } else { Outcome.Fails } }
+            .Holds { t, of } => Match.go_if(k.evaluate(if of is .Some(p) { k.with_own_names(m, t, p) } else { t })? == Term.of(TRUE), next)
+            .Keyed { p, i, xs } => k.solve_keyed(mut m, p, i, xs, next)?
         }
         match outcome { .Go { at: to } => at = to, .Done => return true, .Fails => { m.names.truncate(before); return false } }
     }
     true
+}
+/// The condition `t` with what the names in its pattern stand for, and no others.
+fn Kernel.with_own_names(mut k: Kernel, m: Match, t: Term, pattern: Term) -> Term {
+    let own: Vec<Term> = []
+    let _ = k.find_names(pattern, mut own)
+    k.filled(t, [y for y in m.names if k.what(y.0) == OPTIONS_PATTERN || own.contains(y.0)], m.left)
 }
 /// The same for one way of several. All that comes after the choice happens inside it, so it counts as one more evaluation that is under way.
 fn Kernel.try_way(mut k: Kernel, mut m: Match, from: u64) -> bool fails { GivenUp } {
@@ -124,15 +133,13 @@ fn Kernel.solve_one(mut k: Kernel, mut m: Match, p: Term, x: Term, next: u64) ->
         PATTERN_SEQUENCE | ORDERLESS_PATTERN_SEQUENCE | OPTIONS_PATTERN => .Go { at: m.with(.Run { p, xs: k.make(SEQUENCE, [x]) }, next) }
         // `{a -> 1, b -> 2}` has the form of `KeyValuePattern({b -> _})`.
         KEY_VALUE_PATTERN if many == 1 => {
-            if k.what(x) != LIST { return .Fails }
-            let parts = k.args_of(k.arg(p, 0), LIST)
-            parts.push(k.make(BLANK_NULL_SEQUENCE, []))
-            let q = k.make(ORDERLESS_PATTERN_SEQUENCE, parts)
-            .Go { at: m.with(k.goal_for_args(q, k.head(q), x), next) }
+            if !k.is_listed(x) || !k.args(x).all({ r => k.is_any_rule(r) }) { return .Fails }
+            let (wanted, rules) = (k.make(LIST, k.args_of(k.arg(p, 0), LIST)), k.make(LIST, k.args(x)))
+            .Go { at: m.with(.Keyed { p: wanted, i: 0, xs: rules }, next) }
         }
         VERBATIM if many == 1 => Match.go_if(k.arg(p, 0) == x, next)
-        CONDITION if many == 2 => .Go { at: m.with(.One { p: k.arg(p, 0), x }, m.with(.Holds { t: k.arg(p, 1), filled: true }, next)) }
-        PATTERN_TEST if many == 2 => .Go { at: m.with(.One { p: k.arg(p, 0), x }, m.with(.Holds { t: k.apply(k.arg(p, 1), [x]), filled: false }, next)) }
+        CONDITION if many == 2 => .Go { at: m.with(.One { p: k.arg(p, 0), x }, m.with(.Holds { t: k.arg(p, 1), of: .Some(k.arg(p, 0)) }, next)) }
+        PATTERN_TEST if many == 2 => .Go { at: m.with(.One { p: k.arg(p, 0), x }, m.with(.Holds { t: k.apply(k.arg(p, 1), [x]), of: .None }, next)) }
         ALTERNATIVES => {
             // Without names in them it does not matter which one it is.
             let alone = k.find_names(p, mut []) == 0
@@ -143,8 +150,26 @@ fn Kernel.solve_one(mut k: Kernel, mut m: Match, p: Term, x: Term, next: u64) ->
         _ => k.solve_call(mut m, p, x, next)
     }
 }
+/// Each pattern in the list takes one of the rules that are left, the first ones first.
+fn Kernel.solve_keyed(mut k: Kernel, mut m: Match, p: Term, i: u64, xs: Term, next: u64) -> Outcome fails { GivenUp } {
+    if i == k.len(p) { return .Go { at: next } }
+    let (q, rules) = (k.arg(p, i), k.args(xs))
+    // Of `a -> _` only the rule with the key `a` can have the form.
+    let key: Option<Term> = if k.is_any_rule(q) && !k.notes[k.arg(q, 0).at.to_u64()].pattern { .Some(k.arg(q, 0)) } else { .None }
+    for j in 0..rules.len() {
+        if key is .Some(a) && k.arg(rules[j], 0) != a { continue }
+        k.count_step()?
+        let others = rules.clone()
+        let _ = others.try_remove(j)
+        let rest = m.with(.Keyed { p, i: i + 1, xs: k.make(LIST, others) }, next)
+        if k.try_goal(mut m, .One { p: q, x: rules[j] }, rest)? { return .Done }
+    }
+    .Fails
+}
 /// A pattern such as `f(x_, 2)`.
-fn Kernel.solve_call(mut k: Kernel, mut m: Match, p: Term, x: Term, next: u64) -> Outcome {
+fn Kernel.solve_call(mut k: Kernel, mut m: Match, given: Term, x: Term, next: u64) -> Outcome {
+    // `Association((_ -> _)..)` has its arguments in a list, as long as it is as it was typed.
+    let p = if k.what(given) == ASSOCIATION && k.len(given) == 1 && k.what(k.arg(given, 0)) == LIST { k.make(ASSOCIATION, k.args(k.arg(given, 0))) } else { given }
     let (head, xs) = (k.head(p), k.number_as_call(x))
     if k.is_applied(xs) && (k.head(xs) == head || k.notes[head.at.to_u64()].pattern) {
         // For `h_(x_)` it does not matter whether the head is flat: `a+b` has two arguments.
@@ -247,8 +272,8 @@ fn Kernel.solve_run(mut k: Kernel, mut m: Match, p: Term, xs: Term, next: u64) -
         HOLD_PATTERN | OPTIONAL | LONGEST | SHORTEST if many > 0 => .Go { at: m.with(.Run { p: k.arg(p, 0), xs }, next) }
         PATTERN_SEQUENCE | ORDERLESS_PATTERN_SEQUENCE => { let goal = k.goal_for_args(p, k.head(p), xs); .Go { at: m.with(goal, next) } }
         OPTIONS_PATTERN => if args.all({ x => k.is_option(x) }) && m.name(p, xs) { .Go { at: next } } else { .Fails }
-        CONDITION if many == 2 => .Go { at: m.with(.Run { p: k.arg(p, 0), xs }, m.with(.Holds { t: k.arg(p, 1), filled: true }, next)) }
-        PATTERN_TEST if many == 2 => { let at = next; for x in args { at = m.with(.Holds { t: k.apply(k.arg(p, 1), [x]), filled: false }, at) }; .Go { at: m.with(.Run { p: k.arg(p, 0), xs }, at) } }
+        CONDITION if many == 2 => .Go { at: m.with(.Run { p: k.arg(p, 0), xs }, m.with(.Holds { t: k.arg(p, 1), of: .Some(k.arg(p, 0)) }, next)) }
+        PATTERN_TEST if many == 2 => { let at = next; for x in args { at = m.with(.Holds { t: k.apply(k.arg(p, 1), [x]), of: .None }, at) }; .Go { at: m.with(.Run { p: k.arg(p, 0), xs }, at) } }
         REPEATED | REPEATED_NULL if many > 0 && k.takes(k.arg(p, 0)) != (1, 1) => {
             let (q, (least, most)) = (k.arg(p, 0), k.times_of(p))
             if args.is_empty() && (least == 0 || k.takes(q).0 == 0) { return .Go { at: next } }

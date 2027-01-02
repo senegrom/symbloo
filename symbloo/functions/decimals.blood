@@ -79,7 +79,11 @@ fn Kernel.numeric(mut k: Kernel, t: Term, wanted: f64 = -1.0) -> Term fails { Gi
         return if re.is_finite() && im.is_finite() { k.number(move n) } else { k.with_digits(t, DIGITS_OF_A_DOUBLE)? ?? t }
     }
     // What somebody has said about `N(f)`, or about `N(f, 20)`.
-    if k.work.has_around && !k.is_text(t) && k.around(if p < 0.0 { k.make(NUMERIC, [t]) } else { k.make(NUMERIC, [t, k.whole(p.to_i64())]) })? is .Some(v) { return k.evaluate(v)? }
+    if k.work.has_around && !k.is_text(t) {
+        let asked = if p < 0.0 { k.make(NUMERIC, [t]) } else { k.make(NUMERIC, [t, k.double(p)]) }
+        // `N(f(x_), p_) := ..` is about `N(f(x))`, too.
+        for u in [asked, k.with_precision(asked)] { if k.around(u)? is .Some(v) { return k.evaluate(v)? } }
+    }
     if k.sparse_in(t) is .Some(s) {
         // With many digits an exact 0 stays one.
         let usual = if p >= 0.0 && s.usual == ZERO { ZERO } else { k.numeric(s.usual, p)? }

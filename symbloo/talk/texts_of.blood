@@ -5,14 +5,25 @@ namespace symbloo
 /// `ToString(x, form)` is the text that the form gives, `ToString(x)` the one that is shown, where `I` stands last, as in `1.5+2.5*I`. `FormatType -> form` means the same.
 fn Kernel.to_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, form, args): (Term, Option<Term>, Vec<Term>) = (k.arg(t, 0), .None, k.args(t)[1..].to_vec())
-    while !args.is_empty() && k.is_rule(args[args.len() - 1]) { let option = args[args.len() - 1]; if k.arg(option, 0) == Term.of(FORMAT_TYPE) { form = .Some(k.arg(option, 1)) }; let _ = args.try_pop() }
+    let width: Option<i64> = .None
+    while !args.is_empty() && k.is_rule(args[args.len() - 1]) { let option = args[args.len() - 1]; if k.arg(option, 0) == Term.of(FORMAT_TYPE) { form = .Some(k.arg(option, 1)) } else if k.arg(option, 0) == Term.of(PAGE_WIDTH) { width = k.small(k.arg(option, 1)) }; let _ = args.try_pop() }
     if args.len() > 1 { return .None }
     if args.len() == 1 { form = .Some(args[0]) }
     if k.is_text(x) && (form is .None || form is .Some(f) && f.at != INPUT_FORM && f.at != FULL_FORM) { return .Some(x) }
     let y = k.with_formats(x, 0)?
+    // A text has no lines that could be too long for what is in `Short(x)`.
+    while k.what(y) == SHORT && k.work.dressed.contains(y) { y = k.arg(y, 0) }
     k.check_text(y)?
+    if width is .Some(n) && k.what(y) == FORTRAN_FORM && k.len(y) == 1 { return .Some(k.text(in_fortran_lines(k.code_of(k.arg(y, 0), true), n))) }
+    // A form that is set is the text of its boxes.
+    let set: Option<Term> = if form is .Some(f) && (f.at == STANDARD_FORM || f.at == TRADITIONAL_FORM) { .Some(k.make(TO_BOXES, [x, f])) } else if form is .None && k.what(x) == TRADITIONAL_FORM && k.len(x) == 1 { .Some(k.make(TO_BOXES, [k.arg(x, 0), Term.of(TRADITIONAL_FORM)])) } else { .None }
+    if set is .Some(asked) && k.to_boxes(asked)? is .Some(box) {
+        let inner: Option<str> = if k.what(asked) == TO_BOXES && k.is_number_form(k.what(k.arg(asked, 0))) { k.lines_of_form(k.arg(asked, 0)) } else { .None }
+        if k.arg(asked, 1).at == TRADITIONAL_FORM && inner is .Some(lines) && !lines.contains("\n") { return .Some(k.text(lines)) }
+        return .Some(k.text(k.text_of_boxes(box)))
+    }
     let .Some(f) = form else { return .Some(k.text(Writer { k, how: .Told }.written(y).text)) }
-    .Some(k.text(match f.at { INPUT_FORM => k.write_typed(y), FULL_FORM => k.write_full(y), OUTPUT_FORM => Writer { k, how: .Spaced }.written(y).text, HOLD_FORM => Writer { k, held: true }.written(y).text, _ => return .None }))
+    .Some(k.text(match f.at { INPUT_FORM => k.write_typed(y), FULL_FORM => k.write_full(y), OUTPUT_FORM => Writer { k, how: .Spaced }.written(y).text, HOLD_FORM => Writer { k, held: true }.written(y).text, C_FORM | FORTRAN_FORM => k.code_of(y, f.at == FORTRAN_FORM), TE_X_FORM => k.write_tex(y), _ => return .None }))
 }
 /// The expression with what `Format(f(x_)) := ..` says in the place of each call, the outer ones first.
 fn Kernel.with_formats(mut k: Kernel, t: Term, depth: u64) -> Term fails { GivenUp } {
@@ -40,12 +51,14 @@ fn Kernel.statements(mut k: Kernel, text: str) -> Option<Vec<str>> fails { Given
 fn Kernel.to_expression(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, n) = (k.arg(t, 0), k.len(t))
     if !k.is_text(x) {
-        if n > 1 { k.say("ToExpression::notstr: The form ${k.shown(k.arg(t, 1))} is only for texts."); return .None }
-        if !k.is_applied(x) { return .Some(x) }
+        if n > 1 && !(k.is_applied(x) && k.is_name(k.head(x)) && k.text_of(k.head(x)).ends_with("Box")) { k.say("ToExpression::notstr: The form ${k.shown(k.arg(t, 1))} is only for texts."); return .None }
+        let form = if n > 1 { k.arg(t, 1).at } else { STANDARD_FORM }
+        if k.is_applied(x) && k.is_name(k.head(x)) && k.text_of(k.head(x)).ends_with("Box") && k.what(x) != UNIT_BOX { let y = k.meant_by_boxes(x, form == TRADITIONAL_FORM) ?? return .Some(Term.of(THE_FAILED)); return .Some(if n == 3 { k.apply(k.arg(t, 2), [y]) } else { y }) }
+        if !k.is_applied(x) && n == 1 { return .Some(x) }
         k.say("ToExpression::notstrbox: ${k.shown(x)} is no text.")
         return .Some(Term.of(THE_FAILED))
     }
-    let text = k.text_of(x).to_owned()
+    let text = with_box_signs(k.text_of(x))
     if n > 1 && (match k.arg(t, 1).at { INPUT_FORM | STANDARD_FORM => false, TRADITIONAL_FORM => text.contains(")("), _ => true }) { return .None }
     let parts: Vec<str> = if text.contains("\n") { k.statements(text)? ?? [text.clone()] } else { [text.clone()] }
     let (last, all) = (Term.of(NULL), Vec.new<Term>())
@@ -61,56 +74,56 @@ fn Kernel.lines_wanted(k: Kernel, t: Term) -> Option<f64> { if k.len(t) == 1 { r
 /// How deep and how long `Shallow(x, {depth, length})` is to be.
 fn Kernel.shallow_sizes(k: Kernel, t: Term) -> Option<(i64, i64)> {
     if k.len(t) == 1 { return .Some((4, 10)) }
-    let sizes = [if k.what(a) == DIRECTED_INFINITY { ENDLESS } else { k.small(a) ?? -1 } for a in k.args_of(k.arg(t, 1), LIST)]
+    let sizes = [if k.is_endless(a) { ENDLESS } else { k.small(a) ?? -1 } for a in k.args_of(k.arg(t, 1), LIST)]
     if sizes.is_empty() || sizes.len() > 2 || sizes.any({ n => n < 0 }) { return .None }
     .Some((sizes[0], if sizes.len() == 2 { sizes[1] } else { 10 }))
 }
-/// `Short(x, n)` and `Shallow(x, sizes)`. Nothing if it is not clear how short.
-fn Writer.shortened(w: Writer, t: Term) -> Option<Written> {
-    let x = w.k.arg(t, 0)
-    if w.k.what(t) == SHORT { return if w.k.lines_wanted(t) is .Some(n) { .Some(whole_text(w.short(x, n))) } else { .None } }
-    if w.k.shallow_sizes(t) is .Some((depth, length)) { .Some(whole_text(w.shallow(x, depth, length))) } else { .None }
+/// Notes beside `Short(x, n)` and `Shallow(x, sizes)` what is shown for them. Nothing is noted, and they are shown as they were typed, if it is not clear how short that is to be.
+fn Kernel.note_short(mut k: Kernel, t: Term) fails { GivenUp } {
+    if k.work.dressed.contains(t) { return }
+    let x = k.arg(t, 0)
+    let shown = if k.what(t) == SHORT { let .Some(n) = k.lines_wanted(t) else { return }; k.short(x, n)? } else { let .Some((depth, length)) = k.shallow_sizes(t) else { return }; k.shallow(x, depth, length)? }
+    k.work.dressed.insert(t, Dressed { shown, lines: "" })
 }
-/// `Short(x, n)` shown in so many lines of 80 letters: where that is too little, `<<85>>` stands for the parts left out, two thirds of the others before it.
-fn Writer.short(w: Writer, x: Term, lines: f64) -> str {
-    let (k, width) = (w.k, std.f64.max(lines * 80.0, 1.0).to_u64())
-    // A large expression is not written as a whole to see that.
-    let small = k.len(x) == 0 || k.notes[x.at.to_u64()].size.to_u64() <= 4 * width
-    let whole = if small { w.written(x).text } else { "" }
-    if small && whole.char_count() <= width { return whole }
-    let room = std.num.max(width * 4 / 5, 1)
-    if k.len(x) == 0 {
-        let (letters, keep) = ([c for c in whole.chars()], std.num.max(room, 10) - 7)
-        let (front, back, s) = (keep * 2 / 3, keep - keep * 2 / 3, "")
+/// `Short(x, n)` as it is shown in so many lines of 80 letters: where that is too little, `<<85>>` stands for the parts left out, two thirds of the others before it, and four fifths of the room are used.
+fn Kernel.short(mut k: Kernel, x: Term, lines: f64) -> Term fails { GivenUp } {
+    let width = std.f64.clamp((lines * 80.0 + 0.5).floor(), 1.0, 1.0e9).to_u64()
+    if k.has_room(x, width) { return x }
+    let (many, room) = (k.len(x), (width * 4 + 2) / 5)
+    if many == 0 {
+        let (letters, keep) = ([c for c in k.write(x).chars()], std.num.max(room, 10) - 7)
+        let front = std.num.min(letters.len(), keep * 2 / 3)
+        let (back, s) = (std.num.min(letters.len() - front, keep - front), "")
+        if front + back == letters.len() { return x }
         for i in 0..front { s.push_scalar(letters[i]) }
         s.push("<<${letters.len() - front - back}>>")
         for i in letters.len() - back..letters.len() { s.push_scalar(letters[i]) }
-        return s
+        return k.text(s)
     }
-    let (args, front, back) = (k.args(x), 0u64, 0u64)
-    // How long it is without any part, and then with each one that there is room for, and a letter between it and the next.
-    let used = 4 + "${args.len()}".len() + (if k.what(x) == PLUS { 0 } else if k.what(x) == LIST { 2 } else { w.written(k.head(x)).text.char_count() + 2 })
-    while front + back < args.len() - 1 {
-        let part = args[if (front + back) % 3 != 2 { front } else { args.len() - 1 - back }]
-        if k.notes[part.at.to_u64()].size.to_u64() > 4 * room { break }
-        let next = w.written(part).text.char_count() + 1
-        if used + next > room { break }
-        used += next
-        if (front + back) % 3 != 2 { front += 1 } else { back += 1 }
-    }
-    let parts = [w.written(a).text.clone() for a in args[0..front]]
-    parts.push("<<${args.len() - front - back}>>")
-    for a in args[args.len() - back..] { parts.push(w.written(a).text.clone()) }
-    if k.what(x) == LIST { "{${std.text.join(parts, ",")}}" } else if k.what(x) == PLUS { std.text.join(parts, "+").replace("+-", "-") } else { "${w.written(k.head(x)).text}(${std.text.join(parts, ",")})" }
+    // How many parts there is room for: twice as many as long as there is, and then the last number for which there was.
+    let (good, more) = (0u64, 1u64)
+    while more < many && k.has_room(k.with_gap(x, more), room) { k.limits.check()?; good = more; more *= 2 }
+    more = std.num.min(more, many)
+    while good + 1 < more { k.limits.check()?; let n = (good + more) / 2; if k.has_room(k.with_gap(x, n), room) { good = n } else { more = n } }
+    k.with_gap(x, good)
 }
-/// `Shallow(x, {depth, length})`: `<<1>>` for what lies deeper, which is 4 if nothing is said, and `<<15>>` for so many arguments beyond the first ten.
-fn Writer.shallow(w: Writer, x: Term, depth: i64, length: i64) -> str {
-    let k = w.k
-    if !k.is_applied(x) { return w.written(x).text }
-    if depth <= 1 { return "<<1>>" }
-    let (many, parts) = (k.len(x).to_i64(), Vec.new<str>())
-    for i in 0..std.num.min(many, length) { parts.push(w.shallow(k.arg(x, i.to_u64()), depth - 1, length)) }
-    if many > length { parts.push("<<${many - length}>>") }
-    let inner = std.text.join(parts, ",")
-    if k.what(x) == LIST { "{$inner}" } else { "${w.written(k.head(x)).text}($inner)" }
+/// Whether it can be shown in so many letters. A large expression is not written to see that.
+fn Kernel.has_room(k: Kernel, t: Term, width: u64) -> bool { (k.len(t) == 0 || k.notes[t.at.to_u64()].size.to_u64() <= 4 * width) && k.write(t).char_count() <= width }
+/// The call with `n` of its arguments, of which each third one is from the end, and `Skeleton(..)` in the place of the others.
+fn Kernel.with_gap(mut k: Kernel, x: Term, n: u64) -> Term {
+    let (args, back) = (k.args(x), n / 3)
+    let all = args[0..n - back].to_vec()
+    all.push(k.make(SKELETON, [k.whole((args.len() - n).to_i64())]))
+    for a in args[args.len() - back..] { all.push(a) }
+    k.apply(k.head(x), all)
+}
+/// `Shallow(x, {depth, length})` as it is shown: `<<1>>` for what lies deeper, which is 4 if nothing is said, and `<<15>>` for so many arguments beyond the first ten.
+fn Kernel.shallow(mut k: Kernel, x: Term, depth: i64, length: i64) -> Term fails { GivenUp } {
+    if !k.is_applied(x) { return x }
+    if depth <= 1 { return k.make(SKELETON, [ONE]) }
+    k.count_step()?
+    let many = k.len(x).to_i64()
+    let parts = [k.shallow(k.arg(x, i.to_u64()), depth - 1, length)? for i in 0..std.num.min(many, length)]
+    if many > length { parts.push(k.make(SKELETON, [k.whole(many - length)])) }
+    k.apply(k.head(x), parts)
 }

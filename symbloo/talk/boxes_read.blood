@@ -1,0 +1,423 @@
+/// Boxes as texts, and read back: `ToString(x^2,StandardForm)` is `\!\(\*SuperscriptBox["x", "2"]\)`, and this, typed or given to `ToExpression`, is `x^2`. Each box is written as the text that it is the set form of, and that is read.
+// After BoxNotation.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The characters that stand in a text for `\!`, `\(`, `\*`, `\)` and `` \` ``, so that these are not mistaken for a backslash and a sign.
+const BOX_SIGNS: [(u32, str); 5] = [(0xf7c1, "!"), (0xf7c9, "("), (0xf7c8, "*"), (0xf7c0, ")"), (0xf7cd, "`")]
+const SLOT_MARK: u32 = 0xf8f0
+
+/// The text with these characters as they are typed.
+fn with_box_signs(text: str) -> str {
+    if !characters_in(text).any({ c => c >= 0xf7c0 && c <= 0xf7cd }) { return "$text" }
+    let s = ""
+    for c in text.chars() { if sign_for(c) is .Some(sign) { s.push("\\"); s.push(sign) } else { s.push_scalar(c) } }
+    s
+}
+fn sign_for(c: u32) -> Option<str> { for (own, sign) in BOX_SIGNS { if own == c { return .Some(sign.clone()) } }; .None }
+/// The text of boxes: of a row of texts only these, and of all others the boxes themselves, `\!\(\*..\)`.
+fn Kernel.text_of_boxes(k: Kernel, box: Term) -> str {
+    let (plain, s) = ("", "\u{f7c1}\u{f7c9}\u{f7c8}")
+    if k.put_plain(box, mut plain) { return plain }
+    k.put_box(box, mut s)
+    s.push("\u{f7c0}")
+    s
+}
+fn Kernel.put_plain(k: Kernel, box: Term, mut s: str) -> bool {
+    if k.is_text(box) { s.push(k.text_of(box)); return true }
+    k.what(box) == ROW_BOX && k.len(box) == 1 && k.what(k.arg(box, 0)) == LIST && k.parts_of(k.arg(box, 0)).all({ a => k.put_plain(a, mut s) })
+}
+fn Kernel.put_box(k: Kernel, box: Term, mut s: str) {
+    if !k.is_applied(box) { s.push(k.write_full(box)); return }
+    let list = k.what(box) == LIST
+    if !list { k.put_box(k.head(box), mut s) }
+    s.push(if list { "{" } else { "[" })
+    for i in 0..k.len(box) { if i > 0 { s.push(", ") }; k.put_box(k.arg(box, i), mut s) }
+    s.push(if list { "}" } else { "]" })
+}
+
+/// What is kept while boxes are read: what is an expression already, and stands in the text as its number between two marks, whether `f(x)` is a call in them, and how deep they are.
+struct BoxSource { slots: Vec<Term> = [], traditional: bool = false, depth: u64 = 0 }
+fn BoxSource.slot(mut s: BoxSource, t: Term) -> str { s.slots.push(t); "\u{f8f0}${s.slots.len() - 1}\u{f8f0}" }
+
+/// The expression that boxes are the set form of. Nothing if they cannot be read.
+fn Kernel.meant_by_boxes(mut k: Kernel, given: Term, traditional: bool) -> Option<Term> {
+    let (box, s) = (given, BoxSource { traditional })
+    if k.what(box) == FORM_BOX && k.len(box) == 2 { s.traditional = k.arg(box, 1) == Term.of(TRADITIONAL_FORM); box = k.arg(box, 0) }
+    let text = k.source_of(box, mut s)?
+    if text.trim().is_empty() { return .None }
+    match try k.read_slots(text, s.slots) { .Ok(t) => .Some(t), .Err(_) => .None }
+}
+/// The text that a box is the set form of.
+fn Kernel.source_of(mut k: Kernel, box: Term, mut s: BoxSource) -> Option<str> {
+    if k.is_text(box) { return .Some(code_of_box_text(k.text_of(box))) }
+    if !k.is_applied(box) || !k.is_name(k.head(box)) { return .Some(s.slot(box)) }
+    s.depth += 1
+    if s.depth > 100 { return .None }
+    let text = k.source_of_box(box, mut s)
+    s.depth -= 1
+    text
+}
+/// Signs that the boxes have in the place of those that are typed, and spaces that only keep things apart.
+fn code_of_box_text(text: str) -> str {
+    if text.starts_with("\"") || !characters_in(text).any({ c => c > 127 }) { return "$text" }
+    let s = ""
+    for c in text.chars() {
+        let code: str = match c {
+            0xf522 => "->", 0xf51f => ":>", 0xf431 => "==", 0x2032 => "'", 0x2033 => "''", 0x2260 => "!=", 0x2264 => "<=", 0x2265 => ">=", 0x2227 => "&&", 0x2228 => "||", 0xac => "!", 0x2062 => "*", 0xd7 => "*", 0x301a | 0x27e6 => "[[", 0x301b | 0x27e7 => "]]", 0xf4a1 => "|->", 0x221e => "Infinity"
+            0xf74d => "E", 0xf74e => "I", 0xf3a3 => "\n", 0x2009 | 0x200a | 0x205f | 0x2005 | 0xf380 | 0xf381 | 0xf382 | 0xf383 => " ", 0x2060 | 0xa0 | 0xf360 | 0xf765 | 0xf39e | 0xf3ad | 0xf3a0 | 0xf3b3 | 0xf3b4 | 0xf3ba | 0xf3bb | 0xf3bc => "", _ => { s.push_scalar(c); continue }
+        }
+        s.push(code)
+    }
+    s
+}
+fn Kernel.is_box_text(k: Kernel, t: Term, text: str) -> bool { k.is_text(t) && k.text_of(t) == text }
+
+fn Kernel.source_of_box(mut k: Kernel, box: Term, mut s: BoxSource) -> Option<str> {
+    let (name, args) = (k.what(box), [a for a in k.args(box) if !k.is_any_rule(a)])
+    let n = args.len()
+    match name {
+        ROW_BOX => if k.len(box) > 0 && k.what(k.arg(box, 0)) == LIST { k.source_of_row(k.args(k.arg(box, 0)), mut s) } else { .None }
+        TEMPLATE_BOX if n > 1 => k.source_of_template(args, mut s)
+        FRACTION_BOX if n == 2 => { let (a, b) = (k.source_of(args[0], mut s)?, k.source_of(args[1], mut s)?); .Some("(($a)/($b))") }
+        SQRT_BOX if n == 1 => { let a = k.source_of(args[0], mut s)?; .Some("Sqrt[$a]") }
+        RADICAL_BOX if n == 2 => { let (a, b) = (k.source_of(args[0], mut s)?, k.source_of(args[1], mut s)?); .Some("Surd[$a, $b]") }
+        SUPERSCRIPT_BOX if n == 2 => k.source_of_power(args[0], args[1], mut s)
+        SUBSCRIPT_BOX if n == 2 => {
+            let (a, b) = (k.source_of(args[0], mut s)?, k.source_of(args[1], mut s)?)
+            if b.trim().starts_with("[[") && b.trim().ends_with("]]") { return .Some("$a$b") }
+            if b.trim().is_empty() { b = "Null" } else if !k.can_be_read(b, s) { b = quoted(b) }
+            .Some("Subscript[${if a.trim().is_empty() { "\"\"" } else { a }}, $b]")
+        }
+        SUBSUPERSCRIPT_BOX if n == 3 => { let (a, b, c) = (k.source_of(args[0], mut s)?, k.source_of(args[1], mut s)?, k.source_of(args[2], mut s)?); .Some("((Subscript[$a, $b])^($c))") }
+        OVERSCRIPT_BOX | UNDERSCRIPT_BOX if n == 2 => { let (a, b) = (k.source_of(args[0], mut s)?, k.source_of_mark(args[1], mut s)?); .Some("${if name == OVERSCRIPT_BOX { "Overscript" } else { "Underscript" }}[$a, $b]") }
+        UNDEROVERSCRIPT_BOX if n == 3 => { let (a, b, c) = (k.source_of(args[0], mut s)?, k.source_of_mark(args[1], mut s)?, k.source_of_mark(args[2], mut s)?); .Some("Underoverscript[$a, $b, $c]") }
+        TAG_BOX if n > 1 && (k.what(args[1]) == FUNCTION || k.is_number_form(args[1].at)) => { let inner = k.source_of(args[0], mut s)?; .Some("${s.slot(args[1])}[$inner]") }
+        TAG_BOX if n > 1 && (k.is_box_text(args[1], "Column") || k.is_box_text(args[1], "Grid")) => k.source_of_table(args[0], k.is_box_text(args[1], "Column"), mut s)
+        FORM_BOX if n > 0 => { let outer = s.traditional; if n > 1 { s.traditional = args[1] == Term.of(TRADITIONAL_FORM) }; let inner = k.source_of(args[0], mut s); s.traditional = outer; inner }
+        TAG_BOX | STYLE_BOX | FRAME_BOX | ADJUSTMENT_BOX if n > 0 => k.source_of(args[0], mut s)
+        INTERPRETATION_BOX if n > 1 => { let x = args[1]; let form = match k.what(x) { INPUT_FORM | OUTPUT_FORM | STANDARD_FORM | TRADITIONAL_FORM => k.len(x) == 1, _ => false }; .Some(s.slot(if form { k.arg(x, 0) } else { x })) }
+        GRID_BOX if n > 0 && k.what(args[0]) == LIST => k.source_of_cells(args[0], mut s)
+        // An expression in the place of a box stands for itself.
+        _ => if k.text_of(k.head(box)).ends_with("Box") && name != UNIT_BOX { .None } else { .Some(s.slot(box)) }
+    }
+}
+fn Kernel.can_be_read(mut k: Kernel, text: str, s: BoxSource) -> bool { (try k.read_slots(text, s.slots)) is .Ok(_) }
+/// `{{a, b}, {c}}`
+fn Kernel.source_of_cells(mut k: Kernel, rows: Term, mut s: BoxSource) -> Option<str> {
+    let lines: Vec<str> = []
+    for r in k.args(rows) { if k.what(r) != LIST { lines.push(k.source_of(r, mut s)?); continue }; let cells: Vec<str> = []; for a in k.args(r) { cells.push(k.source_of(a, mut s)?) }; lines.push("{${std.text.join(cells, ", ")}}") }
+    .Some("{${std.text.join(lines, ", ")}}")
+}
+/// A `Grid` or a `Column` with the options that its box has under other names.
+fn Kernel.source_of_table(mut k: Kernel, grid: Term, column: bool, mut s: BoxSource) -> Option<str> {
+    if k.what(grid) != GRID_BOX || k.len(grid) == 0 || k.what(k.arg(grid, 0)) != LIST { return .None }
+    let (text, more) = ("", "")
+    if column {
+        let cells: Vec<str> = []
+        for r in k.args(k.arg(grid, 0)) { if k.what(r) != LIST || k.len(r) != 1 { return .None }; cells.push(k.source_of(k.arg(r, 0), mut s)?) }
+        text = "{${std.text.join(cells, ", ")}}"
+    } else { text = k.source_of_cells(k.arg(grid, 0), mut s)? }
+    for o in k.args(grid)[1..] {
+        if !k.is_rule(o) { continue }
+        let (name, value) = (k.arg(o, 0).at, k.arg(o, 1))
+        let (x, y) = (k.value_of_axis(value, "Columns"), k.value_of_axis(value, "Rows"))
+        match name {
+            GRID_BOX_FRAME => if k.contains(value, Term.of(TRUE)) { more.push(", Frame -> All") }
+            GRID_BOX_ITEM_STYLE => if (if x is .Some(a) && a != Term.of(AUTOMATIC) { x } else { y }) is .Some(a) && a != Term.of(AUTOMATIC) { more.push(", ItemStyle -> ${s.slot(a)}") }
+            GRID_BOX_ITEM_SIZE => {}
+            AUTO_DELETE if !column => {}
+            GRID_BOX_ALIGNMENT if column => if x is .Some(a) && a != Term.of(LEFT) { more.push(", Alignment -> ${s.slot(a)}") }
+            GRID_BOX_SPACINGS if column => if y is .Some(a) && a != Term.of(AUTOMATIC) { more.push(", Spacings -> ${s.slot(a)}") }
+            DEFAULT_BASE_STYLE if column && k.is_box_text(value, "Column") => {}
+            _ => more.push(", ${s.slot(o)}")
+        }
+    }
+    .Some("${if column { "Column" } else { "Grid" }}[$text$more]")
+}
+/// `x` in `{"Columns"->{{x}},..}`, or the whole list if it is none of lists.
+fn Kernel.value_of_axis(k: Kernel, t: Term, side: str) -> Option<Term> {
+    if k.what(t) != LIST { return .None }
+    for o in k.args(t) { if k.is_rule(o) && k.is_box_text(k.arg(o, 0), side) { let x = k.arg(o, 1); return .Some(if k.what(x) == LIST && k.len(x) == 1 && k.what(k.arg(x, 0)) == LIST && k.len(k.arg(x, 0)) == 1 { k.arg(k.arg(x, 0), 0) } else { x }) } }
+    .None
+}
+fn Kernel.contains(k: Kernel, t: Term, x: Term) -> bool { t == x || k.parts_of(t).any({ a => k.contains(a, x) }) }
+/// A box for which only its parts and a name stand: a row, an empty space, `m mod n`, a mark behind a letter, or the set of all whole numbers.
+fn Kernel.source_of_template(mut k: Kernel, args: [Term], mut s: BoxSource) -> Option<str> {
+    if k.what(args[0]) != LIST { return .None }
+    let (kind, parts): (str, Vec<str>) = (if k.is_text(args[args.len - 1]) { k.text_of(args[args.len - 1]).to_owned() } else { "" }, [])
+    for a in k.args(args[0]) { parts.push(k.source_of(a, mut s)?) }
+    let n = parts.len()
+    match kind {
+        "Algebraics" | "Booleans" | "Complexes" | "Integers" | "Primes" | "Rationals" | "Reals" if n == 0 => .Some(kind)
+        "RowDefault" => .Some("Row[{${std.text.join(parts, ", ")}}]")
+        "RowWithSeparator" if n > 0 => .Some("Row[{${std.text.join(parts[1..].to_vec(), ", ")}}, ${parts[0]}]")
+        "RowWithSeparators" if n > 1 => .Some("Row[{${std.text.join(parts[2..].to_vec(), ", ")}}, ${parts[1]}]")
+        "Spacer1" if n == 1 => .Some("Spacer[${parts[0]}]")
+        "Spacer2" if n == 2 => .Some("Spacer[{${parts[0]}, ${parts[1]}}]")
+        "Mod" if n == 2 => .Some("Mod[${parts[0]}, ${parts[1]}]")
+        "Transpose" | "ConjugateTranspose" | "Conjugate" if n == 1 => .Some("$kind[${parts[0]}]")
+        "Subsuperscript" if n == 3 => .Some("Subsuperscript[${std.text.join(parts, ", ")}]")
+        _ => if n > 0 { .Some(parts[0].clone()) } else { .None }
+    }
+}
+/// What stands above or below something: an expression, or a sign such as `_`, which is a text then. Several are parted by commas.
+fn Kernel.source_of_mark(mut k: Kernel, box: Term, mut s: BoxSource) -> Option<str> {
+    if k.what(box) == ROW_BOX && k.len(box) == 1 && k.args(k.arg(box, 0)).any({ a => k.is_box_text(a, ",") }) {
+        let (all, part): (Vec<str>, Vec<Term>) = ([], [])
+        for a in k.args(k.arg(box, 0)) { if k.is_box_text(a, ",") { let one = k.row_box(part); all.push(k.source_of_mark(one, mut s)?); part = [] } else { part.push(a) } }
+        let one = k.row_box(part)
+        all.push(k.source_of_mark(one, mut s)?)
+        return .Some(std.text.join(all, ", "))
+    }
+    let text = k.source_of(box, mut s)?
+    let (bare, sign) = (text.trim(), false)
+    if bare.char_count() == 1 { let c = bare.decode_char(0); sign = !is_letter(c.c) && !is_digit(c.c) }
+    let good = !bare.is_empty() && !sign && (match try k.read_slots(text, s.slots) { .Ok(t) => !k.has_blank(t), .Err(_) => false })
+    .Some(if good { text } else { quoted(text) })
+}
+fn Kernel.has_blank(k: Kernel, t: Term) -> bool { k.is_blank(t) || k.parts_of(t).any({ a => k.has_blank(a) }) }
+
+/// How many primes a mark has, 0 if it is another one.
+fn Kernel.primes_in(k: Kernel, box: Term) -> u64 { if !k.is_text(box) { return 0 }; let text = k.text_of(box).trim(); if characters_in(text).all({ c => c == 0x2032 || c == '\'' }) { text.char_count() } else { 0 } }
+/// `1,2` for the mark `TagBox["(1,2)",Derivative]`, of however many boxes it is made.
+fn Kernel.orders_in(mut k: Kernel, box: Term, mut s: BoxSource) -> Option<str> {
+    if k.what(box) != TAG_BOX || k.len(box) < 2 || k.arg(box, 1) != Term.of(DERIVATIVE) { return .None }
+    let text = k.source_of(k.arg(box, 0), mut s)?
+    let bare = text.trim()
+    if bare.len() < 3 || !bare.starts_with("(") || !bare.ends_with(")") { .None } else { .Some(bare[1..bare.len() - 1].clone()) }
+}
+fn Kernel.source_of_power(mut k: Kernel, below: Term, above: Term, mut s: BoxSource) -> Option<str> {
+    let (base, primes) = (k.source_of(below, mut s)?, k.primes_in(above))
+    if primes > 0 { return .Some("($base${"'".repeat(primes)})") }
+    if k.orders_in(above, mut s) is .Some(orders) { return .Some("Derivative[$orders][$base]") }
+    let text = k.source_of(above, mut s)?
+    if text.trim().is_empty() { text = "Null" }
+    if base.trim().is_empty() { return .Some("Superscript[\"\", $text]") }
+    .Some(if k.can_be_read(text, s) { "(($base)^($text))" } else { "Superscript[$base, ${quoted(text)}]" })
+}
+
+/// A row: its parts one after the other. Two that would run into one another are a product, and a sum, an integral or a slope takes what stands behind its sign.
+fn Kernel.source_of_row(mut k: Kernel, parts: [Term], mut s: BoxSource) -> Option<str> {
+    let (out, run, i) = ("", "", 0u64)
+    while i < parts.len {
+        let (part, before) = (parts[i], run.clone())
+        run = ""
+        if i + 1 < parts.len && k.source_of_sign(part, parts[i + 1..], mut s) is .Some(rest) { put_beside(rest, s.traditional, mut out); return .Some(out) }
+        if i + 2 < parts.len && k.is_box_text(part, "\u{f603}") && k.is_box_text(parts[i + 2], "\u{f604}") { let x = k.source_of(parts[i + 1], mut s)?; put_beside("Abs[$x]", s.traditional, mut out); i += 3; continue }
+        if i + 2 < parts.len && k.is_box_text(part, "〈") && k.is_box_text(parts[i + 2], "〉") { let x = k.source_of(parts[i + 1], mut s)?; put_beside("AngleBracket[$x]", s.traditional, mut out); i += 3; continue }
+        if i + 3 < parts.len && k.is_box_text(parts[i + 1], "(") && k.is_box_text(parts[i + 3], ")") {
+            let list = k.what(parts[i + 2]) == ROW_BOX && k.len(parts[i + 2]) == 1 && k.args(k.arg(parts[i + 2], 0)).any({ a => k.is_box_text(a, ",") })
+            let call: Option<str> = if s.traditional { k.called_by(part, mut s) } else if list { k.source_of(part, mut s) } else { .None }
+            if call is .Some(f) {
+                let inner = k.source_of(parts[i + 2], mut s)?
+                let raised = s.traditional && k.what(part) == SUPERSCRIPT_BOX && !k.is_inverse(part) && k.primes_in(k.arg(part, 1)) == 0 && k.what(k.arg(part, 1)) != TAG_BOX
+                if raised { let e = k.source_of(k.arg(part, 1), mut s)?; put_beside("(($f[$inner])^($e))", true, mut out) } else { put_beside("$f[$inner]", s.traditional, mut out) }
+                i += 4
+                continue
+            }
+        }
+        let piece = k.source_of(part, mut s)?
+        let row = k.what(part) == ROW_BOX
+        // `p-(--q)`, and `a;(b=c)`: what a row of its own sets does not take what stands before it.
+        if i > 0 && row && (piece.starts_with("++") || piece.starts_with("--")) { piece = "($piece)" }
+        else if row && k.has_value_before(parts, i) && has_outside(piece, '=') && !has_outside(piece, ',') { piece = if piece.ends_with(";") && !piece.ends_with(";;") { "(${piece[0..piece.len() - 1]});" } else { "($piece)" } }
+        if k.is_text(part) && !piece.is_empty() && characters_in(piece).all({ c => is_sign_letter(c) }) {
+            run = "$before$piece"
+            // `:` and `=` beside one another are `:=`, and a point behind digits ends a number.
+            if !before.is_empty() && SIGNS_IN_PARTS.any({ o => o.starts_with(run) }) || piece == "." && i > 0 && i + 1 == parts.len && k.is_text(parts[i - 1]) && !out.is_empty() && std.text.is_ascii_digit(out.byte(out.len() - 1)) { out.push(piece); i += 1; continue }
+            run = piece.clone()
+        }
+        put_beside(piece, s.traditional, mut out)
+        i += 1
+    }
+    .Some(out)
+}
+const SIGNS_IN_PARTS: [str; 29] = ["===", "=!=", "==", "!=", "<=", ">=", ":=", "^:=", "^=", "=.", "+=", "-=", "*=", "/=", "//=", "++", "--", "**", "->", "|->", "<->", "/;", "/:", "/.", "//.", "/@", "//@", "//", "@*"]
+fn is_sign_letter(c: u32) -> bool { match c { '+' | '-' | '*' | '/' | '=' | '<' | '>' | '!' | '&' | '|' | '.' | ':' | ';' | '@' | '~' | '?' | '^' => true, _ => false } }
+/// A piece behind what there is already, with `*` between two names and before a bracket that is no call, and a space between two signs that are not one.
+fn put_beside(piece: str, traditional: bool, mut out: str) {
+    if !piece.is_empty() && !out.is_empty() {
+        let (first, last) = (piece.decode_char(0), char_before(out))
+        let c: u32 = first.c
+        let letter = is_letter(c) || c == '$' || c == SLOT_MARK
+        if is_sign_letter(c) { if is_sign_letter(last) || c == '.' && is_digit(last) { out.push(" ") } }
+        else if last == '#' && letter { out.push(" ") }
+        else if (letter || is_digit(c)) && ends_with_word(out) || c == '(' && (is_letter(last) || is_digit(last) || last == '$' || last == ')' || last == ']' || last == '}' || last == SLOT_MARK || last == '\'') { out.push("*") }
+    }
+    out.push(piece)
+}
+fn is_letter(c: u32) -> bool { std.text.Char.check(c) is .Some(x) && std.text.is_alphabetic(x) }
+fn char_before(s: str) -> u32 { let cs = characters_in(s[s.floor_char_boundary(if s.len() > 4 { s.len() - 4 } else { 0 })..]); if cs.is_empty() { 0 } else { cs[cs.len() - 1] } }
+/// Whether it ends with a name, maybe with digits behind, or an expression in its place.
+fn ends_with_word(s: str) -> bool {
+    let word = false
+    for c in s.chars() { word = if std.text.is_alphabetic(c) || c == '$' || c == SLOT_MARK { true } else { word && (is_digit(c) || c == '_') } }
+    word
+}
+/// Whether this sign stands in the text outside of all brackets and texts: an `=` that is none of a comparison, or a comma.
+fn has_outside(text: str, sign: u32) -> bool {
+    let (depth, inside, cs) = (0i64, false, characters_in(text))
+    for i in 0..cs.len() {
+        let c = cs[i]
+        if c == '"' { inside = !inside } else if inside { continue } else if c == '[' || c == '{' || c == '(' { depth += 1 } else if c == ']' || c == '}' || c == ')' { depth -= 1 }
+        else if c == sign && depth == 0 {
+            if c != '=' { return true }
+            let (last, next): (u32, u32) = (if i > 0 { cs[i - 1] } else { 0 }, if i + 1 < cs.len() { cs[i + 1] } else { 0 })
+            if !(last == '=' || last == '<' || last == '>' || last == '!' || next == '=' || next == '!') { return true }
+        }
+    }
+    false
+}
+fn Kernel.has_value_before(k: Kernel, parts: [Term], i: u64) -> bool {
+    for j in 1..=i {
+        let p = parts[i - j]
+        if k.is_text(p) { let text = k.text_of(p); if text == "\n" || text == "," || text == ";" || text == "{" || text == "(" || text == "[" { return false }; if code_of_box_text(text).trim().is_empty() { continue } }
+        return true
+    }
+    false
+}
+/// What a sign that stands before its body means: a sum, a product, an integral with its `ⅆx`, or the slope `∂`. Nothing if it is none.
+fn Kernel.source_of_sign(mut k: Kernel, sign: Term, rest: [Term], mut s: BoxSource) -> Option<str> {
+    let (name, n) = (k.what(sign), k.len(sign))
+    let first = if n > 0 { k.arg(sign, 0) } else { sign }
+    if !k.is_text(first) { return .None }
+    let what = k.text_of(first).to_owned()
+    if (name == UNDERSCRIPT_BOX && n == 2 || name == UNDEROVERSCRIPT_BOX && n == 3) && (what == "∑" || what == "∏") {
+        let (from, body) = (k.source_of(k.arg(sign, 1), mut s)?, k.source_of_row(rest, mut s)?)
+        let head = if what == "∑" { "Sum" } else { "Product" }
+        if n == 2 { return .Some("$head[$body, $from]") }
+        let to = k.source_of(k.arg(sign, 2), mut s)?
+        return .Some("$head[$body, {${from.replace("=", ", ")}, $to}]")
+    }
+    if name == SUBSCRIPT_BOX && n == 2 && what == "∂" { let (x, body) = (k.source_of(k.arg(sign, 1), mut s)?, k.source_of_row(rest, mut s)?); return .Some("(D[$body, $x])") }
+    if what == "∫" && (k.is_text(sign) || name == SUBSUPERSCRIPT_BOX && n == 3) {
+        let parts = rest.to_vec()
+        if parts.len() == 1 && k.what(parts[0]) == ROW_BOX && k.len(parts[0]) == 1 { parts = k.args(k.arg(parts[0], 0)) }
+        let many = parts.len()
+        if many < 2 || k.what(parts[many - 1]) != ROW_BOX || k.len(parts[many - 1]) != 1 { return .None }
+        let d = [a for a in k.args(k.arg(parts[many - 1], 0)) if !(k.is_text(a) && k.text_of(a).trim().is_empty())]
+        if d.len() != 2 || !(k.is_box_text(d[0], "\u{f74c}") || k.is_box_text(d[0], "ⅆ")) { return .None }
+        let (x, body) = (k.source_of(d[1], mut s)?, k.source_of_row(parts[0..many - 1], mut s)?)
+        if k.is_text(sign) { return .Some("Integrate[$body, $x]") }
+        let (a, b) = (k.source_of(k.arg(sign, 1), mut s)?, k.source_of(k.arg(sign, 2), mut s)?)
+        return .Some("Integrate[$body, {$x, $a, $b}]")
+    }
+    .None
+}
+/// Which function a part before round brackets calls in the traditional form: a name, `sin` with an exponent, `f′`, or a call itself.
+fn Kernel.called_by(mut k: Kernel, part: Term, mut s: BoxSource) -> Option<str> {
+    if k.is_text(part) { let text = k.text_of(part).trim(); return if text.is_empty() || !is_letter(text.decode_char(0).c) || !characters_in(text).all({ c => is_letter(c) || is_digit(c) }) { .None } else { .Some(text) } }
+    if k.what(part) == ROW_BOX && k.len(part) == 1 && k.len(k.arg(part, 0)) == 4 && k.is_box_text(k.arg(k.arg(part, 0), 1), "(") { return if k.called_by(k.arg(k.arg(part, 0), 0), mut s) is .Some(_) { k.source_of(part, mut s) } else { .None } }
+    if k.what(part) != SUPERSCRIPT_BOX || k.len(part) < 2 { return .None }
+    let above = k.arg(part, 1)
+    if k.primes_in(above) > 0 || k.what(above) == TAG_BOX { return k.source_of(part, mut s) }
+    if !k.is_text(k.arg(part, 0)) { return .None }
+    let text = k.text_of(k.arg(part, 0)).trim()
+    if k.is_inverse(part) { .Some("Arc$text") } else if is_with_power(text) { .Some(text) } else { .None }
+}
+const WITH_POWERS: [str; 13] = ["sin", "cos", "tan", "cot", "sec", "csc", "sinh", "cosh", "tanh", "coth", "sech", "csch", "log"]
+fn is_with_power(name: str) -> bool { WITH_POWERS.any({ x => x == name }) }
+/// `sin` with `-1` above is `ArcSin`, and `log` with that is a power.
+fn Kernel.is_inverse(k: Kernel, part: Term) -> bool {
+    if !k.is_text(k.arg(part, 0)) || !is_with_power(k.text_of(k.arg(part, 0)).trim()) || k.is_box_text(k.arg(part, 0), "log") { return false }
+    let above = k.arg(part, 1)
+    k.is_box_text(above, "-1") || k.what(above) == ROW_BOX && k.len(k.arg(above, 0)) == 2 && k.is_box_text(k.arg(k.arg(above, 0), 0), "-") && k.is_box_text(k.arg(k.arg(above, 0), 1), "1")
+}
+
+/// What stands between `\(` and `\)`, as boxes: `x\^2`, `a\/b`, `\@x`, `x\_1`, `x\+b`, `x\&t`, other brackets of this kind, and behind `\*` a box as an expression. Nothing if that cannot be read.
+fn Kernel.boxes_in(mut k: Kernel, text: str, depth: u64) -> Option<Term> {
+    if depth > 60 { return .None }
+    if text.trim().is_empty() { return .Some(k.text("")) }
+    let (all, i): (Vec<BoxToken>, u64) = ([], 0)
+    while i < text.len() {
+        let c = text.decode_char(i)
+        if std.text.is_ascii_space(text.byte(i)) { i += 1; continue }
+        if text.matches_at(i, "\\(") { let end = end_of_boxes(text, i + 2)?; let inner = text[i + 2..end].clone(); let box = k.boxes_in(inner, depth + 1)?; all.push(.Piece { box, nested: true }); i = end + 2; continue }
+        if text.matches_at(i, "\\*") { let end = end_of_box(text, i + 2)?; let inner = text[i + 2..end].clone(); let box = k.read(inner) catch { _ => return .None }; all.push(.Piece { box, nested: true }); i = end; continue }
+        if text.matches_at(i, "\\ ") { let box = k.text(" "); all.push(.Piece { box, nested: false }); i += 2; continue }
+        if c.c == '\\' && i + 1 < text.len() { let sign = text.byte(i + 1).to_u32(); if !is_box_operator(sign) { return .None }; all.push(.Sign { c: sign }); i += 2; continue }
+        let from = i
+        if c.c == '"' { i = end_of_text(text, i) } else if is_apart(c.c) { i += 1 } else { while i < text.len() && !std.text.is_ascii_space(text.byte(i)) && text.byte(i) != '\\' && text.byte(i) != '"' && !is_apart(text.byte(i).to_u32()) { i += 1 } }
+        let word = text[from..i].clone()
+        let box = k.text(word)
+        all.push(.Piece { box, nested: false })
+    }
+    if all.is_empty() { return .None }
+    let at = 0u64
+    if k.chain_of_boxes(all, mut at) is .Some(x) && at == all.len() { return .Some(x) }
+    k.row_of_tokens(all, 0, all.len())
+}
+enum BoxToken { Sign { c: u32 }, Piece { box: Term, nested: bool } }
+fn is_box_operator(c: u32) -> bool { match c { '^' | '_' | '+' | '&' | '%' | '@' | '/' | '`' => true, _ => false } }
+fn is_apart(c: u32) -> bool { match c { '(' | ')' | '+' | '-' | '*' | '/' | '=' | ',' => true, _ => false } }
+/// Behind the text that begins at `at` with a quotation mark.
+fn end_of_text(text: str, at: u64) -> u64 { let i = at + 1; while i < text.len() && text.byte(i) != '"' { i += if text.byte(i) == '\\' { 2 } else { 1 } }; std.num.min(i + 1, text.len()) }
+/// Where the `\)` stands that ends what begins at `at`.
+fn end_of_boxes(text: str, at: u64) -> Option<u64> {
+    let (i, depth) = (at, 1u64)
+    while i < text.len() {
+        if text.byte(i) == '"' { i = end_of_text(text, i); continue }
+        if text.matches_at(i, "\\(") { depth += 1 } else if text.matches_at(i, "\\)") { depth -= 1; if depth == 0 { return .Some(i) } }
+        i += if text.byte(i) == '\\' { 2 } else { 1 }
+    }
+    .None
+}
+/// Behind a text, or a name with the square brackets behind it.
+fn end_of_box(text: str, at: u64) -> Option<u64> {
+    let i = at
+    while i < text.len() && std.text.is_ascii_space(text.byte(i)) { i += 1 }
+    if i < text.len() && text.byte(i) == '"' { return .Some(end_of_text(text, i)) }
+    while i < text.len() && (std.text.is_ascii_digit(text.byte(i)) || is_letter(text.byte(i).to_u32()) || text.byte(i) == '$' || text.byte(i) == '`') { i += 1 }
+    if i >= text.len() || text.byte(i) != '[' { return .Some(i) }
+    let depth = 0u64
+    while i < text.len() {
+        let c = text.byte(i)
+        if c == '"' { i = end_of_text(text, i); continue }
+        if c == '[' { depth += 1 } else if c == ']' { depth -= 1; if depth == 0 { return .Some(i + 1) } }
+        i += if c == '\\' { 2 } else { 1 }
+    }
+    .None
+}
+/// One thing and the signs behind it, from `at` on, which then stands behind them: `x\^2\_3` has the whole rest as its exponent.
+fn Kernel.chain_of_boxes(mut k: Kernel, all: [BoxToken], mut at: u64) -> Option<Term> {
+    if at >= all.len { return .None }
+    let x: Term = match all[at] { .Sign { c } => { if c != '@' { return .None }; at += 1; let inner = k.chain_of_boxes(all, mut at)?; return .Some(k.make(SQRT_BOX, [inner])) }, .Piece { box, nested: _ } => box }
+    at += 1
+    while at < all.len && all[at] is .Sign { c } {
+        let sign = c
+        if sign == '^' || sign == '_' { at += 1; let y = k.chain_of_boxes(all, mut at)?; return .Some(k.make(if sign == '^' { SUPERSCRIPT_BOX } else { SUBSCRIPT_BOX }, [x, y])) }
+        if sign == '/' { at += 1; let y = k.group_of_boxes(all, mut at)?; x = k.make(FRACTION_BOX, [x, y]); continue }
+        if sign == '`' { let y = k.row_of_tokens(all, at + 1, all.len)?; at = all.len; let form = if k.is_text(x) { let name = k.text_of(x).to_owned(); k.name(name) } else { x }; return .Some(k.make(FORM_BOX, [y, form])) }
+        if sign != '+' && sign != '&' || at + 1 >= all.len { return .None }
+        let .Piece { box: y, nested: _ } = all[at + 1] else { return .None }
+        at += 2
+        if at + 1 < all.len && all[at] is .Sign { c: next } && next == '%' { let .Piece { box: z, nested: _ } = all[at + 1] else { return .None }; at += 2; x = k.make(UNDEROVERSCRIPT_BOX, if sign == '+' { [x, y, z] } else { [x, z, y] }) }
+        else { x = k.make(if sign == '+' { UNDERSCRIPT_BOX } else { OVERSCRIPT_BOX }, [x, y]) }
+    }
+    .Some(x)
+}
+fn Kernel.is_bracket(k: Kernel, t: BoxToken, text: str) -> bool { t is .Piece { box, nested } && !nested && k.is_box_text(box, text) }
+/// One thing, or all up to the bracket that closes the one which stands there.
+fn Kernel.group_of_boxes(mut k: Kernel, all: [BoxToken], mut at: u64) -> Option<Term> {
+    if at >= all.len { return .None }
+    if k.is_bracket(all[at], "(") {
+        let (depth, j) = (1u64, at + 1)
+        while j < all.len && depth > 0 { if k.is_bracket(all[j], "(") { depth += 1 } else if k.is_bracket(all[j], ")") { depth -= 1 }; j += 1 }
+        if depth > 0 { return .None }
+        let inner = k.row_of_tokens(all, at + 1, j - 1)?
+        at = j
+        return .Some(k.row_of(["(", "", ")"], [inner]))
+    }
+    let .Piece { box, nested: _ } = all[at] else { return .None }
+    at += 1
+    .Some(box)
+}
+fn Kernel.row_of_tokens(mut k: Kernel, all: [BoxToken], from: u64, to: u64) -> Option<Term> {
+    let (parts, i): (Vec<Term>, u64) = ([], from)
+    while i < to {
+        if k.is_bracket(all[i], "(") { parts.push(k.group_of_boxes(all[0..to], mut i)?); continue }
+        let end = i
+        if k.chain_of_boxes(all[0..to], mut end) is .Some(x) { parts.push(x); i = end } else { let .Piece { box, nested: _ } = all[i] else { return .None }; parts.push(box); i += 1 }
+    }
+    if parts.is_empty() { .None } else if parts.len() == 1 { .Some(parts[0]) } else { .Some(k.row_box(parts)) }
+}

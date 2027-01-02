@@ -1,0 +1,120 @@
+/// An expression as it would stand in a program: `CForm(x)` and `FortranForm(x)`, with `Power(x,2)` or `x**2`, fractions as decimals such as `x/25.`, and `a == b` or `a.eq.b`.
+// After CodeFormPrinter.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+@derive(Copy) struct CodeWriter { k: view Kernel, fortran: bool }
+/// How tightly the operators bind there.
+const CODE_OR: u32 = 1
+const CODE_AND: u32 = 2
+const CODE_NOT: u32 = 3
+const CODE_RELATION: u32 = 4
+const CODE_PLUS: u32 = 5
+const CODE_TIMES: u32 = 6
+const CODE_POWER: u32 = 8
+const CODE_ATOM: u32 = 10
+
+fn Kernel.code_of(k: Kernel, t: Term, fortran: bool) -> str { CodeWriter { k, fortran }.coded(t).text }
+fn code_atom(move text: str) -> Written { Written { text: move text, bind: CODE_ATOM } }
+fn CodeWriter.coded(w: CodeWriter, t: Term) -> Written {
+    let k = w.k
+    if k.number_of(t) is .Some(n) { return w.coded_number(n) }
+    if k.is_text(t) { let s = "\""; for c in k.text_of(t).chars() { if c == '"' || c == '\\' { s.push("\\") }; s.push_scalar(c) }; s.push("\""); return code_atom(move s) }
+    if !k.is_applied(t) { return code_atom(k.write(t)) }
+    let (many, signs): (u64, Option<(str, str, u32)>) = (k.len(t), match k.what(t) {
+        EQUAL => .Some((" == ", ".eq.", CODE_RELATION)), UNEQUAL => .Some((" != ", ".ne.", CODE_RELATION)), LESS => .Some((" < ", ".lt.", CODE_RELATION)), LESS_EQUAL => .Some((" <= ", ".le.", CODE_RELATION))
+        GREATER => .Some((" > ", ".gt.", CODE_RELATION)), GREATER_EQUAL => .Some((" >= ", ".ge.", CODE_RELATION)), AND => .Some((" && ", ".and.", CODE_AND)), OR => .Some((" || ", ".or.", CODE_OR)), _ => .None
+    })
+    if signs is .Some((c, f, bind)) {
+        let s = ""
+        // `(p.and.q).or.r` has brackets though it needs none.
+        for i in 0..many { if i > 0 { s.push(if w.fortran { f } else { c }) }; w.coded(k.arg(t, i)).put(if bind <= CODE_AND { CODE_NOT } else { bind + 1 }, mut s) }
+        return Written { text: move s, bind }
+    }
+    match k.what(t) {
+        PLUS if many > 0 => w.coded_sum(t)
+        TIMES if many > 0 => w.coded_product(k.args(t), false)
+        POWER if many == 2 => w.coded_product([t], false)
+        NOT if many == 1 => { let s = if w.fortran { ".not." } else { "!" }; w.coded(k.arg(t, 0)).put(if w.fortran { CODE_NOT + 1 } else { CODE_ATOM }, mut s); Written { text: move s, bind: CODE_NOT } }
+        MOD if many == 2 && !w.fortran => { let s = ""; w.coded(k.arg(t, 0)).put(CODE_TIMES, mut s); s.push(" % "); w.coded(k.arg(t, 1)).put(CODE_TIMES + 1, mut s); Written { text: move s, bind: CODE_TIMES } }
+        PART if many > 1 && !w.fortran => { let s = ""; w.coded(k.arg(t, 0)).put(CODE_ATOM, mut s); for i in 1..many { s.push("[${w.coded(k.arg(t, i)).text}]") }; code_atom(move s) }
+        _ => { let s = ""; w.coded(k.head(t)).put(CODE_ATOM, mut s); code_atom("$s(${std.text.join([w.coded(a).text.clone() for a in k.args(t)], ",")})") }
+    }
+}
+/// A term with a real number below 0 is taken away.
+fn CodeWriter.coded_sum(w: CodeWriter, t: Term) -> Written {
+    let (k, s) = (w.k, "")
+    for i in 0..k.len(t) {
+        let x = k.arg(t, i)
+        let first = if k.what(x) == TIMES && k.len(x) > 0 { k.arg(x, 0) } else { x }
+        if i > 0 && k.number_of(first) is .Some(n) && n.is_real() && n.is_negative() { s.push(" - "); let parts: Vec<Term> = if first == x { [x] } else { k.args(x) }; w.coded_product(parts, true).put(CODE_PLUS + 1, mut s); continue }
+        if i > 0 { s.push(" + ") }
+        w.coded(x).put(CODE_PLUS, mut s)
+    }
+    Written { text: move s, bind: CODE_PLUS }
+}
+/// A product of these, or the negative one if `flipped`, with a line for powers with a number below 0 and for the denominator of a fraction, which is a decimal there: `(5*a)/9.`.
+fn CodeWriter.coded_product(w: CodeWriter, parts: [Term], flipped: bool) -> Written {
+    let (k, number, above, below) = (w.k, Number.Whole { n: Whole.of(if flipped { -1 } else { 1 }) }, Vec.new<Written>(), Vec.new<Written>())
+    for x in parts {
+        if k.number_of(x) is .Some(n) { number = number.mul(n); continue }
+        if !k.is_power(x) { above.push(w.coded(x)); continue }
+        if k.number_of(k.arg(x, 1)) is .Some(n) && n.is_real() && n.is_negative() { below.push(w.coded_power(k.arg(x, 0), .Some(n.neg()), ZERO)) } else { above.push(w.coded_power(k.arg(x, 0), .None, k.arg(x, 1))) }
+    }
+    if parts.len == 1 && above.len() == 1 && !flipped { return above[0].clone() }
+    let sign = ""
+    if number.neg().is_one() && !above.is_empty() { sign = "-" } else {
+        match number {
+            .Fraction { x } => { let p = x.numerator(); if p.neg().is_one() && !above.is_empty() { sign = "-" } else if !p.is_one() || above.is_empty() { above.insert(0, code_atom("$p")) ?? () }; below.insert(0, real_in_code(x.denominator().to_f64())) ?? () }
+            _ => if !number.is_one() || above.is_empty() { above.insert(0, if number is .Whole { n } { code_atom("$n") } else { w.coded_number(number) }) ?? () }
+        }
+    }
+    let text = factors_in_code(above)
+    if !below.is_empty() { let s = ""; if below.len() == 1 { below[0].put(CODE_POWER, mut s) } else { s = "(${factors_in_code(below)})" }; text = "${if above.is_empty() { "1" } else if above.len() > 1 { "($text)" } else { text }}/$s" }
+    Written { text: "$sign$text", bind: CODE_TIMES }
+}
+/// `a*(b % c)`, for `a*b % c` would be `(a*b) % c`.
+fn factors_in_code(all: [Written]) -> str { let s = ""; for i in 0..all.len { if i > 0 { s.push("*") }; all[i].put(if i == 0 { CODE_TIMES } else { CODE_TIMES + 1 }, mut s) }; s }
+/// `x` to the power of `n` if that is a number, or else of `e`.
+fn CodeWriter.coded_power(w: CodeWriter, x: Term, n: Option<Number>, e: Term) -> Written {
+    let k = w.k
+    let number: Option<Number> = if n is .Some(m) { .Some(m.clone()) } else if k.number_of(e) is .Some(m) { .Some(m.to_owned()) } else { .None }
+    if number is .Some(m) && m.is_one() { return w.coded(x) }
+    if number is .Some(m) && (match m { .Fraction { x } => x == Fraction.small(1, 2), .Double { x } => x == 0.5, _ => false }) { return code_atom("Sqrt(${w.coded(x).text})") }
+    let exponent = if number is .Some(m) { w.coded_number(m) } else { w.coded(e) }
+    if !w.fortran { return code_atom("Power(${w.coded(x).text},${exponent.text})") }
+    let s = ""
+    w.coded(x).put(CODE_POWER + 1, mut s)
+    s.push("**")
+    exponent.put(CODE_POWER + 1, mut s)
+    Written { text: move s, bind: CODE_POWER }
+}
+fn CodeWriter.coded_number(w: CodeWriter, n: Number) -> Written {
+    if n is .Whole { n: m } { return Written { text: "$m", bind: if m.sign() < 0 { CODE_TIMES } else { CODE_ATOM } } }
+    let (re, im) = n.sides()
+    let .Some(y) = im else { return real_in_code(re.to_f64()) }
+    let both = [if s is .Exact { x } && x.is_whole() { "$x" } else { real_in_code(s.to_f64()).text.clone() } for s in [re, y]]
+    code_atom("${if w.fortran { "" } else { "Complex" }}(${both[0]},${both[1]})")
+}
+/// The shortest text that is this number in a program: `2.5`, `1000.`, and with an exponent from a million on and below 10^-5: `1.e6`, `2.5e-8`.
+fn real_in_code(x: f64) -> Written {
+    if x == 0.0 || !x.is_finite() { return code_atom(if x == 0.0 { "0." } else { "Infinity" }) }
+    let (digits, power) = decimal_of(x)
+    let text = if power >= 6 || power < -5 { "${digits[0..1]}.${digits[1..]}e$power" } else { let s = plain_decimal(digits, power); if s.ends_with(".0") { s[0..s.len() - 1].clone() } else { s } }
+    Written { text: "${if x < 0.0 { "-" } else { "" }}$text", bind: if x < 0.0 { CODE_TIMES } else { CODE_ATOM } }
+}
+/// Fortran has lines of a certain length: after a `+` or `-` of the whole sum the next one begins with `>`, behind an empty one.
+fn in_fortran_lines(text: str, width: i64) -> str {
+    let (pieces, deep, from): (Vec<str>, i64, u64) = ([], 0, 0)
+    for i in 1..text.len().saturating_sub(1) {
+        let c = text.byte(i)
+        if c == '(' { deep += 1 } else if c == ')' { deep -= 1 } else if deep == 0 && (c == '+' || c == '-') && text.byte(i - 1) == ' ' && text.byte(i + 1) == ' ' { pieces.push(text[from..i + 2].clone()); from = i + 2 }
+    }
+    pieces.push(text[from..].clone())
+    let (all, line, begun) = ("", "", false)
+    for p in pieces {
+        if begun && (line.char_count() + p.char_count()).to_i64() > width { all.push("$line\n \n"); line = ">   " }
+        line.push(p)
+        begun = true
+    }
+    "$all$line"
+}

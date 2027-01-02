@@ -1,0 +1,294 @@
+/// An expression as TeX: `TeXForm(x)`, with `\frac{a}{b}`, `{x}^{2}`, `\sqrt{x}`, `\sin (x)`, and integrals, sums and limits as somebody would set them.
+// After TeXFormFactory.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+@derive(Copy) struct TexWriter { k: view Kernel }
+/// The text of an expression in TeX.
+pub fn Kernel.write_tex(k: Kernel, t: Term) -> str { let s = ""; TexWriter { k }.put(t, 0, mut s); s }
+
+/// Functions that are written in a way of their own, by how many arguments they have: `1`, `2` and so on between two accents stand for these, and `^1` for one as a small letter above or below, which needs brackets if it is longer than one.
+const TEX_CALLS: [(u32, u64, str); 68] = [
+    (ABS, 1, "|`1`|"), (CEILING, 1, " \\left \\lceil `1` \\right \\rceil "), (FLOOR, 1, " \\left \\lfloor `1` \\right \\rfloor "), (BINOMIAL, 2, "{`1`\\choose `2`}"), (POCHHAMMER, 2, "(`1`)_`^2`"), (CONJUGATE, 1, "`1`^*")
+    (BETA, 2, "B(`1`,`2`)"), (BESSEL_I, 2, "I_`^1`(`2`)"), (BESSEL_J, 2, "J_`^1`(`2`)"), (BESSEL_K, 2, "K_`^1`(`2`)"), (BESSEL_Y, 2, "Y_`^1`(`2`)")
+    (CHEBYSHEV_T, 2, "T_`^1`(`2`)"), (CHEBYSHEV_U, 2, "U_`^1`(`2`)"), (HERMITE_H, 2, "H_`^1`(`2`)"), (LAGUERRE_L, 2, "L_`^1`(`2`)"), (LEGENDRE_P, 2, "P_`^1`(`2`)"), (LEGENDRE_P, 3, "P_`^1`^`^2`(`3`)"), (LEGENDRE_Q, 2, "Q_`^1`(`2`)"), (LEGENDRE_Q, 3, "Q_`^1`^`^2`(`3`)")
+    (COS_INTEGRAL, 1, "\\text{Ci}(`1`)"), (COSH_INTEGRAL, 1, "\\text{Chi}(`1`)"), (SIN_INTEGRAL, 1, "\\text{Si}(`1`)"), (SINH_INTEGRAL, 1, "\\text{Shi}(`1`)"), (ERF, 1, "\\text{erf}(`1`)"), (ERFC, 1, "\\text{erfc}(`1`)"), (ERFI, 1, "\\text{erfi}(`1`)")
+    (INVERSE_ERF, 1, "\\text{erf}^{-1}(`1`)"), (INVERSE_ERFC, 1, "\\text{erfc}^{-1}(`1`)"), (FRESNEL_C, 1, "C(`1`)"), (FRESNEL_S, 1, "S(`1`)")
+    (ELLIPTIC_E, 1, "E(`1`)"), (ELLIPTIC_E, 2, "E(`1`,`2`)"), (ELLIPTIC_F, 2, "F(`1`|`2`)"), (ELLIPTIC_K, 1, "K(`1`)"), (ELLIPTIC_PI, 2, "\\Pi (`1`|`2`)"), (ELLIPTIC_PI, 3, "\\Pi (`1`;`2`|`3`)")
+    (HARMONIC_NUMBER, 1, "H_`^1`"), (HARMONIC_NUMBER, 2, "H_`^1`^{(`2`)}"), (STIRLING_S1, 2, "S_{`1`}^{(`2`)}"), (STIRLING_S2, 2, "\\mathcal{S}_{`1`}^{(`2`)}"), (HYPERGEOMETRIC0_F1, 2, "\\,_0F_1(;`1`;`2`)"), (HYPERGEOMETRIC1_F1, 3, "\\,_1F_1(`1`,`2`,`3`)")
+    (ANY_CONSTANT, 1, "c_`^1`"), (SLOT, 1, "\\text{$\\#$`1`}"), (SLOT_SEQUENCE, 1, "\\text{$\\#\\#$`1`}"), (FUNCTION, 1, "`1`\\&"), (DIVIDE, 2, "\\frac{`1`}{`2`}"), (SUPERSCRIPT, 2, "{`1`}^{`2`}"), (SUBSUPERSCRIPT, 3, "{`1`}_{`2`}^{`3`}"), (HOLD_FORM, 1, "`1`"), (DEFER, 1, "`1`")
+    (OVER_BAR, 1, "\\overline{`1`}"), (OVER_HAT, 1, "\\hat{`1`}"), (OVER_TILDE, 1, "\\tilde{`1`}"), (OVER_DOT, 1, "\\dot{`1`}"), (OVER_VECTOR, 1, "\\vec{`1`}"), (UNDER_BAR, 1, "\\underline{`1`}"), (SUB_PLUS, 1, "{`1`}_+"), (SUB_MINUS, 1, "{`1`}_-"), (SUB_STAR, 1, "{`1`}_*")
+    (SUPER_PLUS, 1, "{`1`}^+"), (SUPER_MINUS, 1, "{`1`}^-"), (SUPER_STAR, 1, "{`1`}^*"), (SUPER_DAGGER, 1, "{`1`}^\\dagger"), (UNDERSCRIPT, 2, "\\underset{`2`}{`1`}"), (OVERSCRIPT, 2, "\\overset{`2`}{`1`}"), (UNDEROVERSCRIPT, 3, "\\underset{`2`}{\\overset{`3`}{`1`}}"), (PARENTHESIS, 1, "(`1`)")
+]
+/// The signs of operators; how tightly they bind and where they stand is as in `term/operators.blood`.
+const TEX_SIGNS: [(u32, str); 47] = [
+    (CONDITION, "\\text{/;}"), (UNSET, "\\text{=.}"), (UP_SET_DELAYED, "\\text{^:=}"), (UP_SET, "\\text{^=}"), (NON_COMMUTATIVE_MULTIPLY, "\\text{**}"), (PRE_DECREMENT, "\\text{--}"), (MAP_ALL, "\\text{//@}"), (ADD_TO, "\\text{+=}"), (GREATER, " > "), (GREATER_EQUAL, "\\geq ")
+    (SUBTRACT_FROM, "\\text{-=}"), (SUBTRACT, " - "), (COMPOUND_EXPRESSION, ";"), (DIVIDE_BY, "\\text{/=}"), (STRING_JOIN, "\\text{<>}"), (UNSAME_Q, "\\text{=!=}"), (DECREMENT, "\\text{--}"), (LESS_EQUAL, "\\leq "), (INCREMENT, "\\text{++}"), (ALTERNATIVES, "\\text{|}"), (EQUAL, " == ")
+    (APPLY, "\\text{@@}"), (SET, " = "), (MAP, "\\text{/@}"), (SAME_Q, "\\text{===}"), (LESS, " < "), (PRE_INCREMENT, "\\text{++}"), (UNEQUAL, "\\neq "), (OR, " \\lor "), (TIMES_BY, "\\text{*=}"), (AND, " \\land "), (NOT, "\\neg "), (IMPLIES, "\\Rightarrow "), (FACTORIAL, " ! "), (FACTORIAL2, " !! ")
+    (REPLACE_ALL, "\\text{/.}\\,"), (REPLACE_REPEATED, "\\text{//.}\\,"), (RULE, "\\to "), (RULE_DELAYED, ":\\to "), (SET_DELAYED, "\\text{:=}\\,"), (TWO_WAY_RULE, "\\leftrightarrow "), (DOT, "."), (ELEMENT, " \\in "), (NOT_ELEMENT, " \\notin "), (XOR, " \\veebar "), (EQUIVALENT, " \\Leftrightarrow "), (STRING_EXPRESSION, "\\text{~~}")
+]
+/// Functions with a name that TeX knows, and those that it has to be told about.
+const TEX_FUNCTIONS: [(u32, str); 25] = [
+    (ARC_COS, "arccos "), (ARC_COT, "operatorname{arccot}"), (ARC_CSC, "operatorname{arccsc}"), (ARC_SEC, "operatorname{arcsec}"), (ARC_SIN, "arcsin "), (ARC_TAN, "arctan "), (ARC_COSH, "operatorname{arccosh}"), (ARC_COTH, "operatorname{arccoth}"), (ARC_CSCH, "operatorname{arccsch}")
+    (ARC_SECH, "operatorname{arcsech}"), (ARC_SINH, "operatorname{arcsinh}"), (ARC_TANH, "operatorname{arctanh}"), (COS, "cos "), (COSH, "cosh "), (COT, "cot "), (COTH, "coth "), (CSC, "csc "), (CSCH, "operatorname{csch}"), (LOG, "log "), (SEC, "sec "), (SECH, "operatorname{sech}")
+    (SIN, "sin "), (SINH, "sinh "), (TAN, "tan "), (TANH, "tanh ")
+]
+const BIND_MOST: u32 = 10_000
+
+/// Adds `t` to the text, beside an operator that binds as tightly as `least`. With `plus` it is a term of a sum that is not the first one, and brings its sign.
+fn TexWriter.put(w: TexWriter, t: Term, least: u32, mut s: str, plus: bool = false) {
+    let (k, name, many) = (w.k, w.k.what(t), w.k.len(t))
+    if k.number_of(t) is .Some(n) { w.put_number(n, least, mut s, plus); return }
+    if k.is_blank(t) || name == PATTERN || name == OPTIONAL && many == 1 { s.push("\\textnormal{${tex_text(k.write(t))}}"); return }
+    if k.is_text(t) { s.push("\\textnormal{${tex_text(k.text_of(t))}}"); return }
+    if !k.is_applied(t) { s.push(w.name(t)); return }
+    if name == PLUS && many > 0 { w.put_sum(t, least, mut s); return }
+    if name == TIMES && many > 0 { w.put_product(t, least, mut s, plus); return }
+    if name == POWER && many == 2 { w.put_power(k.arg(t, 0), k.arg(t, 1), least, mut s); return }
+    if TEX_CALLS.find_index({ c => c.0 == name && c.1 == many }) is .Some(i) { w.put_filled(TEX_CALLS[i].2, t, mut s); return }
+    if TEX_FUNCTIONS.find_index({ f => f.0 == name }) is .Some(i) { s.push("\\${TEX_FUNCTIONS[i].1}(${w.several(t, 0)})"); return }
+    if TEX_SIGNS.find_index({ o => o.0 == name }) is .Some(i) && w.put_with_sign(t, TEX_SIGNS[i].1, least, mut s) { return }
+    if w.put_special(t, least, mut s) { return }
+    let (head, primes) = (k.head(t), k.what(k.head(t)) == NOBODY && k.what(k.head(k.head(t))) == DERIVATIVE && k.len(k.head(t)) == 1)
+    if primes { w.put_slope(head, mut s) } else if k.is_name(head) { s.push(w.function_name(head)) } else { w.put(head, 0, mut s) }
+    s.push("(${w.several(t, 0)})")
+}
+/// The arguments from `from` on, with commas between.
+fn TexWriter.several(w: TexWriter, t: Term, from: u64) -> str { let s = ""; for i in from..w.k.len(t) { if i > from { s.push(",") }; w.put(w.k.arg(t, i), 0, mut s) }; s }
+/// One of the texts of `TEX_CALLS` with the arguments in it.
+fn TexWriter.put_filled(w: TexWriter, form: str, t: Term, mut s: str) {
+    let parts = std.text.split(form, "`")
+    for i in 0..parts.len() {
+        let part = parts[i]
+        if i % 2 == 0 { s.push(part); continue }
+        let (small, inner) = (part.starts_with("^"), "")
+        w.put(w.k.arg(t, (std.num.parse_u64(if small { part[1..] } else { part }) ?? 1) - 1), 0, mut inner)
+        s.push(if small && inner.char_count() != 1 { "{$inner}" } else { inner })
+    }
+}
+/// `a && b`, `!a` and `a!`. False if it is no call that is written with this sign.
+fn TexWriter.put_with_sign(w: TexWriter, t: Term, sign: str, least: u32, mut s: str) -> bool {
+    let (k, many) = (w.k, w.k.len(t))
+    let .Some(i) = OPERATORS.find_index({ o => o.name == k.what(t) }) else { return false }
+    let (bind, alone) = (OPERATORS[i].bind + (if k.what(t) == SUBTRACT { 1 } else { 0 }), OPERATORS[i].place is .Before || OPERATORS[i].place is .Behind)
+    if many == 0 || alone != (many == 1) { return false }
+    let open = if alone { least >= bind } else { least > bind }
+    if open { s.push("\\left( ") }
+    if OPERATORS[i].place is .Before { s.push(sign) }
+    for j in 0..many {
+        if j > 0 { s.push(sign) }
+        // `(a&&b)||c` has brackets though it needs none.
+        let group = k.what(t) == OR && k.what(k.arg(t, j)) == AND
+        if group { s.push("\\left( ") }
+        w.put(k.arg(t, j), bind, mut s)
+        if group { s.push("\\right) ") }
+    }
+    if OPERATORS[i].place is .Behind { s.push(sign) }
+    if open { s.push("\\right) ") }
+    true
+}
+
+/// A number: whole, as a fraction `\\frac{1}{2}`, as a decimal with six digits, or complex as `2 + 3\\,i `.
+fn TexWriter.put_number(w: TexWriter, n: Number, least: u32, mut s: str, plus: bool) {
+    let (re, im) = n.sides()
+    let minus = if im is .Some(y) { re.is_zero() && y.is_negative() } else { n.is_negative() }
+    if im is .Some(y) {
+        // `i ` and `- i ` stand alone.
+        if re.is_zero() && y.size_is_one() { if plus && !minus { s.push(" + ") }; let open = minus && plus && least > BIND_PLUS; if open { s.push("\\left( ") }; s.push(if minus { " - i " } else { "i " }); if open { s.push("\\right) ") }; return }
+        let open = least > BIND_PLUS && (plus || n.is_double())
+        if open { s.push("\\left( ") }
+        if !re.is_zero() { s.push("${tex_side(re)}${if y.is_negative() { " - " } else { " + " }}${tex_side(y.size_of())}") } else { s.push(tex_side(y)) }
+        s.push("\\,i ")
+        if open { s.push("\\right) ") }
+        return
+    }
+    let open = minus && least > BIND_PLUS
+    if open { s.push("\\left( ") }
+    s.push(if minus { "-" } else if plus { "+" } else { "" })
+    s.push(tex_side(re.size_of()))
+    if open { s.push("\\right) ") }
+}
+/// One side of a number.
+fn tex_side(x: Side) -> str {
+    match x {
+        .Exact { x } => if x.is_whole() { "$x" } else { "${if x.sign() < 0 { "-" } else { "" }}\\frac{${x.numerator().abs()}}{${x.denominator()}}" }
+        .Rounded { x } => tex_power_of_ten(double_text(x))
+        .Long { x } => tex_power_of_ten(x.to_text())
+    }
+}
+/// `1.5\\times 10^{-7}` for `1.5*10^-7`.
+fn tex_power_of_ten(text: str) -> str { if (try text.find("*10^")) is .Ok(i) { let e = text[i + 4..]; let digits = if text[0..i].ends_with(".0") { text[0..i - 1].clone() } else { text[0..i].clone() }; "$digits\\times 10^${if e.len() == 1 { e.clone() } else { "{$e}" }}" } else { text.clone() } }
+fn Side.is_zero(x: Side) -> bool { match x { .Exact { x } => x.is_zero(), .Rounded { x } => x == 0.0, .Long { x } => x.x.is_zero() } }
+fn Side.is_negative(x: Side) -> bool { match x { .Exact { x } => x.sign() < 0, .Rounded { x } => x < 0.0, .Long { x } => x.x.sign() < 0 } }
+fn Side.size_is_one(x: Side) -> bool { match x { .Exact { x } => x.abs().is_one(), .Rounded { x } => x.abs() == 1.0, .Long { .. } => false } }
+fn Side.size_of(x: Side) -> Side { match x { .Exact { x } => .Exact { x: x.abs() }, .Rounded { x } => .Rounded { x: x.abs() }, .Long { x } => .Long { x: Sure { x: x.x.abs(), p: x.p } } } }
+
+/// `a + b - c`
+fn TexWriter.put_sum(w: TexWriter, t: Term, least: u32, mut s: str) {
+    let k = w.k
+    if least > BIND_PLUS { s.push("\\left( ") }
+    for i in 0..k.len(t) {
+        let x = k.arg(t, i)
+        if i == 0 || k.what(x) == TIMES { w.put(x, BIND_PLUS, mut s, i > 0); continue }
+        if k.number_of(x) is .Some(n) && n.is_negative() { s.push("-"); w.put_number(n.neg(), BIND_PLUS, mut s, false); continue }
+        if !(k.what(x) == PLUS && k.len(x) > 0 && k.is_negative(k.arg(x, 0))) { s.push(" + ") }
+        w.put(x, BIND_PLUS, mut s)
+    }
+    if least > BIND_PLUS { s.push("\\right) ") }
+}
+/// `\\frac{1}{x}`, `\\sqrt{x}`, `\\sqrt[3]{x}` and `{x}^{y}`.
+fn TexWriter.put_power(w: TexWriter, x: Term, y: Term, least: u32, mut s: str) {
+    if w.k.number_of(y) is .Some(n) && n.is_real() { if n.is_negative() { s.push("\\frac{1}{"); w.put_power_of(x, n.neg(), 0, mut s); s.push("}") } else { w.put_power_of(x, n, least, mut s) }; return }
+    let inner = ""
+    w.put(y, BIND_POWER, mut inner)
+    w.put_raised(x, inner, least, mut s)
+}
+fn TexWriter.put_raised(w: TexWriter, x: Term, exponent: str, least: u32, mut s: str) {
+    if least > BIND_POWER { s.push("\\left( ") }
+    s.push("{")
+    w.put(x, BIND_POWER, mut s)
+    s.push("}^{$exponent}")
+    if least > BIND_POWER { s.push("\\right) ") }
+}
+/// The same for a number above 0 as the exponent.
+fn TexWriter.put_power_of(w: TexWriter, x: Term, n: Number, least: u32, mut s: str) {
+    if n.is_one() { w.put(x, least, mut s); return }
+    if n is .Double { x: y } && y == 0.5 || n is .Fraction { x: y } && y.numerator().is_one() { s.push(if n is .Fraction { x: y } && !(y == Fraction.small(1, 2)) { "\\sqrt[${y.denominator()}]{" } else { "\\sqrt{" }); w.put(x, 0, mut s); s.push("}"); return }
+    let inner = ""
+    w.put_number(n, BIND_POWER, mut inner, false)
+    w.put_raised(x, inner, least, mut s)
+}
+/// Whether an exponent begins with a number below 0, as `-2` and `-2*n`, so that the power can stand under a line.
+fn TexWriter.can_turn(w: TexWriter, e: Term) -> bool { let n = if w.k.what(e) == TIMES && w.k.len(e) > 0 { w.k.arg(e, 0) } else { e }; w.k.number_of(n) is .Some(m) && m.is_real() && m.is_negative() }
+/// `x^2` for `x^(-2)`, and `x^n` for `x^(-n)`.
+fn TexWriter.put_turned(w: TexWriter, t: Term, least: u32, mut s: str) {
+    let (x, e) = (w.k.arg(t, 0), w.k.arg(t, 1))
+    if w.k.number_of(e) is .Some(n) { w.put_power_of(x, n.neg(), least, mut s); return }
+    let inner = ""
+    w.put_product(e, BIND_POWER, mut inner, false, true)
+    w.put_raised(x, inner, least, mut s)
+}
+/// A product, or the negative one if `flipped`, with a line for its powers below 0 and for a fraction such as `1/2`: `\\frac{2 \\cdot a}{3 \\cdot b}`.
+fn TexWriter.put_product(w: TexWriter, t: Term, least: u32, mut s: str, plus: bool, flipped: bool = false) {
+    let (k, above, lower, below, first): (view Kernel, Vec<Term>, Vec<Term>, Vec<str>, Option<Number>) = (w.k, [], [], [], .None)
+    for x in k.parts_of(t) {
+        if first is .None && above.is_empty() && lower.is_empty() && k.number_of(x) is .Some(n) { first = .Some(if flipped { n.neg() } else { n.to_owned() }); continue }
+        if k.is_power(x) && w.can_turn(k.arg(x, 1)) { lower.push(x) } else { above.push(x) }
+    }
+    if first is .None && flipped { first = .Some(.Whole { n: Whole.of(-1) }) }
+    let line = !lower.is_empty() || first is .Some(.Fraction { x }) && x.numerator().abs().is_one()
+    if line && first is .Some(.Fraction { x }) { below.push("${x.denominator()}"); first = .Some(.Whole { n: x.numerator().to_owned() }) }
+    // A sum beside another factor needs brackets, and one alone under the line does not.
+    for x in lower { let inner = ""; w.put_turned(x, if lower.len() + below.len() > 1 { BIND_TIMES } else { 0 }, mut inner); below.push(inner) }
+    if !line && above.len() == 1 && !plus && (first is .None || first is .Some(n) && n.is_one()) { w.put(above[0], least, mut s); return }
+    if !line { w.put_factors(first, above, least, mut s, plus); return }
+    let minus = first is .Some(n) && n.is_negative()
+    let size: Option<Number> = if first is .Some(n) { let m = if minus { n.neg() } else { n.clone() }; if m.is_one() { .None } else { .Some(m) } } else { .None }
+    if least > BIND_TIMES { s.push("\\left( ") }
+    s.push(if minus { " - " } else if plus { " + " } else { "" })
+    s.push("\\frac{")
+    if above.is_empty() { if size is .Some(n) { w.put_number(n, 0, mut s, false) } else { s.push("1") } } else if size is .None && above.len() == 1 { w.put(above[0], 0, mut s) } else { w.put_factors(size, above, 0, mut s, false) }
+    s.push("}{${std.text.join(below, " \\cdot ")}}")
+    if least > BIND_TIMES { s.push("\\right) ") }
+}
+/// `2 \\cdot a \\cdot b`
+fn TexWriter.put_factors(w: TexWriter, first: Option<Number>, rest: [Term], least: u32, mut s: str, plus: bool) {
+    if least > BIND_TIMES { s.push("\\left( ") }
+    let (dot, minus) = (false, plus && first is .Some(n) && n.is_negative())
+    if plus { s.push(if minus { " - " } else { " + " }) }
+    if first is .Some(n) {
+        let (size, both) = (if minus { n.neg() } else { n.clone() }, !n.is_real() && !n.sides().0.is_zero())
+        // `(1+I)*x` has brackets, and `-x` no number.
+        if size.neg().is_one() && rest.len > 0 { s.push(" - ") } else if !(size.is_one() && rest.len > 0) { dot = true; if both { s.push("\\left( ") }; w.put_number(size, if !plus && !both && n is .DoubleComplex { .. } { BIND_TIMES } else { 0 }, mut s, false); if both { s.push("\\right) ") } }
+    }
+    for x in rest { if dot { s.push(" \\cdot ") }; dot = true; w.put(x, BIND_TIMES, mut s) }
+    if least > BIND_TIMES { s.push("\\right) ") }
+}
+/// `f'`, `f''`, `f^{(3)}` and `f^{(1,2)}` for `Derivative(..)[f]`.
+fn TexWriter.put_slope(w: TexWriter, t: Term, mut s: str) {
+    let (k, orders) = (w.k, w.k.head(t))
+    w.put(k.arg(t, 0), BIND_MOST, mut s)
+    s.push(if k.primes(t) == 1 { "'" } else if k.primes(t) == 2 { "''" } else { "^{(${w.several(orders, 0)})}" })
+}
+
+/// Lists, associations, comparisons of several kinds, and what is set over and under a sign. False if it is none of these, or not as it should be.
+fn TexWriter.put_special(w: TexWriter, t: Term, least: u32, mut s: str) -> bool {
+    let (k, many) = (w.k, w.k.len(t))
+    match k.what(t) {
+        DIRECTED_INFINITY if many == 0 => s.push("ComplexInfinity")
+        DIRECTED_INFINITY if many == 1 && (k.arg(t, 0) == ONE || k.arg(t, 0) == MINUS_ONE) => s.push(if k.arg(t, 0) == ONE { "\\infty" } else { "-\\infty" })
+        LIST => s.push("\\{${w.several(t, 0)}\\}")
+        ASSOCIATION => s.push("\\langle|${if many == 1 && k.what(k.arg(t, 0)) == LIST { w.several(k.arg(t, 0), 0) } else { w.several(t, 0) }}|\\rangle")
+        PART if many > 1 => s.push("${w.function_name(k.arg(t, 0))}[[${w.several(t, 1)}]]")
+        ANGLE_BRACKET => s.push("\\langle ${w.several(t, 0)}\\rangle")
+        SUBSCRIPT if many > 1 => { s.push("{"); w.put(k.arg(t, 0), least, mut s); s.push("}_{${w.several(t, 1)}}") }
+        INDEXED if many == 2 && k.is_name(k.arg(t, 0)) && k.what(k.arg(t, 1)) == LIST && k.len(k.arg(t, 1)) > 0 => { let below = w.several(k.arg(t, 1), 0).replace(",", "\\, "); s.push("${w.name(k.arg(t, 0))}_${if below.char_count() == 1 { below } else { "{$below}" }}") }
+        INEQUALITY if many > 2 && many % 2 == 1 => {
+            if least > BIND_COMPARISON { s.push("(") }
+            for i in 0..many { if i % 2 == 0 { w.put(k.arg(t, i), 0, mut s) } else if TEX_SIGNS.find_index({ o => o.0 == k.arg(t, i).at }) is .Some(j) { s.push(TEX_SIGNS[j].1) } }
+            if least > BIND_COMPARISON { s.push(")") }
+        }
+        DERIVE if many == 2 => {
+            let (x, n): (Term, i64) = if k.what(k.arg(t, 1)) == LIST && k.len(k.arg(t, 1)) == 2 { (k.arg(k.arg(t, 1), 0), k.small(k.arg(k.arg(t, 1), 1)) ?? 0) } else { (k.arg(t, 1), 1) }
+            if n < 1 { return false }
+            s.push("\\frac{\\partial ${if n > 1 { "^$n " } else { "" }}")
+            w.put(k.arg(t, 0), 0, mut s)
+            s.push("}{\\partial ")
+            w.put(x, 0, mut s)
+            s.push("${if n > 1 { "^$n" } else { "" }}}")
+        }
+        LIMIT if many == 2 && k.what(k.arg(t, 1)) == RULE && k.len(k.arg(t, 1)) == 2 => { s.push("\\lim_{${w.braced(k.arg(k.arg(t, 1), 0))}\\to ${w.braced(k.arg(k.arg(t, 1), 1))} }\\,${w.braced(k.arg(t, 0))}") }
+        INTEGRATE | SUM | PRODUCT if many > 1 => return w.put_iterated(t, mut s)
+        MATRIX_FORM if many == 1 && k.what(k.arg(t, 0)) == LIST => {
+            let rows = k.args(k.arg(t, 0))
+            if rows.is_empty() || !rows.all({ r => k.what(r) == LIST && k.len(r) == k.len(rows[0]) }) { let x = [w.alone(r) for r in rows]; s.push("\\begin{pmatrix}\n ${std.text.join(x, " & ")} \\end{pmatrix}") }
+            else { s.push("\\left(\n\\begin{array}{${"c".repeat(k.len(rows[0]))}}\n"); for r in rows { let x = [w.alone(a) for a in k.args(r)]; s.push("${std.text.join(x, " & ")} \\\\\n") }; s.push("\\end{array}\n\\right) ") }
+        }
+        MATRIX_FORM if many == 1 => w.put(k.arg(t, 0), least, mut s)
+        // `f'` without an argument.
+        NOBODY if many == 1 && k.what(k.head(t)) == DERIVATIVE => w.put_slope(t, mut s)
+        _ => return false
+    }
+    true
+}
+fn TexWriter.alone(w: TexWriter, t: Term) -> str { let s = ""; w.put(t, 0, mut s); s }
+/// With brackets that nobody sees around a call.
+fn TexWriter.braced(w: TexWriter, t: Term) -> str { if w.k.is_applied(t) { "{${w.alone(t)}}" } else { w.alone(t) } }
+/// `\\int_{0}^{1} x\\,\\mathrm{d}x`, and `\\sum_{k = 1}^{n} k`.
+fn TexWriter.put_iterated(w: TexWriter, t: Term, mut s: str) -> bool {
+    let (k, area, signs, ends) = (w.k, w.k.what(t) == INTEGRATE, "", "")
+    for i in 1..k.len(t) {
+        let r = k.arg(t, i)
+        let many = k.len(r)
+        if !k.is_name(r) && !(k.what(r) == LIST && (many == 3 || many == 2 && !area) && k.is_name(k.arg(r, 0))) { return false }
+        let x = if k.is_name(r) { r } else { k.arg(r, 0) }
+        signs.push(if area { "\\int" } else if k.what(t) == SUM { "\\sum" } else { "\\prod" })
+        if many == 3 { signs.push("_{${if area { "" } else { "${w.name(x)} = " }}${if area { w.alone(k.arg(r, 1)) } else { w.braced(k.arg(r, 1)) }}}^{${w.alone(k.arg(r, 2))}}") } else if many == 2 { signs.push("_{${w.name(x)} = 1}^{${w.alone(k.arg(r, 1))}}") } else if area { signs.push(" ") } else { signs.push("_{${w.name(x)}}") }
+        if area { ends = "\\,\\mathrm{d}${w.name(x)}$ends" }
+    }
+    s.push("$signs ${if area { w.alone(k.arg(t, 0)) } else { w.braced(k.arg(t, 0)) }}$ends")
+    true
+}
+
+/// The name of a letter of the Greek alphabet, or of a constant, and any other name with what means something in TeX behind a sign.
+fn TexWriter.name(w: TexWriter, t: Term) -> str {
+    match t.at { CATALAN => return "C", DEGREE => return "{}^{\\circ}", EULER => return "e", GLAISHER => return "A", GOLDEN_RATIO => return "\\phi", EULER_GAMMA => return "\\gamma", KHINCHIN => return "K", PI => return "\\pi", _ => {} }
+    let text = if t.at == BETA || t.at == GAMMA || t.at == ZETA { std.text.lower(w.k.shown_name(t)) } else { w.k.shown_name(t) }
+    if GREEK.any({ g => std.text.lower(g) == text }) || text == "epsilon" || text == "phi" || text == "varphi" { return "\\$text" }
+    let c = text.decode_char(0)
+    if text.char_count() == 1 && c.c >= 0x3b1 && c.c <= 0x3c9 { return "\\${std.text.lower(GREEK[(c.c - 0x3b1).to_u64()])}" }
+    let s = ""
+    for c in text.chars() { if c == '$' || c == '_' || c == '%' || c == '&' || c == '#' || c == '{' || c == '}' { s.push("\\") }; s.push_scalar(c) }
+    s
+}
+/// The name before the arguments: a single letter as it is, and a longer one as a text.
+fn TexWriter.function_name(w: TexWriter, t: Term) -> str {
+    if !w.k.is_name(t) { return w.alone(t) }
+    let text = w.k.shown_name(t)
+    if t.at == ZETA { "\\zeta " } else if text.char_count() == 1 || t.at >= KNOWN && w.name(t).starts_with("\\") { w.name(t) } else { "\\text{$text}" }
+}
+/// A text with a sign before what means something in TeX.
+fn tex_text(text: str) -> str {
+    let s = ""
+    for c in text.chars() { match c { '\\' => s.push("\\textbackslash "), '^' => s.push("\\textasciicircum "), '~' => s.push("\\textasciitilde "), '<' => s.push("$$<$$"), '>' => s.push("$$>$$"), '$' | '_' | '%' | '&' | '#' | '{' | '}' => { s.push("\\"); s.push_scalar(c) }, _ => s.push_scalar(c) } }
+    s
+}

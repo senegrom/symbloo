@@ -8,7 +8,7 @@ pub fn Kernel.renewed(k: Kernel, mut keep: [Term]) -> Kernel {
     for i in 0..k.nodes.len() {
         let .Name { name } = k.nodes[i] else { continue }
         let n = k.names[name.to_u64()]
-        if n.meaning.value is .None && n.meaning.calls.is_empty() && n.meaning.rules.is_empty() && n.meaning.around.is_empty() && (i < KNOWN.to_u64() || n.marks == 0) { continue }
+        if n.meaning.value is .None && n.meaning.calls.is_empty() && n.meaning.rules.is_empty() && n.meaning.around.is_empty() && (i < KNOWN.to_u64() || n.marks | IS_TEMPORARY == IS_TEMPORARY) { continue }
         defined.push(i)
         todo.push(Term { at: i.to_u32() })
         for t in n.meaning.terms() { todo.push(t) }

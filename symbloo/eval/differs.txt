@@ -859,3 +859,7 @@ h(1 + 1)	what is held keeps its brackets, as in newer versions	Hold(1+(1+1))
 {5.140625,1.171875,12.140625,6.328125,0.1234565,5.140635,999999.5,99999.95,1.2345675}	a 5 at the end is rounded up, as in the newest Symja	{5.14063,1.17188,12.14063,6.32813,0.123457,5.14064,999999.5,99999.95,1.23457}
 (2.25)^3	a 5 at the end is rounded up, as in the newest Symja	11.39063
 (((1/2*x)+(3+2.0))+((1/2*1.5)^2*(1/2*1/2)))^2	a 5 at the end is rounded up, as in the newest Symja	(5.14063+x/2)^2
+Table(x, {{a,b,c}})	The newest goes through the values of a list in an iterator without a name	{x,x,x}
+Table(x, {{1,2,3}})	The newest goes through the values of a list in an iterator without a name	{x,x,x}
+Table(f(i), {i,{a,b}}, {{1,2}})	The newest goes through the values of a list in an iterator without a name	{{f(a),f(a)},{f(b),f(b)}}
+Table(x, {{}})	The newest goes through the values of a list in an iterator without a name	{}

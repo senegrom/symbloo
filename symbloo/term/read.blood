@@ -20,6 +20,14 @@ pub fn Kernel.read(mut k: Kernel, text: str, exact: bool = false) -> Term fails 
     t
 }
 
+/// A text that boxes are written as, in which these expressions stand by their numbers, see `talk/boxes_read.blood`.
+fn Kernel.read_slots(mut k: Kernel, text: str, slots: [Term]) -> Term fails { Unreadable } {
+    let before = std.mem.replace(mut k.work.slots, slots.to_vec())
+    let t = try k.read(text)
+    k.work.slots = before
+    t?
+}
+
 fn Reader.wrong(r: Reader, why: str) -> Unreadable { Unreadable { at: r.at, why: why.clone() } }
 /// The byte `n` places from here, 0 behind the end.
 fn Reader.byte(r: Reader, n: u64 = 0) -> u8 { if r.at + n < r.text.len() { r.text.byte(r.at + n) } else { 0 } }
@@ -71,7 +79,7 @@ fn Reader.operator(r: Reader, before: bool) -> Option<Operator> {
 }
 const NOTHING_BETWEEN: Operator = Operator { sign: "", name: TIMES, bind: BIND_TIMES, place: .Together }
 /// Whether an operand without an operator before it can begin here.
-fn Reader.begins(r: Reader) -> bool { let c = r.byte(); r.letter() || r.goes_on_in_context() || std.text.is_ascii_digit(c) || c == '.' && std.text.is_ascii_digit(r.byte(1)) || c == '(' || c == '{' || c == '"' || c == '#' || c == '_' || r.sees("<|") }
+fn Reader.begins(r: Reader) -> bool { let c = r.byte(); r.letter() || r.goes_on_in_context() || std.text.is_ascii_digit(c) || c == '.' && std.text.is_ascii_digit(r.byte(1)) || c == '(' || c == '{' || c == '"' || c == '#' || c == '_' || r.sees("<|") || r.sees("\\!\\(") || r.sees("\\(") || r.sees("\u{f8f0}") }
 fn Reader.letter(r: Reader) -> bool { r.at < r.text.len() && (r.byte() == '$' || std.text.is_alphabetic(r.text.decode_char(r.at).c) || r.byte() == '\\' && r.named_letter() is .Some(_)) }
 /// What stands for `\[Alpha]` here, and how many bytes that takes. Nothing if it is the name of something else than letters.
 fn Reader.named_letter(r: Reader) -> Option<(str, u64)> {
@@ -128,7 +136,7 @@ fn Reader.tag(mut r: Reader, mut k: Kernel) -> Option<Term> fails { Unreadable }
     if !r.letter() { return .None }
     let back = r.at
     let tag = r.word()
-    if r.byte() == '_' || r.byte() == '(' || r.byte() == '[' || r.byte() == ':' && r.byte(1) != ':' { r.at = back; return .None }
+    if r.byte() == '_' || r.byte() == '(' || r.byte() == '[' || r.colon() { r.at = back; return .None }
     r.skip(0)?
     .Some(k.text(tag))
 }
@@ -213,10 +221,32 @@ fn Reader.operand(mut r: Reader, mut k: Kernel) -> Term fails { Unreadable } {
         '"' => { let t = r.quoted(mut k)?; r.called(mut k, t, true)? }
         '#' => { let t = r.slot(mut k)?; r.called(mut k, t, true)? }
         '_' => { let t = r.blank(mut k, .None)?; r.called(mut k, t, true)? }
+        _ if r.sees("\\!\\(") || r.sees("\\(") || r.sees("\u{f8f0}") => { let t = r.boxes(mut k)?; r.called(mut k, t, false)? }
         // What else begins an operand is a digit, or a point before one.
         _ if r.begins() => { let t = r.number(mut k)?; r.called(mut k, t, false)? }
         _ => fail r.wrong(if r.at < r.text.len() { "something else is expected here" } else { "the end comes too early" })
     }
+}
+
+/// Boxes, `\(x\^2\)`, what they mean, `\!\(..\)`, or an expression by its number.
+fn Reader.boxes(mut r: Reader, mut k: Kernel) -> Term fails { Unreadable } {
+    if r.sees("\u{f8f0}") {
+        let n = 0u64
+        r.at += 3
+        while std.text.is_ascii_digit(r.byte()) { n = 10 * n + (r.byte() - '0').to_u64(); r.at += 1 }
+        if !r.sees("\u{f8f0}") || n >= k.work.slots.len() { fail r.wrong("something else is expected here") }
+        r.skip(3)?
+        return k.work.slots[n]
+    }
+    let (from, meant) = (r.at + (if r.sees("\\!") { 4 } else { 2 }), r.sees("\\!"))
+    let .Some(end) = end_of_boxes(r.text, from) else { fail r.wrong("\\) is missing") }
+    let text = r.text[from..end].clone()
+    // `\!\(2+2\)` is the expression itself.
+    let box: Option<Term> = if meant && !text.contains("\\") { match try k.read(text) { .Ok(t) => .Some(t), .Err(_) => .None } } else { k.boxes_in(text, r.depth) }
+    let .Some(b) = box else { fail r.wrong("these boxes cannot be read") }
+    let t = if meant && text.contains("\\") { let .Some(x) = k.meant_by_boxes(b, false) else { fail r.wrong("these boxes cannot be read") }; x } else { b }
+    r.skip(end + 2 - r.at)?
+    t
 }
 
 /// `t` with the arguments and parts behind it. Behind a bracket or a call another round bracket is a factor: `f(x)(a+b)`.
@@ -306,13 +336,22 @@ fn Reader.name(mut r: Reader, mut k: Kernel) -> Term fails { Unreadable } {
     r.called(mut k, u, true)?
 }
 /// A name that the library knows, or else the letter, or the small letters, that were typed. For contexts see `talk/contexts.blood`.
-fn Kernel.name_as_typed(mut k: Kernel, text: str) -> Term {
-    if text == "π" { return Term.of(PI) }
-    // `\[FormalK]` is a name of its own, wherever it stands.
-    if text.starts_with("\\[") { return k.name(text) }
-    if library_name(text) is .Some(i) { return Term.of(i) }
-    if text.contains("`") || !k.is_at_home() { k.name_in_context(text) } else { k.name(if text.char_count() == 1 { text } else { std.text.lower(text) }) }
+fn Kernel.name_as_typed(mut k: Kernel, text: str) -> Term { match k.meant_by(text) { .Ok { value: i } => Term.of(i), .Err { error: whole } => k.name(whole) } }
+/// The same for a text that somebody asks about. Nothing if there is no such name yet, and none is made.
+fn Kernel.name_there(mut k: Kernel, text: str) -> Option<Term> {
+    if !is_whole_name(text) { return .None }
+    match k.meant_by(text) { .Ok { value: i } => .Some(Term.of(i)), .Err { error: whole } => if k.has_name(whole) { .Some(k.name(whole)) } else { .None } }
 }
+/// The number of the name that the library has for a text, or else the text that the name has in the kernel.
+fn Kernel.meant_by(k: Kernel, text: str) -> Result<u32, str> {
+    if text == "π" { return .Ok(PI) }
+    // `\[FormalK]` is a name of its own, wherever it stands.
+    if text.starts_with("\\[") { return .Err(text.clone()) }
+    if library_name(text) is .Some(i) { return .Ok(i) }
+    if text.contains("`") || !k.is_at_home() { k.meant_in_context(text) } else { .Err(small_name(text)) }
+}
+/// A single letter is what it is, and a longer name has small letters, as it is found whatever its case.
+fn small_name(text: str) -> str { if text.char_count() == 1 { text.clone() } else { std.text.lower(text) } }
 /// The number of a name that the library knows. A single letter is what it is, and a longer name is found whatever its case.
 fn library_name(text: str) -> Option<u32> {
     match (try KNOWN_NAMES.binary_search_by({ row => letter_order(row.0, text) })) { .Ok(i) if text.char_count() > 1 || KNOWN_NAMES[i].0 == text => .Some(other_name(i.to_u32())), _ => .None }

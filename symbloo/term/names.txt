@@ -29,9 +29,12 @@ ACsch Listable NumericFunction
 Activate
 AddSides HoldFirst
 AddTo HoldFirst
+AdjustmentBox
 Algebraics
+Alignment
 All
 AllMatch
+AllowedDimensions
 AllowedHeads
 AllSameBy
 AllTrue
@@ -40,6 +43,7 @@ AlphabeticOrder
 AlphabeticSort
 Alternatives
 And Flat HoldAll OneIdentity
+AngleBracket
 AnyMatch
 AnyTrue
 Apart Listable
@@ -84,6 +88,7 @@ ATan Listable NumericFunction
 ATanh Listable NumericFunction
 AtomQ
 Attributes HoldAll Listable
+AutoDelete
 Automatic
 Band
 BaseDecode
@@ -107,6 +112,7 @@ BlankNullSequence HoldAll
 BlankSequence HoldAll
 Block HoldAll
 BlockMap
+Bold
 Boole Listable
 BooleanConvert Listable
 BooleanCountingFunction
@@ -120,6 +126,7 @@ BooleanStrings
 BooleanTable
 BooleanVariables HoldFirst
 Break HoldAll
+ButtonBox
 Byte
 ByteArray
 ByteArrayQ
@@ -135,7 +142,7 @@ CatalanNumber Listable NumericFunction
 Catch HoldFirst
 Catenate
 Ceiling Listable NumericFunction
-CForm HoldAll
+CForm
 Character
 CharacterCounts
 CharacterEncoding
@@ -160,6 +167,10 @@ Coefficient Listable
 CoefficientList
 Collect
 Colon
+Column
+ColumnAlignments
+ColumnSpacings
+ColumnWidths
 Comap
 ComapApply
 CombinerFunction
@@ -221,6 +232,7 @@ Decapitalize
 DecimalForm
 Decrement HoldFirst
 Default
+DefaultBaseStyle
 DefaultPrintPrecision
 DefaultValue
 DefaultValues HoldAll
@@ -233,6 +245,7 @@ DeleteDuplicates
 DeleteDuplicatesBy
 DeleteElements
 DeleteMissing
+DeleteWithContents
 Denominator Listable
 Depth
 Derivative NHoldAll
@@ -255,6 +268,7 @@ Discriminant Listable
 DisjointQ
 Disjunction
 Dispatch HoldAll
+DisplayForm
 DistanceFunction
 Distribute
 DistributedContexts
@@ -262,6 +276,7 @@ Div
 Divergence
 Divide HoldAll Listable NumericFunction
 DivideBy HoldFirst
+Dividers
 DivideSides HoldFirst
 Divisible Listable
 Divisors Listable
@@ -278,6 +293,7 @@ E Constant
 Echo
 EchoFunction
 EchoLabel
+Editable
 EditDistance
 Eigenvalues
 Eigenvectors
@@ -365,7 +381,12 @@ For HoldAll
 ForAll HoldAll
 Format
 FormatType
+FormBox
+FortranForm
 FractionalPart Listable NHoldAll NumericFunction
+FractionBox
+Frame
+FrameBox
 FreeQ
 FresnelC Listable NumericFunction
 FresnelS Listable NumericFunction
@@ -406,10 +427,19 @@ Goto
 Grad
 Graphics
 Graphics3D
+GrayLevel
 Greater
 GreaterEqual
 GreaterEqualThan
 GreaterThan
+Grid
+GridBox
+GridBoxAlignment
+GridBoxDividers
+GridBoxFrame
+GridBoxItemSize
+GridBoxItemStyle
+GridBoxSpacings
 GroebnerBasis
 GroupBy
 Groupings
@@ -437,6 +467,7 @@ HoldPattern HoldAll
 HoldRest
 Horner
 HornerForm
+Hue
 HurwitzZeta Listable NumericFunction
 Hypergeometric0F1 Listable NumericFunction
 Hypergeometric1F1 Listable NumericFunction
@@ -459,6 +490,7 @@ Indexed
 Inequality
 InexactNumberQ
 Infinity
+Infix
 Information HoldAll
 Inner
 InputForm
@@ -480,6 +512,7 @@ Integrate HoldAll
 InterpolatingFunction
 InterpolatingPolynomial
 InterpolationOrder
+InterpretationBox
 IntersectingQ
 Intersection Flat OneIdentity
 Interval
@@ -489,6 +522,8 @@ InverseErfc NumericFunction
 InverseFunction NHoldAll
 InverseFunctions
 InverseHaversine Listable NumericFunction
+Italic
+ItemStyle
 JacobiMatrix
 JacobiP Listable NumericFunction
 JacobiSymbol Listable
@@ -572,6 +607,8 @@ LUDecomposition
 MachineNumberQ
 MachinePrecision Constant
 Majority Orderless
+MakeBoxes HoldAllComplete
+MakeExpression
 ManhattanDistance
 MantissaExponent Listable
 Map
@@ -621,6 +658,7 @@ Monitor HoldAll
 MonomialList
 Most
 MovingMap
+MultilineFunction
 Multinomial Listable NumericFunction Orderless
 MultiplySides HoldFirst
 N
@@ -716,13 +754,21 @@ Out Listable NHoldFirst
 Outer
 OutputForm
 OutputStream
+OverBar
+OverDot
 Overflow
+OverHat
 Overlaps
+Overscript
+OverscriptBox
+OverTilde
+OverVector
 OwnValues HoldAll
 Package
 PaddedForm
 PadLeft
 PadRight
+PageWidth
 PalindromeQ
 ParallelArray HoldAll
 ParallelCases
@@ -734,6 +780,7 @@ ParallelSelect
 ParallelSum HoldAll
 ParallelTable HoldAll
 ParametricPlot
+Parenthesis
 Part NHoldRest
 Partition
 PartitionsP Listable
@@ -752,6 +799,7 @@ Piecewise HoldAll
 PiecewiseExpand
 Plot
 Plus Flat Listable NumericFunction OneIdentity Orderless
+PlusMinus
 Pochhammer Listable NumericFunction
 PolyGamma Listable NumericFunction
 PolyLog Listable NumericFunction
@@ -771,6 +819,7 @@ PositiveIntegers
 PositiveRationals
 PositiveReals
 PossibleZeroQ Listable
+Postfix
 Power Listable NumericFunction OneIdentity
 PowerExpand
 PowerMod Listable
@@ -779,6 +828,7 @@ Precedence
 Precision
 PrecisionGoal
 PreDecrement HoldFirst
+Prefix
 PreIncrement HoldFirst
 Prepend
 PrependTo HoldFirst
@@ -803,6 +853,7 @@ Query
 Quiet HoldAll
 Quotient Listable NumericFunction
 QuotientRemainder Listable NumericFunction
+RadicalBox
 Ramp Listable NumericFunction
 RandomInteger
 RandomReal
@@ -813,6 +864,7 @@ RankedMin
 Rational
 Rationalize
 Rationals
+RawBoxes
 RawCompress
 RawUncompress
 Re Listable NumericFunction
@@ -858,6 +910,7 @@ Return
 Reverse
 ReverseSort
 ReverseSortBy
+RGBColor
 Riffle
 Right
 RightComposition Flat OneIdentity
@@ -869,6 +922,8 @@ Roots
 RotateLeft
 RotateRight
 Round Listable NumericFunction
+Row
+RowBox
 RowReduce
 Rule SequenceHold
 RuleDelayed HoldRest SequenceHold
@@ -885,7 +940,9 @@ ScientificNotationThreshold
 Sec Listable NumericFunction
 Sech Listable NumericFunction
 Select
+Selectable
 SelectFirst HoldRest
+SelectWithContents
 Sequence
 SequenceAlignment
 SequenceCases
@@ -907,6 +964,7 @@ Shallow
 Short
 Shortest
 Show
+ShowStringCharacters
 Sign Listable NumericFunction
 SignCmp Listable NumericFunction
 SignPadding
@@ -929,6 +987,8 @@ Sort
 SortBy
 SortQueries
 Sow HoldAll
+Spacer
+Spacings
 Span
 SparseArray
 SphericalHarmonicY Listable NumericFunction
@@ -936,6 +996,7 @@ Splice
 Split
 SplitBy
 Sqrt Listable NumericFunction
+SqrtBox
 SquaredEuclidianDistance
 SquareFreeQ
 SquareWave
@@ -986,9 +1047,16 @@ StringTemplate
 StringToByteArray
 StringToStream
 StringTrim
+StripOnInput
+StripWrapperBoxes
+Style
+StyleBox
 Subdivide
 Subfactorial Listable NumericFunction
+SubMinus
+SubPlus
 Subscript NHoldRest
+SubscriptBox
 Subsequences
 SubsetCases
 SubsetCount
@@ -997,23 +1065,33 @@ SubsetPosition
 SubsetQ
 SubsetReplace
 Subsets
+SubStar
 SubstitutionSystem
 Subsuperscript
+SubsuperscriptBox
 Subtract HoldAll Listable NumericFunction
 SubtractFrom HoldFirst
 SubtractSides HoldFirst
 SubValues HoldAll
 Sum HoldAll
+SuperDagger
+SuperMinus
+SuperPlus
 Superscript
+SuperscriptBox
+SuperStar
 Surd Listable NHoldRest NumericFunction
 Switch HoldAll
 Symbol
 SymbolName
 SymbolQ
 SymmetricDifference
+SyntaxForm
 SyntaxLength
 SyntaxQ
 Table HoldAll
+TableForm
+TagBox
 TagSet HoldAll SequenceHold
 TagSetDelayed HoldAll SequenceHold
 TagUnset HoldAll SequenceHold
@@ -1031,13 +1109,14 @@ Tanh Listable NumericFunction
 TautologyQ
 Taylor
 TemplateApply
+TemplateBox
 TemplateExpression HoldAll
 TemplateIf HoldAll
 TemplateObject HoldAllComplete
 TemplateSequence HoldFirst
 TemplateSlot HoldAll
 Temporary
-TeXForm HoldAll
+TeXForm
 TextSentences
 TextString
 TextWords
@@ -1049,6 +1128,7 @@ TimeRemaining HoldAll
 Times Flat Listable NumericFunction OneIdentity Orderless
 TimesBy HoldFirst
 Timing HoldAll SequenceHold
+ToBoxes
 ToCharacterCode
 ToExpression Listable
 ToFileName
@@ -1066,6 +1146,7 @@ TraceDepth
 TracePrint HoldAll
 TraceScan HoldAll
 TraditionalForm
+TransformationFunction
 Transpose
 TreeForm
 TriangleWave
@@ -1082,7 +1163,12 @@ TwoWayRule
 UnateQ
 Uncompress
 Undefined
+UnderBar
 Underflow
+Underoverscript
+UnderoverscriptBox
+Underscript
+UnderscriptBox
 Unequal
 UnequalTo
 Unevaluated HoldAllComplete

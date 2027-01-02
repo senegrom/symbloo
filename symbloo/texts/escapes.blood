@@ -10,7 +10,8 @@ fn escape_in(text: str, at: u64) -> Option<(u32, u64)> {
     if many > 0 && number_typed(text, at + 2, many, 16) is .Some(n) && std.text.Char.check(n) is .Some(_) { return .Some((n, many + 2)) }
     if number_typed(text, at + 1, 3, 8) is .Some(n) { return .Some((n, 4)) }
     if c.c == '[' && (try text.find_from("]", at)) is .Ok(end) && end < at + 40 { return if character_with_name(text[at + 2..end]) is .Some(n) { .Some((n, end + 1 - at)) } else { .None } }
-    let plain: u32 = match c.c { 'n' => '\n', 't' => '\t', 'r' => '\r', 'b' => 8, 'f' => 12, _ => c.c }
+    // The signs of boxes are kept as characters of their own.
+    let plain: u32 = match c.c { '!' => 0xf7c1, '(' => 0xf7c9, '*' => 0xf7c8, ')' => 0xf7c0, '`' => 0xf7cd, 'n' => '\n', 't' => '\t', 'r' => '\r', 'b' => 8, 'f' => 12, _ => c.c }
     .Some((plain, 1 + c.len))
 }
 /// The number with exactly so many digits at a place.

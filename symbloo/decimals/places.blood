@@ -94,13 +94,14 @@ fn Kernel.as_digited(k: Kernel, x: Term, base: Whole, all: bool) -> Option<Digit
 }
 /// The digits of an expression without letters. They are cut off and not rounded, but what comes nearer to a place where they all change than eleven more digits can tell is taken for that place.
 fn Kernel.digits_of_value(mut k: Kernel, t: Term, x: Term, base: Whole, many: Option<i64>, first: Option<i64>) -> Option<Term> fails { GivenUp } {
-    // Of something like `Pi` there are endlessly many, so somebody has to say how many of them, as `N` does for what is in it.
-    let (name, .Some(m)) = (k.text_of(k.head(t)).to_owned(), many) else { return .None }
+    let name = k.text_of(k.head(t)).to_owned()
     if !k.notes[x.at.to_u64()].numeric { return .None }
     let .Some(about) = k.value_with(x, 60)? else { return .None }
     if about.can_be_zero() { k.say("$name: $name cannot tell ${k.shown(x)} from 0."); return .None }
     if !about.is_real() { k.say("$name: ${k.shown(x)} is not a real number."); return .None }
     if about.re.x.is_far_out() { return .None }
+    // Somebody who does not say how many are wanted gets those of a double.
+    let .Some(m) = many else { let y = k.numeric(x)?; return if k.is_decimal(y) { k.digits_of_real(t, y, base, many, first)? } else { .None } }
     let size = about.re.x.abs().to_fraction()
     let wanted = digits_instead((size.places_in(base) - 1 - (first ?? size.places_in(base) - 1) + m).to_f64(), base.to_f64(), Whole.of(10)).ceil().to_i64()
     let digits = std.num.max(wanted + 11, 16)

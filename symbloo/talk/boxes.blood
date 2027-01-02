@@ -1,0 +1,440 @@
+/// An expression as boxes, which say how it is set: `ToBoxes(a/b)` is `FractionBox("a","b")`, and a row of things `RowBox({"a","+","b"})`. In the `TraditionalForm` a call has round brackets, and a sum begins with its highest power.
+// After BoxesFunctions.java and TraditionalSumOrder.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// For which form the boxes are, whether they are for something that is held, whose parts stay in their order, and the call of the form in which the numbers in them are shown, or none.
+@derive(Copy) struct BoxForm { traditional: bool, held: bool = false, numbers: Term = NO_FORM }
+
+const NO_FORM: Term = Term.of(NULL)
+
+/// `ToBoxes(x)`, `ToBoxes(x, TraditionalForm)` and `MakeBoxes(x, form)`.
+fn Kernel.to_boxes(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let form = if k.len(t) == 2 { k.arg(t, 1).at } else { STANDARD_FORM }
+    if form != STANDARD_FORM && form != TRADITIONAL_FORM { return .None }
+    let x = k.boxed(k.arg(t, 0), 0, BoxForm { traditional: form == TRADITIONAL_FORM })?
+    .Some(if form == TRADITIONAL_FORM && k.what(t) == TO_BOXES { k.make(FORM_BOX, [x, Term.of(TRADITIONAL_FORM)]) } else { x })
+}
+fn Kernel.row_box(mut k: Kernel, parts: [Term]) -> Term { let list = k.make(LIST, parts); k.make(ROW_BOX, [list]) }
+/// A row of texts and boxes, where a text that is empty stands for the next one of these.
+fn Kernel.row_of(mut k: Kernel, texts: [str], boxes: [Term]) -> Term {
+    let (parts, n): (Vec<Term>, u64) = ([], 0)
+    for s in texts { if s.is_empty() { parts.push(boxes[n]); n += 1 } else { parts.push(k.text(s)) } }
+    k.row_box(parts)
+}
+/// Brackets around it if it binds less tightly than what is around it.
+fn Kernel.in_brackets(mut k: Kernel, x: Term, own: u32, least: u32) -> Term { if least > own { k.row_of(["(", "", ")"], [x]) } else { x } }
+/// The boxes with this sign between them, or the only one itself.
+fn Kernel.riffled_boxes(mut k: Kernel, boxes: [Term], sign: str) -> Term {
+    if boxes.len == 1 { return boxes[0] }
+    let parts: Vec<Term> = []
+    for i in 0..boxes.len { if i > 0 { parts.push(k.text(sign)) }; parts.push(boxes[i]) }
+    k.row_box(parts)
+}
+/// The arguments from `from` on: nothing, one box, or a row with commas.
+fn Kernel.boxed_arguments(mut k: Kernel, t: Term, from: u64, f: BoxForm) -> Vec<Term> fails { GivenUp } {
+    let boxes = [k.boxed(a, 0, f)? for a in k.args(t)[from..]]
+    if boxes.is_empty() { [] } else { [k.riffled_boxes(boxes, ",")] }
+}
+/// `f`, an opening sign, the arguments and a closing sign.
+fn Kernel.boxed_call(mut k: Kernel, before: [Term], open: str, t: Term, close: str, f: BoxForm) -> Term fails { GivenUp } {
+    let parts = before.to_vec()
+    parts.push(k.text(open))
+    parts.append_move(k.boxed_arguments(t, 0, f)?)
+    parts.push(k.text(close))
+    k.row_box(parts)
+}
+
+/// The boxes of an expression beside something that binds as tightly as `least`.
+fn Kernel.boxed(mut k: Kernel, t: Term, least: u32, f: BoxForm) -> Term fails { GivenUp } {
+    k.count_step()?
+    if k.defined_boxes(t, least, f)? is .Some(x) { return k.with_own_brackets(x, least) }
+    let (name, many) = (k.what(t), k.len(t))
+    if k.number_of(t) is .Some(n) { let m = n.to_owned(); return k.boxed_number(m, least, f)? }
+    if k.is_text(t) { return k.text(quoted(k.text_of(t))) }
+    if !k.is_applied(t) { return k.text(match t.at { PI => "π", EULER if f.traditional => "\u{f74d}", _ => k.write(t) }) }
+    let bound: Option<Term> = match name {
+        SHORT | SHALLOW if k.work.dressed.get_cloned(t) is .Some(_) => .Some(k.boxed((k.work.dressed.get_cloned(t) ?? Dressed { shown: t, lines: "" }).shown, least, f)?)
+        SKELETON if many == 1 => .Some(k.text("<<${k.write(k.arg(t, 0))}>>"))
+        RAW_BOXES if many == 1 => .Some(k.arg(t, 0))
+        HOLD_FORM if many == 1 => .Some(k.boxed_held(k.arg(t, 0), least, f)?)
+        DEFER if many == 1 => .Some(k.boxed(k.arg(t, 0), least, BoxForm { held: true, ..f })?)
+        TRADITIONAL_FORM if many == 1 => { let x = k.boxed(k.arg(t, 0), 0, BoxForm { traditional: true })?; let inner = k.make(FORM_BOX, [x, Term.of(TRADITIONAL_FORM)]); .Some(k.make(TAG_BOX, [inner, Term.of(TRADITIONAL_FORM), k.make(RULE, [Term.of(EDITABLE), Term.of(TRUE)])])) }
+        DIRECTED_INFINITY if many == 0 => .Some(k.text("ComplexInfinity"))
+        DIRECTED_INFINITY if many == 1 && k.arg(t, 0) == ONE => .Some(k.text("∞"))
+        DIRECTED_INFINITY if many == 1 && k.arg(t, 0) == MINUS_ONE => .Some(k.row_of(["-", "∞"], []))
+        ASSOCIATION if k.is_association(t) => .Some(k.boxed_call([], "<|", t, "|>", f)?)
+        ASSOCIATION if many == 1 && k.what(k.arg(t, 0)) == LIST => .Some(k.boxed_call([], "<|", k.arg(t, 0), "|>", f)?)
+        LIST if f.traditional && k.is_table(t) => .Some(k.boxed_matrix(t, f)?)
+        LIST => .Some(k.boxed_call([], "{", t, "}", f)?)
+        POWER if many == 2 => .Some(k.boxed_power(t, f)?)
+        TIMES if many > 1 => .Some(k.boxed_product(t, least, f)?)
+        PLUS if many > 1 => .Some(k.boxed_sum(t, least, f)?)
+        SUBSCRIPT if many > 1 => { let x = k.boxed(k.arg(t, 0), BIND_POWER, f)?; let below = k.boxed_arguments(t, 1, f)?; .Some(k.make(SUBSCRIPT_BOX, [x, below[0]])) }
+        SUPERSCRIPT if many == 2 => { let (x, y) = (k.boxed(k.arg(t, 0), BIND_POWER, f)?, k.boxed(k.arg(t, 1), 0, f)?); .Some(k.make(SUPERSCRIPT_BOX, [x, y])) }
+        SUBSUPERSCRIPT if many == 3 => { let parts = [k.boxed(a, 0, f)? for a in k.args(t)]; .Some(k.template_box(parts, "Subsuperscript", SUBSUPERSCRIPT_BOX)) }
+        UNDERSCRIPT | OVERSCRIPT if many > 1 => { let (x, marks) = (k.boxed(k.arg(t, 0), 0, f)?, k.boxed_arguments(t, 1, f)?); .Some(k.make(if name == UNDERSCRIPT { UNDERSCRIPT_BOX } else { OVERSCRIPT_BOX }, [x, marks[0]])) }
+        UNDEROVERSCRIPT if many == 3 => { let parts = [k.boxed(a, 0, f)? for a in k.args(t)]; .Some(k.make(UNDEROVERSCRIPT_BOX, parts)) }
+        OVER_BAR | OVER_HAT | OVER_TILDE | OVER_DOT | OVER_VECTOR | UNDER_BAR if many == 1 => { let (x, mark) = (k.boxed(k.arg(t, 0), 0, f)?, k.text(match name { OVER_HAT => "^", OVER_TILDE => "~", OVER_DOT => ".", OVER_VECTOR => "⇀", _ => "_" })); .Some(k.make(if name == UNDER_BAR { UNDERSCRIPT_BOX } else { OVERSCRIPT_BOX }, [x, mark])) }
+        ANGLE_BRACKET if many > 0 => .Some(k.boxed_call([], "〈", t, "〉", f)?)
+        SUB_PLUS | SUB_MINUS | SUB_STAR | SUPER_PLUS | SUPER_MINUS | SUPER_STAR | SUPER_DAGGER if many == 1 => { let (x, sign) = (k.boxed(k.arg(t, 0), BIND_POWER, f)?, match name { SUB_PLUS | SUPER_PLUS => "+", SUB_MINUS | SUPER_MINUS => "-", SUPER_DAGGER => "†", _ => "*" }); let mark = k.text(sign); .Some(k.make(if name == SUB_PLUS || name == SUB_MINUS || name == SUB_STAR { SUBSCRIPT_BOX } else { SUPERSCRIPT_BOX }, [x, mark])) }
+        TRANSPOSE | CONJUGATE_TRANSPOSE if many == 1 => { let x = k.boxed_base(k.arg(t, 0), BIND_POWER, f)?; .Some(k.template_box([x], k.text_of(k.head(t)).to_owned(), SUPERSCRIPT_BOX)) }
+        CONJUGATE if many == 1 && f.traditional => { let x = k.boxed_base(k.arg(t, 0), BIND_POWER, f)?; .Some(k.template_box([x], "Conjugate", SUPERSCRIPT_BOX)) }
+        NOBODY if many == 1 && k.what(k.head(t)) == DERIVATIVE && k.len(k.head(t)) > 0 => .Some(k.boxed_slope(t, f)?)
+        PART if many > 1 => { let x = k.boxed(k.arg(t, 0), BIND_CALL, f)?; let inside = k.boxed_arguments(t, 1, f)?; .Some(k.row_of(["", "〚", "", "〛"], [x, inside[0]])) }
+        DIVIDE if many == 2 => { let (x, y) = (k.boxed(k.arg(t, 0), 0, f)?, k.boxed(k.arg(t, 1), 0, f)?); .Some(k.make(FRACTION_BOX, [x, y])) }
+        SLOT | SLOT_SEQUENCE if many == 1 && Writer { k }.slot(t) is .Some(_) => .Some(k.text(k.write(t)))
+        MOD if many == 2 && f.traditional => { let (x, y) = (k.boxed(k.arg(t, 0), BIND_TIMES + 1, f)?, k.boxed(k.arg(t, 1), BIND_TIMES + 1, f)?); let (list, kind) = (k.make(LIST, [x, y]), k.text("Mod")); .Some(k.make(TEMPLATE_BOX, [list, kind])) }
+        _ => .None
+    }
+    if bound is .Some(x) { return x }
+    if k.boxed_layout(t, least, f)? is .Some(x) { return x }
+    if k.is_blank(t) || name == PATTERN && k.is_blank(k.arg(t, 1)) || name == OPTIONAL && many == 1 { return k.text(k.write(t)) }
+    if k.boxed_with_sign(t, least, f)? is .Some(x) { return x }
+    if f.traditional { return k.boxed_in_tradition(t, f)? }
+    let head = k.boxed(k.head(t), BIND_CALL, f)?
+    k.boxed_call([head], "[", t, "]", f)?
+}
+/// `MakeExpression(boxes, form)`: what the boxes mean, held.
+fn Kernel.make_expression(mut k: Kernel, t: Term) -> Option<Term> { let x = k.meant_by_boxes(k.arg(t, 0), k.len(t) == 2 && k.arg(t, 1) == Term.of(TRADITIONAL_FORM))?; .Some(k.make(HOLD_COMPLETE, [x])) }
+/// What somebody has said about it: `MakeBoxes(f(x_), StandardForm) := ..`, for the first name in it that is not of the library, or `Format(f(x_)) := ..`.
+fn Kernel.defined_boxes(mut k: Kernel, t: Term, least: u32, f: BoxForm) -> Option<Term> fails { GivenUp } {
+    if !k.work.has_around || !k.is_applied(t) { return .None }
+    let .Some(i) = k.own_name_in(t) else { return .None }
+    let (rules, form) = (k.names[i].meaning.around.clone(), Term.of(if f.traditional { TRADITIONAL_FORM } else { STANDARD_FORM }))
+    if k.first_that_fits([r for r in rules if k.what(k.inside(r.0)) == MAKE_BOXES], k.make(MAKE_BOXES, [t, form]), .Definition)? is .Some(x) { return .Some(k.evaluate(x)?) }
+    if k.around(k.make(FORMAT, [t]))? is .Some(y) { let z = k.evaluate(y)?; if z != t { let x = k.boxed(z, least, f)?; return .Some(k.make(INTERPRETATION_BOX, [x, t, k.make(RULE, [Term.of(EDITABLE), Term.of(FALSE)])])) } }
+    .None
+}
+/// The place of the first name in it, heads first, that is not one of the library: for `5*f(x)` that of `f`.
+fn Kernel.own_name_in(k: Kernel, t: Term) -> Option<u64> {
+    if !k.is_applied(t) { return .None }
+    if k.first_name(t) is .Some(i) && i >= KNOWN.to_u64() { return .Some(i) }
+    for a in k.parts_of(t) { let u = k.tagged_part(a); if k.own_name_in(u) is .Some(i) { return .Some(i) } }
+    .None
+}
+/// Brackets around what somebody has made, if it is a row or a power beside something that binds tightly.
+fn Kernel.with_own_brackets(mut k: Kernel, x: Term, least: u32) -> Term {
+    let inner = x
+    while (k.what(inner) == FORM_BOX || k.what(inner) == TAG_BOX || k.what(inner) == STYLE_BOX || k.what(inner) == INTERPRETATION_BOX) && k.len(inner) > 0 { inner = k.arg(inner, 0) }
+    let row = k.what(inner) == ROW_BOX && k.len(inner) == 1 && k.len(k.arg(inner, 0)) > 1
+    if row && k.is_in_brackets(inner) { return x }
+    if row && least >= BIND_TIMES || (k.what(inner) == SUPERSCRIPT_BOX || k.what(inner) == SUBSUPERSCRIPT_BOX) && least >= BIND_POWER { k.row_of(["(", "", ")"], [x]) } else { x }
+}
+/// Whether it is a row of an opening bracket, one thing, and a closing bracket.
+fn Kernel.is_in_brackets(k: Kernel, x: Term) -> bool { k.what(x) == ROW_BOX && k.len(x) == 1 && k.len(k.arg(x, 0)) == 3 && k.text_of(k.arg(k.arg(x, 0), 0)) == "(" && k.text_of(k.arg(k.arg(x, 0), 2)) == ")" }
+fn Kernel.template_box(mut k: Kernel, parts: [Term], name: str, like: u32) -> Term { let (list, kind) = (k.make(LIST, parts), k.text(name)); k.make(TEMPLATE_BOX, [list, kind, k.make(RULE, [Term.of(SYNTAX_FORM), Term.of(like)])]) }
+/// `HoldForm(x)` has a mark around its boxes, which stands inside of brackets.
+fn Kernel.boxed_held(mut k: Kernel, x: Term, least: u32, f: BoxForm) -> Term fails { GivenUp } {
+    let (held, inner) = (BoxForm { held: true, ..f }, k.boxed(x, least, BoxForm { held: true, ..f })?)
+    if least > 0 && k.is_in_brackets(inner) { let bare = k.boxed(x, 0, held)?; if k.arg(k.arg(inner, 0), 1) == bare { return k.row_of(["(", "", ")"], [k.make(TAG_BOX, [bare, Term.of(HOLD_FORM)])]) } }
+    k.make(TAG_BOX, [inner, Term.of(HOLD_FORM)])
+}
+
+/// A number: `-3` and `2+3 I` are rows, `2/3` has a line.
+fn Kernel.boxed_number(mut k: Kernel, n: Number, least: u32, f: BoxForm) -> Term fails { GivenUp } {
+    if f.numbers != NO_FORM && n.is_real() && !(n is .Fraction { .. }) && k.number_in_form(n.clone(), f.numbers)? is .Some(x) { return x }
+    let (re, im) = n.sides()
+    if im is .Some(y) {
+        let (minus, unit) = (y.is_negative(), if f.traditional { "\u{f74e}" } else { "I" })
+        let size = Number.of_sides(y.size_of(), .None)
+        let imaginary = if y.size_is_one() { k.text(unit) } else { let x = k.boxed_number(size, BIND_TIMES, f)?; k.row_of(["", " ", unit], [x]) }
+        if re.is_zero() { return if minus { let x = k.row_of(["-", ""], [imaginary]); k.in_brackets(x, BIND_TIMES, least) } else { imaginary } }
+        let real = k.boxed_number(Number.of_sides(re.clone(), .None), BIND_PLUS, f)?
+        let x = k.row_of(["", if minus { "-" } else { "+" }, ""], [real, imaginary])
+        return k.in_brackets(x, BIND_PLUS, least)
+    }
+    if n.is_negative() { let x = k.boxed_number(n.neg(), BIND_TIMES, f)?; let row = k.row_of(["-", ""], [x]); return k.in_brackets(row, BIND_TIMES, least) }
+    match n {
+        .Fraction { x } if x.is_whole() => k.text("$x")
+        .Fraction { x } => { let (p, q) = (k.boxed_number(.Whole { n: x.numerator().to_owned() }, 0, f)?, k.boxed_number(.Whole { n: x.denominator().to_owned() }, 0, f)?); k.make(FRACTION_BOX, [p, q]) }
+        .Double { x } => { let (digits, power) = if x == 0.0 { ("", 0i64) } else { decimal_of(x) }; k.text(digits_in_box(digits, power, "`")) }
+        .Long { x } => { let mark = "`${mark_text(x.p)}${if mark_text(x.p).contains(".") { "" } else { "." }}"; let (digits, power) = x.digits(); k.text(if x.is_exactly_0() { "0" } else if x.x.is_zero() { "0`$mark" } else { digits_in_box(digits, power, mark) }) }
+        _ => k.text(k.write(k.number(n.clone())))
+    }
+}
+/// These digits, of which the first one has this power of ten, with the mark for how many are right: ``0.25` ``, ``1.` ``, ``1.5`*^-7``.
+fn digits_in_box(digits: str, power: i64, mark: str) -> str {
+    if digits.is_empty() { return "0.$mark" }
+    if power >= 6 || power <= -6 { return "${digits[0..1]}.${digits[1..]}$mark*^$power" }
+    if power < 0 { return "0.${"0".repeat((-power - 1).to_u64())}$digits$mark" }
+    let n = power.to_u64() + 1
+    if digits.len() <= n { "$digits${"0".repeat(n - digits.len())}.$mark" } else { "${digits[0..n]}.${digits[n..]}$mark" }
+}
+
+/// `SuperscriptBox(x, y)`, with a root or a line where the exponent says so, and `sin²(x)` for the square of a sine in the traditional form.
+fn Kernel.boxed_power(mut k: Kernel, t: Term, f: BoxForm) -> Term fails { GivenUp } {
+    let (x, y) = (k.arg(t, 0), k.arg(t, 1))
+    if k.number_of(y) is .Some(n) && n.is_real() && n.is_negative() { let m = k.number(n.neg()); let (one, below) = (k.text("1"), k.boxed_raised(x, m, BIND_POWER, f)?); return k.make(FRACTION_BOX, [one, below]) }
+    k.boxed_raised(x, y, BIND_POWER, f)?
+}
+/// `x` to the power of `y`, which is no number below 0.
+fn Kernel.boxed_raised(mut k: Kernel, x: Term, y: Term, least: u32, f: BoxForm) -> Term fails { GivenUp } {
+    let g = BoxForm { numbers: NO_FORM, ..f }
+    if y == ONE { return k.boxed(x, least, f)? }
+    if y == HALF { let inner = k.boxed(x, 0, f)?; return k.make(SQRT_BOX, [inner]) }
+    if f.traditional && (k.whole_number(y) is .Some(_) || k.is_name(y)) && has_small_name(k.what(x)) { let (name, e) = (k.text(std.text.lower(k.text_of(k.head(x)))), k.boxed(y, 0, g)?); let head = k.make(SUPERSCRIPT_BOX, [name, e]); return k.boxed_call([head], "(", x, ")", f)? }
+    // A fraction stands in one line above.
+    let q: Option<Fraction> = if k.number_of(y) is .Some(.Fraction { x }) { .Some(x.clone()) } else { .None }
+    let above = if q is .Some(r) { let (p, d) = (k.text("${r.numerator().abs()}"), k.text("${r.denominator()}")); let row = k.row_of(["", "/", ""], [p, d]); if r.sign() < 0 { k.row_of(["-", ""], [row]) } else { row } } else { k.boxed(y, 0, g)? }
+    if k.what(x) == SUBSCRIPT && k.len(x) == 2 { let (base, below) = (k.boxed(k.arg(x, 0), BIND_POWER, f)?, k.boxed(k.arg(x, 1), 0, f)?); return k.make(SUBSUPERSCRIPT_BOX, [base, below, above]) }
+    let base = k.boxed_base(x, BIND_POWER, f)?
+    k.make(SUPERSCRIPT_BOX, [base, above])
+}
+/// What stands below a raised letter: another power, and `k!`, have brackets.
+fn Kernel.boxed_base(mut k: Kernel, x: Term, least: u32, f: BoxForm) -> Term fails { GivenUp } {
+    let b = k.boxed(x, least, f)?
+    let raised = k.what(b) == SUPERSCRIPT_BOX || k.what(b) == TEMPLATE_BOX && k.len(b) == 3 && k.arg(k.arg(b, 2), 1) == Term.of(SUPERSCRIPT_BOX) || (k.what(x) == FACTORIAL || k.what(x) == FACTORIAL2) && k.len(x) == 1
+    if raised { k.row_of(["(", "", ")"], [b]) } else { b }
+}
+/// `f′`, up to three of them, and `f` with the orders above for any other derivative.
+fn Kernel.boxed_slope(mut k: Kernel, t: Term, f: BoxForm) -> Term fails { GivenUp } {
+    let orders = k.head(t)
+    let n = if k.len(orders) == 1 { k.small(k.arg(orders, 0)) ?? 0 } else { 0 }
+    let mark = if n > 0 && n < 4 { k.text("′".repeat(n.to_u64())) } else { let row = k.boxed_call([], "(", orders, ")", f)?; k.make(TAG_BOX, [row, Term.of(DERIVATIVE)]) }
+    let base = k.boxed_base(k.arg(t, 0), BIND_DERIVATIVE + 1, f)?
+    k.make(SUPERSCRIPT_BOX, [base, mark, k.make(RULE, [Term.of(MULTILINE_FUNCTION), Term.of(NONE)])])
+}
+
+/// The term without its minus. Nothing if it has none.
+fn Kernel.taken_away(mut k: Kernel, t: Term) -> Option<Term> {
+    let first = if k.what(t) == TIMES && k.len(t) > 1 { k.arg(t, 0) } else { t }
+    let n: Number = if k.number_of(first) is .Some(m) && m.is_negative() { m.neg() } else { return .None }
+    if first == t { return .Some(k.number(n)) }
+    let rest = k.args(t)[1..].to_vec()
+    if n.is_one() { return .Some(if rest.len() == 1 { rest[0] } else { k.make(TIMES, rest) }) }
+    rest.insert(0, k.number(n)) ?? ()
+    .Some(k.make(TIMES, rest))
+}
+/// A product: a row with a space between the factors, or a line with the powers below 0 under it. Where what stands behind a fraction takes much room the fraction stands before it.
+fn Kernel.boxed_product(mut k: Kernel, given: Term, least: u32, f: BoxForm) -> Term fails { GivenUp } {
+    let t = if f.traditional && !f.held { k.in_traditional_order(given) } else { given }
+    let parts = k.args(t)
+    if parts.any({ x => k.what(x) == TIMES }) && k.boxed_quotient(parts, f)? is .Some(x) { return k.in_brackets(x, BIND_TIMES, least) }
+    let first: Option<Number> = if k.number_of(parts[0]) is .Some(n) { .Some(n.to_owned()) } else { .None }
+    let minus = first is .Some(n) && n.is_negative()
+    let quotient = parts.any({ x => k.has_low_exponent(x) })
+    if first is .Some(.Fraction { x }) && !quotient && (k.is_heavy(parts, minus) || f.traditional && k.is_before_sum(parts, minus)) {
+        let boxes: Vec<Term> = [k.boxed_number(.Fraction { x: x.clone() }, BIND_TIMES, f)?]
+        for a in parts[1..] { boxes.push(k.boxed(a, k.behind(a, true), f)?) }
+        let row = k.riffled_boxes(boxes, " ")
+        return k.in_brackets(row, BIND_TIMES, least)
+    }
+    if minus && !quotient && !(first is .Some(.Fraction { .. })) {
+        let (boxes, from): (Vec<Term>, u64) = ([], 1)
+        if parts[0] == MINUS_ONE { let x = k.boxed(parts[1], k.behind_minus(parts[1]), f)?; boxes.push(k.row_of(["-", ""], [x])); from = 2 } else { boxes.push(k.boxed(parts[0], BIND_TIMES, f)?) }
+        for a in parts[from..] { boxes.push(k.boxed(a, k.behind(a, true), f)?) }
+        let row = k.riffled_boxes(boxes, " ")
+        return k.in_brackets(row, BIND_TIMES, least)
+    }
+    if minus && k.taken_away(t) is .Some(u) { let x = k.boxed(u, if parts.len() == 2 { k.behind_minus(u) } else { BIND_TIMES }, f)?; let row = k.row_of(["-", ""], [x]); return k.in_brackets(row, BIND_TIMES, least) }
+    let (above, below): (Vec<Term>, Vec<Term>) = ([], [])
+    for i in 0..parts.len() {
+        if k.has_low_exponent(parts[i]) { let n: Number = if k.number_of(k.arg(parts[i], 1)) is .Some(m) { m.neg() } else { .Whole { n: Whole.of(1) } }; let e = k.number(n); below.push(k.boxed_raised(k.arg(parts[i], 0), e, BIND_POWER, f)?) }
+        else if i == 0 && first is .Some(.Fraction { x }) { if !x.numerator().is_one() { above.push(k.number(.Whole { n: x.numerator().to_owned() })) }; below.insert(0, k.text("${x.denominator()}")) ?? () }
+        else { above.push(parts[i]) }
+    }
+    let boxes: Vec<Term> = []
+    for i in 0..above.len() { boxes.push(k.boxed(above[i], if above.len() == 1 && !below.is_empty() { 0 } else if i == 0 && k.what(above[0]) == TIMES && k.arg(above[0], 0) == MINUS_ONE { BIND_TIMES } else { k.behind(above[i], i > 0) }, f)?) }
+    let top = if boxes.is_empty() { k.text("1") } else { k.riffled_boxes(boxes, " ") }
+    if below.is_empty() { return k.in_brackets(top, BIND_TIMES, least) }
+    let bottom = k.riffled_boxes(below, " ")
+    k.make(FRACTION_BOX, [top, bottom])
+}
+/// Whether it is a power with a number below 0 as its exponent.
+fn Kernel.has_low_exponent(k: Kernel, t: Term) -> bool { k.is_power(t) && k.number_of(k.arg(t, 1)) is .Some(n) && n.is_real() && n.is_negative() }
+/// How tightly a factor has to bind: a product and, behind another factor, a number below 0 have brackets.
+fn Kernel.behind(k: Kernel, t: Term, second: bool) -> u32 { if k.what(t) == TIMES || second && k.number_of(t) is .Some(n) && n.is_negative() { BIND_TIMES + 1 } else { BIND_TIMES } }
+fn Kernel.behind_minus(k: Kernel, t: Term) -> u32 { if k.what(t) == TIMES || k.is_number(t) { BIND_TIMES + 1 } else { BIND_MINUS } }
+/// A product of products, as it is held: one line for all of them, where each group of factors has its own brackets. Nothing if there is nothing below it.
+fn Kernel.boxed_quotient(mut k: Kernel, parts: [Term], f: BoxForm) -> Option<Term> fails { GivenUp } {
+    let (above, below, minus): (Vec<Vec<Term>>, Vec<Vec<Term>>, bool) = ([], [], false)
+    for p in parts {
+        let (up, down): (Vec<Term>, Vec<Term>) = ([], [])
+        for x in k.spread([p], Term.of(TIMES)) {
+            if x == MINUS_ONE { minus = !minus; continue }
+            if k.has_low_exponent(x) { let e: Number = if k.number_of(k.arg(x, 1)) is .Some(n) { n.neg() } else { .Whole { n: Whole.of(1) } }; let u = if e.is_one() { k.arg(x, 0) } else { k.make(POWER, [k.arg(x, 0), k.number(e)]) }; down.append_move(k.args_of(u, TIMES)); continue }
+            let (n, m): (Option<Number>, Option<Number>) = match k.number_of(x) { .Some(.Fraction { x: q }) => (.Some(.Whole { n: q.numerator().abs() }), .Some(.Whole { n: q.denominator().to_owned() })), .Some(n) if n.is_real() && n.is_negative() => (.Some(n.neg()), .None), _ => (.None, .None) }
+            if n is .Some(size) { if k.number_of(x) is .Some(z) && z.is_negative() { minus = !minus }; if !size.is_one() { up.push(k.number(size.clone())) }; if m is .Some(d) { down.push(k.number(d.clone())) } } else if x != ONE { up.push(x) }
+        }
+        if !up.is_empty() { above.push(move up) }
+        if !down.is_empty() { below.push(move down) }
+    }
+    if below.is_empty() { return .None }
+    let (top, bottom) = (k.boxed_groups(above, f)?, k.boxed_groups(below, f)?)
+    let line = k.make(FRACTION_BOX, [top, bottom])
+    .Some(if minus { k.row_of(["-", ""], [line]) } else { line })
+}
+fn Kernel.boxed_groups(mut k: Kernel, groups: [Vec<Term>], f: BoxForm) -> Term fails { GivenUp } {
+    let boxes: Vec<Term> = []
+    for g in groups {
+        if g.len() == 1 { boxes.push(k.boxed(g[0], if groups.len == 1 { 0 } else { BIND_TIMES }, f)?); continue }
+        let inner = [k.boxed(g[i], k.behind(g[i], i > 0), f)? for i in 0..g.len()]
+        let row = k.riffled_boxes(inner, " ")
+        boxes.push(if groups.len == 1 { row } else { k.row_of(["(", "", ")"], [row]) })
+    }
+    if boxes.is_empty() { k.text("1") } else { k.riffled_boxes(boxes, " ") }
+}
+/// Whether so much stands behind a fraction that it does not belong on its line, as in `1/5 y Cos(3 y)`.
+fn Kernel.is_heavy(k: Kernel, parts: [Term], minus: bool) -> bool {
+    let weight = (if parts.len > 2 { 1u64 } else { 0 }) + (if minus { 1 } else { 0 })
+    for x in parts[1..] { if k.has_low_exponent(x) || k.what(x) == PLUS || k.is_power(x) && k.what(k.arg(x, 0)) == PLUS { return false }; weight += k.box_weight(x) }
+    weight > 2
+}
+fn Kernel.box_weight(k: Kernel, t: Term) -> u64 {
+    if k.number_of(t) is .Some(n) { return if n is .Fraction { .. } { 2 } else if n.is_real() { 0 } else { 1 } }
+    if !k.is_applied(t) { return 0 }
+    if k.is_power(t) { let base = k.box_weight(k.arg(t, 0)); return if k.number_of(k.arg(t, 1)) is .Some(n) && n.is_exact() && n.is_real() { base + (if n.is_negative() { 2 } else { 1 }) } else { base + 1 + k.box_weight(k.arg(t, 1)) } }
+    let sum = 0u64
+    for a in k.parts_of(t) { sum += k.box_weight(a) }
+    sum + (match k.what(t) { PLUS | TIMES | LIST | ABS => 1, name => if has_inverse_name(name) { 2 } else if k.len(t) > 1 { 3 } else { 1 } })
+}
+/// In the traditional form a fraction stands before a sum that has fractions in it, or if it is below 0.
+fn Kernel.is_before_sum(k: Kernel, parts: [Term], minus: bool) -> bool { [x for x in parts[1..] if k.what(x) == PLUS || k.is_power(x) && k.what(k.arg(x, 0)) == PLUS].any({ x => minus || k.has_quotient(x) }) }
+fn Kernel.has_quotient(k: Kernel, t: Term) -> bool { k.number_of(t) is .Some(.Fraction { .. }) || k.has_low_exponent(t) || k.parts_of(t).any({ a => k.has_quotient(a) }) }
+
+/// A sum, where a term with a minus is taken away.
+fn Kernel.boxed_sum(mut k: Kernel, t: Term, least: u32, f: BoxForm) -> Term fails { GivenUp } {
+    let tradition = f.traditional && !f.held
+    let (terms, parts) = (if tradition { k.in_order_of_powers(t) } else { k.args(t) }, Vec.new<Term>())
+    for i in 0..terms.len() {
+        let size: Option<Term> = if i > 0 { k.taken_away(terms[i]) } else { .None }
+        if i > 0 { parts.push(k.text(if size is .Some(_) { "-" } else { "+" })) }
+        let x = if size is .Some(u) { k.boxed(u, if k.what(terms[i]) == TIMES && k.what(u) == TIMES && !k.parts_of(u).any({ a => k.has_low_exponent(a) }) && k.number_of(k.arg(u, 0)) is .Some(.Fraction { .. }) && k.is_heavy(k.args(u), true) { BIND_PLUS } else if k.taken_away(u) is .Some(_) { BIND_TIMES + 1 } else { BIND_PLUS + 1 }, f)? }
+            else { k.boxed(terms[i], if i > 0 && !tradition { BIND_PLUS + 1 } else { BIND_PLUS }, f)? }
+        parts.push(x)
+    }
+    let row = k.row_box(parts)
+    k.in_brackets(row, BIND_PLUS, least)
+}
+
+/// `a+b` and its like, with the signs of `term/operators.blood`, where the traditional form has `∧`, `≤` and `¬` of its own. Nothing if there is none.
+fn Kernel.boxed_with_sign(mut k: Kernel, t: Term, least: u32, f: BoxForm) -> Option<Term> fails { GivenUp } {
+    let (name, many) = (k.what(t), k.len(t))
+    if name == FUNCTION && many == 2 && f.traditional { let (x, y) = (k.boxed(k.arg(t, 0), 0, f)?, k.boxed(k.arg(t, 1), BIND_FUNCTION, f)?); let row = k.row_of(["", "\u{f4a1}", ""], [x, y]); return .Some(k.in_brackets(row, BIND_FUNCTION, least)) }
+    if name == PLUS_MINUS && many > 0 { let boxes = [k.boxed(a, BIND_PLUS + 1, f)? for a in k.args(t)]; let row = if many == 1 { k.row_of(["±", ""], boxes) } else { k.riffled_boxes(boxes, "±") }; return .Some(k.in_brackets(row, BIND_PLUS, least)) }
+    if name == INEQUALITY && many > 2 && many % 2 == 1 {
+        let parts: Vec<Term> = []
+        for i in 0..many { if i % 2 == 0 { parts.push(k.boxed(k.arg(t, i), BIND_COMPARISON + 1, f)?) } else { let .Some(o) = OPERATORS.find_index({ o => o.bind == BIND_COMPARISON && Term.of(o.name) == k.arg(t, i) }) else { return .None }; parts.push(k.text(sign_in_box(OPERATORS[o], f))) } }
+        let row = k.row_box(parts)
+        return .Some(k.in_brackets(row, BIND_COMPARISON, least))
+    }
+    let pattern = name == PATTERN && many == 2 && k.is_name(k.arg(t, 0)) || name == OPTIONAL && many == 2
+    let o = if pattern { Operator { sign: ":", name, bind: BIND_PATTERN, place: .Left } } else if k.operator_for(t) is .Some(o) { o } else { return .None }
+    // `a-b-c` stands here as it is held, and `f/@x` with brackets around what is no name.
+    if o.place is .Before || o.place is .Behind {
+        let x = k.boxed(k.arg(t, 0), if name == NOT { o.bind } else { o.bind + 1 }, f)?
+        let row = if o.place is .Before { k.row_of([sign_in_box(o, f), ""], [x]) } else { k.row_of(["", o.sign], [x]) }
+        return .Some(k.in_brackets(row, o.bind, least))
+    }
+    let boxes: Vec<Term> = []
+    for i in 0..many {
+        let x = k.arg(t, i)
+        // `a;b;` ends with its sign.
+        if name == COMPOUND_EXPRESSION && i > 0 && i == many - 1 && x == Term.of(NULL) { continue }
+        let near = many == 2 && (o.place is .Right && i == 1 || (o.place is .Left || name == SUBTRACT) && i == 0)
+        if name == OR && k.what(x) == AND { let y = k.boxed(x, 0, f)?; boxes.push(k.row_of(["(", "", ")"], [y])) } else if name == MESSAGE_NAME && i > 0 && k.is_text(x) { boxes.push(x) } else { boxes.push(k.boxed(x, if near { o.bind } else { o.bind + 1 }, f)?) }
+    }
+    if name == MESSAGE_NAME { let (row, kind) = (k.riffled_boxes(boxes, o.sign), k.text("MessageName")); return .Some(k.make(STYLE_BOX, [row, kind])) }
+    let parts: Vec<Term> = []
+    for i in 0..boxes.len() { if i > 0 { parts.push(k.text(sign_in_box(o, f))) }; parts.push(boxes[i]) }
+    if boxes.len() < many { parts.push(k.text(o.sign)) }
+    let row = k.row_box(parts)
+    .Some(k.in_brackets(row, o.bind, least))
+}
+fn sign_in_box(o: Operator, f: BoxForm) -> str { if !f.traditional { return o.sign.clone() }; match o.name { LESS_EQUAL => "≤", GREATER_EQUAL => "≥", UNEQUAL => "≠", AND => "∧", OR => "∨", NOT => "¬", _ => o.sign.clone() } }
+
+/// Functions that the traditional form writes with small letters, those of which a power stands at the name, and those that are inverse to one of them.
+fn has_small_name(name: u32) -> bool { match name { SIN | COS | TAN | COT | SEC | CSC | SINH | COSH | TANH | COTH | SECH | CSCH | LOG => true, _ => false } }
+fn has_inverse_name(name: u32) -> bool { match name { ARC_SIN | ARC_COS | ARC_TAN | ARC_COT | ARC_SEC | ARC_CSC | ARC_SINH | ARC_COSH | ARC_TANH | ARC_COTH | ARC_SECH | ARC_CSCH => true, _ => false } }
+/// A call in the traditional form: `sin(x)`, and `f(x)` for what is no function of the library or one of numbers; any other keeps its square brackets.
+fn Kernel.boxed_in_tradition(mut k: Kernel, t: Term, f: BoxForm) -> Term fails { GivenUp } {
+    let (head, name) = (k.head(t), k.what(t))
+    if has_inverse_name(name) && k.len(t) == 1 { let (base, minus) = (k.text(std.text.lower(k.text_of(head)[3..])), k.row_of(["-", "1"], [])); let whole = k.make(SUPERSCRIPT_BOX, [base, minus]); return k.boxed_call([whole], "(", t, ")", f)? }
+    let small = has_small_name(name) || (match name { MAX | MIN | GCD | LCM | ERF | ERFC => true, _ => false })
+    if k.is_name(head) && head.at < KNOWN && !small && k.marks(head) & IS_NUMERIC_FUNCTION == 0 { let x = k.boxed(head, BIND_CALL, f)?; return k.boxed_call([x], "[", t, "]", f)? }
+    let x = if k.is_name(head) { k.text(if small { std.text.lower(k.text_of(head)) } else { k.write(head) }) } else { k.boxed(head, BIND_POWER, f)? }
+    k.boxed_call([x], "(", t, ")", f)?
+}
+/// A list of lists of the same length, in none of which there is a list: the traditional form sets it as a matrix.
+fn Kernel.is_table(k: Kernel, t: Term) -> bool { let rows = k.args(t); !rows.is_empty() && rows.all({ r => k.what(r) == LIST && k.len(r) > 0 && k.len(r) == k.len(rows[0]) && !k.parts_of(r).any({ a => k.what(a) == LIST }) }) }
+fn Kernel.boxed_matrix(mut k: Kernel, t: Term, f: BoxForm) -> Term fails { GivenUp } {
+    let rows: Vec<Term> = []
+    for r in k.args(t) { let row = [k.boxed(a, 0, f)? for a in k.args(r)]; rows.push(k.make(LIST, row)) }
+    let all = k.make(LIST, rows)
+    k.row_of(["(", "", ")"], [k.make(GRID_BOX, [all])])
+}
+
+/// One term of a sum, as the traditional form looks at it: its letters with their exponents, the letters inside of its functions, and these.
+struct SumTerm { whole: Term, powers: Vec<(Term, Term)>, inside: Vec<Term>, sizes: Vec<(Term, Term)>, functions: Vec<Term> }
+fn Kernel.is_letter(k: Kernel, t: Term) -> bool { k.is_name(t) && !k.notes[t.at.to_u64()].numeric }
+fn Kernel.term_in_tradition(k: Kernel, t: Term) -> SumTerm {
+    let s = SumTerm { whole: t, powers: [], inside: [], sizes: [], functions: [] }
+    for x in k.args_of(t, TIMES) {
+        if k.notes[x.at.to_u64()].numeric { continue }
+        let (base, e) = if k.is_power(x) { (k.arg(x, 0), k.arg(x, 1)) } else { (x, ONE) }
+        if k.is_letter(base) { s.powers.push((base, e)) } else if k.what(base) == ABS { s.sizes.push((base, e)) } else { s.functions.push(x); k.put_letters_of(x, mut s.inside) }
+    }
+    s.functions.sort_by({ a, b => k.order_of_functions(a, b) })
+    s
+}
+fn Kernel.put_letters_of(k: Kernel, t: Term, mut all: Vec<Term>) { if k.is_letter(t) { if !all.contains(t) { all.push(t) } }; for a in k.parts_of(t) { k.put_letters_of(a, mut all) } }
+/// In which order functions stand: those without a place of their own first, by their names, and the same ones by their arguments.
+fn Kernel.order_of_functions(k: Kernel, a: Term, b: Term) -> Ordering {
+    let ((f, p), (g, q)) = (k.place_of_function(a), k.place_of_function(b))
+    p.cmp(q).then(if p == 0 { k.compare(f, g) } else { .Equal }).then(k.compare(a, b))
+}
+fn Kernel.place_of_function(k: Kernel, t: Term) -> (Term, u64) {
+    if k.is_power(t) && k.arg(t, 0) == Term.of(EULER) { return (Term.of(EXP), 1) }
+    let base = if k.is_power(t) { k.arg(t, 0) } else { t }
+    let head = if k.is_applied(base) { k.head(base) } else { base }
+    let all = [LOG, ARC_SIN, SIN, ARC_COS, COS, ARC_TAN, TAN, ARC_COT, COT, ARC_CSC, CSC, ARC_SEC, SEC, ARC_SINH, SINH, ARC_COSH, COSH, ARC_TANH, TANH, ARC_COTH, COTH, ARC_CSCH, CSCH, ARC_SECH, SECH, GAMMA, BESSEL_J, BESSEL_Y, BESSEL_I, BESSEL_K]
+    (head, if all.find_index({ n => n == head.at }) is .Some(i) { i + 2 } else { 0 })
+}
+/// The higher exponent first, and one with letters before a number.
+fn Kernel.order_of_exponents(k: Kernel, a: Term, b: Term) -> Ordering {
+    let (x, y) = (k.number_of(a) is .Some(n) && n.is_real(), k.number_of(b) is .Some(n) && n.is_real())
+    if x != y { return x.cmp(y) }
+    if x && k.number_of(a) is .Some(n) && k.number_of(b) is .Some(m) { let d = m.add(n.neg()); return if d.is_zero() { .Equal } else if d.is_negative() { .Less } else { .Greater } }
+    k.compare(a, b)
+}
+fn exponent_in(all: [(Term, Term)], x: Term) -> Option<Term> { for (base, e) in all { if base == x { return .Some(e) } }; .None }
+/// The terms of a sum as a textbook has them: `x^3+x^2+x+1`, numbers last, sizes before letters, by the degrees in the letters in the order of the alphabet, functions behind what has none. A sum with a complex number keeps its order.
+fn Kernel.in_order_of_powers(mut k: Kernel, t: Term) -> Vec<Term> {
+    let args = k.args(t)
+    if args.any({ a => k.args_of(a, TIMES).any({ x => k.number_of(x) is .Some(n) && !n.is_real() }) }) { return args }
+    let (terms, letters, sizes): (Vec<SumTerm>, Vec<Term>, Vec<Term>) = ([k.term_in_tradition(a) for a in args], [], [])
+    for s in terms { for (x, _) in s.powers { if !letters.contains(x) { letters.push(x) } }; for x in s.inside { if !letters.contains(x) { letters.push(x) } }; for (x, _) in s.sizes { if !sizes.contains(x) { sizes.push(x) } } }
+    letters.sort_by({ a, b => k.compare(a, b) })
+    sizes.sort_by({ a, b => k.compare(a, b) })
+    terms.sort_by({ a, b => k.order_of_terms(a, b, letters, sizes) })
+    let all = [s.whole for s in terms]
+    if all.len() == 2 && k.is_negative(all[0]) && !k.is_negative(all[1]) { all.reverse() }
+    all
+}
+fn Kernel.order_of_terms(k: Kernel, a: SumTerm, b: SumTerm, letters: [Term], sizes: [Term]) -> Ordering {
+    let (p, q) = (a.powers.is_empty() && a.functions.is_empty() && a.sizes.is_empty(), b.powers.is_empty() && b.functions.is_empty() && b.sizes.is_empty())
+    let order: Ordering = p.cmp(q)
+    for x in sizes { order = order.then(k.order_of_exponents(exponent_in(a.sizes, x) ?? ZERO, exponent_in(b.sizes, x) ?? ZERO)) }
+    for x in letters { order = order.then(k.order_of_exponents(exponent_in(a.powers, x) ?? (if a.inside.contains(x) { ONE } else { ZERO }), exponent_in(b.powers, x) ?? (if b.inside.contains(x) { ONE } else { ZERO }))) }
+    order = order.then((!a.functions.is_empty()).cmp(!b.functions.is_empty()))
+    for i in 0..std.num.min(a.functions.len(), b.functions.len()) { order = order.then(k.order_of_functions(a.functions[i], b.functions[i])) }
+    order = order.then(b.functions.len().cmp(a.functions.len()))
+    for x in letters { order = order.then(k.order_of_exponents(exponent_in(a.powers, x) ?? ZERO, exponent_in(b.powers, x) ?? ZERO)) }
+    order.then(k.compare(a.whole, b.whole))
+}
+/// The product with its letters before its functions: `w Cos(z)`. What is neither stays at its place.
+fn Kernel.in_traditional_order(mut k: Kernel, t: Term) -> Term {
+    let (args, places, letters, functions): (Vec<Term>, Vec<u64>, Vec<(Term, Term)>, Vec<Term>) = (k.args(t), [], [], [])
+    for i in 0..args.len() {
+        if k.notes[args[i].at.to_u64()].numeric { continue }
+        let base = if k.is_power(args[i]) { k.arg(args[i], 0) } else { args[i] }
+        let letter = if k.what(base) == SUBSCRIPT && k.len(base) > 1 { k.arg(base, 0) } else { base }
+        if k.is_letter(letter) { places.push(i); letters.push((letter, args[i])) } else if k.what(base) != ABS { places.push(i); functions.push(args[i]) }
+    }
+    letters.sort_by({ a, b => k.compare(a.0, b.0) })
+    functions.sort_by({ a, b => k.order_of_functions(a, b) })
+    let all = [x.1 for x in letters]
+    all.append_move(move functions)
+    for j in 0..places.len() { args[places[j]] = all[j] }
+    k.make(TIMES, args)
+}

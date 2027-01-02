@@ -1,7 +1,7 @@
 /// Exact algebra: fractions, letters, roots and functions. It needs nothing of the computer but time and memory.
 Package {
     name: "symbloo"
-    version: "0.2.0"
+    version: "0.1.0"
     caps: []
     // The tests read tables that other programs have written.
     test_caps: [.Fs]

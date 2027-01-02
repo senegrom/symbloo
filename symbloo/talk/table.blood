@@ -6,7 +6,11 @@ fn Kernel.of_talk(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenU
     match k.what(t) {
         // Texts of expressions
         TO_STRING if n > 0 => k.to_text(t)?
+        SHORT | SHALLOW if n == 1 || n == 2 => { k.note_short(t)?; .None }
         TO_EXPRESSION if n >= 1 && n <= 3 => k.to_expression(t)?
+        TE_X_FORM if n == 1 => { k.check_text(k.arg(t, 0))?; .Some(k.text(k.write_tex(k.arg(t, 0)))) }
+        TO_BOXES | MAKE_BOXES if n == 1 || n == 2 => k.to_boxes(t)?
+        MAKE_EXPRESSION if n == 1 || n == 2 => k.make_expression(t)
         // Messages, and what is printed
         PRINT | PRINT_TEMPORARY => .Some(k.print(k.args(t))?)
         ECHO if n >= 1 && n <= 3 => .Some(k.echo(t)?)
@@ -17,7 +21,7 @@ fn Kernel.of_talk(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenU
         // Names
         SYMBOL | SYMBOL_NAME if n == 1 => k.symbol(t)
         SYMBOL_Q if n == 1 => .Some(truth(k.is_name(k.arg(t, 0))))
-        NAMES | NAME_Q if n <= 2 => k.names_called(t)
+        NAMES | NAME_Q if n <= 2 => k.names_called(t)?
         CONTEXTS if n < 2 => k.contexts_called(t)
         BEGIN_PACKAGE if n == 1 || n == 2 => k.change_context(t)?
         CLEAR_SYSTEM_CACHE | UPDATE if n < 2 => .Some(Term.of(NULL))

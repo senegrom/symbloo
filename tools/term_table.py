@@ -1,5 +1,5 @@
 # Writes symbloo/term/reference.txt anew, from the top folder: each line there has something to ask, and behind it what Symja 3.2.0 answers. New questions can be added without an answer.
-# Numbers with more than 17 typed digits are not among them: 3.2.0 rounds them to a double, and newer versions keep all digits, as it is done here. Nor are sums in a sum and products in a product inside of `Hold`, which have brackets in newer versions, nor numbers to another base with a point, such as `16^^1.8`, which is 1.5 there and 1*0.8 in 3.2.0.
+# Numbers with more than 17 typed digits are not among them: 3.2.0 rounds them to a double, and newer versions keep all digits, as it is done here. Nor are sums in a sum and products in a product inside of `Hold`, which have brackets in newer versions, nor `16^^1.8`, which is 1.5 there and 1*0.8 in 3.2.0.
 # It needs Java 21 or newer, and a folder with the jars of org.matheclipse:matheclipse-core:3.2.0 and of all that it rests on:   python tools/term_table.py FOLDER
 import re, subprocess, sys
 

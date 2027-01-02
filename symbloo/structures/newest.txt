@@ -2449,3 +2449,9 @@ ReplacePart({a,b},<||>)	{a,b}
 Module({l = {}}, {Hold(g = 2)} /. {Hold(Set(a_, b_)) :> AppendTo(l, Hold(a))}; l)	{Hold(g)}
 Module({l = {}}, {Hold(g := 2)} /. {Hold(SetDelayed(a_, b_)) :> AppendTo(l, Hold(b))}; l)	{Hold(2)}
 Module({l = {}}, {Hold(g -> 2)} /. {Hold(Rule(a_, b_)) :> AppendTo(l, Hold(a))}; l)	{Hold(g)}
+
+Block({$IterationLimit=Infinity}, Head(PowerRange(x,x^300000000,x)))	PowerRange
+
+Check(PowerRange(3, 8, 1), failed, PowerRange::factor)	failed
+Check(PowerRange(6, 2, 0), failed, PowerRange::factor)	failed
+Check(PowerRange(0, 5, 2), failed, PowerRange::range)	failed
