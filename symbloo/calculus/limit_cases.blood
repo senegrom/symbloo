@@ -1,0 +1,291 @@
+/// Limits that are not one value for all: from every direction in the plane, with a condition on the letters, along whole numbers, of several letters at once, and the powers of 0.
+// Which condition is given of several follows Limit.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `Limit(f, x->a, Direction->Complexes)`: along eight ways that go to the place. If they do not give the same there is none, but something infinite in different directions is just that.
+fn Kernel.limit_from_everywhere(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    if !k.is_finite(a) { return .None }
+    let found: Vec<Term> = []
+    for (re, im) in [(1i64, 0i64), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)] {
+        let way = k.evaluate(k.make(PLUS, [k.whole(re), k.make(TIMES, [k.whole(im), I])]))?
+        let .Some(l) = k.limit_to(k.with_value(y, x, k.make(PLUS, [a, k.make(TIMES, [way, x])]))?, x, ZERO, -1)? else { return .None }
+        found.push(l)
+    }
+    if found.all({ l => l == found[0] }) { return .Some(found[0]) }
+    if found.all({ l => k.what(l) == DIRECTED_INFINITY }) { return .Some(k.make(DIRECTED_INFINITY, [])) }
+    for l in found { if !k.is_finite(l) || k.is_zero(k.difference(l, found[0])?)? == .No { return .Some(Term.of(INDETERMINATE)) } }
+    .Some(found[0])
+}
+
+/// Numbers for letters, one after the other: those above 0 first.
+const TRIED: [(i64, i64); 12] = [(5, 2), (1, 3), (12, 1), (3, 4), (-3, 2), (-1, 5), (7, 5), (-7, 1), (1, 20), (-20, 1), (40, 1), (-2, 3)]
+/// A limit that depends on the signs of something with letters, such as `b^x` on that of `Log(b)`: it is looked for with several numbers for these, which tells the signs that were asked for. Of several limits an infinite one counts at infinity, and a finite one
+/// elsewhere. Only the signs that matter are kept: with those the limit has to be the same for all numbers that fit, and there have to be others that do not.
+fn Kernel.limit_with_condition(mut k: Kernel, y: Term, x: Term, a: Term, side: i64) -> Option<Term> fails { GivenUp } {
+    let (letters, runs): (Vec<(Term, Term)>, Vec<(Vec<(Term, Term)>, Term, Vec<(Term, i64)>)>) = ([], [])
+    k.add_unknowns(y, mut letters, mut Map.new())?
+    letters.retain({ l => l.0 != x })
+    if letters.is_empty() || letters.len() > 3 || letters.any({ l => k.has_part(l.0, x) }) || !k.work.given.is_empty() || k.notes[y.at.to_u64()].size > 200 { return .None }
+    let (sets, i): (Vec<Vec<(Term, Term)>>, u64) = ([], 0)
+    for n in 0..TRIED.len { sets.push([(letters[j].0, k.fraction(Fraction.small(TRIED[(n + 5 * j) % TRIED.len].0, TRIED[(n + 5 * j) % TRIED.len].1))) for j in 0..letters.len()]) }
+    while i < sets.len() {
+        let values = sets[i].clone()
+        i += 1
+        k.work.given = values.clone()
+        k.work.decided = []
+        let found = try k.limit_beside(y, x, a, side)
+        let signs = std.mem.take(mut k.work.decided)
+        k.work.given = []
+        // On both sides of each place where a sign changes that was asked for, as at `n=-13` for `x^(13+n)`
+        for (t, _) in signs { if sets.len() < 2 * TRIED.len {
+            let u = if k.what(t) == LOG { k.make(PLUS, [k.arg(t, 0), MINUS_ONE]) } else { t }
+            for (c, now) in values { if k.linear_slope(u, c)? is .Some(m) {
+                let at = k.sum_term([now, k.make(TIMES, [MINUS_ONE, k.evaluate(k.fill(u, values))?, k.make(POWER, [k.evaluate(k.fill(m, values))?, MINUS_ONE])])])?
+                if k.near(at)? is .Some(z) && z.real && z.size() > 1.0 && z.size() < 1.0e6 { for off in [Fraction.small(1, 3), Fraction.small(-1, 3)] { let next = [if v.0 == c { (c, k.sum_term([at, k.fraction(off.clone())])?) } else { v } for v in values]; if !sets.contains(next) { sets.push(next) } } }
+            } }
+        } }
+        if found? is .Some(l) && !k.has_part(l, x) { runs.push((values, l, signs)) }
+    }
+    let .Some(best) = (if runs.find_index({ r => r.1 != Term.of(INDETERMINATE) && k.is_finite(r.1) == k.is_finite(a) }) is .Some(i) { Option.Some(i) } else { runs.find_index({ r => r.1 != Term.of(INDETERMINATE) }) }) else { return .None }
+    let (l, signs) = (runs[best].1, runs[best].2.clone())
+    i = 0
+    while i < signs.len() {
+        // A sign that is as good either way is left out.
+        let others = signs.clone()
+        let _ = others.try_remove(i)
+        if k.is_same_for(runs, others, l)? == .Some(true) { signs = others } else { i += 1 }
+    }
+    if signs.is_empty() || k.is_same_for(runs, signs, l)? != .Some(true) { return .None }
+    let round = [ARC_TAN, ARC_COT, TANH, COTH].any({ f => k.has_part(y, Term.of(f)) })
+    let all: Vec<Term> = []
+    for (t, s) in signs { let c = k.sign_as_condition(t, s, round)?; if !all.contains(c) { all.push(c) } }
+    .Some(k.make(CONDITIONAL_EXPRESSION, [l, k.joined_by(AND, all)]))
+}
+/// A limit from both sides, or if only that from above is known and it is 0, that one if the numbers below the place are as small: `x^(13+n)` has no real value there.
+fn Kernel.limit_beside(mut k: Kernel, y: Term, x: Term, a: Term, side: i64) -> Option<Term> fails { GivenUp } {
+    if k.limit_to(y, x, a, side)? is .Some(l) { return .Some(l) }
+    if side != 0 || !k.is_finite(a) || k.limit_to(y, x, a, -1)? != .Some(ZERO) { return .None }
+    let values = [v for v in k.work.given]
+    values.push((x, k.make(PLUS, [a, k.fraction(Fraction.small(-1, 1 << 50))])))
+    if k.value_with(y, 20, values, 400)? is .Some(z) && !z.can_be_zero() && z.middle().size() < -5 { .Some(ZERO) } else { .None }
+}
+/// Whether all runs for which these signs hold have this limit. Nothing if there are fewer than two of them.
+fn Kernel.is_same_for(mut k: Kernel, runs: [(Vec<(Term, Term)>, Term, Vec<(Term, i64)>)], signs: [(Term, i64)], l: Term) -> Option<bool> fails { GivenUp } {
+    let many = 0u64
+    for r in runs {
+        let fits = true
+        for (t, s) in signs { if k.value_with(t, 20, r.0, 200)? is .Some(z) && z.is_real() && z.re.sign() == .Some(s) { continue }; fits = false; break }
+        if !fits { continue }
+        if r.1 != l { return .Some(false) }
+        many += 1
+    }
+    if many > 1 { .Some(true) } else { .None }
+}
+/// `n>-13` for `13+n` above 0, `b<2` for `2-b`, `Log(b)>0`, and `Re(c)>0` for functions that only ask for the real part.
+fn Kernel.sign_as_condition(mut k: Kernel, t: Term, s: i64, real_part: bool) -> Term fails { GivenUp } {
+    let letters: Vec<(Term, Term)> = []
+    k.add_unknowns(t, mut letters, mut Map.new())?
+    if letters.len() == 1 && k.linear_slope(t, letters[0].0)? is .Some(m) && k.sign(m)? is .Some(up) && up != 0 {
+        let v = letters[0].0
+        let at = k.evaluate(k.make(TIMES, [MINUS_ONE, k.with_value(t, v, ZERO)?, k.make(POWER, [m, MINUS_ONE])]))?
+        if k.is_finite(at) { return k.make(if up * s > 0 { GREATER } else { LESS }, [if real_part { k.make(RE, [v]) } else { v }, at]) }
+    }
+    if real_part { return k.make(GREATER, [k.make(RE, [if s > 0 { t } else { k.negated(t)? }]), ZERO]) }
+    let (front, rest) = k.number_apart(t)
+    let up = front.sign() * s
+    k.make(if up > 0 { GREATER } else { LESS }, [rest, ZERO])
+}
+/// `2*a` as 2 and `a`
+fn Kernel.number_apart(mut k: Kernel, t: Term) -> (Fraction, Term) {
+    let args = k.args_of(t, TIMES)
+    if args.len() > 1 && k.rational(args[0]) is .Some(q) { (q.clone(), k.make(TIMES, args[1..])) } else { (Fraction.small(1), t) }
+}
+
+/// A limit at infinity of something with `Floor(u)` and its relatives, where `u` grows evenly with `x`: along `u = m+1/3` and `u = m+2/3` for a whole `m`. If that differs there is none, and if nothing is left of `x` but `m` it is the limit for whole numbers.
+fn Kernel.limit_on_steps(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    if a != k.make(DIRECTED_INFINITY, [ONE]) { return .None }
+    let steps: Vec<Term> = []
+    k.collect_steps_of(y, x, mut steps)
+    if steps.len() != 1 { return .None }
+    let (u, m) = (k.arg(steps[0], 0), k.name("step "))
+    let .Some(slope) = k.linear_slope(u, x)? else { return .None }
+    if k.sign(slope)? != .Some(1) { return .None }
+    let whole = k.facts_in(k.make(ELEMENT, [m, Term.of(INTEGERS)]))?
+    let free = k.fill(y, [(steps[0], ZERO)])
+    let found: Vec<Term> = []
+    for part in [1i64, 2] {
+        // `x` where `u` is `m+part/3`
+        let (at, f) = (k.evaluate(k.make(TIMES, [k.make(PLUS, [m, k.fraction(Fraction.small(part, 3)), k.make(TIMES, [MINUS_ONE, k.with_value(u, x, ZERO)?])]), k.make(POWER, [slope, MINUS_ONE])]))?, k.what(steps[0]))
+        let n = match f { FLOOR | INTEGER_PART => m, CEILING => k.make(PLUS, [m, ONE]), FRACTIONAL_PART => k.fraction(Fraction.small(part, 3)), _ => if part == 1 { m } else { k.make(PLUS, [m, ONE]) } }
+        let z = k.with_known(k.evaluate(k.expanded(k.fill(k.fill(y, [(steps[0], n)]), [(x, at)]))?)?, whole)?
+        let .Some(l) = k.limit_by_steps(z, m, a)? else { return .None }
+        found.push(l)
+    }
+    if found[0] != found[1] { return .Some(Term.of(INDETERMINATE)) }
+    if k.has_part(free, x) { .None } else { .Some(found[0]) }
+}
+/// Where a letter is known to be whole and a step lies there, its limit is what it is on that side of it: `Floor(x)` below `a` is `a-1`. From both sides it has to be the same.
+fn Kernel.limit_beside_steps(mut k: Kernel, y: Term, x: Term, a: Term, side: i64, f: Facts) -> Option<Term> fails { GivenUp } {
+    let (steps, pairs): (Vec<Term>, Vec<(Term, Term)>) = ([], [])
+    k.collect_steps_of(y, x, mut steps)
+    if steps.is_empty() || !k.is_finite(a) { return .None }
+    if side == 0 { return if k.limit_beside_steps(y, x, a, 1, f)? is .Some(l) { if k.limit_beside_steps(y, x, a, -1, f)? == .Some(l) { Option.Some(l) } else { .Some(Term.of(INDETERMINATE)) } } else { .None } }
+    for t in steps {
+        let (u, name) = (k.arg(t, 0), k.what(t))
+        let (.Some(m), w) = (k.linear_slope(u, x)?, k.with_value(u, x, a)?) else { return .None }
+        if k.with_known(k.evaluate(k.make(ELEMENT, [w, Term.of(INTEGERS)]))?, f)? != Term.of(TRUE) { return .None }
+        let .Some(s) = k.sign(m)? else { return .None }
+        // Above the whole number, or below it
+        let above = s * side < 0
+        let (up, down) = (k.make(PLUS, [w, ONE]), k.make(PLUS, [w, MINUS_ONE]))
+        // What is left over has the sign of the number, and it is 1 or 0 beside a whole one.
+        let over = if above { k.make(PIECEWISE, [k.make(LIST, [k.make(LIST, [MINUS_ONE, k.make(LESS, [w, ZERO])])]), ZERO]) } else { k.make(PIECEWISE, [k.make(LIST, [k.make(LIST, [ONE, k.make(GREATER, [w, ZERO])])]), ZERO]) }
+        let v = match name { FLOOR => if above { w } else { down }, CEILING => if above { up } else { w }, ROUND => w, FRACTIONAL_PART => over, _ => k.make(PLUS, [w, k.make(TIMES, [MINUS_ONE, over])]) }
+        pairs.push((t, k.with_known(k.evaluate(v)?, f)?))
+    }
+    k.limit_to(k.evaluate(k.fill(y, pairs))?, x, a, side)?
+}
+fn Kernel.collect_steps_of(k: Kernel, t: Term, x: Term, mut all: Vec<Term>) {
+    if !k.has_part(t, x) { return }
+    match k.what(t) { FLOOR | CEILING | ROUND | INTEGER_PART | FRACTIONAL_PART if k.len(t) == 1 => { if !all.contains(t) { all.push(t) }; return }, _ => {} }
+    for b in k.args(t) { k.collect_steps_of(b, x, mut all) }
+}
+
+/// `0^e` and `Infinity^e` for a large `x`, by the sign that `e` has there, and `E^(Infinity*u)` by that of `u`. Nothing for anything else, or if that is not known.
+fn Kernel.power_of_nothing(mut k: Kernel, b: Term, e: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let (infinity, u) = (k.make(DIRECTED_INFINITY, [ONE]), e)
+    if b == Term.of(EULER) {
+        let all = k.args_of(e, TIMES)
+        let .Some(i) = all.find_index({ f => k.what(f) == DIRECTED_INFINITY && k.len(f) == 1 }) else { return .None }
+        all[i] = k.arg(all[i], 0)
+        u = k.make(TIMES, all)
+    } else if b != ZERO && b != infinity { return .None }
+    let .Some(s) = k.sign_far(k.evaluate(u)?, x)? else { return .None }
+    if s == 0 { .None } else if b == ZERO { .Some(if s > 0 { ZERO } else { k.make(DIRECTED_INFINITY, []) }) } else { .Some(if s > 0 { infinity } else { ZERO }) }
+}
+/// `ArcTan(u, v)`, the angle of `u+I*v`, by the signs for a large `x`: for a `u` below 0 it is half a turn away from `ArcTan(v/u)`.
+fn Kernel.angle_spelt_out(mut k: Kernel, u: Term, v: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let (right, up, pi) = (if u == ZERO { Option.Some(0i64) } else { k.sign_far(u, x)? }, if v == ZERO { Option.Some(0i64) } else { k.sign_far(v, x)? }, Term.of(PI))
+    let .Some(s) = right else { return .None }
+    if s == 0 { return match up { .Some(1) => .Some(k.product_term([HALF, pi])?), .Some(-1) => .Some(k.product_term([k.negated(HALF)?, pi])?), _ => .None } }
+    let angle = k.make(ARC_TAN, [k.make(TIMES, [v, k.make(POWER, [u, MINUS_ONE])])])
+    if s > 0 { return .Some(k.evaluate(angle)?) }
+    let .Some(w) = up else { return .None }
+    .Some(k.evaluate(k.make(PLUS, [angle, if w < 0 { k.make(TIMES, [MINUS_ONE, pi]) } else { pi }]))?)
+}
+/// Functions of something that grows along a line beside the real numbers, or beside the imaginary ones: `Tan(x+2*I)` in terms of the sine and the cosine of `x`, `Tanh(1-2*I*x)` as `-I*Tan(I+2*x)`, and `ExpIntegralEi(-x-I)`, which is not that of a number beside its
+/// cut. Nothing if `g` goes another way.
+fn Kernel.spelt_out_aside(mut k: Kernel, name: u32, g: Term, l: Term, x: Term, mut angles: Vec<Term>, mut known: Map<Term, Term>) -> Option<Term> fails { GivenUp } {
+    let other = k.conjugated(g)
+    let re = k.multiplied_out(k.make(TIMES, [HALF, k.make(PLUS, [g, other])]))?
+    let im = k.multiplied_out(k.make(TIMES, [k.number(.Complex { re: Fraction.small(0), im: Fraction.small(-1, 2) }), k.make(PLUS, [g, k.make(TIMES, [MINUS_ONE, other])])]))?
+    if is_hyperbolic(name) {
+        if !k.has_part(im, x) || k.has_part(re, x) { return .None }
+        let turned = k.multiplied_out(k.make(TIMES, [I, g]))?
+        let v = match name { SINH => "-I*Sin(#)", COSH => "Cos(#)", TANH => "-I*Tan(#)", COTH => "I*Cot(#)", SECH => "Sec(#)", _ => "I*Csc(#)" }
+        return k.spelt_out(k.fill(k.evaluate(k.read(v) ?? ZERO)?, [(k.make(SLOT, [ONE]), turned)]), x, mut angles, mut known)?
+    }
+    if k.has_part(im, x) || !k.has_part(re, x) { return .None }
+    if name == EXP_INTEGRAL_EI || name == COS_INTEGRAL {
+        let .Some(s) = k.sign_given(im)? else { return .None }
+        if k.side(l)? != .Some(-1) || s == 0 { return .None }
+        let text = if name == COS_INTEGRAL { "#1*I*Pi+rest/#2" } else { "#1*I*Pi+E^#2/#2*(1+rest/#2)" }
+        return k.spelt_out(k.fill(k.evaluate(k.read(text) ?? ZERO)?, [(Term.of(REST), k.name(BOUNDED)), (k.make(SLOT, [ONE]), k.whole(s)), (k.make(SLOT, [TWO]), re)]), x, mut angles, mut known)?
+    }
+    if !angles.contains(re) { angles.push(re) }
+    // `Sin(a+I*b)` is `Sin(a)*Cosh(b)+I*Cos(a)*Sinh(b)`, and `Cos(a+I*b)` is `Cos(a)*Cosh(b)-I*Sin(a)*Sinh(b)`.
+    let (sine, cosine, wide, high) = (k.name(SINE), k.name(COSINE), k.make(COSH, [im]), k.make(SINH, [im]))
+    let (s, c) = (k.make(PLUS, [k.make(TIMES, [sine, wide]), k.make(TIMES, [I, cosine, high])]), k.make(PLUS, [k.make(TIMES, [cosine, wide]), k.make(TIMES, [MINUS_ONE, I, sine, high])]))
+    .Some(k.evaluate(match name { SIN => s, COS => c, TAN => k.make(TIMES, [s, k.make(POWER, [c, MINUS_ONE])]), COT => k.make(TIMES, [c, k.make(POWER, [s, MINUS_ONE])]), SEC => k.make(POWER, [c, MINUS_ONE]), _ => k.make(POWER, [s, MINUS_ONE]) })?)
+}
+/// Whether something of a sine and a cosine is never near 0, all around the circle.
+fn Kernel.stays_off_zero(mut k: Kernel, t: Term) -> bool fails { GivenUp } {
+    let (sine, cosine) = (k.name(SINE), k.name(COSINE))
+    for i in 0..120i64 {
+        let angle = k.make(TIMES, [k.fraction(Fraction.small(i, 60)), Term.of(PI)])
+        if k.value_with(t, 30, [(sine, k.make(SIN, [angle])), (cosine, k.make(COS, [angle]))], 200)? is .Some(z) && !z.can_be_zero() && z.middle().size() > -7 { continue }
+        return false
+    }
+    true
+}
+/// Whether the sides of a comparison only have `wave` times something without it.
+fn Kernel.is_even_slope(mut k: Kernel, t: Term, wave: Term, x: Term) -> bool fails { GivenUp } {
+    for b in k.args(t) { if k.has_part(b, wave) && k.linear_slope(k.fill(b, [(x, ONE)]), wave)? is .None { return false } }
+    k.compares(t)
+}
+
+/// A quotient of polynomials in several letters near the `place`, by the terms of the lowest degree: these say all if those of the denominator are 0 nowhere else. Nothing if they do not.
+fn Kernel.limit_of_quotient(mut k: Kernel, y: Term, place: [(Term, Term)]) -> Option<Term> fails { GivenUp } {
+    let h = k.name(TINY)
+    // What only depends on the product of two letters
+    if place.len == 2 && place.all({ p => p.1 == ZERO }) {
+        let z = k.with_value(y, place[1].0, k.make(TIMES, [h, k.make(POWER, [place[0].0, MINUS_ONE])]))?
+        if !k.has_part(z, place[0].0) && k.has_part(z, h) { return k.limit_to(z, h, ZERO, 0)? }
+    }
+    let z = k.evaluate(k.fill(y, [(p.0, k.make(PLUS, [p.1, k.make(TIMES, [h, p.0])])) for p in place]))?
+    let .Some((r, o)) = k.quotient_in(z, h)? else { return .None }
+    let (above, below) = (k.lowest_form(r.numerator().to_owned(), o)?, k.lowest_form(r.denominator().to_owned(), o)?)
+    let (.Some((n, f)), .Some((m, g))) = (above, below) else { return .None }
+    let (.Some((least, turns)), .Some((top, mixed))) = (k.size_around(g, place)?, k.size_around(f, place)?) else { return .None }
+    if n > m { return if least > 1.0e-3 { .Some(ZERO) } else { .None } }
+    if n == m { let q = k.evaluate(k.make(TIMES, [f, k.make(POWER, [g, MINUS_ONE])]))?; let w = k.on_one_line(q)?; return if least > 1.0e-3 && !place.any({ p => k.has_part(w, p.0) }) { .Some(w) } else { .None } }
+    // Infinite everywhere, if what is above the line is 0 nowhere and nothing changes its sign
+    if top < 1.0e-3 || mixed || turns { return .None }
+    let .Some(s) = k.near(k.evaluate(k.fill(k.make(TIMES, [f, g]), [(place[i].0, k.fraction(Fraction.small(i.to_i64() * 3 + 2, 7))) for i in 0..place.len]))?)? else { return .None }
+    .Some(k.make(DIRECTED_INFINITY, [k.whole(if s.re > 0.0 { 1 } else { -1 })]))
+}
+/// The lowest power of the letter with something before it, and that.
+fn Kernel.lowest_form(mut k: Kernel, p: Poly, o: InLetter) -> Option<(i64, Term)> fails { GivenUp } {
+    let coefs = o.coefs(p)
+    for i in 0..coefs.list.len() { if !coefs.list[i].is_zero() { let c = k.from_ratio(coefs.list[i], o.ls)?; return .Some((i.to_i64(), c)) } }
+    .None
+}
+/// How near a form comes to 0 on the sphere, compared with the largest it is there, and whether it changes its sign.
+fn Kernel.size_around(mut k: Kernel, f: Term, place: [(Term, Term)]) -> Option<(f64, bool)> fails { GivenUp } {
+    let (least, most, up, down) = (std.f64.INFINITY, 0.0f64, false, false)
+    for i in 0..360i64 {
+        // Evenly around the circle, and for more letters up and down between the poles as well
+        let (a, b) = (i.to_f64() * 0.017453292519943295, (i.to_f64() * 0.6180339887498949) % 1.0 * 2.0 - 1.0)
+        let level = std.f64.sqrt(1.0 - b * b)
+        let at = if place.len == 2 { [std.f64.cos(a), std.f64.sin(a), 0.0] } else { [level * std.f64.cos(a), level * std.f64.sin(a), b] }
+        let values: Vec<(Term, Term)> = []
+        for j in 0..place.len { if j > 2 { return .None }; values.push((place[j].0, k.number(.Double { x: at[j] }))) }
+        let .Some(z) = k.near(k.evaluate(k.fill(f, values))?)? else { return .None }
+        if !z.real { return .None }
+        least = std.f64.min(least, z.re.abs())
+        most = std.f64.max(most, z.re.abs())
+        if z.re > 0.0 { up = true } else if z.re < 0.0 { down = true }
+    }
+    if most == 0.0 { .None } else { .Some((least / most, up && down)) }
+}
+/// The sign of something of a sine and a cosine, if it is the same all around the circle.
+fn Kernel.sign_around(mut k: Kernel, t: Term) -> Option<i64> fails { GivenUp } {
+    let (sine, cosine, sign): (Term, Term, Option<i64>) = (k.name(SINE), k.name(COSINE), .None)
+    for i in 0..120i64 {
+        let angle = k.make(TIMES, [k.fraction(Fraction.small(i, 60)), Term.of(PI)])
+        let .Some(z) = k.value_with(t, 30, [(sine, k.make(SIN, [angle])), (cosine, k.make(COS, [angle]))], 200)? else { return .None }
+        let own = if z.is_real() && z.middle().size() > -7 { z.re.sign() } else { Option<i64>.None }
+        if own is .None || sign is .Some(_) && sign != own { return .None }
+        sign = own
+    }
+    sign
+}
+/// `Max` and `Min` of several that are in the end above or below each other, as `x` and `Sin(x)`: the one that is, or those for which that is not known.
+fn Kernel.extreme_spelt_out(mut k: Kernel, name: u32, args: Vec<Term>, x: Term) -> Term fails { GivenUp } {
+    let left: Vec<Term> = []
+    for a in args {
+        let (over, all) = (false, Vec.new<Term>())
+        for b in left {
+            let s = if over { Option<i64>.None } else { k.sign_far(k.difference(a, b)?, x)? }
+            if s is .None || s == .Some(0) { all.push(b); continue }
+            // The one that is passed is left out.
+            if (s == .Some(1)) == (name == MAX) { continue }
+            all.push(b)
+            over = true
+        }
+        if !over { all.push(a) }
+        left = all
+    }
+    if left.len() == 1 { return left[0] }
+    k.evaluate(k.make(name, left))?
+}

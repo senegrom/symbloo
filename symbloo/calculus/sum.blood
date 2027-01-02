@@ -4,7 +4,35 @@ namespace symbloo
 /// What runs, from where to where and in which steps.
 @derive(Copy) struct Run { name: Term, from: Term, to: Term, step: Term }
 
-/// `Sum(f, {k, a, b}, ..)` or `Product(..)`. With several ranges the last one is the innermost.
+/// `Sum(f, {k, a, b}, ..)` or `Product(..)`, and if nothing is found the call itself with its terms worked out. A sum that has no value is said to have none.
+fn Kernel.add_or_give_back(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let found = k.add_or_multiply(t)?
+    if found is .Some(z) && k.is_finite(z) || k.len(t) != 2 { return found }
+    // `Infinity+y/(1-y)` for `3+y^k` is no value.
+    let split = found is .Some(z) && k.what(z) == PLUS
+    let (y, r) = (k.arg(t, 0), k.arg(t, 1))
+    if k.what(r) != LIST || k.len(r) < 2 || k.len(r) > 4 || !k.is_name(k.arg(r, 0)) || k.owner(k.arg(r, 0)) is .None { return found }
+    let x = k.arg(r, 0)
+    let before = k.exchange_meaning(x, Meaning {})
+    let worked: Result<(Term, bool), GivenUp> = try {
+        let u = k.evaluate(y)?
+        let endless = k.what(t) == SUM && k.len(r) == 3 && k.evaluate(k.arg(r, 2))? == k.make(DIRECTED_INFINITY, [ONE]) && k.has_part(u, x)
+        let without = split
+        if endless && !split { for a in k.args_of(u, PLUS) { without = without || k.sum_convergence(k.make(SUM_CONVERGENCE, [a, x]))? == .Some(Term.of(FALSE)) }; if without && k.what(u) == PLUS { without = k.sum_convergence(k.make(SUM_CONVERGENCE, [u, x]))? != .Some(Term.of(TRUE)) } }
+        (u, without)
+    }
+    let _ = k.exchange_meaning(x, move before)
+    let (u, endless) = worked?
+    if endless { k.say("Sum::div: Sum does not converge.") }
+    if found is .Some(_) && !split { return found }
+    let call = k.make(k.what(t), [u, k.make(LIST, [if i == 0 { x } else { k.evaluate(k.arg(r, i))? } for i in 0..k.len(r)])])
+    // `If(PrimeQ(k), k, 1)` is 1 for the letter, but not for its numbers.
+    if call == t || k.has_defined(y) || !k.holds_for_letter(y, u, Run { name: x, from: if k.len(r) > 2 { k.evaluate(k.arg(r, 1))? } else { ONE }, to: ZERO, step: ONE }, .None, k.what(t) == SUM)? { return .None }
+    let note = k.notes[call.at.to_u64()]
+    k.settle(call, k.work.round, note.names, note.loud)
+    .Some(call)
+}
+/// The same, but nothing if it stays. With several ranges the last one is the innermost.
 fn Kernel.add_or_multiply(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (args, name) = (k.args(t), k.what(t))
     // What is assumed, and how somebody wants it done, does not change what comes out.
@@ -23,7 +51,8 @@ fn Kernel.add_or_multiply(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
     if parts.is_empty() || parts.len() > 4 { return .None }
     for i in (if parts.len() == 1 { 0u64 } else { 1 })..parts.len() { parts[i] = k.evaluate(parts[i])? }
     if parts.len() == 1 {
-        // `{n}` says only how often.
+        // `{n}` says only how often, and so does `{{a, b, c}}`.
+        if k.what(parts[0]) == LIST { parts[0] = k.whole(k.len(parts[0]).to_i64()) }
         if k.is_variable(parts[0]) && k.has_part(args[0], parts[0]) { return k.without_limits(args[0], parts[0], sum)? }
         let (y, n) = (k.evaluate(args[0])?, if k.near(parts[0])? is .Some(x) && x.real { if x.re < 1.0 { ZERO } else { k.evaluate(k.make(FLOOR, [parts[0]]))? } } else { parts[0] })
         return if k.is_no_quantity(n) || !k.is_finite(n) { .None } else { .Some(if sum { k.product_term([n, y])? } else { k.raised_term(y, n)? }) }
@@ -37,6 +66,7 @@ fn Kernel.add_or_multiply(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
         let z = k.add_or_multiply(k.make(name, [k.fill(k.evaluate(args[0])?, [(run.name, other)]), k.make(LIST, [other, run.from, run.to, run.step])]))?
         return if z is .Some(y) && !k.has_part(y, other) { z } else { .None }
     }
+    if run.step == k.make(DIRECTED_INFINITY, [ONE]) { return .Some(k.one_by_one(args[0], run.name, [run.from], sum)?) }
     let many = k.number_of_steps(run)?
     // A long one is better looked at as a whole first.
     if many is .None || (many ?? 0.0) > MANY_TERMS {
@@ -151,7 +181,15 @@ fn Kernel.without_limits(mut k: Kernel, t: Term, x: Term, sum: bool) -> Option<T
     let (y, before) = (k.evaluate(t)?, k.sum_term([x, MINUS_ONE])?)
     if !k.has_part(y, x) { return .Some(if sum { k.product_term([y, x])? } else { k.raised_term(y, before)? }) }
     if !sum { return k.product_between(y, x, ONE, before)? }
-    if k.sum_of_powers(y, x, ONE, before)? is .Some(z) { .Some(z) } else if k.telescoped(y, x)? is .Some(z) { .Some(z) } else if k.what(y) != PLUS && k.sum_of_one(y, x, ONE, before)? is .Some(z) { .Some(k.without_constant(z, x)?) } else { .None }
+    if k.sum_of_powers(y, x, ONE, before)? is .Some(z) { return .Some(z) }
+    if k.telescoped(y, x)? is .Some(z) { return .Some(z) }
+    // `Sum(Cos(s*x+c), x)` is `Sin(s*(x-1/2)+c)*Csc(s/2)/2`.
+    let (outside, inside) = k.without_letter(y, x)
+    if k.angles_in(inside) is .Some(w) && w.round && w.m >= 0 && w.n >= 0 && w.m + w.n == 1 && k.linear_slope(w.at, x)? is .Some(s) {
+        let (half, other) = (k.product_term([s, HALF])?, Angles { at: k.make(PLUS, [w.at, k.make(TIMES, [k.fraction(Fraction.small(-1, 2)), s])]), ..w })
+        return .Some(k.product_term([outside, if w.m == 1 { k.fraction(Fraction.small(-1, 2)) } else { HALF }, k.make(CSC, [half]), if w.m == 1 { k.cosine(other) } else { k.sine(other) }])?)
+    }
+    if k.what(y) != PLUS && k.sum_of_one(y, x, ONE, before)? is .Some(z) { .Some(k.in_steps_of_one(k.without_constant(z, x)?, x)?) } else { .None }
 }
 /// How many steps there are from the first index to the last one: from 1/2 to 200 they are 199. Letters stand for whole numbers, so `n/2` is cut, but not `n*(n+1)/2`, as four of these for each letter show. And whether nothing was cut.
 fn Kernel.steps_between(mut k: Kernel, r: Run) -> (Term, bool) fails { GivenUp } {
@@ -169,11 +207,15 @@ fn Kernel.with_limits(mut k: Kernel, t: Term, r: Run, sum: bool) -> Option<Term>
     let (many, whole) = if k.is_finite(r.from) && k.is_finite(r.to) { k.steps_between(r)? } else { (r.to, true) }
     if r.step != ONE {
         // The number of the step can be the index.
+        if r.step == k.make(DIRECTED_INFINITY, [ONE]) { return .Some(k.with_value(y, r.name, r.from)?) }
         if k.sign(r.step)? != .Some(1) { return .None }
         let z = k.with_value(y, r.name, k.make(PLUS, [r.from, k.make(TIMES, [r.step, r.name])]))?
-        return k.with_limits(z, Run { name: r.name, from: ZERO, to: many, step: ONE }, sum)?
+        if k.with_limits(z, Run { name: r.name, from: ZERO, to: many, step: ONE }, sum)? is .Some(v) { return .Some(v) }
+        return if sum && r.to == k.make(DIRECTED_INFINITY, [ONE]) && k.small(r.step) is .Some(s) && k.small(r.from) is .Some(_) { k.sum_in_steps(y, r.name, r.from, s)? } else { .None }
     }
     let to = if whole { r.to } else { k.sum_term([r.from, many])? }
+    // `Cos(Pi*k)` is `(-1)^k`.
+    if k.has_part(y, Term.of(PI)) && [SIN, COS, TAN, COT, SEC, CSC].any({ w => k.has_part(y, Term.of(w)) }) && k.small(r.from) is .Some(_) { y = k.with_known(y, k.facts_in(k.make(ELEMENT, [r.name, Term.of(INTEGERS)]))?)? }
     if k.what(y) == LIST { let all: Vec<Term> = []; for a in k.args(y) { let .Some(z) = k.with_limits(a, r, sum)? else { return .None }; all.push(z) }; return .Some(k.make(LIST, all)) }
     if !sum { return k.product_between(y, r.name, r.from, to)? }
     k.sum_between(y, r.name, r.from, to)?
@@ -182,7 +224,8 @@ fn Kernel.with_limits(mut k: Kernel, t: Term, r: Run, sum: bool) -> Option<Term>
 /// The sum of `y` for `x` from `a` to `b`, which can be infinite. The terms of a sum are added one by one, and those for which nothing is known stay behind `Sum`.
 fn Kernel.sum_between(mut k: Kernel, y: Term, x: Term, a: Term, b: Term) -> Option<Term> fails { GivenUp } {
     let infinite = !k.is_finite(b)
-    if y == ZERO { return .Some(ZERO) }
+    if y == ZERO || !infinite && a == k.make(DIRECTED_INFINITY, [ONE]) { return .Some(ZERO) }
+    if (k.has_part(y, Term.of(KRONECKER_DELTA)) || k.has_part(y, Term.of(DISCRETE_DELTA))) && k.sum_of_deltas(y, x, a, b)? is .Some(z) { return .Some(z) }
     if a == k.make(DIRECTED_INFINITY, [MINUS_ONE]) {
         // From below the other way round, and over all whole numbers both ways
         let (turned, end) = (k.with_value(y, x, k.make(TIMES, [MINUS_ONE, x]))?, k.make(DIRECTED_INFINITY, [ONE]))
@@ -201,7 +244,9 @@ fn Kernel.sum_between(mut k: Kernel, y: Term, x: Term, a: Term, b: Term) -> Opti
         }
     }
     if infinite { return if !k.has_part(y, x) { if k.sign(y)? is .Some(s) { .Some(k.make(DIRECTED_INFINITY, [k.whole(s)])) } else { .None } } else { k.sum_without_end(y, x, a)? } }
+    if k.is_power(y) && k.arg(y, 0) == ZERO && k.arg(y, 1) == x && k.small(a) is .Some(n) && n >= 0 { return .Some(if n == 0 { ONE } else { ZERO }) }
     if k.sum_of_powers(y, x, a, b)? is .Some(z) { return .Some(z) }
+    if k.sum_like_known(y, x, a, b, SUMS_TO_A_LETTER)? is .Some(z) { return .Some(z) }
     if k.quotient_in(y, x)? is .Some(_) && k.telescoped(y, x)? is .Some(z) { return .Some(k.multiplied_out(k.difference(k.with_value(z, x, k.make(PLUS, [b, ONE]))?, k.with_value(z, x, a)?)?)?) }
     let (all, left): (Vec<Term>, Vec<Term>) = ([], [])
     for t in k.terms_apart(y, x)? { if k.sum_of_one(t, x, a, b)? is .Some(z) { all.push(z) } else { left.push(t) } }

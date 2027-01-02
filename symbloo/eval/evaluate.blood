@@ -46,6 +46,8 @@ struct Work {
     dressed: Map<Term, Dressed> = Map.new()
     /// Numbers for letters that are taken to be above 0 at the moment, see `calculus/definite.blood`.
     given: Vec<(Term, Term)> = []
+    /// The signs that were told by these numbers, 1 or -1, see `calculus/limit_cases.blood`.
+    decided: Vec<(Term, i64)> = []
     /// `Break()` or one of its relatives, on the way to the loop that it ends, see `lists/loops.blood`.
     leaving: Option<Term> = .None
     /// What `Sow` has put away for the `Reap` around it, by tags, for each of those that are under way; what `Once` has worked out; and the contexts to which `End` goes back. See the folder `talk`.

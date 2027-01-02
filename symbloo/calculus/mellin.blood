@@ -1,0 +1,183 @@
+/// Integrals from 0 to infinity after Hjalmar Mellin: that of `x^(s-1)*g(x)` is a function of `s`, known for many `g`, and with it that of `x^(s-1)*g(a*x^p)`. With a logarithm before it, it is the derivative by `s`. The terms of a sum may have no value one by one, as
+/// those of `(Cos(x)-Cos(2*x))/x`: then `s` is moved a little, and back again when they have been added.
+// Which functions are in the table, and the conditions as they are written, follow MeijerConvolution.java and IntegralTable.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `g(u)`, what `u` is of `x^p`, what the integral of `u^(s-1)*g(u)` is, between which `s` it has a value, whether these are real numbers, or only their real parts matter, and what the letters have to fulfil besides.
+const MELLIN: [(str, str, str, str, str, bool, str); 39] = [
+    ("E^(a_.*x^p_.)", "-a", "Gamma(s)", "0", "Infinity", false, ""), ("1/(c_+a_.*x^p_.)", "a/c", "Pi*Csc(Pi*s)/c", "0", "1", false, ""), ("(c_+a_.*x^p_.)^r_", "a/c", "c^r*Gamma(s)*Gamma(-r-s)/Gamma(-r)", "0", "-r", false, "")
+    ("Sin(a_.*x^p_.)", "a", "Gamma(s)*Sin(Pi*s/2)", "-1", "1", true, ""), ("Cos(a_.*x^p_.)", "a", "Gamma(s)*Cos(Pi*s/2)", "0", "1", true, ""), ("Sin(a_.*x^p_.)^2", "a", "-Cos(Pi*s/2)*Gamma(s)/2^(1+s)", "-2", "0", true, "")
+    ("Sin(a_.*x^p_.)^3", "a", "Gamma(s)*Sin(Pi*s/2)*(3-3^(-s))/4", "-3", "1", true, ""), ("Cos(a_.*x^p_.)^3", "a", "Gamma(s)*Cos(Pi*s/2)*(3+3^(-s))/4", "0", "1", true, "")
+    ("E^(b_.*x)*Sin(a_.*x)", "1", "Gamma(s)*Sin(s*ArcTan(-a/b))/(a^2+b^2)^(s/2)", "-1", "Infinity", true, "b<0"), ("E^(b_.*x)*Cos(a_.*x)", "1", "Gamma(s)*Cos(s*ArcTan(-a/b))/(a^2+b^2)^(s/2)", "0", "Infinity", true, "b<0")
+    ("BesselJ(v_,a_.*x^p_.)", "a", "Gamma((s+v)/2)/(2^(1-s)*Gamma((2-s+v)/2))", "-v", "3/2", true, ""), ("BesselY(v_,a_.*x^p_.)", "a", "-Cos(Pi*(s-v)/2)*Gamma((s-v)/2)*Gamma((s+v)/2)/(2^(1-s)*Pi)", "v", "3/2", true, "")
+    ("BesselK(v_,a_.*x^p_.)", "a", "Gamma((s-v)/2)*Gamma((s+v)/2)/2^(2-s)", "v", "Infinity", true, "")
+    ("BesselJ(u_,a_.*x^p_.)*BesselJ(v_,a_.*x^p_.)", "a", "Gamma(1-s)*Gamma((s+u+v)/2)/(2^(1-s)*Gamma((2-s+u-v)/2)*Gamma((2-s-u+v)/2)*Gamma((2-s+u+v)/2))", "-u-v", "1", true, "")
+    ("BesselK(u_,a_.*x^p_.)*BesselK(v_,a_.*x^p_.)", "a", "Gamma((s-u-v)/2)*Gamma((s+u-v)/2)*Gamma((s-u+v)/2)*Gamma((s+u+v)/2)/(2^(3-s)*Gamma(s))", "u+v", "Infinity", true, "")
+    ("BesselK(v_,a_.*x^p_.)^2", "a", "Gamma(s/2-v)*Gamma(s/2)^2*Gamma(s/2+v)/(2^(3-s)*Gamma(s))", "2*v", "Infinity", true, "")
+    ("E^(b_.*x)*BesselJ(v_,a_.*x)", "1", "(-a/(2*b))^v*Gamma(s+v)/((-b)^s*Gamma(1+v))*Hypergeometric2F1((s+v)/2,(s+v+1)/2,1+v,-a^2/b^2)", "-v", "Infinity", true, "b<0")
+    ("E^(b_.*x^2)*BesselJ(v_,a_.*x)", "1", "a^v*Gamma((s+v)/2)/(2^(1+v)*(-b)^((s+v)/2)*Gamma(1+v))*Hypergeometric1F1((s+v)/2,1+v,a^2/(4*b))", "-v", "Infinity", true, "b<0")
+    ("E^(b_.*x)*BesselJ(v_,a_.*Sqrt(x))", "1", "(a/2)^v*Gamma(s+v/2)/((-b)^(s+v/2)*Gamma(1+v))*Hypergeometric1F1(s+v/2,1+v,a^2/(4*b))", "-v/2", "Infinity", true, "b<0")
+    ("SinIntegral(a_.*x^p_.)", "a", "-Gamma(s)*Sin(Pi*s/2)/s", "-1", "0", true, ""), ("CosIntegral(a_.*x^p_.)", "a", "-Cos(Pi*s/2)*Gamma(s)/s", "0", "1", true, "")
+    ("E^(b_.*x)*SinIntegral(a_.*x)", "1", "If(s==1,ArcTan(-a/b)/(-b),Infinity)", "0", "2", true, "b<0"), ("ExpIntegralE(n_,a_.*x^p_.)", "a", "Gamma(s)/(s+n-1)", "0", "Infinity", true, "")
+    ("EllipticK(a_.*x^p_.)", "-a", "Gamma(1/2-s)^2*Gamma(s)/(2*Gamma(1-s))", "0", "1/2", true, ""), ("ArcTan(a_.*x^p_.)", "a", "-Pi*Sec(Pi*s/2)/(2*s)", "-1", "0", true, "")
+    ("ArcCot(a_.*x^p_.)", "a", "Pi*Sec(Pi*s/2)/(2*s)", "0", "1", true, ""), ("Log(1+a_.*x^p_.)", "a", "Pi*Csc(Pi*s)/s", "-1", "0", true, ""), ("-1+Coth(a_.*x^p_.)", "a", "2^(1-s)*Gamma(s)*Zeta(s)", "1", "Infinity", true, "")
+    ("1-Tanh(a_.*x^p_.)", "a", "2^(1-s)*(1-2^(1-s))*Gamma(s)*Zeta(s)", "0", "Infinity", true, ""), ("Sech(a_.*x^p_.)", "a", "2^(1-2*s)*Gamma(s)*(HurwitzZeta(s,1/4)-HurwitzZeta(s,3/4))", "0", "Infinity", true, "")
+    ("Csch(a_.*x^p_.)", "a", "2*(1-2^(-s))*Gamma(s)*Zeta(s)", "1", "Infinity", true, ""), ("1/(-1+E^(a_.*x^p_.))", "a", "Gamma(s)*Zeta(s)", "1", "Infinity", true, "")
+    ("1/(1+E^(a_.*x^p_.))", "a", "(1-2^(1-s))*Gamma(s)*Zeta(s)", "0", "Infinity", true, ""), ("1/(z_+E^(a_.*x^p_.))", "a", "-Gamma(s)*PolyLog(s,-z)/z", "0", "Infinity", true, "z>-1")
+    ("E^(b_.*x)/(-1+E^(a_.*x))", "a", "Gamma(s)*HurwitzZeta(s,1-b/a)", "1", "Infinity", true, "b<a"), ("E^(b_.*x)/(1-E^(a_.*x))", "-a", "Gamma(s)*HurwitzZeta(s,b/a)", "1", "Infinity", true, "b<0")
+    ("Erfc(a_.*x^p_.)", "a", "Gamma((1+s)/2)/(Sqrt(Pi)*s)", "0", "Infinity", true, ""), ("E^(b_.*x)*Erfc(a_./Sqrt(x))", "1", "If(s==1,E^(-2*a*Sqrt(-b))/(-b),Infinity)", "0", "2", true, "b<0&&a>0")
+    ("BesselI(v_,a_.*x)*BesselK(v_,a_.*x)", "a", "Gamma(1/2-s/2)*Gamma(s/2)*Gamma(s/2+v)/(4*Sqrt(Pi)*Gamma(1+v-s/2))", "0", "1", true, "")
+]
+/// One term: what is before it, how often it has to be differentiated by `s`, where `s` is, and what the integral is as a function of the letter for `s`, between `low` and `high`, if these conditions hold. At a `pole` between 0 and infinity it is the principal value.
+struct MellinTerm { front: Term, times: i64, at: Term, value: Term, low: Term, high: Term, real: bool, pole: Option<Term>, conditions: Vec<Term> }
+
+/// The integral of `f` from 0 to infinity, and the condition under which it has that value. Nothing if a term is none of these, or if numbers say something else. With `principal` what is infinite on both sides of a place may cancel there.
+fn Kernel.integral_by_mellin(mut k: Kernel, f: Term, x: Term, assumed: Term, principal: bool) -> Option<(Term, Term)> fails { GivenUp } {
+    let (s, off, terms, facts) = (k.name("s "), k.name("tiny shift "), Vec.new<MellinTerm>(), k.facts_in(assumed)?)
+    // As it stands, or term by term
+    if k.what(f) != PLUS && k.mellin_term(f, x, s)? is .Some(m) { terms.push(m) } else {
+        let .Some(all) = k.mellin_terms(f, x)? else { return .None }
+        for t in all { let .Some(m) = k.mellin_term(t, x, s)? else { return .None }; terms.push(m) }
+    }
+    let conditions: Vec<Term> = []
+    for m in terms { for c in m.conditions { let w = k.with_known(c, facts)?; if w == Term.of(FALSE) { return .None }; if w != Term.of(TRUE) && !conditions.contains(w) { conditions.push(w) } } }
+    // One term has to have a value itself. Of several the sum has to have one, and there has to be an `s` for which all of them have, for then it is the same function of `s`.
+    let single = true
+    for m in terms {
+        for (end, gap) in [(m.low, k.make(PLUS, [m.at, k.make(TIMES, [MINUS_ONE, m.low])])), (m.high, k.make(PLUS, [m.high, k.make(TIMES, [MINUS_ONE, m.at])]))] {
+            if !k.is_finite(end) { continue }
+            let w = k.with_known(k.evaluate(k.make(GREATER, [gap, ZERO]))?, facts)?
+            if w == Term.of(TRUE) { continue }
+            if w == Term.of(FALSE) { single = false; continue }
+            if terms.len() > 1 { return .None }
+            let c = k.sign_as_condition(k.evaluate(gap)?, 1, !m.real)?
+            if !conditions.contains(c) { conditions.push(c) }
+        }
+    }
+    if !single {
+        if terms.len() == 1 { return .None }
+        let (low, high) = (-std.f64.INFINITY, std.f64.INFINITY)
+        for m in terms { let (.Some(p), .Some(q)) = (k.end_as_double(k.difference(m.low, m.at)?, [])?, k.end_as_double(k.difference(m.high, m.at)?, [])?) else { return .None }; low = std.f64.max(low, p); high = std.f64.min(high, q) }
+        if low >= high { return .None }
+    }
+    let sum: Vec<Term> = []
+    for m in terms {
+        let v = m.value
+        for _ in 0..m.times { let .Some(d) = k.derivative(v, By { x: .Some(s) }, mut Map.new())? else { return .None }; v = d }
+        sum.push(k.make(TIMES, [m.front, k.with_value(v, s, if single { m.at } else { k.make(PLUS, [m.at, off]) })?]))
+    }
+    let z = k.evaluate(k.make(PLUS, sum))?
+    // `Gamma(s)*Sin(Pi*s/2)` has a value at 0, but not one factor by itself.
+    if single && !k.is_finite(z) || z == Term.of(INDETERMINATE) { return if terms.len() == 1 { k.mellin_at(terms[0], s, off, conditions)? } else { .None } }
+    if !single { let l = k.evaluate(k.make(LIMIT, [z, k.make(RULE, [off, ZERO]), k.make(RULE, [Term.of(DIRECTION), MINUS_ONE]), k.make(RULE, [Term.of(ASSUMPTIONS), assumed])]))?; if k.what(l) == LIMIT || k.has_part(l, off) || !k.is_finite(l) { return .None }; z = l }
+    if (!single || terms.len() > 1 || terms[0].pole is .Some(_)) && !principal && !k.fits_by_numbers(f, x, z, assumed, [m.pole ?? ZERO for m in terms if m.pole is .Some(_)])? { return .None }
+    if !k.has_no_i(z) { let w = k.multiplied_out(z)?; if k.has_no_i(w) { z = w } }
+    .Some((k.with_known(z, facts)?, k.joined_by(AND, conditions)))
+}
+fn Kernel.mellin_at(mut k: Kernel, m: MellinTerm, s: Term, off: Term, conditions: Vec<Term>) -> Option<(Term, Term)> fails { GivenUp } {
+    let .Some(l) = k.limit_to(k.with_value(m.value, s, k.make(PLUS, [m.at, off]))?, off, ZERO, -1)? else { return .None }
+    if m.times > 0 || !k.is_finite(l) { .None } else { .Some((k.product_term([m.front, l])?, k.joined_by(AND, conditions))) }
+}
+/// Whether the integral by numbers is the same, for some numbers for the letters that fit to what is assumed. Nothing is said if there are none.
+fn Kernel.fits_by_numbers(mut k: Kernel, f: Term, x: Term, z: Term, assumed: Term, places: [Term]) -> bool fails { GivenUp } {
+    let letters: Vec<(Term, Term)> = []
+    for t in [f, z] { k.add_unknowns(t, mut letters, mut Map.new())? }
+    letters.retain({ l => l.0 != x })
+    for i in 0..5u64 {
+        let values = k.numbers_above(letters, [], i)?
+        if !letters.is_empty() && !k.fits(assumed, values)? { continue }
+        // From one place to the next, for right at a pole that cancels there is no value
+        let ends: Vec<Term> = [ZERO]
+        for p in places { if !ends.contains(p) { ends.push(p) } }
+        ends.sort_by({ p, q => k.compare(p, q) })
+        ends.push(k.make(DIRECTED_INFINITY, [ONE]))
+        let (g, sum, done) = (k.evaluate(k.fill(f, values))?, Total {}, true)
+        for j in 1..ends.len() { if done { if k.integral_by_numbers(g, x, ends[j - 1], ends[j])? is .Some(v) { sum.add(v.value, v.sizes) } else { done = false } } }
+        let (true, .Some(w)) = (done, k.near(k.evaluate(k.fill(z, values))?)?) else { continue }
+        let y = sum
+        return y.value.add(.DoubleComplex { re: -w.re, im: -w.im }).size() <= 1.0e-7 * (y.sizes + 1.0e-9)
+    }
+    // Waves that do not get smaller cannot be added up by numbers.
+    k.has_part(f, Term.of(SIN)) || k.has_part(f, Term.of(COS)) || k.has_part(f, Term.of(BESSEL_J))
+}
+
+/// The terms of a sum, with products of sines as sums of single ones, and with quotients of polynomials as sums over linear factors.
+fn Kernel.mellin_terms(mut k: Kernel, f: Term, x: Term) -> Option<Vec<Term>> fails { GivenUp } {
+    // Products of sines as a sum of single ones, if there is more than one, or a power of one beside something else
+    let waves = k.what(f) == TIMES && { let own = [b for b in k.args(f) if (k.what(k.base_and_exponent(b).0) == SIN || k.what(k.base_and_exponent(b).0) == COS) && k.has_part(b, x)]; own.len() > 1 || own.len() == 1 && k.is_power(own[0]) && k.args(f).any({ b => k.is_power(b) && k.arg(b, 0) == Term.of(EULER) }) }
+    let t = f
+    if waves {
+        let (round, rest): (Vec<Term>, Vec<Term>) = ([], [])
+        for b in k.args(f) { let w = k.what(k.base_and_exponent(b).0); if (w == SIN || w == COS) && k.has_part(b, x) { round.push(b) } else { rest.push(b) } }
+        t = k.make(TIMES, [k.make(TIMES, rest), k.in_other_form(TRIG_REDUCE, k.evaluate(k.make(TIMES, round))?)?])
+    }
+    let all: Vec<Term> = []
+    for u in k.args_of(k.expanded(t)?, PLUS) {
+        // Of all factors those that are a quotient of polynomials together
+        let (own, others) = (Vec.new<Term>(), Vec.new<Term>())
+        for b in k.args_of(u, TIMES) { if k.has_part(b, x) && k.base_and_exponent(b).0 != x && k.quotient_in(b, x)? is .Some(_) { own.push(b) } else { others.push(b) } }
+        if own.is_empty() || own.len() == 1 && k.small(k.base_and_exponent(own[0]).1) is .Some(_) && k.args_of(k.base_and_exponent(own[0]).0, PLUS).len() == 2 && !k.is_negative(k.args_of(k.base_and_exponent(own[0]).0, PLUS)[0]) { all.push(u); continue }
+        let .Some((r, o)) = k.quotient_in(k.make(TIMES, own), x)? else { return .None }
+        let .Some(parts) = o.fractions(r)? else { return .None }
+        if !parts.whole.is_zero() { return .None }
+        let front = k.make(TIMES, others)
+        for p in parts.parts {
+            let base = k.from_poly(p.base, o.ls)?
+            if o.coefs(p.base).degree() == 2 && p.times == 1 && k.sign(k.with_value(base, x, ZERO)?)? == .Some(1) && k.linear_slope(k.evaluate(k.fill(base, [(k.make(POWER, [x, TWO]), x)]))?, x)? is .Some(_) {
+                let c = o.coefs(p.base)
+                if c.list[1].is_zero() { for i in 0..p.above.list.len() { if !p.above.list[i].is_zero() { all.push(k.product_term([front, k.from_ratio(p.above.list[i], o.ls)?, k.make(POWER, [x, k.whole(i.to_i64())]), k.make(POWER, [base, MINUS_ONE])])?) } }; continue }
+            }
+            // `q(x)/b(x)` is the sum of `q(c)/b'(c)/(x-c)` over the zeros of a `b` that has only single ones.
+            let above = k.from_coefs(p.above, o)?
+            if p.times > 1 { if o.coefs(p.base).degree() != 1 { return .None }; all.push(k.product_term([front, above, k.make(POWER, [base, k.whole(-(p.times.to_i64()))])])?); continue }
+            let (.Some(zeros), .Some(slope)) = (k.zeros_of(p.base.clone(), o.x, o.ls)?, k.derivative(base, By { x: .Some(x) }, mut Map.new())?) else { return .None }
+            for z in zeros { all.push(k.product_term([front, k.with_value(above, x, z.at)?, k.make(POWER, [k.with_value(slope, x, z.at)?, MINUS_ONE]), k.make(POWER, [k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, z.at])]), MINUS_ONE])])?) }
+        }
+    }
+    .Some(all)
+}
+fn Kernel.mellin_term(mut k: Kernel, t: Term, x: Term, s: Term) -> Option<MellinTerm> fails { GivenUp } {
+    let (front, others, e, times): (Vec<Term>, Vec<Term>, Term, i64) = ([], [], ZERO, 0)
+    for b in k.args_of(t, TIMES) {
+        let (c, n) = k.base_and_exponent(b)
+        if !k.has_part(b, x) { front.push(b) } else if c == x && !k.has_part(n, x) { e = k.sum_term([e, n])? }
+        else if c == k.make(LOG, [x]) && k.small(n) is .Some(m) && m > 0 && m < 9 { times = m } else { others.push(b) }
+    }
+    if others.is_empty() { return .None }
+    let (g, at) = (k.make(TIMES, others), k.sum_term([e, ONE])?)
+    if others.len() == 1 { g = others[0] }
+    // `1/(x+c)` for a `c` that is no number above 0
+    if k.is_power(g) && k.arg(g, 1) == MINUS_ONE && k.what(k.arg(g, 0)) == PLUS && k.linear_slope(k.arg(g, 0), x)? is .Some(m) && k.notes[k.arg(g, 0).at.to_u64()].size < 60 {
+        let c = k.evaluate(k.make(TIMES, [k.with_value(k.arg(g, 0), x, ZERO)?, k.make(POWER, [m, MINUS_ONE])]))?
+        if k.sign_given(c)? != .Some(1) {
+            front.push(k.make(POWER, [m, MINUS_ONE]))
+            let power = k.make(PLUS, [s, MINUS_ONE])
+            let value = if k.sign(c)? == .Some(-1) {
+                // The mean of what it is right above the place and right below it
+                k.make(TIMES, [MINUS_ONE, Term.of(PI), k.make(COT, [k.make(TIMES, [Term.of(PI), s])]), k.make(POWER, [k.negated(c)?, power])])
+            } else if k.near(c)? is .Some(w) && !w.real && w.im.abs() > w.off { k.make(TIMES, [Term.of(PI), k.make(CSC, [k.make(TIMES, [Term.of(PI), s])]), k.make(POWER, [c, power])]) } else { return .None }
+            return .Some(MellinTerm { front: k.make(TIMES, front), times, at, value, low: ZERO, high: ONE, real: false, pole: if k.sign(c)? == .Some(-1) { .Some(k.negated(c)?) } else { .None }, conditions: [] })
+        }
+    }
+    let own = k.name("x")
+    for (left, by, integral, low, high, real, when) in MELLIN {
+        let .Some(found) = k.matching(k.evaluate(k.fill(k.read(left) ?? ZERO, [(own, x)]))?, g)? else { continue }
+        let names = [(n.0, k.evaluate(n.1)?) for n in found]
+        if names.any({ n => k.has_part(n.1, x) }) { continue }
+        let p = ONE
+        for (n, v) in names { if n == k.name("p") { p = v } }
+        let (scale, sign) = (k.evaluate(k.fill(k.read(by) ?? ZERO, names))?, k.sign(p)?)
+        if sign is .None || sign == .Some(0) { continue }
+        let conditions: Vec<Term> = []
+        // The scale has to be above 0, or right of the imaginary numbers for an exponential.
+        if scale != ONE { let w = if k.sign(scale)? is .Some(1) { Term.of(TRUE) } else if k.sign(scale)? is .Some(_) { Term.of(FALSE) } else if left.starts_with("E^") { k.make(GREATER, [k.make(RE, [scale]), ZERO]) } else { k.make(GREATER, [scale, ZERO]) }; if w == Term.of(FALSE) { continue }; if w != Term.of(TRUE) { conditions.push(w) } }
+        if !when.is_empty() { let w = k.evaluate(k.fill(k.read(when) ?? ZERO, names))?; if w == Term.of(FALSE) { continue }; if w != Term.of(TRUE) { conditions.push(w) } }
+        // `x^(s-1)*g(a*x^p)` gives `a^(-s/p)*M(s/p)/|p|`.
+        let (q, small, large) = (k.product_term([s, k.make(POWER, [p, MINUS_ONE])])?, k.evaluate(k.fill(k.read(low) ?? ZERO, names))?, k.evaluate(k.fill(k.read(high) ?? ZERO, names))?)
+        let value = k.fill(k.fill(k.read(integral) ?? ZERO, names), [(k.name("s"), q)])
+        let (first, last) = (k.product_term([small, p])?, k.product_term([large, p])?)
+        front.push(k.make(POWER, [k.make(ABS, [p]), MINUS_ONE]))
+        return .Some(MellinTerm { front: k.make(TIMES, front), times, at, value: k.evaluate(k.make(TIMES, [value, k.make(POWER, [scale, k.make(TIMES, [MINUS_ONE, q])])]))?, low: if sign == .Some(1) { first } else { last }, high: if sign == .Some(1) { last } else { first }, real, pole: .None, conditions })
+    }
+    .None
+}

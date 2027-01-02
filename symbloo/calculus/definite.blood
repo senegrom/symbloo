@@ -48,8 +48,13 @@ fn Kernel.calculated_as_typed(mut k: Kernel, t: Term) -> Option<Term> fails { Gi
         SERIES => k.series(k.arg(t, 0), k.args(t)[1..])?
         TAYLOR => if k.series(k.arg(t, 0), k.args(t)[1..])? is .Some(s) { .Some(k.normal(s)?) } else { .None }
         SERIES_COEFFICIENT => k.series_coefficient(t)?
+        RESIDUE => k.residue(t)?
+        ASYMPTOTIC => k.asymptotic(t)?
+        DISCRETE_ASYMPTOTIC => k.discrete_asymptotic(t)?
+        ASYMPTOTIC_INTEGRATE => k.asymptotic_integral(t)?
+        ASYMPTOTIC_SOLVE => k.asymptotic_solve(t)?
         INTEGRATE => k.integrate(t)?
-        SUM | PRODUCT => k.add_or_multiply(t)?
+        SUM | PRODUCT => k.add_or_give_back(t)?
         N_INTEGRATE | N_SUM => k.decimal_of(t)?
         _ => k.by_numbers(t)?
     }
@@ -188,12 +193,16 @@ fn Kernel.without_zero_powers(mut k: Kernel, t: Term) -> Option<Term> fails { Gi
 /// The sign, where the letters are above 0 for which an integral between two limits has numbers.
 fn Kernel.sign_given(mut k: Kernel, t: Term) -> Option<i64> fails { GivenUp } {
     if k.sign(t)? is .Some(s) { return .Some(s) }
+    // That of something with a wave in it, if it is the same wherever that is
+    if k.has_part(t, k.name(SINE)) || k.has_part(t, k.name(COSINE)) { return k.sign_around(t)? }
     if k.work.given.is_empty() { return .None }
     let values = [v for v in k.work.given]
-    if k.value_with(t, 20, values, 200)? is .Some(z) && z.is_real() { z.re.sign() } else { .None }
+    let sign = if k.value_with(t, 20, values, 200)? is .Some(z) && z.is_real() { z.re.sign() } else { Option<i64>.None }
+    if sign is .Some(s) && s != 0 && k.work.decided.len() < 50 && !k.work.decided.contains((t, s)) { k.work.decided.push((t, s)) }
+    sign
 }
 
-/// `g(x)*DiracDelta(u(x))`: the sum of `g/Abs(u')` for all places between the ends where `u` is 0. Nothing if one of them is an end itself.
+/// `g(x)*DiracDelta(u(x))`: the sum of `g/Abs(u')` for all places between the ends where `u` is 0, and for one that is an end itself `HeavisideTheta(0)` times that, of which nobody knows how much it is.
 fn Kernel.integral_with_delta(mut k: Kernel, f: Term, x: Term, a: Term, b: Term) -> Option<Term> fails { GivenUp } {
     if k.order_of(a, b)? == .Some(.Greater) { let .Some(y) = k.integral_with_delta(f, x, b, a)? else { return .None }; return .Some(k.negated(y)?) }
     let (.Some(p), .Some(q)) = (k.end_as_double(a, [])?, k.end_as_double(b, [])?) else { return .None }
@@ -210,8 +219,7 @@ fn Kernel.integral_with_delta(mut k: Kernel, f: Term, x: Term, a: Term, b: Term)
         for c in places {
             // With a letter it lies between two infinite ends, whatever that is.
             let at = if k.end_as_double(c, [])? is .Some(v) { v } else if !p.is_finite() && !q.is_finite() && k.has_no_i(c) { 0.0 } else { return .None }
-            if at == p || at == q { return .None }
-            if at > p && at < q { all.push(k.with_value(k.make(TIMES, others), x, c)?) }
+            if at >= p && at <= q { all.push(k.product_term([k.with_value(k.make(TIMES, others), x, c)?, if at == p || at == q { k.make(HEAVISIDE_THETA, [ZERO]) } else { ONE }])?) }
         }
     }
     .Some(k.sum_term(all)?)

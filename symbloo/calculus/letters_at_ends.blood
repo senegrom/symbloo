@@ -1,0 +1,78 @@
+/// Definite integrals whose ends, or whose poles, have a letter: in units of that letter, and the conditions under which no pole lies between the ends.
+namespace symbloo
+
+/// From `m*c` to `n*c`, as in `Integrate(Sqrt(c^2-x^2), {x, -c, c})`: with `x=c*u` all that a size, a sign or a root has of `c` comes before the integral, and that holds for a `c` below 0 as well. Nothing if some `c` stays, or if there is no size, sign or root.
+fn Kernel.integral_in_units(mut k: Kernel, f: Term, x: Term, a: Term, b: Term) -> Option<Term> fails { GivenUp } {
+    let letters: Vec<(Term, Term)> = []
+    k.collect_letters(k.make(LIST, [a, b]), mut letters)
+    if letters.len() != 1 || !k.is_finite(a) || !k.is_finite(b) { return .None }
+    let c = letters[0].0
+    let (m, n) = (k.evaluate(k.make(TIMES, [a, k.make(POWER, [c, MINUS_ONE])]))?, k.evaluate(k.make(TIMES, [b, k.make(POWER, [c, MINUS_ONE])]))?)
+    if k.has_part(m, c) || k.has_part(n, c) { return .None }
+    let (g, sides) = k.in_units(k.with_value(f, x, k.make(TIMES, [c, x]))?, c)?
+    if !sides { return .None }
+    let sum: Vec<Term> = []
+    for t in k.args_of(k.evaluate(k.make(TIMES, [c, g]))?, PLUS) {
+        let (outside, inside) = k.without_letter(t, x)
+        if k.has_part(inside, c) { return .None }
+        let y = k.evaluate(k.make(INTEGRATE, [inside, k.make(LIST, [x, m, n])]))?
+        if k.has_part(y, Term.of(INTEGRATE)) || !k.is_finite(y) { return .None }
+        sum.push(k.product_term([outside, y])?)
+    }
+    .Some(k.sum_term(sum)?)
+}
+/// `t` with what the base of each power, and what is in each size and sign, has of `c` taken out, and whether there was a root, a size or a sign among them.
+fn Kernel.in_units(mut k: Kernel, t: Term, c: Term) -> (Term, bool) fails { GivenUp } {
+    if !k.has_part(t, c) || !k.is_applied(t) { return (t, false) }
+    let name = k.what(t)
+    if [ABS, SIGN, REAL_ABS, REAL_SIGN].any({ n => n == name }) {
+        let v = k.expanded(k.make(TIMES, [k.arg(t, 0), k.make(POWER, [c, MINUS_ONE])]))?
+        return if k.has_part(v, c) { (t, false) } else { (k.product_term([k.make(name, [c]), k.make(name, [v])])?, true) }
+    }
+    if k.is_power(t) && !k.has_part(k.arg(t, 1), c) {
+        let (w, e) = (k.arg(t, 0), k.arg(t, 1))
+        let root = k.whole_number(e) is .None
+        for n in [2i64, 1] {
+            if root && n == 1 { break }
+            let v = k.expanded(k.make(TIMES, [w, k.make(POWER, [c, k.whole(-n)])]))?
+            if !k.has_part(v, c) { return (k.product_term([k.make(POWER, [k.make(POWER, [c, k.whole(n)]), e]), k.make(POWER, [v, e])])?, root) }
+        }
+    }
+    let (args, any): (Vec<Term>, bool) = ([], false)
+    for a in k.args(t) { let (u, one) = k.in_units(a, c)?; args.push(u); any = any || one }
+    (k.evaluate(k.apply(k.head(t), args))?, any)
+}
+
+/// Under which condition no pole of `f` at which it has no integral lies between `a` and `b`: one of these is a number and the other one has a letter, or both are numbers and a pole has one. Nothing if there is none to tell of.
+fn Kernel.without_pole_between(mut k: Kernel, f: Term, x: Term, a: Term, b: Term) -> Option<Term> fails { GivenUp } {
+    let (p, q) = (k.end_as_double(a, [])?, k.end_as_double(b, [])?)
+    if p is .Some(u) && q is .Some(v) { return if k.has_letter_beside(f, x) { k.outside_these(f, x, a, b, u, v)? } else { .None } }
+    if p is .None && q is .None || k.has_letter_beside(f, x) { return .None }
+    let (end, .Some(at)) = (if p is .None { a } else { b }, if p is .None { q } else { p }) else { return .None }
+    let .Some(places) = k.singular_places(f, x, 1.0e3)? else { return .None }
+    // The next ones on both sides of the number
+    let (low, high): (Option<(f64, Term)>, Option<(f64, Term)>) = (.None, .None)
+    for c in places {
+        let .Some(v) = k.near(c)? else { return .None }
+        if v.im.abs() > 1.0e-12 || v.re == at || k.limit_to(k.make(TIMES, [f, k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, c])])]), x, c, 1)? == .Some(ZERO) { continue }
+        if v.re < at { if !(low is .Some((w, _)) && w >= v.re) { low = .Some((v.re, c)) } } else if !(high is .Some((w, _)) && w <= v.re) { high = .Some((v.re, c)) }
+    }
+    let all: Vec<Term> = []
+    if low is .Some((_, c)) { all.push(k.make(GREATER, [end, c])) }
+    if high is .Some((_, c)) { all.push(k.make(LESS, [end, c])) }
+    if all.is_empty() { .None } else { .Some(k.joined_by(AND, all)) }
+}
+fn Kernel.has_letter_beside(mut k: Kernel, f: Term, x: Term) -> bool { let all: Vec<(Term, Term)> = []; k.collect_letters(f, mut all); all.any({ l => l.0 != x }) }
+/// `c` is not real, or below the lower end, or above the upper one, for each pole `c` with a letter that follows from a factor `m*x+n` of a denominator.
+fn Kernel.outside_these(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, p: f64, q: f64) -> Option<Term> fails { GivenUp } {
+    let .Some((r, o)) = k.quotient_in(f, x)? else { return .None }
+    let (low, high, all) = (if p < q { a } else { b }, if p < q { b } else { a }, Vec.new<Term>())
+    for g in r.denominator().factors(o.limits)?.list {
+        if g.base.degree(o.x) != 1 { continue }
+        let c = o.coefs(g.base)
+        let at = k.evaluate(k.from_ratio(c.list[0].div(c.list[1], o.limits)?.neg(), o.ls)?)?
+        if k.notes[at.at.to_u64()].numeric || !k.has_no_i(at) { continue }
+        all.push(k.make(OR, [k.make(NOT_ELEMENT, [at, Term.of(REALS)]), k.make(LESS, [at, low]), k.make(GREATER, [at, high])]))
+    }
+    if all.is_empty() { .None } else { .Some(k.joined_by(AND, all)) }
+}

@@ -1,0 +1,434 @@
+/// Integrals between two limits that do not come from one without limits: by a table, by what a function is on the other side of the middle, over one period, with a pole on the way, and where the form of the function changes at a letter.
+// The table follows DefiniteIntegralFormulas.java, IntegralRepresentations.java and BesselAngleIntegration.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// What fits with letters without `x`, between which limits, for which letters, and the value. With a letter as a limit the condition says what it has to be.
+const SPANS: [(str, str, str, str, str); 59] = [
+    ("E^(b_.*x)*Cos(a_.*x)", "0", "Infinity", "b<0", "-b/(a^2+b^2)"), ("E^(b_.*x)*Sin(a_.*x)", "0", "Infinity", "b<0", "a/(a^2+b^2)")
+    ("E^(c_.*x)*Sech(d_.*x)", "-Infinity", "Infinity", "d>0&&-d<c<d", "Pi/d*Sec(c*Pi/(2*d))"), ("Cosh(c_.*x)*Sech(d_.*x)", "-Infinity", "Infinity", "d>c&&c>0", "Pi/d*Sec(c*Pi/(2*d))"), ("Cos(c_.*x)*Sech(d_.*x)", "-Infinity", "Infinity", "d>0&&c>0", "Pi/d*Sech(c*Pi/(2*d))")
+    ("Sinh(c_.*x)*Csch(d_.*x)", "-Infinity", "Infinity", "d>c&&c>0", "Pi/d*Tan(c*Pi/(2*d))"), ("Cos(a_.*x)*Sech(b_.*x)^2", "0", "Infinity", "a>0&&b>0", "a*Pi/(2*b^2)*Csch(a*Pi/(2*b))"), ("Cosh(a_.*x)*Sech(b_.*x)^2", "0", "Infinity", "0<a&&a<2*b", "a*Pi/(2*b^2)*Csc(a*Pi/(2*b))")
+    ("x^2*Sech(b_.*x)^2", "-Infinity", "Infinity", "b>0", "Pi^2/(6*b^3)"), ("Cos(a_.*x)*Sech(b_.*x)^3", "-Infinity", "Infinity", "a>0&&b>0", "(a^2+b^2)*Pi*Sech(a*Pi/(2*b))/(2*b^3)"), ("1/(c_+d_.*Cos(x))", "0", "2*Pi", "c^2>d^2&&Element(c,Reals)", "2*Pi*Sign(c)/Sqrt(c^2-d^2)")
+    ("Sin(x)^a_.*Cos(x)^b_.", "0", "Pi/2", "a>-1&&b>-1", "Beta((1+a)/2,(1+b)/2)/2"), ("Sin(x)^a_", "0", "Pi/2", "a>-1", "Beta((1+a)/2,1/2)/2"), ("Cos(x)^a_", "0", "Pi/2", "a>-1", "Beta((1+a)/2,1/2)/2"), ("Sin(x)^a_", "0", "Pi", "a>-1", "Beta((1+a)/2,1/2)")
+    ("Tan(x)^a_", "0", "Pi/2", "-1<a&&a<1", "Beta((1+a)/2,(1-a)/2)/2"), ("Sin(x)^a_.*Log(Cos(x))", "0", "Pi/2", "a>-1", "Beta((1+a)/2,1/2)/4*(PolyGamma(0,1/2)-PolyGamma(0,1+a/2))"), ("Tan(x)^a_.*Log(Tan(x))", "0", "Pi/2", "-1<a&&a<1", "Pi^2/4*Sec(Pi*a/2)*Tan(Pi*a/2)")
+    ("x^a_.*(1-x)^b_.*(1+c_.*x)^p_", "0", "1", "a>-1&&b>-1&&c>-1", "If(p+2+a+b==0,Beta(1+a,1+b)/(1+c)^(1+a),Beta(1+a,1+b)*Hypergeometric2F1(-p,1+a,2+a+b,-c))"), ("x^m_.*(1-x)^k_.", "0", "1", "Re(m)>-1&&Re(k)>-1", "Gamma(1+k)*Gamma(1+m)/Gamma(2+k+m)")
+    ("x^m_.*(c_-x^n_.)^k_", "0", "t_", "t^n==c&&t>0&&n>0&&Re(m)>-1&&Re(k)>-1", "t^(1+m+k*n)*Gamma(1+k)*Gamma((1+m)/n)/(n*Gamma(1+k+(1+m)/n))"), ("(c_-x^n_)^k_", "0", "t_", "t^n==c&&t>0&&n>0&&Re(k)>-1", "t^(1+k*n)*Gamma(1+k)*Gamma(1/n)/(n*Gamma(1+k+1/n))")
+    ("x^m_.*(c_+x^n_.)^k_", "t_", "Infinity", "t^n==-c&&t>0&&n>0&&Re(k)>-1&&Re(m+k*n)<-1", "t^(1+m+k*n)*Gamma(1+k)*Gamma(-k-(1+m)/n)/(n*Gamma(1-(1+m)/n))"), ("x^m_.*Log(x)^k_.", "0", "1", "Re(m)>-1&&IntegerQ(k)&&k>0", "(-1)^k*k!/(1+m)^(1+k)")
+    ("1/Sqrt((1-x^2)*(1+m_.*x^2))", "0", "1", "m>-1", "EllipticK(-m)"), ("Sqrt(c_-x^2)/Sqrt(1-x^2)", "0", "1", "c>1", "Sqrt(c)*EllipticE(1/c)"), ("x^2/Sqrt((a_-x^2)*(b_-x^2))", "0", "t_", "t^2==a&&b>a&&t>0", "Sqrt(b)*(EllipticK(a/b)-EllipticE(a/b))")
+    ("E^(s_*x)*(c_+x^2)^k_", "b_", "Infinity", "b^2==-c&&Re(s)<0&&b>0&&k>-1", "Gamma(k+1)/Sqrt(Pi)*(-2*b/s)^(k+1/2)*BesselK(k+1/2,-b*s)"), ("x^n_.*E^(s_*x)*(c_+x^2)^k_", "b_", "Infinity", "b^2==-c&&Re(s)<0&&b>0&&k>-1&&IntegerQ(n)&&0<n<9", "ReplaceAll((-1)^n*D(Gamma(k+1)/Sqrt(Pi)*(2*b/q)^(k+1/2)*BesselK(k+1/2,b*q),{q,n}),q->-s)")
+    ("E^(s_*x)/Sqrt(b_.*x+x^2)", "0", "Infinity", "s<0&&b>0", "E^(-b*s/2)*BesselK(0,-b*s/2)"), ("Cos(s_.*x)/Sqrt(c_+x^2)", "0", "Infinity", "Element(s,Reals)&&c>0", "BesselK(0,Sqrt(c)*Abs(s))"), ("E^(a_*Cosh(x))", "0", "Infinity", "a<0", "BesselK(0,-a)"), ("E^(a_*Cosh(x))*Cosh(k_.*x)", "0", "Infinity", "a<0", "BesselK(k,-a)")
+    ("x^v_.*E^(a_.*x+b_./x)", "0", "Infinity", "a<0&&b<0", "2*(b/a)^((v+1)/2)*BesselK(v+1,2*Sqrt(a*b))"), ("E^(a_.*x+b_./x)", "0", "Infinity", "a<0&&b<0", "2*(b/a)^(1/2)*BesselK(1,2*Sqrt(a*b))"), ("x*BesselJ(0,a_.*x)/(c_+x^2)", "0", "Infinity", "a>0&&c>0", "BesselK(0,a*Sqrt(c))")
+    ("BesselJ(0,a_.*x)*Cos(b_.*x)", "0", "Infinity", "a>b&&b>0", "1/Sqrt(a^2-b^2)"), ("BesselJ(0,a_.*x)*Cos(b_.*x)", "0", "Infinity", "0<a&&a<b", "0"), ("BesselJ(0,a_.*x)*Sin(b_.*x)", "0", "Infinity", "a>b&&b>0", "0"), ("BesselJ(0,a_.*x)*Sin(b_.*x)", "0", "Infinity", "0<a&&a<b", "1/Sqrt(b^2-a^2)")
+    ("BesselJ(1,a_.*x)*Sin(b_.*x)", "0", "Infinity", "a>b&&b>0", "b/(a*Sqrt(a^2-b^2))"), ("E^(p_*x)*BesselJ(v_,q_.*x)", "0", "Infinity", "p<0&&q>0&&v>-1", "(p+Sqrt(p^2+q^2))^v/(q^v*Sqrt(p^2+q^2))"), ("E^(b_*x)/(c_+x^2)", "0", "Infinity", "b<0&&c>0", "(CosIntegral(-b*Sqrt(c))*Sin(-b*Sqrt(c))+Cos(b*Sqrt(c))*(Pi/2-SinIntegral(-b*Sqrt(c))))/Sqrt(c)")
+    ("ArcTan(a_.*x)/(x*(c_+x^2))", "0", "Infinity", "a>0&&c>0", "Pi*Log(1+a*Sqrt(c))/(2*c)"), ("Log(a_+x^2)/(b_+x^2)", "0", "Infinity", "a>0&&b>0", "Pi*Log(Sqrt(a)+Sqrt(b))/Sqrt(b)"), ("Log(1+c_.*x)/(x*Sqrt(1-x^2))", "0", "1", "-1<c&&c<=1", "Pi^2/8-ArcCos(c)^2/2")
+    ("Log(1+x^2)/(x*Sqrt(1-x^4))", "0", "1", "True", "Pi^2/16"), ("x^2*Log(Sin(x))", "0", "Pi", "True", "-Pi^3*Log(2)/3-Pi*Zeta(3)/2"), ("x*Log(Sin(x))", "0", "Pi", "True", "-Pi^2*Log(2)/2"), ("Log(a_+b_.*Cos(x))", "0", "2*Pi", "a>Abs(b)", "2*Pi*Log((a+Sqrt(a^2-b^2))/2)"), ("x^(c_.*x)", "0", "1", "True", "Sum((-c)^(n-1)/n^n,{n,1,Infinity})")
+    ("1/((1+x^2)*(1+x^p_))", "0", "Infinity", "Element(p,Reals)", "Pi/4"), ("x^p_./(1-x)", "0", "Infinity", "principal&&-1<p&&p<0", "Pi*Cot(Pi*(1+p))"), ("E^(c_.*E^(I*x))", "0", "2*Pi", "True", "2*Pi"), ("E^(c_.*E^(-I*x))", "0", "2*Pi", "True", "2*Pi"), ("E^(c_.*E^(-I*x))*E^(n_.*I*x)", "0", "2*Pi", "IntegerQ(n)&&n>=0", "2*Pi*c^n/n!")
+    ("E^(-I*x*n_.+c_.*E^(I*x))", "0", "2*Pi", "IntegerQ(n)&&n>=0", "2*Pi*c^n/n!"), ("E^(I*x*n_.+c_.*E^(-I*x))", "0", "2*Pi", "IntegerQ(n)&&n>=0", "2*Pi*c^n/n!"), ("Sqrt(x)*Sqrt(1-x)/(1+x)", "0", "1", "True", "3/2*Pi-Sqrt(2)*Pi")
+]
+/// The value for the first line that fits, and its condition, as far as what is assumed does not say that it holds.
+fn Kernel.integral_by_spans(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, assumed: Term, principal: bool) -> Option<(Term, Term)> fails { GivenUp } {
+    let ((outside, inside), own, facts) = (k.without_letter(f, x), k.name("x"), k.facts_in(assumed)?)
+    for (left, from, to, when, right) in SPANS {
+        let pattern = k.make(LIST, [k.evaluate(k.fill(k.read(left) ?? ZERO, [(own, x)]))?, k.evaluate(k.read(from) ?? ZERO)?, k.evaluate(k.read(to) ?? ZERO)?])
+        let .Some(names) = k.matching(pattern, k.make(LIST, [inside, a, b]))? else { continue }
+        if names.any({ n => k.has_part(n.1, x) }) { continue }
+        let condition = k.with_known(k.evaluate(k.fill(k.fill(k.read(when) ?? ZERO, [(k.name("principal"), if principal { Term.of(TRUE) } else { Term.of(FALSE) })]), names))?, facts)?
+        // That a limit is a zero of something has to be seen.
+        if condition == Term.of(FALSE) || k.has_part(condition, Term.of(EQUAL)) || k.has_part(condition, Term.of(INTEGER_Q)) { continue }
+        let value = k.with_known(k.evaluate(k.make(TIMES, [outside, k.fill(k.read(right) ?? ZERO, names)]))?, facts)?
+        if k.is_finite(value) || k.what(value) == SUM { return .Some((value, condition)) }
+    }
+    .None
+}
+
+/// An integral from `a` to `b` by one of these ways, as `ConditionalExpression` if it only holds for some letters.
+fn Kernel.integral_in_special_way(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, assumed: Term) -> Option<Term> fails { GivenUp } {
+    let (infinity, other) = (k.make(DIRECTED_INFINITY, [ONE]), k.make(DIRECTED_INFINITY, [MINUS_ONE]))
+    if !k.has_part(f, x) || k.has_part(a, x) || k.has_part(b, x) { return .None }
+    if k.integral_by_spans(f, x, a, b, assumed, false)? is .Some((v, c)) { return .Some(k.under_condition(v, c)) }
+    if b == infinity && a == ZERO && k.integral_by_mellin(f, x, assumed, false)? is .Some((v, c)) { return .Some(k.under_condition(v, c)) }
+    if b == infinity && a == ZERO && k.integral_after_frullani(f, x, assumed)? is .Some(z) { return .Some(z) }
+    if b == infinity && a == ZERO && ![SINC, LOG].any({ g => k.has_part(f, Term.of(g)) }) && k.is_zero(k.difference(f, k.with_value(f, x, k.make(TIMES, [MINUS_ONE, x]))?)?)? != .No { if k.integral_of_waves_over_all(f, x, assumed)? is .Some(z) { return .Some(k.times_condition(z, HALF)?) } }
+    if b == infinity && a == other {
+        // Both halves together
+        let turned = k.with_value(f, x, k.make(TIMES, [MINUS_ONE, x]))?
+        let even = k.is_zero(k.difference(f, turned)?)? != .No
+        if k.integral_after_glasser(f, x, assumed)? is .Some(z) { return .Some(z) }
+        if k.integral_of_waves_over_all(f, x, assumed)? is .Some(z) { return .Some(z) }
+        if even { if k.integral_in_special_way(f, x, ZERO, b, assumed)? is .Some(z) { return .Some(k.times_condition(z, TWO)?) } }
+    }
+    if k.is_finite(a) && k.is_finite(b) {
+        if k.integral_by_reflection(f, x, a, b, assumed)? is .Some(z) { return .Some(z) }
+        if k.integral_of_wave_in_wave(f, x, a, b)? is .Some(z) { return .Some(z) }
+    }
+    if b == infinity && k.is_finite(a) { if k.integral_by_periods(f, x, a, assumed)? is .Some(z) { return .Some(z) } }
+    // The terms of a product that is multiplied out, each of which has a value
+    let all = k.args_of(k.expanded(f)?, PLUS)
+    if k.what(f) == PLUS || all.len() < 2 || all.len() > 6 { return .None }
+    let sum: Vec<Term> = []
+    for t in all { let .Some(z) = (if k.integral_by_spans(t, x, a, b, assumed, false)? is .Some((v, c)) { if c == Term.of(TRUE) { Option.Some(v) } else { Option<Term>.None } } else { k.integral_between(t, x, a, b, assumed)? }) else { return .None }; sum.push(z) }
+    .Some(k.sum_term(sum)?)
+}
+fn Kernel.under_condition(mut k: Kernel, v: Term, c: Term) -> Term { if c == Term.of(TRUE) { v } else { k.make(CONDITIONAL_EXPRESSION, [v, c]) } }
+fn Kernel.times_condition(mut k: Kernel, z: Term, by: Term) -> Term fails { GivenUp } { if k.what(z) == CONDITIONAL_EXPRESSION && k.len(z) == 2 { k.make(CONDITIONAL_EXPRESSION, [k.product_term([by, k.arg(z, 0)])?, k.arg(z, 1)]) } else { k.product_term([by, z])? } }
+
+/// `(g(x)-g(r*x))/x` from 0 to infinity is `(g(0)-g(Infinity))*Log(r)`, after Giuliano Frullani.
+fn Kernel.integral_after_frullani(mut k: Kernel, f: Term, x: Term, assumed: Term) -> Option<Term> fails { GivenUp } {
+    let all = k.args_of(k.expanded(k.make(TIMES, [f, x]))?, PLUS)
+    if all.len() != 2 || !k.has_part(all[0], x) || !k.has_part(all[1], x) { return .None }
+    // How much farther `x` is in the second one, by what the functions are taken of
+    let (own, other): (Vec<Term>, Vec<Term>) = ([], [])
+    k.collect_slopes(all[0], x, mut own)?
+    k.collect_slopes(all[1], x, mut other)?
+    if own.is_empty() || other.is_empty() { return .None }
+    let r = k.product_term([other[0], k.make(POWER, [own[0], MINUS_ONE])])?
+    let facts = k.facts_in(assumed)?
+    if k.with_known(k.evaluate(k.make(GREATER, [r, ZERO]))?, facts)? != Term.of(TRUE) { return .None }
+    if k.is_zero(k.sum_term([all[1], k.with_value(all[0], x, k.make(TIMES, [r, x]))?])?)? == .No { return .None }
+    let (.Some(first), .Some(last)) = (k.limit_to(all[0], x, ZERO, -1)?, k.limit_to(all[0], x, k.make(DIRECTED_INFINITY, [ONE]), 1)?) else { return .None }
+    if !k.is_finite(first) || !k.is_finite(last) { return .None }
+    .Some(k.with_known(k.product_term([k.make(PLUS, [first, k.make(TIMES, [MINUS_ONE, last])]), k.make(LOG, [r])])?, facts)?)
+}
+/// How much everything linear in it changes with `x` that has no more around it than a sum.
+fn Kernel.collect_slopes(mut k: Kernel, t: Term, x: Term, mut all: Vec<Term>) fails { GivenUp } {
+    if !k.has_part(t, x) { return }
+    if k.linear_slope(t, x)? is .Some(m) { all.push(m); return }
+    for b in k.args(t) { k.collect_slopes(b, x, mut all)? }
+}
+
+/// Half of the integral of `f(x)+f(a+b-x)`, if that is something simpler, as 1 for `1/(1+E^Sin(x))` from `-1` to 1.
+fn Kernel.integral_by_reflection(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, assumed: Term) -> Option<Term> fails { GivenUp } {
+    let turned = k.with_value(f, x, k.make(PLUS, [a, b, k.make(TIMES, [MINUS_ONE, x])]))?
+    if k.notes[f.at.to_u64()].size > 60 || !k.notes[a.at.to_u64()].numeric || !k.notes[b.at.to_u64()].numeric { return .None }
+    let sum = k.sum_term([f, turned])?
+    let g = k.on_one_line(sum)?
+    if k.what(g) != PLUS && k.notes[g.at.to_u64()].size >= k.notes[f.at.to_u64()].size { g = k.evaluate(k.make(SIMPLIFY, [sum]))? }
+    if k.has_part(g, Term.of(SIMPLIFY)) || k.notes[g.at.to_u64()].size >= k.notes[f.at.to_u64()].size || g == k.product_term([TWO, f])? { return .None }
+    // The function itself has to have an integral, and not only this sum: both are held against numbers.
+    let .Some(z) = (if k.has_part(g, x) { k.integral_between(g, x, a, b, assumed)? } else { Option.Some(k.product_term([g, k.difference(b, a)?])?) }) else { return .None }
+    let half = k.product_term([HALF, z])?
+    let (.Some(y), .Some(w)) = (k.integral_by_numbers(f, x, a, b)?, k.near(half)?) else {
+        // Beside a place where it jumps only one half at a time has numbers.
+        let middle = k.product_term([HALF, k.make(PLUS, [a, b])])?
+        let (.Some(p), .Some(q), .Some(v)) = (k.integral_by_numbers(f, x, a, middle)?, k.integral_by_numbers(f, x, middle, b)?, k.near(half)?) else { return if k.is_bounded_between(f, x, a, b)? { .Some(half) } else { .None } }
+        return if p.value.add(q.value).add(.DoubleComplex { re: -v.re, im: -v.im }).size() < 1.0e-7 * (p.sizes + q.sizes) { .Some(half) } else { .None }
+    }
+    if y.value.add(.DoubleComplex { re: -w.re, im: -w.im }).size() < 1.0e-7 * (y.sizes + 1.0e-9) { .Some(half) } else { .None }
+}
+/// Whether a function is small wherever one looks between two numbers, also very near to them and to the middle.
+fn Kernel.is_bounded_between(mut k: Kernel, f: Term, x: Term, a: Term, b: Term) -> bool fails { GivenUp } {
+    let .Some(long) = k.end_as_double(k.difference(b, a)?, [])? else { return false }
+    let middle = k.product_term([HALF, k.make(PLUS, [a, b])])?
+    for (place, side) in [(a, 1.0f64), (middle, -1.0), (middle, 1.0), (b, -1.0)] { for i in 1i64..40 {
+        let .Some(v) = k.value_beside(f, x, place, side * long / 2.0 * std.f64.pow(0.77, i.to_f64()))? else { continue }
+        if v.size() > 1.0e6 { return false }
+    } }
+    true
+}
+
+/// `F(u)` over all real numbers for a `u` such as `p*x-1/(x-1)-2/(x+3)`, which takes every value once between two of its poles and always grows: the integral is that of `F(x)/p`, after M. L. Glasser.
+fn Kernel.integral_after_glasser(mut k: Kernel, f: Term, x: Term, assumed: Term) -> Option<Term> fails { GivenUp } {
+    let all: Vec<Term> = []
+    k.collect_sums(f, x, mut all)
+    let (y, facts) = (k.name("whole line "), k.facts_in(assumed)?)
+    for u in all {
+        let g = k.fill(f, [(u, y)])
+        if k.has_part(g, x) { g = k.fill(f, [(u, y), (k.evaluate(k.make(TIMES, [MINUS_ONE, u]))?, k.make(TIMES, [MINUS_ONE, y]))]); if k.has_part(g, x) { continue } }
+        // `p*x` with parts that grow between their poles
+        let (slope, fits) = (ZERO, true)
+        for t in k.args(u) {
+            if !k.has_part(t, x) { continue }
+            if k.linear_slope(t, x)? is .Some(p) { slope = k.sum_term([slope, p])?; continue }
+            let (front, rest) = k.without_letter(t, x)
+            let way = if k.is_power(rest) && k.arg(rest, 1) == MINUS_ONE && k.linear_slope(k.arg(rest, 0), x)? is .Some(m) { k.make(TIMES, [MINUS_ONE, front, m]) } else if k.what(rest) == TAN && k.linear_slope(k.arg(rest, 0), x)? is .Some(m) { k.make(TIMES, [front, m]) } else if k.what(rest) == COT && k.linear_slope(k.arg(rest, 0), x)? is .Some(m) { k.make(TIMES, [MINUS_ONE, front, m]) } else { ZERO }
+            fits = fits && k.with_known(k.evaluate(k.make(GREATER, [way, ZERO]))?, facts)? == Term.of(TRUE)
+        }
+        if !fits || k.with_known(k.evaluate(k.make(GREATER, [slope, ZERO]))?, facts)? != Term.of(TRUE) || k.args(u).all({ t => !k.has_part(t, x) || t == x }) || k.linear_slope(u, x)? is .Some(_) { continue }
+        let .Some(z) = k.integral_between(k.evaluate(g)?, y, k.make(DIRECTED_INFINITY, [MINUS_ONE]), k.make(DIRECTED_INFINITY, [ONE]), assumed)? else { continue }
+        return .Some(k.product_term([z, k.make(POWER, [slope, MINUS_ONE])])?)
+    }
+    .None
+}
+fn Kernel.collect_sums(k: Kernel, t: Term, x: Term, mut all: Vec<Term>) { if !k.has_part(t, x) { return }; if k.what(t) == PLUS && !all.contains(t) { all.push(t) }; for b in k.args(t) { k.collect_sums(b, x, mut all) } }
+
+/// `E^(I*w*x)*q(x)` over all real numbers for a quotient of polynomials without a real pole: `2*Pi*I` times the residues above the real numbers for a `w` above 0, and those below it for one below 0. Sines are taken for exponentials.
+fn Kernel.integral_of_waves_over_all(mut k: Kernel, f: Term, x: Term, assumed: Term) -> Option<Term> fails { GivenUp } {
+    if !k.has_part(f, I) && ![SIN, COS].any({ w => k.has_part(f, Term.of(w)) }) && !k.has_part(f, Term.of(EULER)) { return .None }
+    let t = k.expanded(if [SIN, COS].any({ w => k.has_part(f, Term.of(w)) }) { k.in_other_form(TRIG_TO_EXP, f)? } else { f })?
+    let (all, before, letters): (Vec<Term>, Vec<(Term, Term)>, Vec<(Term, Term)>) = ([], [v for v in k.work.given], [])
+    k.add_unknowns(t, mut letters, mut Map.new())?
+    letters.retain({ l => l.0 != x })
+    for u in k.args_of(t, PLUS) {
+        let (waves, rest): (Vec<Term>, Vec<Term>) = ([], [])
+        for b in k.args_of(u, TIMES) { if k.is_power(b) && k.arg(b, 0) == Term.of(EULER) && k.has_part(b, x) { waves.push(k.arg(b, 1)) } else { rest.push(b) } }
+        let (w, q) = (ZERO, k.make(TIMES, rest))
+        if !waves.is_empty() { let .Some(m) = k.linear_slope(k.sum_term(waves)?, x)? else { return .None }; w = k.product_term([k.make(TIMES, [MINUS_ONE, I]), m])? }
+        let .Some((r, o)) = k.quotient_in(q, x)? else { return .None }
+        if w == ZERO && r.denominator().degree(o.x) < r.numerator().degree(o.x) + 2 || r.denominator().degree(o.x) < r.numerator().degree(o.x) + 1 { return .None }
+        // A letter for `w` has the sign that is assumed, or it is taken to be above 0.
+        k.work.given = k.numbers_above(letters, [], 0)?
+        let sign = try k.sign_given(w)
+        k.work.given = [v for v in before]
+        let .Some(s) = (if w == ZERO { Option.Some(1i64) } else { sign? }) else { return .None }
+        let .Some(zeros) = k.zeros_of(r.denominator().to_owned(), o.x, o.ls)? else { return .None }
+        for z in zeros {
+            let .Some(v) = k.value_with(z.at, 40, k.numbers_above(letters, [], 0)?, 200)? else { return .None }
+            if v.is_real() || v.im.sign() is .None { return .None }
+            if (v.im.sign() == .Some(1)) != (s >= 0) { continue }
+            let .Some(c) = k.residue_at(u, x, z.at)? else { return .None }
+            all.push(k.make(TIMES, [k.whole(2 * (if s >= 0 { 1 } else { -1 })), I, Term.of(PI), c]))
+        }
+    }
+    let sum = k.expanded(k.sum_term(all)?)?
+    if !k.has_no_i(sum) { sum = k.expanded(k.in_other_form(EXP_TO_TRIG, sum)?)? }
+    if letters.is_empty() { return .Some(sum) }
+    // Letters that are above 0 are what the numbers stand for.
+    let above = k.facts_in(assumed)?
+    let sure = true
+    for (l, _) in letters { sure = sure && k.with_known(k.make(GREATER, [l, ZERO]), above)? == Term.of(TRUE) }
+    if sure { return .Some(k.with_known(sum, above)?) }
+    // With one letter it is that of its size, if the function stays the same with the other sign.
+    if letters.len() > 1 { return .None }
+    let c = letters[0].0
+    if k.is_zero(k.difference(f, k.with_value(f, c, k.make(TIMES, [MINUS_ONE, c]))?)?)? == .No { return .None }
+    let facts = k.facts_in(assumed)?
+    let when = k.with_known(k.evaluate(k.make(ELEMENT, [c, Term.of(REALS)]))?, facts)?
+    .Some(k.under_condition(k.with_known(k.with_value(sum, c, k.make(ABS, [c]))?, facts)?, when))
+}
+
+/// Something that is `q` times as much one period later, such as `Abs(Sin(x))*E^(-x)`, from `a` on without an end: the integral over one period divided by `1-q`. And what changes its form at whole numbers, as `Floor(x)/3^x`, as a sum of integrals from `n` to `n+1`.
+fn Kernel.integral_by_periods(mut k: Kernel, f: Term, x: Term, a: Term, assumed: Term) -> Option<Term> fails { GivenUp } {
+    let steps: Vec<Term> = []
+    k.collect_steps_of(f, x, mut steps)
+    if !steps.is_empty() {
+        if !steps.all({ s => k.arg(s, 0) == x && (k.what(s) == FLOOR || k.what(s) == FRACTIONAL_PART) }) || k.small(a) is .None { return .None }
+        let n = k.name("n")
+        let g = k.evaluate(k.fill(f, [(s, if k.what(s) == FLOOR { n } else { k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, n])]) }) for s in steps]))?
+        let .Some(one) = k.integral_between(g, x, n, k.make(PLUS, [n, ONE]), k.make(GREATER_EQUAL, [n, a]))? else { return .None }
+        let z = k.evaluate(k.make(SUM, [one, k.make(LIST, [n, a, k.make(DIRECTED_INFINITY, [ONE])])]))?
+        return if k.has_part(z, Term.of(SUM)) || k.has_part(z, n) || !k.is_finite(z) { .None } else { .Some(z) }
+    }
+    let waves: Vec<Term> = []
+    k.collect_waves(f, x, mut waves)
+    if waves.len() != 1 || !k.has_pieces(k.as_pieces(f, x), x) { return .None }
+    let .Some(s) = k.linear_slope(waves[0], x)? else { return .None }
+    if k.sign(s)? is .None { return .None }
+    // Of `Abs(Sin(x))` half a turn is enough.
+    for turn in [1i64, 2] {
+        let period = k.evaluate(k.make(ABS, [k.make(TIMES, [k.whole(turn), Term.of(PI), k.make(POWER, [s, MINUS_ONE])])]))?
+        let next = k.with_value(f, x, k.make(PLUS, [x, period]))?
+        let q = k.evaluate(k.make(SIMPLIFY, [k.make(TIMES, [next, k.make(POWER, [f, MINUS_ONE])])]))?
+        if k.has_part(q, x) || k.sign(k.difference(ONE, q)?)? != .Some(1) || k.sign(q)? != .Some(1) { continue }
+        let .Some(z) = k.integral_between(f, x, a, k.sum_term([a, period])?, assumed)? else { return .None }
+        return .Some(k.on_one_line(k.product_term([z, k.make(POWER, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, q])]), MINUS_ONE])])?)?)
+    }
+    .None
+}
+/// What the sines and cosines in it are taken of.
+fn Kernel.collect_waves(k: Kernel, t: Term, x: Term, mut all: Vec<Term>) {
+    if !k.has_part(t, x) { return }
+    match k.what(t) { SIN | COS | TAN | COT | SEC | CSC => { if !all.contains(k.arg(t, 0)) { all.push(k.arg(t, 0)) }; return }, _ => {} }
+    for b in k.args(t) { k.collect_waves(b, x, mut all) }
+}
+
+/// `Cos(c*Sin(t))`, `E^(c*Cos(t))` and their relatives times a polynomial in `Sin(t)` and `Cos(t)`, over whole periods or a half or a quarter of one: after Carl Jacobi and Carl Theodor Anger `Cos(c*Cos(t))` is `BesselJ(0,c)-2*BesselJ(2,c)*Cos(2*t)+..`, and of all
+/// these waves only those are left that do not go up and down.
+fn Kernel.integral_of_wave_in_wave(mut k: Kernel, f: Term, t: Term, a: Term, b: Term) -> Option<Term> fails { GivenUp } {
+    let (outside, inside) = k.without_letter(f, t)
+    let factors = k.args_of(inside, TIMES)
+    let .Some(i) = factors.find_index({ g => k.holds_wave_in_wave(g, t) }) else { return .None }
+    let g = factors[i]
+    // The square is a sum of one with twice the argument and a constant.
+    if k.is_power(g) && k.arg(g, 1) == TWO && (k.what(k.arg(g, 0)) == COS || k.what(k.arg(g, 0)) == SIN) {
+        let (sign, others) = (if k.what(k.arg(g, 0)) == COS { 1i64 } else { -1 }, k.make(TIMES, [factors[j] for j in 0..factors.len() if j != i]))
+        let (.Some(p), .Some(q)) = (k.integral_between(others, t, a, b)?, k.integral_of_wave_in_wave(k.evaluate(k.make(TIMES, [others, k.make(COS, [k.make(TIMES, [TWO, k.arg(k.arg(g, 0), 0)])])]))?, t, a, b)?) else { return .None }
+        return .Some(k.expanded(k.make(TIMES, [HALF, outside, k.make(PLUS, [p, k.make(TIMES, [k.whole(sign), q])])]))?)
+    }
+    let (kind, u) = (k.what(g), if k.is_power(g) && k.arg(g, 0) == Term.of(EULER) { k.arg(g, 1) } else if k.len(g) == 1 { k.arg(g, 0) } else { return .None })
+    let others = k.make(TIMES, [factors[j] for j in 0..factors.len() if j != i])
+    // `u = m*t+c*Cos(w*t)+d*Sin(w*t)+e`
+    let (linear, c, d, w, rest): (Term, Term, Term, Option<Term>, Vec<Term>) = (ZERO, ZERO, ZERO, .None, [])
+    for s in k.args_of(k.expanded(u)?, PLUS) {
+        let (front, wave) = k.without_letter(s, t)
+        if !k.has_part(s, t) { rest.push(s); continue }
+        if k.linear_slope(s, t)? is .Some(m) { linear = k.sum_term([linear, m])?; continue }
+        let (sine, square) = (k.what(wave) == SIN, k.is_power(wave) && k.arg(wave, 1) == TWO)
+        let base = if square { k.arg(wave, 0) } else { wave }
+        if k.what(base) != SIN && k.what(base) != COS { return .None }
+        let .Some(own) = k.linear_slope(k.arg(base, 0), t)? else { return .None }
+        let start = k.with_value(k.arg(base, 0), t, ZERO)?
+        if square {
+            // `Sin(t)^2` is `1/2-Cos(2*t)/2`.
+            if start != ZERO { return .None }
+            rest.push(k.product_term([HALF, front])?)
+            own = k.product_term([TWO, own])?
+            front = k.product_term([if k.what(base) == SIN { k.negated(HALF)? } else { HALF }, front])?
+            sine = false
+        }
+        if w is .Some(v) && v != own { return .None }
+        w = .Some(own)
+        // `Sin(w*t+s)` is `Sin(w*t)*Cos(s)+Cos(w*t)*Sin(s)`.
+        let (p, q) = (k.evaluate(k.make(COS, [start]))?, k.evaluate(k.make(SIN, [start]))?)
+        if sine { d = k.sum_term([d, k.make(TIMES, [front, p])])?; c = k.sum_term([c, k.make(TIMES, [front, q])])? } else { c = k.sum_term([c, k.make(TIMES, [front, p])])?; d = k.sum_term([d, k.make(TIMES, [MINUS_ONE, front, q])])? }
+    }
+    let .Some(v) = w else { return .None }
+    // All as `E^(z*Cos(v*t)+y*Sin(v*t))`, where `z` and `y` are imaginary for a sine or a cosine
+    let (ways, e): (Vec<(Term, Term)>, Term) = (match kind { POWER => [(ONE, ONE)], COS => [(HALF, I), (HALF, k.negated(I)?)], SIN => [(k.evaluate(k.make(TIMES, [k.fraction(Fraction.small(-1, 2)), I]))?, I), (k.evaluate(k.make(TIMES, [HALF, I]))?, k.negated(I)?)], COSH => [(HALF, ONE), (HALF, MINUS_ONE)], SINH => [(HALF, ONE), (k.negated(HALF)?, MINUS_ONE)], _ => return .None }, k.sum_term(rest)?)
+    let (other, all) = (k.expanded(k.in_other_form(TRIG_TO_EXP, others)?)?, Vec.new<Term>())
+    let .Some(times) = k.rational(k.evaluate(k.make(TIMES, [k.difference(b, a)?, v, k.make(POWER, [k.make(TIMES, [TWO, Term.of(PI)]), MINUS_ONE])]))?) else { return .None }
+    for (front, by) in ways {
+        for s in k.args_of(other, PLUS) {
+            // `E^(I*n*v*t)` beside it
+            let (own, more) = (ZERO, Vec.new<Term>())
+            for q in k.args_of(s, TIMES) { if k.is_power(q) && k.arg(q, 0) == Term.of(EULER) && k.has_part(q, t) { own = k.sum_term([own, k.arg(q, 1)])? } else if k.has_part(q, t) { return .None } else { more.push(q) } }
+            let slope = ZERO
+            if own != ZERO { let .Some(m) = k.linear_slope(own, t)? else { return .None }; slope = m; more.push(k.make(POWER, [Term.of(EULER), k.with_value(own, t, ZERO)?])) }
+            let n = k.evaluate(k.make(TIMES, [k.make(PLUS, [slope, k.make(TIMES, [by, linear])]), k.make(POWER, [k.make(TIMES, [I, v]), MINUS_ONE])]))?
+            let .Some(m) = k.small(n) else { return .None }
+            // The mean of `E^(I*m*a)*E^(r*Cos(a-h))` is `E^(I*m*h)*BesselI(m, r)`.
+            let (z, y) = (k.product_term([by, c])?, k.product_term([by, d])?)
+            more.append_move([front, k.make(POWER, [Term.of(EULER), k.make(TIMES, [by, e])])])
+            if y == ZERO { more.push(k.make(BESSEL_I, [k.whole(m.abs()), z])) }
+            else if z == ZERO { more.push(k.make(BESSEL_I, [k.whole(m.abs()), y])); more.push(k.make(POWER, [I, n])) }
+            else if m == 0 { more.push(k.make(BESSEL_I, [ZERO, k.make(POWER, [k.make(PLUS, [k.make(POWER, [z, TWO]), k.make(POWER, [y, TWO])]), HALF])])) } else { return .None }
+            all.push(k.make(TIMES, more))
+        }
+    }
+    let mean = k.expanded(k.evaluate(k.with_bessel_j(k.make(PLUS, all))?)?)?
+    let long = k.difference(b, a)?
+    if times.is_whole() { return .Some(k.expanded(k.make(TIMES, [outside, long, mean]))?) }
+    // Over a half or a quarter of it the value is the same share only if the other parts are turned into this one.
+    let pieces = Fraction.small(1).div(times.sub(Fraction.whole(times.floor())))
+    if !pieces.is_whole() || pieces > Fraction.small(4) { return .None }
+    let whole = k.product_term([outside, long, mean])?
+    let letters: Vec<(Term, Term)> = []
+    for s in [f, whole] { k.add_unknowns(s, mut letters, mut Map.new())? }
+    letters.retain({ l => l.0 != t })
+    for i in [0u64, 2] {
+        let values = k.numbers_above(letters, [], i)?
+        let (.Some(p), .Some(q)) = (k.integral_by_numbers(k.evaluate(k.fill(f, values))?, t, a, b)?, k.near(k.evaluate(k.fill(whole, values))?)?) else { return .None }
+        if p.value.add(.DoubleComplex { re: -q.re, im: -q.im }).size() > 1.0e-8 * (p.sizes + 1.0e-9) { return .None }
+    }
+    .Some(k.expanded(whole)?)
+}
+fn Kernel.holds_wave_in_wave(k: Kernel, t: Term, x: Term) -> bool {
+    let u = if k.is_power(t) { if k.arg(t, 0) == Term.of(EULER) { k.arg(t, 1) } else if k.arg(t, 1) == TWO && k.len(k.arg(t, 0)) == 1 { k.arg(k.arg(t, 0), 0) } else { return false } } else if k.len(t) == 1 && (k.what(t) == SIN || k.what(t) == COS || k.what(t) == SINH || k.what(t) == COSH) { k.arg(t, 0) } else { return false }
+    k.has_wave_of(u, x)
+}
+fn Kernel.has_wave_of(k: Kernel, t: Term, x: Term) -> bool { k.has_part(t, x) && ((k.what(t) == SIN || k.what(t) == COS) || (k.what(t) == PLUS || k.what(t) == TIMES || k.is_power(t)) && k.args(t).any({ b => k.has_wave_of(b, x) })) }
+/// With `I^n*BesselJ(n, c)` for `BesselI(n, I*c)`, and with `c` for `-c`
+fn Kernel.with_bessel_j(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    if !k.has_part(t, Term.of(BESSEL_I)) { return t }
+    if k.what(t) == BESSEL_I && k.len(t) == 2 && k.small(k.arg(t, 0)) is .Some(n) {
+        let u = k.evaluate(k.arg(t, 1))?
+        let c = k.evaluate(k.make(TIMES, [k.make(TIMES, [MINUS_ONE, I]), u]))?
+        if !k.has_no_i(u) && k.has_no_i(c) { let (up, v): (i64, Term) = if k.is_negative(c) { (-1, k.negated(c)?) } else { (1, c) }; return k.make(TIMES, [k.make(POWER, [k.make(TIMES, [k.whole(up), I]), k.whole(n)]), k.make(BESSEL_J, [k.whole(n), v])]) }
+        if k.is_negative(u) { return k.make(TIMES, [k.whole(if n % 2 == 0 { 1 } else { -1 }), k.make(BESSEL_I, [k.whole(n), k.negated(u)?])]) }
+        return k.make(BESSEL_I, [k.whole(n), u])
+    }
+    let args = k.args(t)
+    for i in 0..args.len() { args[i] = k.with_bessel_j(args[i])? }
+    k.apply(k.head(t), args)
+}
+
+/// The principal value: what an integral without limits says with the sizes of what its logarithms are taken of, for to the left of a simple pole the function is as large as to the right of it, but with the other sign. Over all real numbers both ends go out together.
+fn Kernel.principal_value(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, assumed: Term) -> Option<Term> fails { GivenUp } {
+    let (infinity, other, facts) = (k.make(DIRECTED_INFINITY, [ONE]), k.make(DIRECTED_INFINITY, [MINUS_ONE]), k.facts_in(assumed)?)
+    if k.integral_by_spans(f, x, a, b, assumed, true)? is .Some((v, c)) { return .Some(k.under_condition(v, c)) }
+    if a == ZERO && b == infinity && k.integral_by_mellin(f, x, assumed, true)? is .Some((v, c)) { return .Some(k.under_condition(v, c)) }
+    let .Some(y) = k.integral(f, x)? else { return .None }
+    if k.has_part(y, Term.of(INTEGRATE)) { return .None }
+    let g = k.with_sizes_in_logarithms(y, x)?
+    let d = if a == other && b == infinity { k.limit_to(k.difference(g, k.with_value(g, x, k.make(TIMES, [MINUS_ONE, x]))?)?, x, infinity, 1)? } else {
+        let (.Some(high), .Some(low)) = (if k.is_finite(b) { Option.Some(k.with_value(g, x, b)?) } else { k.limit_to(g, x, b, 1)? }, if k.is_finite(a) { Option.Some(k.with_value(g, x, a)?) } else { k.limit_to(g, x, a, -1)? }) else { return .None }
+        Option.Some(k.difference(high, low)?)
+    }
+    let .Some(z) = d else { return .None }
+    if !k.is_finite(z) || k.has_part(z, x) { return .None }
+    .Some(k.with_known(k.with_quotients_in_logarithms(z)?, facts)?)
+}
+/// `c*Log(u/v)` for `c*Log(u)-c*Log(v)`, where both are sizes.
+fn Kernel.with_quotients_in_logarithms(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    let all = k.args_of(t, PLUS)
+    let parts: Vec<Option<(Term, Term)>> = []
+    for a in all { let f = k.args_of(a, TIMES); parts.push(if f.find_index({ b => k.what(b) == LOG && k.len(b) == 1 }) is .Some(i) { .Some((k.make(TIMES, [f[j] for j in 0..f.len() if j != i]), k.arg(f[i], 0))) } else { .None }) }
+    for i in 0..all.len() { for j in 0..i {
+        if parts[i] is .Some((c, u)) && parts[j] is .Some((d, v)) && k.sum_term([c, d])? == ZERO {
+            let rest = [all[l] for l in 0..all.len() if l != i && l != j]
+            rest.push(k.make(TIMES, [c, k.make(LOG, [k.on_one_line(k.evaluate(k.make(TIMES, [u, k.make(POWER, [v, MINUS_ONE])]))?)?])]))
+            return k.with_quotients_in_logarithms(k.sum_term(rest)?)?
+        }
+    } }
+    t
+}
+/// `Log(Abs(u))` for `Log(u)`, and `Log(Abs((1+u)/(1-u)))/2` for `ArcTanh(u)`.
+fn Kernel.with_sizes_in_logarithms(mut k: Kernel, t: Term, x: Term) -> Term fails { GivenUp } {
+    if !k.has_part(t, x) || t == x { return t }
+    if k.what(t) == LOG && k.len(t) == 1 { return k.evaluate(k.make(LOG, [k.make(ABS, [k.arg(t, 0)])]))? }
+    if k.what(t) == COS_INTEGRAL && k.len(t) == 1 { return k.evaluate(k.make(COS_INTEGRAL, [k.make(ABS, [k.arg(t, 0)])]))? }
+    if k.what(t) == ARC_TANH || k.what(t) == ARC_COTH { let u = k.arg(t, 0); return k.evaluate(k.make(TIMES, [HALF, k.make(LOG, [k.make(ABS, [k.make(TIMES, [k.make(PLUS, [ONE, u]), k.make(POWER, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, u])]), MINUS_ONE])])])])]))? }
+    let args = k.args(t)
+    for i in 0..args.len() { args[i] = k.with_sizes_in_logarithms(args[i], x)? }
+    k.evaluate(k.apply(k.head(t), args))?
+}
+
+/// Between numbers, where the form changes at one place that depends on a letter evenly: `Abs(x-c)` from 0 to 1. Before the first number, behind the last one and between them the letter gives three different values.
+fn Kernel.integral_by_letter_place(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, assumed: Term) -> Option<Term> fails { GivenUp } {
+    if !k.notes[a.at.to_u64()].numeric || !k.notes[b.at.to_u64()].numeric || !k.is_finite(a) || !k.is_finite(b) { return .None }
+    let (g, letters) = (k.evaluate(k.as_pieces(f, x))?, Vec.new<(Term, Term)>())
+    k.add_unknowns(g, mut letters, mut Map.new())?
+    letters.retain({ l => l.0 != x })
+    if letters.len() != 1 || !k.has_pieces(g, x) { return .None }
+    let (c, places): (Term, Vec<Term>) = (letters[0].0, [])
+    k.collect_even_places(g, x, mut places)?
+    if places.len() != 1 { return .None }
+    let .Some(m) = k.linear_slope(places[0], c)? else { return .None }
+    let .Some(up) = k.sign(m)? else { return .None }
+    // The letter for which the place is at the limits
+    let at = [k.evaluate(k.make(TIMES, [k.make(PLUS, [e, k.make(TIMES, [MINUS_ONE, k.with_value(places[0], c, ZERO)?])]), k.make(POWER, [m, MINUS_ONE])]))? for e in [a, b]]
+    let values: Vec<Term> = []
+    for (from, to, part) in [(a, b, 0i64), (a, b, 2), (a, places[0], 0), (places[0], b, 2)] {
+        // Behind the place, or before it, `x` differs from it by something that is above 0, or below it.
+        let h = k.name("gap ")
+        let fact = k.make(if part == 0 { GREATER } else { LESS }, [h, ZERO])
+        let form = k.with_known(k.evaluate(k.expanded(k.with_value(g, x, k.make(PLUS, [places[0], h]))?)?)?, k.facts_in(fact)?)?
+        if k.has_pieces(form, h) { return .None }
+        let .Some(y) = k.integral(k.with_value(form, h, k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, places[0]])]))?, x)? else { return .None }
+        if k.has_part(y, Term.of(INTEGRATE)) { return .None }
+        values.push(k.on_one_line(k.expanded(k.difference(k.with_value(y, x, to)?, k.with_value(y, x, from)?)?)?)?)
+    }
+    // Between the limits it is behind the place from there on, and before it up to there.
+    let middle = k.on_one_line(k.expanded(k.sum_term([k.below_part(g, x, places[0], a)?, k.above_part(g, x, places[0], b)?])?)?)?
+    if middle == ZERO && values[0] == ZERO { return .None }
+    let rows = [k.make(LIST, [values[0], k.make(if up > 0 { LESS_EQUAL } else { GREATER_EQUAL }, [c, at[0]])]), k.make(LIST, [values[1], k.make(if up > 0 { GREATER_EQUAL } else { LESS_EQUAL }, [c, at[1]])])]
+    let z = k.with_known(k.evaluate(k.make(PIECEWISE, [k.make(LIST, rows), middle]))?, k.facts_in(assumed)?)?
+    // For three numbers it has to be what the integral is there.
+    for j in [-1i64, 1, 3] {
+        let v = k.evaluate(k.make(PLUS, [at[0], k.make(TIMES, [k.fraction(Fraction.small(j, 2)), k.make(PLUS, [at[1], k.make(TIMES, [MINUS_ONE, at[0]])])])]))?
+        let (.Some(p), .Some(q)) = (k.integral_by_numbers(k.with_value(f, c, v)?, x, a, b)?, k.near(k.with_value(z, c, v)?)?) else { return .None }
+        if p.value.add(.DoubleComplex { re: -q.re, im: -q.im }).size() > 1.0e-7 * (p.sizes + 1.0e-9) { return .None }
+    }
+    .Some(z)
+}
+fn Kernel.below_part(mut k: Kernel, g: Term, x: Term, place: Term, a: Term) -> Term fails { GivenUp } { k.part_beside(g, x, place, a, -1)? }
+fn Kernel.above_part(mut k: Kernel, g: Term, x: Term, place: Term, b: Term) -> Term fails { GivenUp } { k.part_beside(g, x, place, b, 1)? }
+/// The integral from the place to this limit, or from the limit to the place for a `side` of -1, with the form that holds there.
+fn Kernel.part_beside(mut k: Kernel, g: Term, x: Term, place: Term, end: Term, side: i64) -> Term fails { GivenUp } {
+    let h = k.name("gap ")
+    let form = k.with_known(k.evaluate(k.expanded(k.with_value(g, x, k.make(PLUS, [place, h]))?)?)?, k.facts_in(k.make(if side > 0 { GREATER } else { LESS }, [h, ZERO]))?)?
+    let .Some(y) = k.integral(form, h)? else { return ZERO }
+    let d = k.difference(k.with_value(y, h, k.make(PLUS, [end, k.make(TIMES, [MINUS_ONE, place])]))?, k.with_value(y, h, ZERO)?)?
+    if side > 0 { d } else { k.negated(d)? }
+}
+/// Where something is 0 that the form depends on, if that is even in `x`.
+fn Kernel.collect_even_places(mut k: Kernel, t: Term, x: Term, mut all: Vec<Term>) fails { GivenUp } {
+    if !k.has_part(t, x) { return }
+    let zeros: Vec<Term> = []
+    match k.what(t) {
+        ABS | SIGN | UNIT_STEP | HEAVISIDE_THETA => zeros.push(k.arg(t, 0))
+        MAX | MIN if k.len(t) == 2 => zeros.push(k.difference(k.arg(t, 0), k.arg(t, 1))?)
+        LESS | LESS_EQUAL | GREATER | GREATER_EQUAL if k.len(t) == 2 => zeros.push(k.difference(k.arg(t, 0), k.arg(t, 1))?)
+        _ => {}
+    }
+    for u in zeros { if k.linear_slope(u, x)? is .Some(m) { let p = k.evaluate(k.make(TIMES, [MINUS_ONE, k.with_value(u, x, ZERO)?, k.make(POWER, [m, MINUS_ONE])]))?; if !all.contains(p) { all.push(p) } } else { all.push(ZERO); all.push(ONE) } }
+    for b in k.args(t) { k.collect_even_places(b, x, mut all)? }
+}

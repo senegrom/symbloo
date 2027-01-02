@@ -114,30 +114,23 @@ fn Kernel.piecewise_expanded(mut k: Kernel, t: Term, f: Facts, real: bool) -> Te
 fn Kernel.contrary(mut k: Kernel, c: Term) -> Term fails { GivenUp } {
     let name = k.what(c)
     if name == AND || name == OR { let all = [k.contrary(a)? for a in k.args(c)]; return k.evaluate(k.make(if name == AND { OR } else { AND }, all))? }
-    if k.len(c) > 2 && (match name { LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY => true, _ => false }) {
-        // A number stands on the right: `x<=0` for `0<x`.
-        let all = [k.evaluate(k.make(NOT, [if k.notes[p.0.at.to_u64()].numeric { k.make(mirrored(p.1), [p.2, p.0]) } else { k.make(p.1, [p.0, p.2]) }]))? for p in k.comparisons(c)]
-        return k.evaluate(k.make(OR, all))?
-    }
+    if k.len(c) > 2 && (match name { LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY => true, _ => false }) { let all = [k.evaluate(k.make(NOT, [k.make(p.1, [p.0, p.2])]))? for p in k.comparisons(c)]; return k.evaluate(k.make(OR, all))? }
     k.evaluate(k.make(NOT, [c]))?
 }
 /// Several cases without those that cannot be, and without those that say the same as the rest does: `Max(u, v)+Min(u, v)` is `u+v` in each of them.
 fn Kernel.with_possible_cases(mut k: Kernel, t: Term, f: Facts) -> Term fails { GivenUp } {
     let .Some((rows, rest)) = k.rows_of(t) else { return t }
-    let (all, before, everything): (Vec<(Term, Term)>, Vec<Term>, bool) = ([], [], false)
-    if rows.len() == 1 && k.what(rows[0].1) != OR || rows.len() > 12 { return t }
+    let (all, before): (Vec<(Term, Term)>, Vec<Term>) = ([], [])
+    if rows.len() < 2 || rows.len() > 12 { return t }
     for i in 0..rows.len() + 1 {
         let own: Vec<Term> = [b for b in before]
         if i < rows.len() { own.push(rows[i].1); before.push(k.contrary(rows[i].1)?) }
         let known = f.clone()
         k.add_fact(k.make(AND, own), mut known)?
         k.combine_facts(mut known)?
-        if i == rows.len() { everything = known.impossible && !all.is_empty(); break }
+        if i == rows.len() { if known.impossible && !all.is_empty() { rest = all[all.len() - 1].0; all.truncate(all.len() - 1) }; break }
         if !known.impossible { all.push((k.with_known(rows[i].0, known)?, rows[i].1)) }
     }
-    // Where nothing is left for the rest, the last case stands for it, but only if others come to the same.
-    let (typed, other) = (all.clone(), rest)
-    if everything { rest = all[all.len() - 1].0; all.truncate(all.len() - 1) }
     // From the last one on, where the rest comes to the same.
     while !all.is_empty() {
         let (value, when) = all[all.len() - 1]
@@ -145,7 +138,6 @@ fn Kernel.with_possible_cases(mut k: Kernel, t: Term, f: Facts) -> Term fails { 
         if gap != ZERO && k.is_zero(k.with_known(gap, known)?)? != .Yes && !(k.reach_of(gap, known)? is .Some(r) && r.point() is .Some(q) && q.is_zero()) { break }
         all.truncate(all.len() - 1)
     }
-    if everything && !all.is_empty() && all.len() + 1 == typed.len() { all = typed; rest = other }
     k.evaluate(k.cases_of(all, rest))?
 }
 /// Every part in cases, those furthest inside first.

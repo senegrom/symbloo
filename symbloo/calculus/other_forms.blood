@@ -1,0 +1,92 @@
+/// Integrals that are found once something is written in another way: `Log(x^2)` as `2*Log(x)`, `Zeta(0, x)` as `1/2-x`, `E^(-I*x)` beside a cosine of `x` as `Cos(x)-I*Sin(x)`, and `Cos(x^3)` with two exponentials.
+/// And those of `x^m*E^(c*(x+d)^n)`, which are incomplete gamma functions, and of `DiracDelta(x-a)`, which are steps.
+namespace symbloo
+
+fn Kernel.integral_in_other_form(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    if k.has_part(f, Term.of(DIRAC_DELTA)) { return k.integral_of_delta(f, x)? }
+    if k.integral_to_gamma(f, x)? is .Some(y) && k.is_antiderivative(y, f, x)? { return .Some(y) }
+    for g in [k.written_plainly(f, x)?, k.with_circle_beside(f, f, x)?] {
+        if g == f { continue }
+        let z = k.expanded(g)?
+        if k.antiderivative(z, x, DEEPEST_SUBSTITUTION)? is .Some(y) && k.is_antiderivative(y, z, x)? { return .Some(y) }
+    }
+    // Waves of a power as exponentials
+    if !k.has_part(f, Term.of(SIN)) && !k.has_part(f, Term.of(COS)) { return .None }
+    let g = k.expanded(k.in_other_form(TRIG_TO_EXP, f)?)?
+    if k.integral_to_gamma(g, x)? is .Some(y) && k.is_antiderivative(y, f, x)? { .Some(y) } else { .None }
+}
+/// `Log(u^n)` as `n*Log(u)`, as it is for `u` above 0, and zeta functions of whole numbers that are not above 0 as the polynomials that they are.
+fn Kernel.written_plainly(mut k: Kernel, t: Term, x: Term) -> Term fails { GivenUp } {
+    if !k.has_part(t, x) || !k.is_applied(t) { return t }
+    let args = [k.written_plainly(a, x)? for a in k.args(t)]
+    if k.what(t) == LOG && args.len() == 1 && k.is_power(args[0]) && k.whole_number(k.arg(args[0], 1)) is .Some(_) { return k.product_term([k.arg(args[0], 1), k.make(LOG, [k.arg(args[0], 0)])])? }
+    if k.what(t) == ZETA && args.len() == 2 && k.small(args[0]) is .Some(n) && n <= 0 && n > -20 { return k.expanded(k.make(TIMES, [k.fraction(Fraction.small(-1, 1 - n)), k.make(BERNOULLI_B, [k.whole(1 - n), args[1]])]))? }
+    k.evaluate(k.apply(k.head(t), args))?
+}
+/// `E^(I*w)` as `Cos(w)+I*Sin(w)`, if `f` has another function of a circle of this `w`.
+fn Kernel.with_circle_beside(mut k: Kernel, t: Term, f: Term, x: Term) -> Term fails { GivenUp } {
+    if !k.has_part(t, x) || !k.is_applied(t) { return t }
+    if k.is_power(t) && k.arg(t, 0) == Term.of(EULER) {
+        let w = k.evaluate(k.make(TIMES, [MINUS_ONE, I, k.arg(t, 1)]))?
+        for u in [w, k.negated(w)?] { for n in [TAN, COT, SEC, CSC, SIN, COS] { if k.has_part(f, k.make(n, [u])) { return k.sum_term([k.make(COS, [w]), k.make(TIMES, [I, k.make(SIN, [w])])])? } } }
+    }
+    let args = [k.with_circle_beside(a, f, x)? for a in k.args(t)]
+    k.evaluate(k.apply(k.head(t), args))?
+}
+
+/// `x^m*E^(c*x^n+d)` has the integral `-x^(m+1)*Gamma((m+1)/n, -c*x^n)/(n*(-c*x^n)^((m+1)/n))` times `E^d`, and if an exponent is a whole power of `x+h` and something without `x` it is the same from there on.
+fn Kernel.integral_to_gamma(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let sum: Vec<Term> = []
+    for t in k.args_of(f, PLUS) {
+        let (m, powers, front): (Term, Vec<Term>, Vec<Term>) = (ZERO, [], [])
+        for a in k.args_of(t, TIMES) {
+            let (b, e) = k.base_and_exponent(a)
+            if !k.has_part(a, x) { front.push(a) }
+            else if b == x && !k.has_part(e, x) { m = k.sum_term([m, e])? }
+            else if k.is_power(a) && !k.has_part(b, x) { powers.push(k.product_term([e, k.make(LOG, [b])])?) }
+            else { return .None }
+        }
+        if powers.is_empty() { return .None }
+        let q = k.expanded(k.make(PLUS, powers))?
+        let (moving, still): (Vec<Term>, Vec<Term>) = ([], [])
+        for a in k.args_of(q, PLUS) { if k.has_part(a, x) { moving.push(a) } else { still.push(a) } }
+        if moving.len() != 1 {
+            let .Some(h) = k.middle_of_power(q, x)? else { return .None }
+            // The whole from that place on
+            let g = k.expanded(k.with_value(f, x, k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, h])]))?)?
+            let .Some(y) = k.integral_to_gamma(g, x)? else { return .None }
+            return .Some(k.with_value(y, x, k.make(PLUS, [x, h]))?)
+        }
+        let (b, n) = k.base_and_exponent(k.without_letter(moving[0], x).1)
+        if b != x || k.has_part(n, x) || n == ONE { return .None }
+        let (s, u) = (k.evaluate(k.make(TIMES, [k.make(PLUS, [m, ONE]), k.make(POWER, [n, MINUS_ONE])]))?, k.negated(moving[0])?)
+        if s == ZERO { return .None }
+        front.append_move([MINUS_ONE, k.make(POWER, [Term.of(EULER), k.make(PLUS, still)]), k.make(POWER, [x, k.make(PLUS, [m, ONE])]), k.make(POWER, [n, MINUS_ONE]), k.make(GAMMA, [s, u]), k.make(POWER, [u, k.make(TIMES, [MINUS_ONE, s])])])
+        sum.push(k.evaluate(k.make(TIMES, front))?)
+    }
+    .Some(k.sum_term(sum)?)
+}
+/// `h`, if a polynomial from the third degree on is `c*(x+h)^n` and something without `x`.
+fn Kernel.middle_of_power(mut k: Kernel, q: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let all = k.coefficients_of(q, x)?
+    if all.len() < 4 || all.len() > 12 { return .None }
+    let (n, c) = (all.len() - 1, all[all.len() - 1])
+    let h = k.evaluate(k.make(TIMES, [all[n - 1], k.make(POWER, [k.make(TIMES, [k.whole(n.to_i64()), c]), MINUS_ONE])]))?
+    let left = k.expanded(k.make(PLUS, [q, k.make(TIMES, [MINUS_ONE, c, k.make(POWER, [k.make(PLUS, [x, h]), k.whole(n.to_i64())])])]))?
+    if k.has_part(left, x) { .None } else { .Some(h) }
+}
+
+/// `g(x)*DiracDelta(m*x+c)`: a step of `g/Abs(m)` at the place where that is 0.
+fn Kernel.integral_of_delta(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let sum: Vec<Term> = []
+    for t in k.args_of(f, PLUS) {
+        let factors = k.args_of(t, TIMES)
+        let .Some(i) = factors.find_index({ a => k.what(a) == DIRAC_DELTA && k.len(a) == 1 }) else { return .None }
+        let others = k.make(TIMES, [factors[j] for j in 0..factors.len() if j != i])
+        let (u, .Some(m)) = (k.arg(factors[i], 0), k.linear_slope(k.arg(factors[i], 0), x)?) else { return .None }
+        if k.has_part(others, Term.of(DIRAC_DELTA)) { return .None }
+        let at = k.evaluate(k.make(TIMES, [MINUS_ONE, k.with_value(u, x, ZERO)?, k.make(POWER, [m, MINUS_ONE])]))?
+        sum.push(k.product_term([k.with_value(others, x, at)?, k.make(POWER, [k.make(ABS, [m]), MINUS_ONE]), k.make(HEAVISIDE_THETA, [k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, at])])])])?)
+    }
+    .Some(k.sum_term(sum)?)
+}

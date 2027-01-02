@@ -95,7 +95,7 @@ fn Number.to_decimal(a: Number) -> Number { let (re, im) = a.to_f64s(); if im ==
 fn Number.lower_whole(a: Number) -> Number { let (re, im) = a.exact_sides(); if im.is_zero() { .Whole { n: re.floor() } } else { a.nearest_whole() } }
 /// The same for an expression. Nothing if it has letters.
 fn Kernel.lower_whole(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    if k.number_of(t) is .Some(n) && !n.is_far_out() { let q = n.lower_whole(); return .Some(k.number(move q)) }
+    if k.number_of(t) is .Some(n) { let q = n.lower_whole(); return .Some(k.number(move q)) }
     if !k.notes[t.at.to_u64()].numeric { return .None }
     let q = k.evaluate(k.make(if k.near(t)? is .Some(x) && !x.real { ROUND } else { FLOOR }, [t]))?
     if k.is_number(q) { .Some(q) } else { .None }
@@ -107,7 +107,7 @@ fn Kernel.is_divisible(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
         let (a, b) = (k.arg(t, i - 1), k.arg(t, i))
         if k.is_surely_zero(b)? { k.say("Divisible::divz: ${k.shown(t)} divides by 0."); return .None }
         let x = k.evaluate(k.make(TIMES, [a, k.make(POWER, [b, MINUS_ONE])]))?
-        let whole: Option<bool> = if k.number_of(x) is .Some(n) && !n.is_far_out() { let (re, im) = n.exact_sides(); .Some(re.is_whole() && im.is_whole()) }
+        let whole: Option<bool> = if k.number_of(x) is .Some(n) { let (re, im) = n.exact_sides(); .Some(re.is_whole() && im.is_whole()) }
             else if k.is_surely_not_whole(x)? { .Some(false) } else { .None }
         if whole is .None { return .None }
         if whole == .Some(false) { return .Some(Term.of(FALSE)) }

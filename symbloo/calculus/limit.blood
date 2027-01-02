@@ -6,6 +6,7 @@ namespace symbloo
 /// `Limit(f, x->a)`, from both sides or with `Direction->1` from below and `Direction->-1` from above. If the two sides differ it is `Indeterminate`. With a list of rules the last one comes first, and its limit goes on to the others.
 fn Kernel.limit(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (y, rule, side, assumed) = (k.arg(t, 0), k.arg(t, 1), 0i64, Term.of(TRUE))
+    if k.what(rule) == LIST && k.len(rule) == 0 { return .Some(y) }
     if k.what(rule) == LIST && k.len(rule) > 0 {
         let (args, first) = (k.args(t), k.args(rule))
         args[1] = first[first.len() - 1]
@@ -20,6 +21,7 @@ fn Kernel.limit(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if !k.is_rule(rule) || !k.is_variable(k.arg(rule, 0)) || k.has_part(k.arg(rule, 1), k.arg(rule, 0)) { return .None }
     for option in k.args(t)[2..] {
         if !k.is_rule(option) { return .None }
+        if k.arg(option, 0) == Term.of(DIRECTION) && k.text_of(k.arg(option, 1)) == "Complexes" { return k.limit_from_everywhere(y, k.arg(rule, 0), k.arg(rule, 1))? }
         if k.arg(option, 0) == Term.of(ASSUMPTIONS) { assumed = k.evaluate(k.arg(option, 1))? } else { let .Some(s) = k.side_in(option) else { return .None }; side = s }
     }
     if k.what(y) == LIST { let each: Vec<Term> = []; for a in k.args(y) { let args = k.args(t); args[0] = a; each.push(k.make(LIMIT, args)) }; return .Some(k.make(LIST, each)) }
@@ -28,13 +30,19 @@ fn Kernel.limit(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.has_part(y, Term.of(PIECEWISE)) { y = k.with_known(y, k.facts_in(k.make(ELEMENT, [x, Term.of(REALS)]))?)? }
     if k.is_beyond(assumed, x, a)? is .Some(above) { return if side == 0 { k.limit_to(y, x, a, if above { -1 } else { 1 })? } else { .None } }
     if k.has_part(assumed, x) { return .None }
+    if k.has_part(assumed, Term.of(INTEGERS)) && k.limit_beside_steps(y, x, a, side, k.facts_in(k.both_assumed(assumed, k.assumed_now()?))?)? is .Some(l) { return .Some(l) }
     if k.for_all_signs(t, assumed)? is .Some(z) { return if z == t { .None } else { .Some(z) } }
-    if assumed == Term.of(TRUE) { return k.limit_to(y, x, a, side)? }
+    if assumed == Term.of(TRUE) {
+        if k.limit_on_steps(y, x, a)? is .Some(l) { return .Some(l) }
+        if k.limit_to(y, x, a, side)? is .Some(l) { return .Some(l) }
+        return k.limit_with_condition(y, x, a, side)?
+    }
     // What is assumed is that some letters are above 0, or nobody can do anything with it here. It has to be the same for several numbers.
     let (letters, all): (Vec<(Term, Term)>, Vec<Term>) = ([], [])
     k.add_unknowns(y, mut letters, mut Map.new())?
     let sets: Vec<Vec<(Term, Term)>> = []
     for i in [0u64, 1, 3, 4] { sets.push(k.numbers_above(letters, [], i)?) }
+    if k.has_part(assumed, Term.of(INTEGERS)) { for i in [3i64, 8] { sets.push([(letters[j].0, k.whole(i + j.to_i64())) for j in 0..letters.len()]) } }
     // A letter about which nothing is said may as well be below 0.
     for (c, _) in letters { if c != x && !k.has_part(assumed, c) { let turned = [if v.0 == c { (c, k.negated(v.1)?) } else { v } for v in sets[0]]; sets.push(turned) } }
     for values in move sets {
@@ -55,6 +63,7 @@ fn Kernel.limit_of_several(mut k: Kernel, y: Term, letters: [Term], place: [Term
     let v = k.evaluate(k.fill(y, all))?
     let jumps = [SIGN, UNIT_STEP, HEAVISIDE_THETA, FLOOR, CEILING, ROUND, INTEGER_PART, FRACTIONAL_PART, MOD, QUOTIENT, PIECEWISE, IF, WHICH, BOOLE, KRONECKER_DELTA, DISCRETE_DELTA, ARG].any({ n => k.has_part(y, Term.of(n)) })
     if k.is_finite(v) && !jumps && k.is_calm_near(y, all, v)? { return .Some(v) }
+    if k.limit_of_quotient(y, all)? is .Some(l) { return .Some(l) }
     let (h, found): (Term, Vec<Term>) = (k.name(TINY), [])
     for way in 0..6i64 {
         // Along `(h, 0)`, `(0, h)`, `(h, h)`, `(h, 2*h)`, `(h, h^2)` and `(h^2, h)`
@@ -118,10 +127,10 @@ fn Kernel.limit_to(mut k: Kernel, y: Term, x: Term, a: Term, side: i64) -> Optio
 fn Kernel.with_value(mut k: Kernel, t: Term, x: Term, value: Term) -> Term fails { GivenUp } { k.evaluate(k.fill(t, [(x, value)]))? }
 
 /// What functions are for something that is infinite: above all numbers or below them. `rest` stands for something that is never larger than some number.
-const BEYOND: [(u32, i64, str); 35] = [
+const BEYOND: [(u32, i64, str); 36] = [
     (SINH, 0, "(E^#-E^(-#))/2"), (COSH, 0, "(E^#+E^(-#))/2"), (TANH, 0, "(E^#-E^(-#))/(E^#+E^(-#))"), (COTH, 0, "(E^#+E^(-#))/(E^#-E^(-#))"), (SECH, 0, "2/(E^#+E^(-#))"), (CSCH, 0, "2/(E^#-E^(-#))")
     (LOG_GAMMA, 1, "(#-1/2)*Log(#)-#+Log(2*Pi)/2+1/(12*#)-1/(360*#^3)+rest/#^5"), (GAMMA, 1, "E^((#-1/2)*Log(#)-#+Log(2*Pi)/2+1/(12*#)-1/(360*#^3)+rest/#^5)"), (FACTORIAL, 1, "E^((#+1/2)*Log(#)-#+Log(2*Pi)/2+1/(12*#)-1/(360*#^3)+rest/#^5)")
-    (POLY_GAMMA, 1, "Log(#)-1/(2*#)-1/(12*#^2)+1/(120*#^4)+rest/#^6"), (HARMONIC_NUMBER, 1, "Log(#)+EulerGamma+1/(2*#)-1/(12*#^2)+1/(120*#^4)+rest/#^6")
+    (SUBFACTORIAL, 1, "(Gamma(1+#)+rest)/E"), (POLY_GAMMA, 1, "Log(#)-1/(2*#)-1/(12*#^2)+1/(120*#^4)+rest/#^6"), (HARMONIC_NUMBER, 1, "Log(#)+EulerGamma+1/(2*#)-1/(12*#^2)+1/(120*#^4)+rest/#^6")
     (ERF, 1, "1-E^(-#^2)/(Sqrt(Pi)*#)*(1-1/(2*#^2)+3/(4*#^4)+rest/#^6)"), (ERF, -1, "-1-E^(-#^2)/(Sqrt(Pi)*#)*(1-1/(2*#^2)+3/(4*#^4)+rest/#^6)")
     (ERFC, 1, "E^(-#^2)/(Sqrt(Pi)*#)*(1-1/(2*#^2)+3/(4*#^4)+rest/#^6)"), (ERFC, -1, "2+E^(-#^2)/(Sqrt(Pi)*#)*(1-1/(2*#^2)+3/(4*#^4)+rest/#^6)")
     (SIN_INTEGRAL, 1, "Pi/2+rest/#"), (SIN_INTEGRAL, -1, "-Pi/2+rest/#"), (COS_INTEGRAL, 1, "rest/#"), (COS_INTEGRAL, -1, "I*Pi+rest/#"), (SINC, 0, "Sin(#)/#"), (FRESNEL_C, 1, "1/2+rest/#"), (FRESNEL_C, -1, "-1/2+rest/#"), (FRESNEL_S, 1, "1/2+rest/#"), (FRESNEL_S, -1, "-1/2+rest/#")
@@ -131,10 +140,10 @@ const BEYOND: [(u32, i64, str); 35] = [
 /// What a function is beyond all numbers, or for a `way` of -1 below them, where `#` stands for it.
 fn Kernel.beyond(k: Kernel, name: u32, way: i64) -> Option<str> { let i = BEYOND.find_index({ b => b.0 == name && (b.1 == 0 || b.1 == way) })?; .Some(BEYOND[i].2.clone()) }
 /// Functions of two arguments, `#1` and `#2`, in terms of those above, where one of them is infinite, or only the second one if it says so.
-const BEYOND_IN_TWO: [(u32, bool, str); 9] = [
+const BEYOND_IN_TWO: [(u32, bool, str); 10] = [
     (POCHHAMMER, false, "Gamma(#1+#2)/Gamma(#1)"), (BINOMIAL, false, "Gamma(1+#1)/(Gamma(1+#2)*Gamma(1+#1-#2))"), (BETA, false, "Gamma(#1)*Gamma(#2)/Gamma(#1+#2)")
     (GAMMA, true, "#2^(#1-1)/E^#2*(1+(#1-1)/#2+(#1-1)*(#1-2)/#2^2+rest/#2^3)"), (EXP_INTEGRAL_E, true, "1/(#2*E^#2)*(1-#1/#2+#1*(#1+1)/#2^2-#1*(#1+1)*(#1+2)/#2^3+rest/#2^4)")
-    (BESSEL_J, true, "rest/Sqrt(#2)"), (BESSEL_Y, true, "rest/Sqrt(#2)"), (BESSEL_I, true, "E^#2/Sqrt(2*Pi*#2)*(1-(4*#1^2-1)/(8*#2)+(4*#1^2-1)*(4*#1^2-9)/(128*#2^2)+rest/#2^3)"), (BESSEL_K, true, "Sqrt(Pi/(2*#2))/E^#2*(1+(4*#1^2-1)/(8*#2)+(4*#1^2-1)*(4*#1^2-9)/(128*#2^2)+rest/#2^3)")
+    (ZETA, true, "#2^(1-#1)/(#1-1)+#2^(-#1)/2+#1*#2^(-#1-1)/12+rest*#2^(-#1-3)"), (BESSEL_J, true, "rest/Sqrt(#2)"), (BESSEL_Y, true, "rest/Sqrt(#2)"), (BESSEL_I, true, "E^#2/Sqrt(2*Pi*#2)*(1-(4*#1^2-1)/(8*#2)+(4*#1^2-1)*(4*#1^2-9)/(128*#2^2)+rest/#2^3)"), (BESSEL_K, true, "Sqrt(Pi/(2*#2))/E^#2*(1+(4*#1^2-1)/(8*#2)+(4*#1^2-1)*(4*#1^2-9)/(128*#2^2)+rest/#2^3)")
 ]
 /// Names that nobody can type: for something bounded, for the sine and the cosine of something infinite, for what goes to 0, and for the logarithm of what does not.
 const BOUNDED: str = "bounded "
@@ -157,6 +166,10 @@ fn Kernel.limit_beyond(mut k: Kernel, t: Term, x: Term) -> Option<Term> fails { 
     // The angle goes round and round, and comes by all of these again and again. At some of them a tangent is infinite.
     let (found, p, q): (Vec<Term>, Term, Term) = ([], k.fraction(Fraction.small(3, 5)), k.fraction(Fraction.small(4, 5)))
     for (s, c) in [(ONE, ZERO), (ZERO, ONE), (MINUS_ONE, ZERO), (ZERO, MINUS_ONE), (p, q), (k.negated(p)?, q)] { if k.limit_far(k.evaluate(k.fill(y, [(sine, s), (cosine, c)]))?, x, mut Map.new())? is .Some(z) && !k.has_part(z, rest) && z != Term.of(INDETERMINATE) { found.push(z) } }
+    // Infinite wherever it is, but not in the same direction
+    if !found.is_empty() && found.all({ z => !k.is_finite(z) && k.what(z) == DIRECTED_INFINITY }) && found.any({ z => !k.has_no_i(z) }) && found.any({ z => z != found[0] }) { return .Some(k.make(DIRECTED_INFINITY, [])) }
+    // Whether something holds is told by the largest and the smallest of it, if there is only one wave.
+    if found.len() == 6 && (found[0] == Term.of(TRUE) || found[0] == Term.of(FALSE)) && found.all({ z => z == found[0] }) && k.has_part(y, sine) != k.has_part(y, cosine) && k.is_even_slope(y, if k.has_part(y, sine) { sine } else { cosine }, x)? { return .Some(found[0]) }
     // `Max(c, 0)` and `Max(c, 1)` can be the same.
     if found.any({ z => k.has_part(z, Term.of(MAX)) || k.has_part(z, Term.of(MIN)) }) { return .None }
     if found.any({ z => z != found[0] }) { .Some(Term.of(INDETERMINATE)) } else { .None }
@@ -172,6 +185,13 @@ fn Kernel.spelt_out(mut k: Kernel, t: Term, x: Term, mut angles: Vec<Term>, mut 
     // `x` is real, and so is what is made of it without an `I`.
     if name == LOG && args.len() == 1 && k.is_power(args[0]) && k.arg(args[0], 0) == Term.of(EULER) && k.has_no_i(args[0]) { return .Some(k.arg(args[0], 1)) }
     if name == PLUS || name == TIMES || name == LOG || args.is_empty() { return .Some(k.evaluate(u)?) }
+    if args.len() == 2 { match name { LESS | LESS_EQUAL | GREATER | GREATER_EQUAL => { if k.sign_far(k.difference(args[0], args[1])?, x)? is .Some(s) && s != 0 { return .Some(Term.of(if (s > 0) == (name == GREATER || name == GREATER_EQUAL) { TRUE } else { FALSE })) } }, _ => {} } }
+    if (name == MAX || name == MIN) && args.len() > 1 { return .Some(k.extreme_spelt_out(name, args, x)?) }
+    if name == POLY_LOG && args.len() == 2 && args[0] == TWO && k.limit_far(args[1], x, mut known)? is .Some(l) && !k.is_finite(l) && k.has_no_i(args[1]) {
+        let text = if k.side(l)? == .Some(1) { "-(Log(#)+I*Pi)^2/2-Pi^2/6-1/#+rest/#^2" } else if k.side(l)? == .Some(-1) { "-Log(-#)^2/2-Pi^2/6-1/#+rest/#^2" } else { return .None }
+        return k.spelt_out(k.evaluate(k.fill(k.read(text) ?? ZERO, [(Term.of(REST), k.name(BOUNDED)), (k.make(SLOT, [ONE]), args[1])]))?, x, mut angles, mut known)?
+    }
+    if name == ARC_TAN && args.len() == 2 { let .Some(v) = k.angle_spelt_out(args[0], args[1], x)? else { return .None }; return k.spelt_out(v, x, mut angles, mut known)? }
     if args.len() == 2 && BEYOND_IN_TWO.find_index({ b => b.0 == name }) is .Some(i) {
         for j in (if BEYOND_IN_TWO[i].1 { 1u64 } else { 0 })..2 {
             let .Some(l) = k.limit_far(args[j], x, mut known)? else { return .None }
@@ -195,6 +215,7 @@ fn Kernel.spelt_out(mut k: Kernel, t: Term, x: Term, mut angles: Vec<Term>, mut 
     }
     let .Some(l) = k.limit_far(g, x, mut known)? else { return .None }
     if k.is_finite(l) { return .Some(k.evaluate(u)?) }
+    if (round || is_hyperbolic(name) || name == EXP_INTEGRAL_EI || name == COS_INTEGRAL) && !k.has_no_i(g) && k.spelt_out_aside(name, g, l, x, mut angles, mut known)? is .Some(v) { return .Some(v) }
     let .Some(s) = k.side(l)? else { return .None }
     // What these formulas say holds for real numbers, and mostly for others that go to the right with the same imaginary part. Elsewhere the rest can be anything.
     let beside = s == 1 && name != FRESNEL_C && name != FRESNEL_S && !k.has_part(k.difference(g, k.conjugated(g))?, x)
@@ -224,6 +245,7 @@ fn is_hyperbolic(name: u32) -> bool { match name { SINH | COSH | TANH | COTH | S
 fn Kernel.has_no_i(k: Kernel, t: Term) -> bool { if k.number_of(t) is .Some(n) { n.is_real() } else { k.args(t).all({ a => k.has_no_i(a) }) } }
 /// `(E^u)^v` is `E^(u*v)`. Of `b^e` with something complex and infinite as its logarithm the angle goes round and round, while the size may shrink: `(-1/2)^x` is `E^(-x*Log(2))*(Cos(Pi*x)+I*Sin(Pi*x))`.
 fn Kernel.power_spelt_out(mut k: Kernel, b: Term, e: Term, x: Term, mut angles: Vec<Term>, mut known: Map<Term, Term>) -> Option<Term> fails { GivenUp } {
+    if k.power_of_nothing(b, e, x)? is .Some(v) { return .Some(v) }
     if k.is_power(b) && k.arg(b, 0) == Term.of(EULER) && k.has_no_i(b) { return .Some(k.raised_term(Term.of(EULER), k.product_term([k.arg(b, 1), e])?)?) }
     let t = k.raised_term(b, e)?
     if !k.is_power(t) || !k.has_part(k.arg(t, 1), x) { return .Some(t) }
@@ -235,6 +257,7 @@ fn Kernel.power_spelt_out(mut k: Kernel, b: Term, e: Term, x: Term, mut angles: 
         let other = k.conjugated(log)
         (k.multiplied_out(k.make(TIMES, [HALF, k.make(PLUS, [log, other])]))?, k.multiplied_out(k.make(TIMES, [k.number(.Complex { re: Fraction.small(0), im: Fraction.small(-1, 2) }), k.make(PLUS, [log, k.make(TIMES, [MINUS_ONE, other])])]))?)
     }
+    if !k.has_part(im, x) { return .Some(k.product_term([k.make(POWER, [Term.of(EULER), re]), k.make(POWER, [Term.of(EULER), k.make(TIMES, [I, im])])])?) }
     if !angles.contains(im) { angles.push(im) }
     .Some(k.product_term([k.make(POWER, [Term.of(EULER), re]), k.make(PLUS, [k.name(COSINE), k.make(TIMES, [I, k.name(SINE)])])])?)
 }
@@ -251,6 +274,7 @@ fn Kernel.is_tame(mut k: Kernel, t: Term, x: Term, mut known: Map<Term, Term>) -
     if t == sine || t == cosine || !k.has_part(t, sine) && !k.has_part(t, cosine) { return true }
     if k.len(t) == 1 && k.has_no_i(t) { match k.what(t) { SIN | COS | TANH | SECH | ARC_TAN | ARC_COT | SIGN | UNIT_STEP | HEAVISIDE_THETA | ERF | ERFC => return true, _ => {} } }
     for a in k.args(t) { if !k.is_tame(a, x, mut known)? { return false } }
+    if k.is_power(t) && !k.has_part(t, x) && k.stays_off_zero(k.arg(t, 0))? || (k.what(t) == MAX || k.what(t) == MIN) && !k.has_part(t, x) { return true }
     if k.what(t) == PLUS || k.what(t) == TIMES || k.is_power(t) && k.small(k.arg(t, 1)) is .Some(n) && n > 0 { return true }
     for a in k.args(t) { let .Some(l) = k.limit_far(a, x, mut known)? else { return false }; if l == ZERO || k.has_part(l, sine) || k.has_part(l, cosine) { return false } }
     true
@@ -269,29 +293,30 @@ fn Kernel.limit_far(mut k: Kernel, t: Term, x: Term, mut known: Map<Term, Term>)
     l
 }
 fn Kernel.limit_by_first(mut k: Kernel, t: Term, x: Term, mut known: Map<Term, Term>) -> Option<Term> fails { GivenUp } {
-    let .Some((first, next)) = k.first_far(t, x, mut known)? else { return .None }
-    if first.power == ZERO { return if first.of == t { .None } else { k.limit_far(first.of, next, mut Map.new())? } }
+    let .Some(first) = k.first_far(t, x, mut known)? else { return .None }
+    if first.power == ZERO { return if first.of == t { .None } else { k.limit_far(first.of, first.next, mut Map.new())? } }
     if k.power_size(first.power)? > 0.0 { return .Some(ZERO) }
     // Which way it goes, or that times infinity if nobody knows whether it is above 0
-    if k.sign_far(first.of, next)? is .Some(s) { return .Some(k.make(DIRECTED_INFINITY, [k.whole(s)])) }
-    if k.has_part(first.of, next) { return .None }
+    if k.sign_far(first.of, first.next)? is .Some(s) { return .Some(k.make(DIRECTED_INFINITY, [k.whole(s)])) }
+    if k.has_part(first.of, first.next) { return .None }
     .Some(k.evaluate(if k.notes[first.of.at.to_u64()].numeric { k.make(DIRECTED_INFINITY, [first.of]) } else { k.make(TIMES, [first.of, k.make(DIRECTED_INFINITY, [ONE])]) })?)
 }
 /// 1 or -1 if it is above or below 0 for every large `x`.
 fn Kernel.sign_far(mut k: Kernel, t: Term, x: Term) -> Option<i64> fails { GivenUp } {
-    if !k.has_part(t, x) { return k.sign_given(t)? }
+    if !k.has_part(t, x) { return if k.has_part(t, k.name(SINE)) || k.has_part(t, k.name(COSINE)) { k.sign_around(t)? } else { k.sign_given(t)? } }
     // Any real power of `x` is above 0.
     if k.is_power(t) && k.arg(t, 0) == x && k.has_no_i(k.arg(t, 1)) { return .Some(1) }
-    let .Some((first, next)) = k.first_far(t, x, mut Map.new())? else { return .None }
-    if first.of == t { .None } else { k.sign_far(first.of, next)? }
+    let .Some(first) = k.first_far(t, x, mut Map.new())? else { return .None }
+    if first.of == t { .None } else { k.sign_far(first.of, first.next)? }
 }
 
-/// The first part of the expansion of `t` by the powers of something that goes to 0 for a large `x`, and the letter in what stands before the power, which grows without an end, too, but not as fast.
-fn Kernel.first_far(mut k: Kernel, t: Term, x: Term, mut known: Map<Term, Term>) -> Option<(Part, Term)> fails { GivenUp } {
+/// The first part `of*tiny^power` of an expansion by the powers of something that goes to 0 for a large `x`, which is what `tiny` stands for; and `next` is the letter in `of`, which grows without an end, too, but not as fast: `x` itself, or a name for its logarithm.
+@derive(Copy) struct Lead { of: Term, power: Term, tiny: Term, next: Term }
+fn Kernel.first_far(mut k: Kernel, t: Term, x: Term, mut known: Map<Term, Term>) -> Option<Lead> fails { GivenUp } {
     let .Some(all) = k.fastest(t, x, mut known)? else { return .None }
     let (tiny, long) = (k.name(TINY), k.name(LONG))
-    if all.is_empty() { return .Some((Part { of: t, power: ZERO }, x)) }
-    if all.contains(x) { return if k.first_part(k.with_value(t, x, k.make(POWER, [tiny, MINUS_ONE]))?, tiny, k.make(TIMES, [MINUS_ONE, long]), long)? is .Some(p) { .Some((p, long)) } else { .None } }
+    if all.is_empty() { return .Some(Lead { of: t, power: ZERO, tiny: ONE, next: x }) }
+    if all.contains(x) { return if k.first_part(k.with_value(t, x, k.make(POWER, [tiny, MINUS_ONE]))?, tiny, k.make(TIMES, [MINUS_ONE, long]), long)? is .Some(p) { .Some(Lead { of: p.of, power: p.power, tiny: k.make(POWER, [x, MINUS_ONE]), next: long }) } else { .None } }
     // All are powers of the simplest one, times something that grows less.
     all.sort_by({ a, b => k.notes[a.at.to_u64()].size.cmp(k.notes[b.at.to_u64()].size) })
     let log = k.exponent_to_e(all[0])?
@@ -309,7 +334,7 @@ fn Kernel.first_far(mut k: Kernel, t: Term, x: Term, mut known: Map<Term, Term>)
     }
     // The larger ones first, for the others stand in them.
     pairs.reverse()
-    if k.first_part(k.evaluate(k.fill(t, pairs))?, tiny, log, x)? is .Some(p) { .Some((p, x)) } else { .None }
+    if k.first_part(k.evaluate(k.fill(t, pairs))?, tiny, log, x)? is .Some(p) { .Some(Lead { of: p.of, power: p.power, tiny: k.make(POWER, [Term.of(EULER), log]), next: x }) } else { .None }
 }
 /// The first part of an expansion, for which some more terms are tried if it takes them to see it.
 fn Kernel.first_part(mut k: Kernel, t: Term, h: Term, log: Term, grows: Term) -> Option<Part> fails { GivenUp } {

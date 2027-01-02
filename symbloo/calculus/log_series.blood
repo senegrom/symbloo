@@ -1,0 +1,93 @@
+/// Expansions with a logarithm in them: of Bessel functions of the second kind, of incomplete gamma functions at whole orders, of elliptic integrals at 1; and that of `ProductLog` at its branch point, by roots.
+///
+/// With `H(k)` for `1+1/2+..+1/k`, `PolyGamma(0, k+1)` is `H(k)-EulerGamma`. The formulas are those of the NIST Digital Library of Mathematical Functions, chapters 8, 10 and 19.
+namespace symbloo
+
+/// A factor before all of an expansion.
+fn Kernel.expansion_times(mut k: Kernel, x: Expansion, c: Term) -> Expansion fails { GivenUp } { k.multiply_by_part(x, Part { of: c, power: ZERO })? }
+/// `PolyGamma(0, n)` for a whole `n` above 0
+fn Kernel.digamma_at(mut k: Kernel, n: i64) -> Term fails { GivenUp } { let h = k.harmonic_sum(n - 1); k.sum_term([k.fraction(h), k.make(TIMES, [MINUS_ONE, Term.of(EULER_GAMMA)])])? }
+fn Kernel.harmonic_sum(k: Kernel, n: i64) -> Fraction { let sum = Fraction.small(0); for i in 1..n + 1 { sum = sum.add(Fraction.small(1, i)) }; sum }
+/// The `n`-th derivative of a power or a factorial needs no more than these.
+fn factorial_of(n: i64) -> Fraction { Fraction.whole(factorial(std.num.max(n, 0).to_u64()) ?? Whole.of(1)) }
+
+/// `BesselK(v, x)` and `BesselY(v, x)` where `x` goes to 0. For a whole `v` there is a logarithm, for others they are made of those of the first kind with `v` and `-v`. Nothing for an order with letters.
+fn Kernel.expansion_of_second_bessel(mut k: Kernel, name: u32, v: Term, x: Expansion, mut a: Approach) -> Option<Expansion> fails { GivenUp } {
+    let (modified, first) = (name == BESSEL_K, if name == BESSEL_K { BESSEL_I } else { BESSEL_J })
+    let .Some(n) = k.small(v) else {
+        if k.sign(v)? is .None { return .None }
+        let (.Some(p), .Some(q)) = (k.expansion_apart(k.make(first, [v, ZERO]), 1, ZERO, x, mut a)?, k.expansion_apart(k.make(first, [k.negated(v)?, ZERO]), 1, ZERO, x, mut a)?) else { return .None }
+        let (turn, over) = (k.product_term([Term.of(PI), v])?, k.make(POWER, [k.make(SIN, [k.make(TIMES, [Term.of(PI), v])]), MINUS_ONE]))
+        // `Pi/2*(I(-v)-I(v))/Sin(Pi*v)` and `(J(v)*Cos(Pi*v)-J(-v))/Sin(Pi*v)`
+        if modified { let c = k.product_term([HALF, Term.of(PI), over])?; return .Some(k.add_expansions(k.expansion_times(q, c)?, k.expansion_times(p, k.negated(c)?)?)?) }
+        let (c, d) = (k.product_term([k.make(COS, [turn]), over])?, k.evaluate(k.make(TIMES, [MINUS_ONE, over]))?)
+        return .Some(k.add_expansions(k.expansion_times(p, c)?, k.expansion_times(q, d)?)?)
+    }
+    // For `-n` they are the same, or have the other sign.
+    let (m, minus) = (n.abs(), !modified && n < 0 && n % 2 != 0)
+    if m > 200 { return .None }
+    let half = k.expansion_times(x, HALF)?
+    let (square, .Some(log), .Some(own)) = (k.multiply_expansions(half, half)?, k.log_of_expansion(x, mut a)?, k.expansion_apart(k.make(first, [k.whole(m), ZERO]), 1, ZERO, x, mut a)?) else { return .None }
+    let (.Some(up), .Some(down)) = (k.power_of_expansion(half, k.whole(m), mut a)?, k.power_of_expansion(half, k.whole(-m), mut a)?) else { return .None }
+    let (poles, rest): (Vec<Term>, Vec<Term>) = ([], [])
+    for j in 0..m { poles.push(k.fraction(factorial_of(m - j - 1).div(factorial_of(j)).mul(Fraction.small(if modified && j % 2 == 1 { -1 } else { 1 })))) }
+    for j in 0..a.many { let c = k.sum_term([k.digamma_at(j + 1)?, k.digamma_at(m + j + 1)?])?; rest.push(k.product_term([c, k.fraction(factorial_of(j).mul(factorial_of(m + j)).inverse().mul(Fraction.small(if !modified && j % 2 == 1 { -1 } else { 1 })))])?) }
+    // The logarithm of `x/2`
+    let wave = k.multiply_expansions(k.add_expansions(log, Expansion.constant(k.evaluate(k.make(TIMES, [MINUS_ONE, k.make(LOG, [TWO])]))?))?, own)?
+    let sign = if m % 2 == 0 { ONE } else { MINUS_ONE }
+    let over = k.make(POWER, [Term.of(PI), MINUS_ONE])
+    let all = [if modified { k.product_term([HALF, sign])? } else { k.product_term([MINUS_ONE, over])? }, if modified { k.product_term([MINUS_ONE, sign])? } else { k.product_term([TWO, over])? }, if modified { HALF } else { k.product_term([MINUS_ONE, over])? }]
+    let sum = k.add_expansions(k.expansion_times(k.multiply_expansions(up, k.power_series(rest, square)?)?, all[0])?, k.expansion_times(wave, all[1])?)?
+    // The first `m` terms are all there are of the poles.
+    for j in 0..poles.len() { let .Some(p) = k.power_of_expansion(square, k.whole(j.to_i64()), mut a)? else { return .None }; sum = k.add_expansions(sum, k.expansion_times(k.multiply_expansions(down, p)?, k.product_term([all[2], poles[j]])?)?)? }
+    .Some(if minus { k.expansion_times(sum, MINUS_ONE)? } else { sum })
+}
+/// `Gamma(-n, x)` for a whole `n` from 0 on: `(-1)^n/n!*(PolyGamma(0, n+1)-Log(x))-x^(-n)*(-1/n+x/(1-n)-..)` without the term that would be divided by 0.
+fn Kernel.expansion_of_late_gamma(mut k: Kernel, n: i64, x: Expansion, mut a: Approach) -> Option<Expansion> fails { GivenUp } {
+    if n > 200 { return .None }
+    let (coefs, front) = (Vec.new<Term>(), k.fraction(factorial_of(n).inverse().mul(Fraction.small(if n % 2 == 0 { 1 } else { -1 }))))
+    for j in 0..a.many + n { coefs.push(if j == n { ZERO } else { k.fraction(factorial_of(j).mul(Fraction.small(if j % 2 == 0 { j - n } else { n - j })).inverse()) }) }
+    let (.Some(log), .Some(pole)) = (k.log_of_expansion(x, mut a)?, k.power_of_expansion(x, k.whole(-n), mut a)?) else { return .None }
+    let first = k.add_expansions(Expansion.constant(k.digamma_at(n + 1)?), k.expansion_times(log, MINUS_ONE)?)?
+    .Some(k.add_expansions(k.expansion_times(first, front)?, k.expansion_times(k.multiply_expansions(pole, k.power_series(coefs, x)?)?, MINUS_ONE)?)?)
+}
+/// `ExpIntegralE(s, x)` is `x^(s-1)*Gamma(1-s, x)`.
+fn Kernel.expansion_of_integral_e(mut k: Kernel, s: Term, x: Expansion, mut a: Approach) -> Option<Expansion> fails { GivenUp } {
+    let own = k.difference(ONE, s)?
+    let .Some(front) = k.power_of_expansion(x, k.difference(s, ONE)?, mut a)? else { return .None }
+    let .Some(z) = k.expansion_apart(k.make(GAMMA, [own, ZERO]), 1, ZERO, x, mut a)? else { return .None }
+    .Some(k.multiply_expansions(front, z)?)
+}
+/// `EllipticK(m)` and `EllipticE(m)` where `m` goes to 1, by powers of `u = 1-m`.
+fn Kernel.expansion_of_complete_elliptic(mut k: Kernel, name: u32, x: Expansion, mut a: Approach) -> Option<Expansion> fails { GivenUp } {
+    let u = k.add_expansions(Expansion.constant(ONE), k.expansion_times(x, MINUS_ONE)?)?
+    let .Some(l) = k.log_of_expansion(u, mut a)? else { return .None }
+    // `c*(-Log(u)/2+d)` for each power: `d` is `PolyGamma(0, j+1)-PolyGamma(0, j+1/2)`, which begins with `2*Log(2)`.
+    let (logs, others, c, d, first) = (Vec.new<Term>(), Vec.new<Term>(), Fraction.small(1), Fraction.small(0), name == ELLIPTIC_K)
+    for j in 0..a.many {
+        if j > 0 {
+            c = if first { c.mul(Fraction.small((2 * j - 1) * (2 * j - 1), 4 * j * j)) } else { c.mul(Fraction.small((2 * j - 1) * (2 * j + 1), 4 * j * (j + 1))) }
+            d = d.add(Fraction.small(1, j)).sub(Fraction.small(2, 2 * j - 1))
+        }
+        let own = if first { d.clone() } else { d.sub(Fraction.small(1, (2 * j + 1) * (2 * j + 2))) }
+        let front = if first { c.clone() } else { c.mul(Fraction.small(1, 2)) }
+        logs.push(k.fraction(front.mul(Fraction.small(-1, 2))))
+        others.push(k.sum_term([k.fraction(front.mul(own)), k.make(TIMES, [k.fraction(front.mul(Fraction.small(2))), k.make(LOG, [TWO])])])?)
+    }
+    let sum = k.add_expansions(k.multiply_expansions(l, k.power_series(logs, u)?)?, k.power_series(others, u)?)?
+    .Some(if first { sum } else { k.add_expansions(Expansion.constant(ONE), k.multiply_expansions(u, sum)?)? })
+}
+/// `w = ProductLog(x)` where `x` goes to `-1/E`: by powers of `p = Sqrt(2*(1+E*x))`. As `w*E^(w+1)` is `p^2/2-1`, `(1+w)*w'*(p^2/2-1)` is `p*w`, and that says each coefficient of `w = -1+p-p^2/3+..` after the others.
+fn Kernel.expansion_of_product_log(mut k: Kernel, x: Expansion, mut a: Approach) -> Option<Expansion> fails { GivenUp } {
+    let inside = k.add_expansions(Expansion.constant(TWO), k.expansion_times(x, k.product_term([TWO, Term.of(EULER)])?)?)?
+    let .Some(p) = k.power_of_expansion(inside, HALF, mut a)? else { return .None }
+    let c: Vec<Fraction> = [Fraction.small(-1), Fraction.small(1)]
+    for n in 2..a.many {
+        let sum = c[(n - 1).to_u64()].neg()
+        for i in 2..n { let j = n + 1 - i; sum = sum.sub(c[i.to_u64()].mul(c[j.to_u64()]).mul(Fraction.small(j))) }
+        for i in 1..n { let j = n - 1 - i; sum = sum.add(c[i.to_u64()].mul(c[j.to_u64()]).mul(Fraction.small(j, 2))) }
+        c.push(sum.mul(Fraction.small(1, n + 1)))
+    }
+    let coefs = [k.fraction(y.clone()) for y in c]
+    .Some(k.power_series(coefs, p)?)
+}

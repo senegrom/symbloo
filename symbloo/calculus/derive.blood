@@ -56,9 +56,15 @@ fn Kernel.derive_by(mut k: Kernel, y: Term, what: Option<Term>, total: bool) -> 
         k.say("D::dvar: ${k.shown(by)} is no variable.")
         return .None
     }
-    if k.len(by) == 0 || k.len(by) > 2 { return .None }
+    if k.len(by) == 0 { return .Some(y) }
+    if k.len(by) > 2 { k.say("D::dvar: ${k.shown(by)} does not say how often."); return .None }
     let (x, many) = (k.arg(by, 0), if k.len(by) == 1 { Option.Some(1i64) } else { k.small(k.arg(by, 1)) })
-    let .Some(n) = many else { return if total || !k.is_variable(x) || k.notes[k.arg(by, 1).at.to_u64()].numeric { .None } else { k.derivative_of_order(y, x, k.arg(by, 1))? } }
+    let .Some(n) = many else {
+        let order = k.arg(by, 1)
+        if k.notes[order.at.to_u64()].numeric { k.say("D::dvar: ${k.shown(by)} does not say how often."); return .None }
+        if total || !k.is_variable(x) { return .None }
+        return if k.derivative_of_order(y, x, order)? is .Some(d) { .Some(d) } else if k.is_no_quantity(order) || k.has_part(order, x) { .None } else { k.derivative_from_1_on(y, x, order)? }
+    }
     if n < 0 { k.say("D::dvar: ${k.shown(by)} does not say how often."); return .None }
     let (now, before, left): (Term, Vec<Term>, i64) = (y, [], n)
     while left > 0 {
@@ -81,10 +87,21 @@ fn Kernel.derive_by(mut k: Kernel, y: Term, what: Option<Term>, total: bool) -> 
 const SLOPES_OF_ORDER: [(str, str); 7] = [("Sin(x_)", "Sin(n*Pi/2+#)"), ("Cos(x_)", "Cos(n*Pi/2+#)"), ("E^x_", "E^#"), ("b_^x_", "b^#*Log(b)^n"), ("x_^m_", "Pochhammer(1+m-n,n)*#^(m-n)"), ("Sinh(x_)", "E^#/2-(-1)^n*E^(-#)/2"), ("Cosh(x_)", "E^#/2+(-1)^n*E^(-#)/2")]
 /// `D(f, {x, n})` for a letter `n`, term by term: of an unknown function, and of those in the table with something linear in them. Nothing for anything else.
 fn Kernel.derivative_of_order(mut k: Kernel, y: Term, x: Term, n: Term) -> Option<Term> fails { GivenUp } {
-    if k.what(y) == PLUS { let all: Vec<Term> = []; for a in k.args(y) { let .Some(d) = k.derivative_of_order(a, x, n)? else { return .None }; all.push(d) }; return .Some(k.sum_term(all)?) }
+    if k.what(y) == PLUS {
+        let all: Vec<Term> = []
+        for a in k.args(y) {
+            // What has no `x` is only left in the function itself.
+            if !k.has_part(a, x) { all.push(k.piece(a, k.make(EQUAL, [n, ZERO]), ZERO)); continue }
+            let (outside, inside) = k.without_letter(a, x)
+            let .Some(d) = (if k.derivative_of_order(a, x, n)? is .Some(v) { Option.Some(v) } else if k.derivative_from_1_on(inside, x, n)? is .Some(v) { Option.Some(k.make(TIMES, [outside, v])) } else { Option<Term>.None }) else { return .None }
+            all.push(d)
+        }
+        return .Some(k.sum_term(all)?)
+    }
     let (outside, inside) = k.without_letter(y, x)
     if inside == ONE || k.is_no_quantity(n) || k.has_part(n, x) { return .None }
-    if k.head(inside).at >= KNOWN && k.args(inside) == [x] { return .Some(k.product_term([outside, k.apply(k.apply(k.make(DERIVATIVE, [n]), [k.head(inside)]), [x])])?) }
+    if k.what(inside) == POLY_GAMMA && k.len(inside) == 2 && k.arg(inside, 1) == x { return .Some(k.product_term([outside, k.make(POLY_GAMMA, [k.sum_term([k.arg(inside, 0), n])?, x])])?) }
+    if k.head(inside).at >= KNOWN && [a for a in k.args(inside) if k.has_part(a, x)] == [x] { return .Some(k.product_term([outside, k.apply(k.apply(k.make(DERIVATIVE, [if a == x { n } else { ZERO } for a in k.args(inside)]), [k.head(inside)]), k.args(inside))])?) }
     for (left, right) in SLOPES_OF_ORDER {
         let .Some(names) = k.matching(k.read(left) ?? ZERO, inside)? else { continue }
         let (own, slot) = (k.name("x"), k.make(SLOT, [ONE]))
@@ -166,6 +183,20 @@ fn Kernel.derivative_of_call(mut k: Kernel, t: Term, by: By, mut known: Map<Term
             return .Some(k.apply(k.head(t), args))
         }
         _ => {}
+    }
+    if by.x is .Some(x) && !by.total && k.is_name(x) {
+        match k.what(t) {
+            MAX | MIN | CLIP if k.has_only_letter(t, x) => { if k.derivative_in_cases(t, x)? is .Some(d) { return .Some(d) } }
+            // Products of matrices, in this order, and what is made of one
+            DOT => {
+                let all: Vec<Term> = []
+                for i in 0..args.len() { let .Some(d) = k.derivative(args[i], by, mut known)? else { return .None }; if d == ZERO { continue }; let own = [a for a in args]; own[i] = d; all.push(k.make(DOT, own)) }
+                return .Some(k.make(PLUS, all))
+            }
+            INVERSE if args.len() == 1 => { let .Some(d) = k.derivative(args[0], by, mut known)? else { return .None }; return .Some(k.make(TIMES, [MINUS_ONE, k.make(DOT, [t, d, t])])) }
+            TR if args.len() == 1 => { let .Some(d) = k.derivative(args[0], by, mut known)? else { return .None }; return .Some(k.make(TR, [d])) }
+            _ => {}
+        }
     }
     if k.what(t) == CONDITIONAL_EXPRESSION && args.len() == 2 { let .Some(d) = k.derivative(args[0], by, mut known)? else { return .None }; return .Some(k.make(CONDITIONAL_EXPRESSION, [d, args[1]])) }
     if k.rows_of(t) is .Some((all, other)) {
@@ -250,6 +281,7 @@ fn Kernel.derived_function(mut k: Kernel, t: Term) -> Option<Term> fails { Given
         let slot = k.make(SLOT, [ONE])
         return if k.slope_in_table(f, 1, 0) is .Some(_) && k.derivative_of_order(k.evaluate(k.apply(f, [slot]))?, slot, orders[0])? is .Some(y) { .Some(k.make(FUNCTION, [y])) } else { .None }
     }
+    if orders.any({ n => k.small(n) is .Some(m) && m < 0 }) { return k.undone_derivative(orders, f)? }
     if orders.is_empty() || !orders.all({ n => k.small(n) is .Some(m) && m >= 0 && m < 1000 }) { return .None }
     if orders.all({ n => n == ZERO }) { return .Some(f) }
     // `Derivative(1)[f']` is `f''`.

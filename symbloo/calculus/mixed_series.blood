@@ -1,0 +1,266 @@
+/// Series of functions that have none by powers alone: sums of series, each times a factor such as `x^c` with a letter `c`, `E^(1/x+O(x)^3)`, or a sine of something infinite. So `Series(E^(2/x)*(1+x), {x, 0, 1})` is `(1+x+O(x)^2)*E^(2/x+O(x)^2)`.
+///
+/// Functions of something infinite, as `Erfc(x)` and `BesselK(1, x)`, are such products as well, and so are quotients of gamma functions, where the factors mostly cancel.
+// Which factors stand apart, and how far each series goes, follows SeriesFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `of*E^power*others`: the exponent has something infinite in it, or is not there at all. `exact` exponents are written without a rest. That of a function of something infinite is only known as `far` as it was asked for.
+struct MixedPart { of: Expansion, power: Option<Expansion> = .None, exact: bool = true, far: bool = false, others: Vec<Term> = [] }
+/// Where the series is: the letter, the place, up to which power, and what `h` stands for.
+@derive(Copy) struct SeriesPlace { x: Term, a: Term, n: i64, infinite: bool, alone: bool = false }
+
+/// Nothing if there is no such form either, or if it would only say that nothing is known.
+fn Kernel.mixed_series(mut k: Kernel, y: Term, x: Term, a: Term, n: i64) -> Option<Term> fails { GivenUp } {
+    if n > 60 || n < -60 { return .None }
+    let (h, log, infinite) = (k.name(TINY), k.name(LONG), !k.is_finite(a))
+    if infinite && a != k.make(DIRECTED_INFINITY, [ONE]) { return .None }
+    let (at, place) = (if infinite { k.make(POWER, [h, MINUS_ONE]) } else { k.make(PLUS, [a, h]) }, SeriesPlace { x, a, n, infinite })
+    let c = Approach { h, log, grows: log, many: std.num.max(n, 0) + 8, both: if infinite { .None } else { .Some(h) } }
+    let t = k.with_value(k.as_pieces(y, x, false), x, at)?
+    place.alone = k.what(t) == GAMMA || k.what(t) == FACTORIAL
+    // In a product the other factors say how far each one has to be known.
+    if k.what(t) == TIMES {
+        let shift = ZERO
+        for b in k.args(t) { if k.expansion(b, mut c)? is .Some(z) && z.least() is .Some(e) { shift = k.sum_term([shift, e])? } }
+        place.n = std.num.max(std.num.max(1, n), n - k.power_size(shift)?.floor().to_i64())
+    }
+    let .Some(parts) = k.mixed_parts(t, place, mut c)? else { return .None }
+    let base = k.series_base(x, a)?
+    c.turns.reverse()
+    c.turns.push((log, if infinite { k.make(TIMES, [MINUS_ONE, k.make(LOG, [x])]) } else { k.make(LOG, [base]) }))
+    let terms: Vec<Term> = []
+    for p in k.mixed_together(parts)? {
+        let (of, others) = (k.with_letters_back(p.of, c, base)?, p.others.clone())
+        if p.power is .Some(v) {
+            let u = k.with_letters_back(v, c, base)?
+            let .Some(s) = (if p.exact { Option.Some(k.sum_term([k.make(TIMES, [q.of, k.make(POWER, [base, q.power])]) for q in u.terms])?) } else { k.series_data(u, x, a, place.n) }) else { return .None }
+            others.push(k.make(POWER, [Term.of(EULER), s]))
+        }
+        if of.terms.is_empty() && of.to is .None { continue }
+        // A constant beside the others, or a factor alone, needs no rest.
+        let own: Option<Term> = if of.to is .None && of.terms.len() == 1 && of.terms[0].power == ZERO { .Some(of.terms[0].of) } else if p.far && !of.terms.is_empty() {
+            let (.Some(first), to) = (k.rational(of.terms[0].power), k.rational(of.to ?? k.whole(n + 1)) ?? Fraction.small(n + 1)) else { return .None }
+            if k.what(t) == TIMES && to > Fraction.small(n + 1) { to = Fraction.small(n + 1) }
+            k.series_until(of, x, a, if to > first { to } else { first.add(Fraction.small(1, 2)) })
+        } else if of.terms.is_empty() || n < 0 { k.series_data(of, x, a, n) } else { k.series_in_full(ZERO, of, x, a, std.num.max(n, k.power_size(of.terms[0].power)?.floor().to_i64()), true)? }
+        let .Some(s) = own else { return .None }
+        others.insert(0, s) ?? ()
+        terms.push(k.evaluate(k.make(TIMES, others))?)
+    }
+    .Some(k.evaluate(k.make(PLUS, terms))?)
+}
+/// With what the letters stand for that were made on the way, and with `base` for `h`.
+fn Kernel.with_letters_back(mut k: Kernel, x: Expansion, c: Approach, base: Term) -> Expansion fails { GivenUp } {
+    let terms: Vec<Part> = []
+    for p in x.terms { let of = p.of; for (name, value) in c.turns { if k.has_part(of, name) { of = k.with_value(of, name, k.fill(value, [(c.h, base)]))? } }; terms.push(Part { of, power: p.power }) }
+    Expansion { terms, to: x.to }
+}
+/// Parts with the same factors as one.
+fn Kernel.mixed_together(mut k: Kernel, parts: Vec<MixedPart>) -> Vec<MixedPart> fails { GivenUp } {
+    let all: Vec<MixedPart> = []
+    for p in parts {
+        let same: Option<u64> = .None
+        for i in 0..all.len() { if same is .None && all[i].others == p.others && k.is_same_expansion(all[i].power, p.power)? { same = .Some(i) } }
+        if same is .Some(i) { all[i].of = k.add_expansions(all[i].of, p.of)?; all[i].far = all[i].far || p.far } else { all.push(p.clone()) }
+    }
+    all
+}
+fn Kernel.is_same_expansion(mut k: Kernel, a: Option<Expansion>, b: Option<Expansion>) -> bool fails { GivenUp } {
+    if a is .Some(x) && b is .Some(y) { return k.add_expansions(x, k.expansion_times(y, MINUS_ONE)?)?.terms.is_empty() }
+    a is .None && b is .None
+}
+/// The product of two sums of such parts. Exponents add up, and if nothing infinite is left in one it is a part of the series.
+fn Kernel.mixed_times(mut k: Kernel, a: Vec<MixedPart>, b: Vec<MixedPart>, mut c: Approach) -> Option<Vec<MixedPart>> fails { GivenUp } {
+    if a.len() * b.len() > 64 { return .None }
+    let all: Vec<MixedPart> = []
+    for p in a { for q in b {
+        let (of, power, others) = (k.multiply_expansions(p.of, q.of)?, if p.power is .None { q.power.clone() } else if q.power is .Some(v) { Option.Some(k.add_expansions(p.power ?? Expansion.constant(ZERO), v)?) } else { p.power.clone() }, p.others.clone())
+        for f in q.others { others.push(f) }
+        others.sort_by({ u, v => k.compare(u, v) })
+        if power is .Some(u) && (u.terms.is_empty() || k.power_size(u.terms[0].power)? >= 0.0) { let .Some(w) = k.exp_of_expansion(u, mut c)? else { return .None }; of = k.multiply_expansions(of, w)?; power = .None }
+        all.push(MixedPart { of, power, exact: p.exact && q.exact, far: p.far || q.far, others })
+    } }
+    .Some(k.mixed_together(all)?)
+}
+fn Kernel.mixed_parts(mut k: Kernel, t: Term, at: SeriesPlace, mut c: Approach) -> Option<Vec<MixedPart>> fails { GivenUp } {
+    k.count_step()?
+    if k.expansion(t, mut c)? is .Some(z) && z.terms.all({ p => k.rational(p.power) is .Some(_) }) { return .Some([MixedPart { of: z }]) }
+    let args = k.args(t)
+    if k.what(t) == PLUS { let all: Vec<MixedPart> = []; for b in args { let .Some(some) = k.mixed_parts(b, at, mut c)? else { return .None }; all.append_move(some) }; return .Some(k.mixed_together(all)?) }
+    if k.what(t) == TIMES { let all: Vec<MixedPart> = [MixedPart { of: Expansion.constant(ONE) }]; for b in args { let .Some(some) = k.mixed_parts(b, at, mut c)? else { return .None }; let .Some(both) = k.mixed_times(all, some, mut c)? else { return .None }; all = both }; return .Some(all) }
+    if k.what(t) == POWER && args.len() == 2 { return k.mixed_power(args[0], args[1], at, mut c)? }
+    if at.infinite || k.what(t) == ERFC || k.what(t) == ERF || k.what(t) == EXP_INTEGRAL_E || k.what(t) == GAMMA || k.what(t) == EXP_INTEGRAL_EI { if k.mixed_far(t, at, mut c)? is .Some(all) { return .Some(all) } }
+    if (k.what(t) == BESSEL_J || k.what(t) == BESSEL_I || k.what(t) == BESSEL_K || k.what(t) == GAMMA) && args.len() == 2 && k.mixed_by_order(t, at, mut c)? is .Some(all) { return .Some(all) }
+    // What the function is of as a series of its own, where it is infinite, or where the function jumps
+    let within = [i for i in 0..args.len() if k.has_part(args[i], c.h)]
+    if within.len() != 1 { return .None }
+    let .Some(u) = k.expansion(args[within[0]], mut c)? else { return .None }
+    if u.terms.is_empty() || u.terms.any({ p => k.has_part(p.of, c.grows) || k.has_turn(p.of, c) }) { return .None }
+    let first = k.power_size(u.terms[0].power)?
+    let apart = match k.what(t) { SIN | COS | TAN | COT | SEC | CSC | SINH | COSH | TANH | ARC_SINH | ARC_COSH | ARC_TANH | BESSEL_J | BESSEL_Y | BESSEL_I | BESSEL_K => first < 0.0, SIGN | UNIT_STEP | HEAVISIDE_THETA | ABS | CONJUGATE => first > 0.0, ZETA => args.len() == 2 && within[0] == 1 && first > 0.0, _ => false }
+    if !apart { return .None }
+    let .Some(s) = k.series_data(u, at.x, at.a, at.n) else { return .None }
+    args[within[0]] = s
+    .Some([MixedPart { of: Expansion.constant(ONE), others: [k.apply(k.head(t), args)] }])
+}
+fn Kernel.has_turn(k: Kernel, t: Term, c: Approach) -> bool { c.turns.any({ w => k.has_part(t, w.0) }) }
+/// `b^e`: with a letter in the exponent the first power of the base stands apart, and with something infinite in it all of it is a power of `E`.
+fn Kernel.mixed_power(mut k: Kernel, b: Term, e: Term, at: SeriesPlace, mut c: Approach) -> Option<Vec<MixedPart>> fails { GivenUp } {
+    if k.has_part(e, c.h) {
+        let .Some(z) = k.expansion(e, mut c)? else { return .None }
+        let u = if b == Term.of(EULER) { z } else { let .Some(x) = k.expansion(b, mut c)? else { return .None }; let .Some(l) = k.log_of_expansion(x, mut c)? else { return .None }; k.multiply_expansions(z, l)? }
+        // `x^x` has a logarithm in its exponent and a series, `x^(1/x)` has none.
+        if u.terms.is_empty() || k.power_size(u.terms[0].power)? >= 0.0 || u.terms.any({ p => k.has_part(p.of, c.grows) || k.has_turn(p.of, c) }) { return .None }
+        return .Some([MixedPart { of: Expansion.constant(ONE), power: .Some(u), exact: false }])
+    }
+    if k.small(e) is .Some(m) && m > 1 && m <= 6 {
+        let .Some(one) = k.mixed_parts(b, at, mut c)? else { return .None }
+        let all = one.clone()
+        for _ in 1..m { let .Some(more) = k.mixed_times(all, one, mut c)? else { return .None }; all = more }
+        return .Some(all)
+    }
+    if k.rational(e) is .Some(_) {
+        // A product has the powers of its factors: of `E^(2*u)` the root is `E^u`.
+        let .Some(one) = k.mixed_parts(b, at, mut c)? else { return .None }
+        if one.len() != 1 || !one[0].others.is_empty() { return .None }
+        let .Some(z) = k.power_of_expansion(one[0].of, e, mut c)? else { return .None }
+        return .Some([MixedPart { of: z, power: if one[0].power is .Some(u) { .Some(k.expansion_times(u, e)?) } else { .None }, exact: one[0].exact }])
+    }
+    let .Some(x) = k.expansion(b, mut c)? else { return .None }
+    if x.terms.is_empty() || x.terms.any({ p => k.has_part(p.of, c.grows) || k.has_turn(p.of, c) }) { return .None }
+    let p = x.terms[0]
+    let (own, by) = (k.multiply_by_part(x, Part { of: ONE, power: k.negated(p.power)? })?, Vec.new<Term>())
+    // A fraction that is added in the exponent goes to the series.
+    let (fixed, free) = (Vec.new<Term>(), Vec.new<Term>())
+    for s in k.args_of(e, PLUS) { if k.rational(s) is .Some(_) { fixed.push(s) } else { free.push(s) } }
+    let (.Some(z), q) = (k.power_of_expansion(own, e, mut c)?, if p.power == ONE || at.infinite { k.sum_term(fixed)? } else { ZERO }) else { return .None }
+    let left = if q == ZERO { e } else { k.sum_term(free)? }
+    by.push(k.power_apart(p.power, left, at)?)
+    .Some([MixedPart { of: if q == ZERO { z } else { k.multiply_by_part(z, Part { of: ONE, power: k.product_term([p.power, q])? })? }, others: by }])
+}
+/// `(h^p)^e` as it is written: `x^e`, `(1/x)^e` and `(x^2)^e`, and far out, where `x` is above 0, `x^(-p*e)`.
+fn Kernel.power_apart(mut k: Kernel, p: Term, e: Term, at: SeriesPlace) -> Term fails { GivenUp } {
+    if at.infinite { return k.evaluate(k.make(POWER, [at.x, k.expanded(k.product_term([MINUS_ONE, p, e])?)?]))? }
+    k.evaluate(k.make(POWER, [k.make(POWER, [k.series_base(at.x, at.a)?, p]), e]))?
+}
+/// `BesselJ(v, x)`, `BesselI`, `BesselK` and `Gamma(v, x)` at 0 for an order with letters: each is a power of `x` times a series, or two of these.
+fn Kernel.mixed_by_order(mut k: Kernel, t: Term, at: SeriesPlace, mut c: Approach) -> Option<Vec<MixedPart>> fails { GivenUp } {
+    let (v, name) = (k.arg(t, 0), k.what(t))
+    if k.has_part(v, c.h) || k.notes[v.at.to_u64()].numeric { return .None }
+    let .Some(x) = k.expansion(k.arg(t, 1), mut c)? else { return .None }
+    if x.terms.is_empty() || k.power_size(x.terms[0].power)? <= 0.0 || x.terms.any({ p => k.has_part(p.of, c.grows) }) { return .None }
+    let (p, minus) = (x.terms[0], k.evaluate(k.make(TIMES, [MINUS_ONE, v]))?)
+    let own = k.multiply_by_part(x, Part { of: ONE, power: k.negated(p.power)? })?
+    if name == GAMMA {
+        // `Gamma(v)-x^v*(1/v-x/(v+1)+..)`
+        let coefs: Vec<Term> = []
+        for j in 0..c.many { coefs.push(k.product_term([k.fraction(factorial_of(j).inverse().mul(Fraction.small(if j % 2 == 0 { -1 } else { 1 }))), k.make(POWER, [k.make(PLUS, [v, k.whole(j)]), MINUS_ONE])])?) }
+        let .Some(front) = k.power_of_expansion(own, v, mut c)? else { return .None }
+        return .Some([MixedPart { of: k.multiply_expansions(front, k.power_series(coefs, x)?)?, others: [k.power_apart(p.power, v, at)?] }, MixedPart { of: Expansion.constant(k.make(GAMMA, [v])) }])
+    }
+    let (half, all) = (k.expansion_times(x, HALF)?, Vec.new<MixedPart>())
+    let square = k.multiply_expansions(half, half)?
+    for w in if name == BESSEL_K { [minus, v] } else { [v, v] } {
+        if !all.is_empty() && name != BESSEL_K { break }
+        // `(x/2)^w/Gamma(1+w)*(1+x^2/(4*(1+w))+..)`, and for the second kind with `Gamma(-w)/2` before it
+        let (coefs, next): (Vec<Term>, Term) = ([ONE], ONE)
+        for j in 1..c.many { next = k.product_term([next, k.fraction(Fraction.small(if name == BESSEL_J { -1 } else { 1 }, j)), k.make(POWER, [k.make(PLUS, [w, k.whole(j)]), MINUS_ONE])])?; coefs.push(next) }
+        let .Some(front) = k.power_of_expansion(k.expansion_times(own, HALF)?, w, mut c)? else { return .None }
+        let scale = if name == BESSEL_K { k.product_term([HALF, k.make(GAMMA, [k.evaluate(k.make(TIMES, [MINUS_ONE, w]))?])])? } else { k.evaluate(k.make(POWER, [k.make(GAMMA, [k.make(PLUS, [ONE, w])]), MINUS_ONE]))? }
+        all.push(MixedPart { of: k.expansion_times(k.multiply_expansions(front, k.power_series(coefs, square)?)?, scale)?, others: [k.power_apart(p.power, w, at)?] })
+    }
+    .Some(all)
+}
+
+/// Functions of something that grows without an end, as products of these parts.
+fn Kernel.mixed_far(mut k: Kernel, t: Term, at: SeriesPlace, mut c: Approach) -> Option<Vec<MixedPart>> fails { GivenUp } {
+    let (args, name) = (k.args(t), k.what(t))
+    if k.in_gammas(t) is .Some(w) { return k.mixed_parts(k.evaluate(w)?, at, mut c)? }
+    if args.is_empty() || !k.has_part(args[args.len() - 1], c.h) || args.len() > 1 && k.has_part(args[0], c.h) { return .None }
+    let .Some(u) = k.expansion(args[args.len() - 1], mut c)? else { return .None }
+    if u.terms.is_empty() || k.power_size(u.terms[0].power)? >= 0.0 || u.terms.any({ p => k.has_part(p.of, c.grows) }) { return .None }
+    let (.Some(over), sign) = (k.power_of_expansion(u, MINUS_ONE, mut c)?, k.sign_given(u.terms[0].of)?) else { return .None }
+    let (minus, coefs, next) = (k.expansion_times(u, MINUS_ONE)?, Vec.new<Term>(), ONE)
+    match name {
+        // `E^LogGamma(u)`, where only what is infinite stays in the exponent
+        GAMMA if args.len() == 1 && sign == .Some(1) => {
+            let .Some(l) = k.expansion_after_stirling(LOG_GAMMA, 0, u, mut c)? else { return .None }
+            let (pole, rest): (Vec<Part>, Vec<Part>) = ([], [])
+            for p in l.terms { if k.power_size(p.power)? < 0.0 { pole.push(p) } else { rest.push(p) } }
+            let .Some(z) = k.exp_of_expansion(Expansion { terms: rest, to: l.to }, mut c)? else { return .None }
+            // `Gamma(x+1/2)` by itself is known up to `1/x^(n+1/2)`, though all its powers are whole.
+            let alone = at.alone && z.terms.all({ p => k.whole_number(p.power) is .Some(_) })
+            .Some([MixedPart { of: if alone { k.until_half(z, at.n, 2)? } else { z }, power: .Some(Expansion { terms: pole, to: .None }), exact: false, far: alone }])
+        }
+        // `1-E^(-u^2)/(Sqrt(Pi)*u)*(1-1/(2*u^2)+3/(4*u^4)-..)`, or -1 for a `u` below 0
+        ERF | ERFC if args.len() == 1 => {
+            for j in 0..c.many { coefs.push(next); next = k.product_term([next, k.fraction(Fraction.small(-(2 * j + 1), 2))])? }
+            let (square, root) = (k.multiply_expansions(over, over)?, k.make(POWER, [Term.of(PI), k.fraction(Fraction.small(-1, 2))]))
+            let wave = k.expansion_times(k.multiply_expansions(over, k.power_series(coefs, square)?)?, if name == ERF { k.product_term([MINUS_ONE, root])? } else { k.evaluate(root)? })?
+            let side = if sign is .Some(s) { k.whole(s) } else { let f = u.terms[0].of; k.product_term([k.make(POWER, [k.make(POWER, [f, TWO]), HALF]), k.make(POWER, [f, MINUS_ONE])])? }
+            let first = if name == ERF { side } else { k.difference(ONE, side)? }
+            let all: Vec<MixedPart> = if first == ZERO { [] } else { [MixedPart { of: Expansion { terms: [Part { of: first, power: ZERO }], to: .Some(k.whole(c.many)) } }] }
+            all.push(MixedPart { of: wave, power: .Some(k.expansion_times(k.multiply_expansions(u, u)?, MINUS_ONE)?) })
+            .Some(all)
+        }
+        // `E^u/u*(1+1/u+2/u^2+6/u^3+..)`
+        EXP_INTEGRAL_EI if sign is .Some(_) => {
+            for j in 0..c.many { coefs.push(k.fraction(factorial_of(j))) }
+            .Some([MixedPart { of: k.multiply_expansions(over, k.power_series(coefs, over)?)?, power: .Some(u), exact: false }])
+        }
+        // `u^(s-1)*E^(-u)*(1+(s-1)/u+(s-1)*(s-2)/u^2+..)`, and `ExpIntegralE(s, u)` is `E^(-u)/u*(1-s/u+s*(s+1)/u^2-..)`
+        GAMMA | EXP_INTEGRAL_E if args.len() == 2 && sign == .Some(1) => {
+            let s = args[0]
+            for j in 0..c.many { coefs.push(next); next = if name == GAMMA { k.product_term([next, k.make(PLUS, [s, k.whole(-1 - j)])])? } else { k.product_term([MINUS_ONE, next, k.make(PLUS, [s, k.whole(j)])])? } }
+            let .Some(front) = (if name == GAMMA { k.power_of_expansion(u, k.difference(s, ONE)?, mut c)? } else { Option.Some(over.clone()) }) else { return .None }
+            .Some([MixedPart { of: k.multiply_expansions(front, k.power_series(coefs, over)?)?, power: .Some(minus), exact: false }])
+        }
+        // `Sqrt(Pi/(2*u))*E^(-u)*(1+(4*v^2-1)/(8*u)+(4*v^2-1)*(4*v^2-9)/(2!*(8*u)^2)+..)`, and for the others the same with other signs
+        BESSEL_J | BESSEL_Y | BESSEL_I | BESSEL_K if sign == .Some(1) && k.notes[args[0].at.to_u64()].numeric => k.bessel_far(name, args[0], u, over, at, mut c)?
+        _ => .None
+    }
+}
+fn Kernel.bessel_far(mut k: Kernel, name: u32, v: Term, u: Expansion, over: Expansion, at: SeriesPlace, mut c: Approach) -> Option<Vec<MixedPart>> fails { GivenUp } {
+    let (coefs, next): (Vec<Term>, Term) = ([], ONE)
+    for j in 0..c.many { coefs.push(next); next = k.product_term([next, k.fraction(Fraction.small(1, 8 * (j + 1))), k.make(PLUS, [k.make(TIMES, [k.whole(4), v, v]), k.whole(-(2 * j + 1) * (2 * j + 1))])])? }
+    let (.Some(root), n) = (k.power_of_expansion(over, HALF, mut c)?, at.n) else { return .None }
+    let (turned, circle) = ([if j % 2 == 0 { coefs[j] } else { k.negated(coefs[j])? } for j in 0..coefs.len()], k.make(TIMES, [TWO, Term.of(PI)]))
+    let (half, over_circle) = (k.evaluate(k.read("Sqrt(Pi/2)") ?? ZERO)?, k.evaluate(k.make(POWER, [circle, k.fraction(Fraction.small(-1, 2))]))?)
+    if name == BESSEL_K { return .Some([MixedPart { of: k.until_half(k.expansion_times(k.multiply_expansions(root, k.power_series(coefs, over)?)?, half)?, n, 1)?, power: .Some(k.expansion_times(u, MINUS_ONE)?), exact: false, far: true }]) }
+    if name == BESSEL_I {
+        // And `E^(-u+(v+1/2)*Pi*I)`, of which `I` goes before it
+        let turn = k.add_expansions(k.expansion_times(u, MINUS_ONE)?, Expansion.constant(k.product_term([I, Term.of(PI), v])?))?
+        return .Some([MixedPart { of: k.until_half(k.expansion_times(k.multiply_expansions(root, k.power_series(turned, over)?)?, over_circle)?, n, 1)?, power: .Some(u.clone()), exact: false, far: true }, MixedPart { of: k.until_half(k.expansion_times(k.multiply_expansions(root, k.power_series(coefs, over)?)?, k.product_term([I, over_circle])?)?, n, 1)?, power: .Some(turn), exact: false, far: true }])
+    }
+    // `Sqrt(2/(Pi*u))*(P*Cos(w)-Q*Sin(w))` and `(P*Sin(w)+Q*Cos(w))` for the angle `w = u-v*Pi/2-Pi/4`, with half turns added until that is between `-Pi/2` and `Pi/2`; of the terms the even ones are in `P`, the others in `Q`
+    let .Some(order) = k.rational(v) else { return .None }
+    let offset = order.mul(Fraction.small(-1, 2)).sub(Fraction.small(1, 4))
+    let times = offset.neg().add(Fraction.small(1, 2)).floor().to_i64() ?? 0
+    offset = offset.add(Fraction.small(times))
+    let minus = times % 2 != 0
+    let (even, odd): (Vec<Term>, Vec<Term>) = ([], [])
+    for j in 0..coefs.len() { let s = if j % 4 < 2 { coefs[j] } else { k.negated(coefs[j])? }; if j % 2 == 0 { even.push(s); odd.push(ZERO) } else { odd.push(s); even.push(ZERO) } }
+    let front = k.evaluate(k.read("Sqrt(2/Pi)") ?? ZERO)?
+    let scale = if minus { k.negated(front)? } else { front }
+    let (p, q) = (k.expansion_times(k.multiply_expansions(root, k.power_series(even, over)?)?, scale)?, k.expansion_times(k.multiply_expansions(root, k.power_series(odd, over)?)?, scale)?)
+    let .Some(w) = k.series_data(k.add_expansions(u, Expansion.constant(k.product_term([k.fraction(offset), Term.of(PI)])?))?, at.x, at.a, at.n) else { return .None }
+    let (sine, cosine) = (k.make(SIN, [w]), k.make(COS, [w]))
+    let (first, second) = if name == BESSEL_J { (p, k.expansion_times(q, MINUS_ONE)?) } else { (q, p) }
+    .Some([MixedPart { of: k.until_half(first, n, 1)?, far: true, others: [cosine] }, MixedPart { of: k.until_half(second, n, 1)?, far: true, others: [sine] }])
+}
+/// What is known of it up to the power `n+1/2`, but at least its first term and the next `halves`.
+fn Kernel.until_half(mut k: Kernel, x: Expansion, n: i64, halves: i64) -> Expansion fails { GivenUp } {
+    let end = Fraction.small(2 * n + 1, 2)
+    if x.terms.is_empty() { return x.clone() }
+    if k.rational(x.terms[0].power) is .Some(first) && end <= first { end = first.add(Fraction.small(halves, 2)) }
+    let to = k.fraction(end.clone())
+    Expansion { terms: [p for p in x.terms if k.rational(p.power) is .Some(e) && e < end], to: k.smaller_power(x.to, .Some(to))? }
+}
+/// Factorials and their relatives in terms of gamma functions. Nothing for anything else.
+fn Kernel.in_gammas(mut k: Kernel, t: Term) -> Option<Term> {
+    let text = match k.what(t) {
+        FACTORIAL if k.len(t) == 1 => "Gamma(1+#1)", BINOMIAL if k.len(t) == 2 => "Gamma(1+#1)/(Gamma(1+#2)*Gamma(1+#1-#2))", POCHHAMMER if k.len(t) == 2 => "Gamma(#1+#2)/Gamma(#1)"
+        CATALAN_NUMBER if k.len(t) == 1 => "4^#1*Gamma(1/2+#1)/(Sqrt(Pi)*Gamma(2+#1))", BETA if k.len(t) == 2 => "Gamma(#1)*Gamma(#2)/Gamma(#1+#2)", _ => return .None
+    }
+    .Some(k.fill(k.read(text) ?? ZERO, [(k.make(SLOT, [k.whole(i.to_i64() + 1)]), k.arg(t, i)) for i in 0..k.len(t)]))
+}

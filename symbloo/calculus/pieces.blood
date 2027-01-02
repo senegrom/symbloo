@@ -11,7 +11,13 @@ fn Kernel.as_pieces(mut k: Kernel, t: Term, x: Term, roots: bool = true) -> Term
     match k.what(t) {
         IF if a.len() == 3 => k.piece(a[1], a[0], a[2])
         BOOLE if a.len() == 1 => k.piece(ONE, a[0], ZERO)
+        KRONECKER_DELTA | DISCRETE_DELTA if a.len() == 1 => k.piece(ONE, k.make(EQUAL, [a[0], ZERO]), ZERO), KRONECKER_DELTA if a.len() == 2 => k.piece(ONE, k.make(EQUAL, [a[0], a[1]]), ZERO)
+        // The real root, where nothing is made of it but a limit or a series
+        SURD if !roots && a.len() == 2 && k.small(a[1]) is .Some(n) && n > 1 => { let e = k.make(POWER, [a[1], MINUS_ONE]); if (k.small(a[1]) ?? 1) % 2 == 0 { k.make(POWER, [a[0], e]) } else { k.make(TIMES, [k.make(SIGN, [a[0]]), k.make(POWER, [k.make(ABS, [a[0]]), e])]) } }
         CLIP if a.len() == 1 => k.make(MIN, [ONE, k.make(MAX, [MINUS_ONE, a[0]])])
+        // `Clip(x, {p, q}, {u, v})` is `u` below `p` and `v` above `q`.
+        CLIP if a.len() == 3 && k.what(a[1]) == LIST && k.len(a[1]) == 2 && k.what(a[2]) == LIST && k.len(a[2]) == 2 => k.piece(k.arg(a[2], 0), k.make(LESS, [a[0], k.arg(a[1], 0)]), k.piece(k.arg(a[2], 1), k.make(GREATER, [a[0], k.arg(a[1], 1)]), a[0]))
+        WHICH if a.len() > 1 && a.len() % 2 == 0 && a[a.len() - 2] == Term.of(TRUE) => { let all = a[a.len() - 1]; for i in 1..a.len() / 2 { let j = a.len() - 2 - 2 * i; all = k.piece(a[j + 1], a[j], all) }; all }
         CLIP if a.len() == 2 && k.what(a[1]) == LIST && k.len(a[1]) == 2 => k.make(MIN, [k.arg(a[1], 1), k.make(MAX, [k.arg(a[1], 0), a[0]])])
         MOD if a.len() == 3 => { let u = k.as_pieces(k.make(MOD, [k.make(PLUS, [a[0], k.make(TIMES, [MINUS_ONE, a[2]])]), a[1]]), x, roots); k.make(PLUS, [a[2], u]) }
         MOD | QUOTIENT if a.len() == 2 => {

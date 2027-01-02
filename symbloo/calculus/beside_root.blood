@@ -1,0 +1,58 @@
+/// Integrals of `n(x)/(d(x)*Sqrt(p(x)))` for a polynomial `p` of a high degree that come to an arc tangent or a logarithm all the same, as that of `(x^2-3)/((x^2+3)*Sqrt(x^4+2*x^2+9))`, which is `-ArcTan(2*x/Sqrt(x^4+2*x^2+9))/2`.
+///
+/// At the zeros of a factor `q` of `d` such an arc tangent of `b/(s*Sqrt(p))` is infinite. So `b` and `s` follow from what the residues are there: `b` is `n/d'` but for multiples of `q`, and `b^2/p` has to be a number.
+namespace symbloo
+
+fn Kernel.integral_beside_root(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let (_, inside) = k.without_letter(f, x)
+    let factors = k.args_of(inside, TIMES)
+    let .Some(i) = factors.find_index({ g => k.is_power(g) && k.what(k.arg(g, 0)) == PLUS && k.has_part(k.arg(g, 0), x) && k.rational(k.arg(g, 1)) is .Some(e) && e.denominator().to_i64() == .Some(2) }) else { return .None }
+    let (p, .Some((below, op))) = (k.arg(factors[i], 0), k.quotient_in(k.arg(factors[i], 0), x)?) else { return .None }
+    if below.denominator().degree(op.x) > 0 || below.numerator().degree(op.x) < 3 { return .None }
+    let root = k.make(POWER, [p, HALF])
+    let left = k.on_one_line(k.evaluate(k.make(TIMES, [f, root]))?)?
+    let .Some((r, o)) = k.quotient_in(left, x)? else { return .None }
+    let .Some(square) = k.to_ratio(p, o.ls)? else { return .None }
+    let (under, all, done) = (o.coefs(square.numerator().to_owned()), Vec.new<Term>(), false)
+    if square.denominator().degree(o.x) > 0 { return .None }
+    let scale = Ratio.whole(square.denominator().to_owned())
+    // All simple factors together, and if that does not go each by itself
+    let (simple, whole): (Vec<Poly>, Poly) = ([], Poly.number(Whole.of(1), o.ls.len()))
+    for g in r.denominator().factors(o.limits)?.list { if g.base.degree(o.x) > 0 && g.exponent == 1 { simple.push(g.base.clone()); whole = whole.mul(g.base, o.limits)? } }
+    if simple.len() > 1 { simple.insert(0, whole) ?? () }
+    for n in 0..simple.len() {
+        let base = simple[n].clone()
+        if n > 0 && done { break }
+        let (q, .Some(others)) = (o.coefs(base), r.denominator().divide(base, o.limits)?) else { return .None }
+        // `b = n/(q'*h)` for `d = q*h`
+        let slope = o.times(o.coefs(base.derivative(o.x)), o.coefs(others))?
+        let (.Some(over), .Some(beside)) = (o.inverse(o.divided(slope, q)?.1, q)?, o.inverse(o.divided(under, q)?.1, q)?) else { continue }
+        let b = o.divided(o.times(o.divided(o.coefs(r.numerator().to_owned()), q)?.1, over)?, q)?.1
+        let c = o.divided(o.times(o.divided(o.times(b, b)?, q)?.1, beside)?, q)?.1
+        if b.is_zero() || c.degree() > 0 { continue }
+        // The derivative of the arc tangent of `b/(s*Sqrt(p))`, where `s^2` is `-c`, is `s*(b'*p-b*p'/2)/((b^2-c*p)*Sqrt(p))`, and that of the other one the same with the other sign.
+        let (number, above) = (c.list[0].clone(), k.from_coefs(b, o)?)
+        let (bp, half) = (k.evaluate(k.make(DERIVE, [above, x]))?, k.evaluate(k.make(TIMES, [HALF, above, k.make(DERIVE, [p, x])]))?)
+        let round = k.is_negative(k.from_ratio(number.mul(scale, o.limits)?, o.ls)?)
+        let size = k.from_ratio(number.mul(scale, o.limits)?, o.ls)?
+        let d = k.make(TIMES, [if round { ONE } else { MINUS_ONE }, k.make(PLUS, [k.make(TIMES, [bp, p]), k.make(TIMES, [MINUS_ONE, half])]), k.make(POWER, [k.make(PLUS, [k.make(POWER, [above, TWO]), k.make(TIMES, [MINUS_ONE, size, p])]), MINUS_ONE])])
+        // How often it is what there is at these zeros
+        let .Some(own) = k.to_ratio(k.on_one_line(k.evaluate(k.make(TIMES, [left, k.make(POWER, [d, MINUS_ONE])]))?)?, o.ls)? else { continue }
+        let .Some(part) = o.inverse(o.divided(o.coefs(own.denominator().to_owned()), q)?.1, q)? else { continue }
+        let times = o.divided(o.times(o.divided(o.coefs(own.numerator().to_owned()), q)?.1, part)?, q)?.1
+        if times.is_zero() || times.degree() > 0 { continue }
+        let (front, s) = (k.from_ratio(times.list[0], o.ls)?, k.evaluate(k.make(POWER, [if round { k.negated(size)? } else { size }, HALF]))?)
+        all.push(k.make(TIMES, [front, k.make(POWER, [s, MINUS_ONE]), k.make(if round { ARC_TAN } else { ARC_TANH }, [k.make(TIMES, [above, k.make(POWER, [s, MINUS_ONE]), k.make(POWER, [root, MINUS_ONE])])])]))
+        left = k.on_one_line(k.evaluate(k.make(PLUS, [left, k.make(TIMES, [MINUS_ONE, front, d])]))?)?
+        if n == 0 && simple.len() > 1 { done = true }
+    }
+    if all.is_empty() { return .None }
+    if left != ZERO {
+        // What is left has no pole there any more.
+        let g = k.evaluate(k.make(TIMES, [left, k.make(POWER, [root, MINUS_ONE])]))?
+        let .Some(y) = (if k.antiderivative(g, x, 3)? is .Some(z) { Option.Some(z) } else { k.antiderivative_in_parallel(g, x)? }) else { return .None }
+        all.push(y)
+    }
+    let z = k.evaluate(k.make(PLUS, all))?
+    if k.is_antiderivative(z, f, x)? { .Some(z) } else { .None }
+}

@@ -5,14 +5,34 @@ namespace symbloo
 fn Kernel.of_calculus(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
     match k.what(t) {
         DERIVE | DT if n > 0 => k.derive(t)?
-        CURL | DIV | DIVERGENCE | GRAD | HESSIAN_MATRIX | JACOBI_MATRIX | LAPLACIAN if n == 2 => k.derive_field(t)
+        CURL if n == 2 => k.curl(t)?
+        DIV | DIVERGENCE | GRAD | HESSIAN_MATRIX | JACOBI_MATRIX | LAPLACIAN if n == 2 => k.derive_field(t)
+        CURL | DIV | DIVERGENCE | GRAD | LAPLACIAN if n == 3 => k.derive_field_in(t)?
         DIFF if n > 1 => .Some(k.make(DERIVE, k.args(t)))
         INVERSE_FUNCTION if n == 1 => k.inverse_function(k.arg(t, 0))
         LIMIT | SERIES | TAYLOR | SERIES_COEFFICIENT if n > 1 => k.calculate(t)?
         NORMAL if n == 1 => .Some(k.normal(k.arg(t, 0))?)
         BIG_O if n == 1 => k.order_term(k.arg(t, 0))
         SERIES_DATA if n == 6 => k.series_at(t)?
+        POLY_LOG if n == 2 && k.is_of_decimals(t) => if k.special_of_decimals(t)? is .Some(v) { .Some(v) } else { k.poly_log(t)? }
         POLY_LOG if n == 2 => k.poly_log(t)?
+        POLY_LOG if n == 3 => k.nielsen(t)?
+        RESIDUE if n > 1 => k.calculate(t)?
+        SUM_CONVERGENCE if n > 1 => k.sum_convergence(t)?
+        INVERSE_SERIES if n > 0 => k.inverse_series(t)?
+        COMPOSE_SERIES if n > 1 => k.compose_series(t)?
+        PADE_APPROXIMANT if n > 1 => k.pade_approximant(t)?
+        DISCRETE_LIMIT if n > 1 => k.discrete_limit(t)?
+        MAX_LIMIT | MIN_LIMIT if n > 1 => k.extreme_limit(t)?
+        ASYMPTOTIC_LESS | ASYMPTOTIC_LESS_EQUAL | ASYMPTOTIC_EQUAL | ASYMPTOTIC_EQUIVALENT | ASYMPTOTIC_GREATER | ASYMPTOTIC_GREATER_EQUAL if n == 3 => k.compared_near(t)?
+        ASYMPTOTIC if n > 1 => k.calculate(t)?
+        DISCRETE_ASYMPTOTIC if n > 1 => k.calculate(t)?
+        ASYMPTOTIC_INTEGRATE if n > 2 => k.calculate(t)?
+        ASYMPTOTIC_SOLVE if n > 2 => k.asymptotic_solve_or_say(t)?
+        ND if n > 2 => k.n_derivative(t)?
+        N_LIMIT if n > 1 => k.n_limit(t)?
+        ARC_CURVATURE if n == 2 => k.arc_curvature(t)?
+        FRENET_SERRET_SYSTEM if n == 2 => k.frenet_system(t)?
         _ => .None
     }
 }
@@ -23,6 +43,9 @@ fn Kernel.held_sums(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Give
         // Calculus
         INTEGRATE | SUM | PRODUCT | N_INTEGRATE | N_SUM if n > 1 => k.calculate(t)?
         INT if n > 1 => .Some(k.make(INTEGRATE, k.args(t)))
+        N_RESIDUE if n > 1 => k.n_residue(t)?
+        CONTOUR_INTEGRATE if n > 1 => k.contour_integral(t)?
+        N_PRODUCT if n > 1 => k.n_product(t)?
         _ => .None
     }
 }

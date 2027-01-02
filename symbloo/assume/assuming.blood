@@ -38,8 +38,8 @@ fn Kernel.calculated_by_assumptions(mut k: Kernel, t: Term) -> Option<Term> fail
     if name != SUM && name != PRODUCT { args[0] = k.with_known(args[0], f)? }
     // An integral and a limit have ways of their own with what is assumed.
     match typed {
-        .Some(i) => if name == SUM || name == PRODUCT || name == SERIES_COEFFICIENT { let _ = args.try_remove(i) } else if far { args[i] = told }
-        .None => if name == INTEGRATE || name == LIMIT { args.push(told) }
+        .Some(i) => if match name { SUM | PRODUCT | SERIES_COEFFICIENT | RESIDUE | ASYMPTOTIC | DISCRETE_ASYMPTOTIC | ASYMPTOTIC_INTEGRATE | ASYMPTOTIC_SOLVE => true, _ => false } { let _ = args.try_remove(i) } else if far { args[i] = told }
+        .None => if name == INTEGRATE || name == LIMIT { args.push(told) } else if name == SERIES { args.push(k.make(RULE, [Term.of(ASSUMPTIONS), all])) }
     }
     if args.len() < 2 { return .None }
     // In the limits of a sum letters are whole numbers, unless somebody says that they are real.

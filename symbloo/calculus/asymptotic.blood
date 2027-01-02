@@ -1,0 +1,247 @@
+/// What a function is about near a place: `Asymptotic`, `DiscreteAsymptotic` and `AsymptoticIntegrate`.
+// Which integrals are done in which way follows Asymptotic.java, AsymptoticIntegrate.java and DiscreteAsymptotic.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The letter, the place and the highest power of `{x, a, n}`, or of `x->a` and `{x, a}` with only the first term, for which the power is nothing.
+fn Kernel.place_and_power(k: Kernel, t: Term, rules: [Term]) -> Option<(Term, Term, Option<i64>)> {
+    let goal: Option<i64> = if k.value_of_option(rules, SERIES_TERM_GOAL) is .Some(g) { k.small_power(g) } else { .None }
+    if k.is_rule(t) { return .Some((k.arg(t, 0), k.arg(t, 1), goal)) }
+    if k.what(t) != LIST || k.len(t) < 2 || k.len(t) > 3 { return .None }
+    if k.len(t) == 3 { let n = k.small_power(k.arg(t, 2))?; return .Some((k.arg(t, 0), k.arg(t, 1), .Some(n))) }
+    .Some((k.arg(t, 0), k.arg(t, 1), goal))
+}
+
+/// `Asymptotic(f, x->a)`, the first term, and `Asymptotic(f, {x, a, n})`, the terms up to a power. Of equations and rules it is that of their sides.
+fn Kernel.asymptotic(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, rules) = k.without_options(t)
+    if args.len() != 2 { return .None }
+    let .Some((x, a, n)) = k.place_and_power(args[1], rules) else { return .None }
+    if !k.is_variable(x) || k.has_part(a, x) { return .None }
+    let y = args[0]
+    if k.what(y) == LIST || k.what(y) == RULE || k.what(y) == EQUAL {
+        let all: Vec<Term> = []
+        for i in 0..k.len(y) { let b = k.arg(y, i); if k.what(y) == RULE && i == 0 { all.push(b); continue }; let parts = k.args(t); parts[0] = b; all.push(k.evaluate(k.make(ASYMPTOTIC, parts))?) }
+        return .Some(k.apply(k.head(y), all))
+    }
+    if !k.has_part(y, x) { return .Some(y) }
+    if n is .Some(m) { return if k.series(y, [k.make(LIST, [x, a, k.whole(m)])])? is .Some(s) { .Some(k.normal(s)?) } else if !k.is_finite(a) { k.waves_far_out(y, x, a, m)? } else { .None } }
+    if k.is_finite(a) {
+        if k.expansion_near(y, x, a, -MOST_POWERS)? is .Some(z) && !z.terms.is_empty() { return .Some(k.product_term([z.terms[0].of, k.make(POWER, [k.series_base(x, a)?, z.terms[0].power])])?) }
+        // Of a function of something infinite nobody knows more than that it is about itself.
+        return if k.len(y) == 1 && k.limit_to(k.arg(y, 0), x, a, 1)? is .Some(l) && !k.is_finite(l) { .Some(y) } else { .None }
+    }
+    if k.leading_term_at(y, x, a)? is .Some(z) { .Some(z) } else { k.waves_far_out(y, x, a, 1)? }
+}
+/// The first term for an infinite place.
+fn Kernel.leading_term_at(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    if k.len(a) != 1 { return .None }
+    let .Some(s) = k.sign_given(k.arg(a, 0))? else { return .None }
+    if s > 0 { return k.leading_beyond(y, x)? }
+    let turned = k.make(TIMES, [MINUS_ONE, x])
+    if k.leading_beyond(k.with_value(y, x, turned)?, x)? is .Some(z) { .Some(k.with_value(z, x, turned)?) } else { .None }
+}
+/// What `t` is about for a large `x`: a product `c*E^u*x^p*Log(x)^q*..` that `t` divided by it goes to 1 for. Nothing if it is not known, or if it goes up and down.
+fn Kernel.leading_beyond(mut k: Kernel, t: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let (known, angles): (Map<Term, Term>, Vec<Term>) = (Map.new(), [])
+    let .Some(y) = k.spelt_out(t, x, mut angles, mut known)? else { return .None }
+    if !angles.is_empty() { return .None }
+    let .Some(z) = k.leading_of(y, x, mut known)? else { return .None }
+    if k.has_part(z, k.name(BOUNDED)) { return .None }
+    if k.is_near(k.make(TIMES, [t, k.make(POWER, [z, MINUS_ONE])]), x, ONE)? { .Some(z) } else { .None }
+}
+fn Kernel.leading_of(mut k: Kernel, t: Term, x: Term, mut known: Map<Term, Term>) -> Option<Term> fails { GivenUp } {
+    if !k.has_part(t, x) || t == x { return .Some(t) }
+    k.count_step()?
+    let .Some(f) = k.first_far(t, x, mut known)? else { return .None }
+    if f.of == ZERO || f.of == t && f.power == ZERO { return .None }
+    let of = f.of
+    if k.has_part(of, f.next) { let .Some(u) = k.leading_of(of, f.next, mut Map.new())? else { return .None }; of = if f.next == x { u } else { k.with_value(u, f.next, k.make(LOG, [x]))? } }
+    if k.what(f.tiny) == POWER && k.arg(f.tiny, 0) == x { return .Some(k.product_term([of, k.make(POWER, [x, k.negated(f.power)?])])?) }
+    .Some(k.product_term([of, k.power_far(k.product_term([k.exponent_to_e(f.tiny)?, f.power])?, x)?])?)
+}
+/// `E^u` without what goes to 0 in `u`, and with powers for the logarithms in it: `x^(x+1/2)*E^(-x)` for `E^((x+1/2)*Log(x)-x+1/(12*x))`.
+fn Kernel.power_far(mut k: Kernel, u: Term, x: Term) -> Term fails { GivenUp } {
+    let (rest, sum) = (k.name(BOUNDED), u)
+    if !k.has_part(k.make(LIST, [u]), k.name(LONG)) {
+        // What is only known to be bounded stands before powers that go to 0.
+        if k.expansion_near(k.with_value(u, rest, ZERO)?, x, k.make(DIRECTED_INFINITY, [ONE]), 0)? is .Some(z) { sum = k.sum_term([k.make(TIMES, [p.of, k.make(POWER, [x, k.make(TIMES, [MINUS_ONE, p.power])])]) for p in z.terms if k.power_size(p.power)? <= 0.0])? }
+    }
+    let (factors, left): (Vec<Term>, Vec<Term>) = ([], [])
+    for a in k.args_of(k.expanded(sum)?, PLUS) {
+        let logs = [f for f in k.args_of(a, TIMES) if k.what(f) == LOG]
+        if logs.len() == 1 { factors.push(k.make(POWER, [k.arg(logs[0], 0), k.product_term([f for f in k.args_of(a, TIMES) if f != logs[0]])?])) } else { left.push(a) }
+    }
+    factors.push(k.make(POWER, [Term.of(EULER), k.sum_term(left)?]))
+    k.product_term(factors)?
+}
+
+/// `SinIntegral(u)` as `Pi/2-Cos(u)/u-Sin(u)/u^2+2*Cos(u)/u^3+..` up to the power `n`, and `CosIntegral(u)` with `Sin` and `-Cos` in the same way.
+fn Kernel.waves_far_out(mut k: Kernel, y: Term, x: Term, a: Term, n: i64) -> Option<Term> fails { GivenUp } {
+    if (k.what(y) != SIN_INTEGRAL && k.what(y) != COS_INTEGRAL) || n < 1 || n > 100 || a != k.make(DIRECTED_INFINITY, [ONE]) { return .None }
+    let u = k.arg(y, 0)
+    if k.linear_slope(u, x)? is .Some(s) && k.sign_given(s)? == .Some(1) {
+        let (sine, all): (bool, Vec<Term>) = (k.what(y) == SIN_INTEGRAL, [if k.what(y) == SIN_INTEGRAL { k.product_term([HALF, Term.of(PI)])? } else { ZERO }])
+        for j in 1..n + 1 {
+            // `(j-1)!/u^j`, with the signs - - + + for the one and + - - + for the other
+            let wave = k.make(if sine == (j % 2 == 1) { COS } else { SIN }, [u])
+            let minus = if sine { (j - 1) % 4 < 2 } else { j % 4 == 2 || j % 4 == 3 }
+            all.push(k.make(TIMES, [if minus { MINUS_ONE } else { ONE }, k.make(FACTORIAL, [k.whole(j - 1)]), wave, k.make(POWER, [u, k.whole(-j)])]))
+        }
+        return .Some(k.sum_term(all)?)
+    }
+    .None
+}
+
+/// A product with one power of `E` for all powers that have `x` in their exponents: `E^((x+1)*Log(x+1)-x*Log(x))` for `(x+1)^(x+1)/x^x`.
+fn Kernel.as_one_power(mut k: Kernel, t: Term, x: Term) -> Term fails { GivenUp } {
+    let (others, exponents): (Vec<Term>, Vec<Term>) = ([], [])
+    for f in k.args_of(k.evaluate(t)?, TIMES) { if k.is_power(f) && k.has_part(k.arg(f, 1), x) { exponents.push(k.exponent_to_e(f)?) } else { others.push(f) } }
+    others.push(k.make(POWER, [Term.of(EULER), k.expanded(k.make(PLUS, exponents))?]))
+    k.make(TIMES, others)
+}
+/// `DiscreteAsymptotic(f, n->Infinity)`, the first term for large whole numbers, and with `{n, Infinity, m}` the first `m` of them. In a sum with one term that is larger than all others it is that one as it is typed.
+fn Kernel.discrete_asymptotic(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, rules) = k.without_options(t)
+    if args.len() != 2 { return .None }
+    let .Some((n, a, many)) = k.place_and_power(args[1], rules) else { return .None }
+    if !k.is_name(n) || !k.is_variable(n) || a != k.make(DIRECTED_INFINITY, [ONE]) { return .None }
+    if k.head(args[0]).at >= KNOWN || !k.has_part(args[0], n) { return .Some(args[0]) }
+    let y = k.with_known(args[0], k.facts_in(k.make(AND, [k.make(ELEMENT, [n, Term.of(INTEGERS)]), k.make(GREATER, [n, k.whole(1_000_000)])]))?)?
+    let .Some(z) = k.leading_beyond(y, n)? else { return .None }
+    if (many ?? 1) > 1 {
+        let (known, angles): (Map<Term, Term>, Vec<Term>) = (Map.new(), [])
+        let .Some(u) = k.spelt_out(y, n, mut angles, mut known)? else { return .None }
+        let .Some(w) = k.expansion_near(k.as_one_power(k.make(TIMES, [u, k.make(POWER, [z, MINUS_ONE])]), n)?, n, a, (many ?? 1) - 1)? else { return .None }
+        let terms = [k.make(TIMES, [p.of, k.make(POWER, [n, k.make(TIMES, [MINUS_ONE, p.power])])]) for p in w.terms if k.power_size(p.power)? <= ((many ?? 1) - 1).to_f64()]
+        let sum = k.sum_term(terms)?
+        return if k.has_part(sum, k.name(BOUNDED)) { .None } else { .Some(k.product_term([sum, z])?) }
+    }
+    if k.what(y) == PLUS {
+        let own: Vec<Term> = []
+        for b in k.args(y) { if k.limit_to(k.product_term([b, k.make(POWER, [z, MINUS_ONE])])?, n, a, 1)? != .Some(ZERO) { own.push(b) } }
+        if own.len() == 1 && k.what(own[0]) != PLUS { return .Some(own[0]) }
+    }
+    .Some(z)
+}
+
+/// `AsymptoticIntegrate(f, t, {x, a, n})` and `AsymptoticIntegrate(f, {t, p, q}, {x, a, n})`: what an integral is about near a place for another letter, or for its own one, which is that of its end then.
+fn Kernel.asymptotic_integral(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, rules) = k.without_options(t)
+    if args.len() != 3 { return .None }
+    let (f, range) = (args[0], args[1])
+    let .Some((x, a, power)) = k.place_and_power(args[2], rules) else { return .None }
+    if !k.is_variable(x) { return .None }
+    let (n, bounded) = (power ?? 1, k.what(range) == LIST && k.len(range) == 3)
+    let own = if bounded { k.arg(range, 0) } else { range }
+    if !k.is_variable(own) { return .None }
+    // An integral up to `x` has one power more than what is integrated, or one less far out.
+    let at_end = bounded && (k.has_part(k.arg(range, 1), x) || k.has_part(k.arg(range, 2), x))
+    if bounded && !k.is_finite(a) && !at_end && k.integral_by_steepness(f, own, k.arg(range, 1), k.arg(range, 2), x, n)? is .Some(z) { return .Some(z) }
+    let most = if at_end { if k.is_finite(a) { n + 1 } else { n - 1 } } else { n }
+    let whole = k.evaluate(k.make(INTEGRATE, [f, range]))?
+    if k.what(whole) == CONDITIONAL_EXPRESSION && k.len(whole) == 2 { whole = k.arg(whole, 0) }
+    // Where that is long its expansion has long numbers in it, and that of `f` is better.
+    let long = k.is_finite(a) && !at_end && k.notes[whole.at.to_u64()].size > 60
+    if !k.has_part(whole, Term.of(INTEGRATE)) && !long {
+        if k.series(whole, [k.make(LIST, [x, a, k.whole(most)])])? is .Some(s) { let z = k.normal(s)?; if z != ZERO || whole == ZERO || k.is_finite(a) { return .Some(z) } }
+        // `E^x/x`, and a power before an exponential as it is
+        if !k.is_finite(a) { return if k.is_wholly_known(whole, x)? { .Some(whole) } else { k.leading_term_at(whole, x, a)? } }
+    }
+    if k.is_finite(a) && (own != x || !bounded) {
+        let .Some(s) = k.series(f, [k.make(LIST, [x, a, k.whole(n)])])? else { return .None }
+        let z = k.evaluate(k.make(INTEGRATE, [k.normal(s)?, range]))?
+        if k.has_part(z, Term.of(INTEGRATE)) { return .None }
+        return if k.series(z, [k.make(LIST, [x, a, k.whole(most)])])? is .Some(u) { .Some(k.normal(u)?) } else { .None }
+    }
+    if bounded && at_end && !k.is_finite(a) && k.arg(range, 2) == x {
+        // An integral that grows is about `f/Log(f)'`, after Guillaume de l'Hospital.
+        let y = k.with_value(f, own, x)?
+        let .Some(d) = k.derivative(y, By { x: .Some(x) }, mut Map.new())? else { return .None }
+        if k.limit_to(y, x, a, 1)? is .Some(l) && !k.is_finite(l) { return k.leading_term_at(k.evaluate(k.make(TIMES, [y, y, k.make(POWER, [d, MINUS_ONE])]))?, x, a)? }
+    }
+    .None
+}
+/// A polynomial times exponentials, which is its own first term.
+fn Kernel.is_wholly_known(mut k: Kernel, t: Term, x: Term) -> bool fails { GivenUp } {
+    for f in k.args_of(k.on_one_line(t)?, TIMES) { if k.is_power(f) && !k.has_part(k.arg(f, 0), x) { continue }; if k.coefficients_of(f, x)?.is_empty() { return false } }
+    true
+}
+/// The integral of `g(t)*E^(-x*h(t))` from `p` to `q` for a large `x`, after Pierre-Simon Laplace and George Neville Watson: only the place counts at which `h` is least, and there `g` and the rest of the exponential are expanded.
+fn Kernel.integral_by_steepness(mut k: Kernel, f: Term, t: Term, p: Term, q: Term, x: Term, n: i64) -> Option<Term> fails { GivenUp } {
+    let (powers, others): (Vec<Term>, Vec<Term>) = ([], [])
+    for b in k.args_of(f, TIMES) { if k.is_power(b) && k.has_part(k.arg(b, 1), x) && !k.has_part(k.arg(b, 0), x) { powers.push(k.exponent_to_e(b)?) } else if k.has_part(b, x) { return .None } else { others.push(b) } }
+    if powers.is_empty() { return .None }
+    let h = k.expanded(k.product_term([MINUS_ONE, k.sum_term(powers)?, k.make(POWER, [x, MINUS_ONE])])?)?
+    if k.has_part(h, x) || !k.has_part(h, t) { return .None }
+    let .Some(low) = k.lowest_place(h, t, p, q)? else { return .None }
+    let (terms, g) = (Vec.new<Part>(), k.evaluate(k.make(TIMES, others))?)
+    for e in [p, q] { if e != low.place && !k.can_be_integrated_to(g, t, low, e)? { return .None } }
+    for side in [1i64, -1] { if (if side > 0 { low.right } else { low.left }) && !k.add_steep_side(g, h, t, low.place, side, x, n, mut terms)? { return .None } }
+    let z = k.gathered(terms, .None)?
+    let kept = [k.make(TIMES, [b.of, k.make(POWER, [k.make(POWER, [x, MINUS_ONE]), b.power])]) for b in z.terms]
+    .Some(k.product_term([k.make(POWER, [Term.of(EULER), k.make(TIMES, [MINUS_ONE, x, k.with_value(h, t, low.place)?])]), k.make(PLUS, kept)])?)
+}
+/// Whether `g` has a value everywhere on the way from the lowest place to the end `e`, or becomes infinite there so slowly that it has an integral. Beside an infinite end it has to stay below some power.
+fn Kernel.can_be_integrated_to(mut k: Kernel, g: Term, t: Term, low: WayPlace, e: Term) -> bool fails { GivenUp } {
+    if !k.has_part(g, t) { return true }
+    let .Some(to) = k.end_as_double(e, [])? else { return false }
+    // From a bit beside the lowest place, where `g` is expanded anyway
+    let near = low.at + (if to > low.at { 1.0 } else { -1.0 }) * (if to.is_finite() { (to - low.at).abs() / 1024.0 } else { 0.001 })
+    let .Some(from) = Fraction.of_f64(near) else { return false }
+    let start = k.fraction(from)
+    if !k.is_smooth_for(g, t, if to > low.at { start } else { e }, if to > low.at { e } else { start }, [])? { return false }
+    if !to.is_finite() { return true }
+    let v = k.with_value(g, t, e)?
+    if k.is_finite(v) { return true }
+    let u = k.name(SMALL)
+    let way = Approach { h: u, log: k.name(LONG), grows: k.name(LONG), many: 4 }
+    let found = k.expansion(k.with_value(g, t, k.make(PLUS, [e, k.make(TIMES, [if to > low.at { MINUS_ONE } else { ONE }, u])]))?, mut way)?
+    found is .Some(z) && z.least() is .Some(s) && k.power_size(s)? > -1.0
+}
+/// A place on the way, and whether the way goes on below it and above it.
+@derive(Copy) struct WayPlace { at: f64, place: Term, left: bool, right: bool }
+/// Where `h` is least between `p` and `q`. Nothing if that is not known, or if there are two such places.
+fn Kernel.lowest_place(mut k: Kernel, h: Term, t: Term, p: Term, q: Term) -> Option<WayPlace> fails { GivenUp } {
+    let (.Some(from), .Some(to), .Some(d)) = (k.end_as_double(p, [])?, k.end_as_double(q, [])?, k.derivative(h, By { x: .Some(t) }, mut Map.new())?) else { return .None }
+    let (found, all): (Vec<Term>, Vec<WayPlace>) = ([], [])
+    if from >= to || !k.collect_places(d, ZERO, t, Bounds.of(from, to), mut found)? { return .None }
+    if k.is_finite(p) { all.push(WayPlace { at: from, place: p, left: false, right: true }) }
+    if k.is_finite(q) { all.push(WayPlace { at: to, place: q, left: true, right: false }) }
+    for c in found { if k.end_as_double(c, [])? is .Some(at) && at > from && at < to && !all.any({ e => e.place == c }) { all.push(WayPlace { at, place: c, left: true, right: true }) } }
+    let (values, least): (Vec<f64>, f64) = ([], std.f64.INFINITY)
+    for e in all { let .Some(v) = k.value_beside(h, t, e.place, 0.0)? else { return .None }; let (re, im) = v.to_f64s(); if im != 0.0 { return .None }; values.push(re); least = std.f64.min(least, re) }
+    let near = 1.0e-9 * (1.0 + least.abs())
+    let low = [i for i in 0..all.len() if values[i] < least + near]
+    if low.len() != 1 { return .None }
+    // Nothing may lie lower anywhere on the way.
+    let best = all[low[0]]
+    for i in 1..80i64 {
+        let by = 1.3f64.pow((i / 2).to_f64() - 10.0) * (if i % 2 == 0 { 1.0 } else { -1.0 })
+        if best.at + by <= from || best.at + by >= to { continue }
+        let .Some(v) = k.value_beside(h, t, best.place, by)? else { return .None }
+        if v.to_f64s().0 < least - near { return .None }
+    }
+    .Some(best)
+}
+/// What one side of the lowest place adds: the integral of `u^s*E^(-x*c*u^m)` from 0 on is `Gamma((s+1)/m)/(m*(c*x)^((s+1)/m))`, by powers of `1/x`.
+fn Kernel.add_steep_side(mut k: Kernel, g: Term, h: Term, t: Term, place: Term, side: i64, x: Term, n: i64, mut terms: Vec<Part>) -> bool fails { GivenUp } {
+    let (u, log) = (k.name(SMALL), k.name(LONG))
+    let (at, way) = (k.make(PLUS, [place, k.make(TIMES, [k.whole(side), u])]), Approach { h: u, log, grows: log, many: 2 * n + 6 })
+    let .Some(e) = k.expansion(k.difference(k.with_value(h, t, at)?, k.with_value(h, t, place)?)?, mut way)? else { return false }
+    let .Some((first, rest)) = k.split_first(e, mut way)? else { return false }
+    if k.sign(first.of)? != .Some(1) || k.sign(first.power)? != .Some(1) { return false }
+    let .Some(sum) = k.expansion(k.with_value(g, t, at)?, mut way)? else { return false }
+    // What `h` has more than its first power, with a letter for `x` before the powers
+    let more = k.multiply_by_part(rest, Part { of: k.product_term([MINUS_ONE, x, first.of])?, power: first.power })?
+    if !more.terms.is_empty() { let .Some(w) = k.exp_of_expansion(more, mut way)? else { return false }; sum = k.multiply_expansions(sum, w)? }
+    let over = k.raised_term(first.power, MINUS_ONE)?
+    for b in sum.terms { if k.power_size(b.power)? >= n.to_f64() { continue }; for v in k.args_of(k.expanded(b.of)?, PLUS) {
+        let s = k.product_term([k.sum_term([b.power, ONE])?, over])?
+        if k.sign(s)? != .Some(1) || k.has_part(v, log) { return false }
+        let (outside, inside) = k.without_letter(v, x)
+        let (own, e) = k.base_and_exponent(inside)
+        if inside != ONE && own != x { return false }
+        terms.push(Part { of: k.product_term([outside, k.make(GAMMA, [s]), over, k.make(POWER, [first.of, k.negated(s)?])])?, power: k.difference(s, if inside == ONE { ZERO } else { e })? })
+    } }
+    true
+}

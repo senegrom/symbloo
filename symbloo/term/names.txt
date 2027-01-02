@@ -40,6 +40,7 @@ AlphabeticOrder
 AlphabeticSort
 Alternatives
 And Flat HoldAll OneIdentity
+Annulus
 AnyMatch
 AnyTrue
 Apart Listable
@@ -54,6 +55,7 @@ ArcCot Listable NumericFunction
 ArcCoth Listable NumericFunction
 ArcCsc Listable NumericFunction
 ArcCsch Listable NumericFunction
+ArcCurvature
 ArcSec Listable NumericFunction
 ArcSech Listable NumericFunction
 ArcSin Listable NumericFunction
@@ -80,6 +82,15 @@ AssociationQ
 AssociationThread
 Assuming HoldRest
 Assumptions
+Asymptotic
+AsymptoticEqual
+AsymptoticEquivalent
+AsymptoticGreater
+AsymptoticGreaterEqual
+AsymptoticIntegrate
+AsymptoticLess
+AsymptoticLessEqual
+AsymptoticSolve
 ATan Listable NumericFunction
 ATanh Listable NumericFunction
 AtomQ
@@ -150,6 +161,7 @@ CheckAbort HoldAll
 ChessboardDistance
 ChineseRemainder
 Chop
+Circle
 Clear HoldAll
 ClearAll HoldAll
 ClearAttributes
@@ -172,6 +184,7 @@ ComplexExpand
 ComplexInfinity
 ComplexityFunction
 ComposeList
+ComposeSeries
 Composition Flat OneIdentity
 CompoundExpression HoldAll
 Compress
@@ -193,6 +206,7 @@ Context HoldFirst
 Contexts
 Continue
 ContinuedFraction Listable
+ContourIntegrate HoldAll
 CoprimeQ Listable
 Cos Listable NumericFunction
 Cosh Listable NumericFunction
@@ -250,10 +264,13 @@ DiracDelta Listable Orderless
 DirectedInfinity Listable
 Direction
 Discard
+DiscreteAsymptotic
 DiscreteDelta NumericFunction Orderless
+DiscreteLimit NHoldAll
 Discriminant Listable
 DisjointQ
 Disjunction
+Disk
 Dispatch HoldAll
 DistanceFunction
 Distribute
@@ -367,6 +384,7 @@ Format
 FormatType
 FractionalPart Listable NHoldAll NumericFunction
 FreeQ
+FrenetSerretSystem
 FresnelC Listable NumericFunction
 FresnelS Listable NumericFunction
 FrobeniusSolve
@@ -489,6 +507,7 @@ InverseErfc NumericFunction
 InverseFunction NHoldAll
 InverseFunctions
 InverseHaversine Listable NumericFunction
+InverseSeries
 JacobiMatrix
 JacobiP Listable NumericFunction
 JacobiSymbol Listable
@@ -590,6 +609,8 @@ Max Flat NumericFunction OneIdentity Orderless
 MaxExtraConditions
 MaximalBy
 MaxIterations
+MaxLimit
+MaxRecursion
 MaxRoots
 Mean
 Median
@@ -606,6 +627,7 @@ MetaInformation
 Method
 Min Flat NumericFunction OneIdentity Orderless
 MinimalBy
+MinLimit
 MinMax
 Minors
 Minus Listable NumericFunction
@@ -627,6 +649,7 @@ N
 NameQ
 Names
 Nand HoldAll
+ND
 Nearest
 NearestFunction
 NearestTo
@@ -643,6 +666,7 @@ NestWhileList
 NextPrime Listable
 NFourierTransform HoldFirst
 NIntegrate HoldFirst
+NLimit
 NMaximize
 NMinimize
 NonCommutativeMultiply Flat Listable
@@ -665,7 +689,8 @@ NotApplicable
 NotAvailable
 NotElement
 Nothing
-NProduct
+NProduct HoldAll
+NResidue HoldFirst
 NRoots
 NSolve
 NSum HoldAll
@@ -721,6 +746,7 @@ Overlaps
 OwnValues HoldAll
 Package
 PaddedForm
+PadeApproximant
 PadLeft
 PadRight
 PalindromeQ
@@ -734,6 +760,7 @@ ParallelSelect
 ParallelSum HoldAll
 ParallelTable HoldAll
 ParametricPlot
+ParametricRegion
 Part NHoldRest
 Partition
 PartitionsP Listable
@@ -753,7 +780,9 @@ PiecewiseExpand
 Plot
 Plus Flat Listable NumericFunction OneIdentity Orderless
 Pochhammer Listable NumericFunction
+Point
 PolyGamma Listable NumericFunction
+Polygon
 PolyLog Listable NumericFunction
 PolynomialExtendedGCD HoldAll
 PolynomialGCD Listable
@@ -789,6 +818,7 @@ Primes
 PrimitiveRoot Listable
 PrimitiveRootList Listable
 PrimitiveRoots
+PrincipalValue
 Print
 PrintableASCIIQ Listable
 PrintTemporary
@@ -803,6 +833,7 @@ Query
 Quiet HoldAll
 Quotient Listable NumericFunction
 QuotientRemainder Listable NumericFunction
+Radius
 Ramp Listable NumericFunction
 RandomInteger
 RandomReal
@@ -833,9 +864,12 @@ Reap HoldFirst
 Record
 RecordLists
 RecordSeparators
+Rectangle
 Reduce
 Refine HoldAll
+Region
 RegularExpression
+RegularPolygon
 ReIm Listable
 ReleaseHold
 Remove HoldAll
@@ -850,6 +884,7 @@ ReplaceAt
 ReplaceList
 ReplacePart
 ReplaceRepeated
+Residue
 Resolve
 ResolveContextAliases
 Rest
@@ -896,6 +931,7 @@ SequenceSplit
 Series
 SeriesCoefficient
 SeriesData
+SeriesTermGoal
 Set HoldFirst SequenceHold
 SetAccuracy
 SetAttributes
@@ -1004,6 +1040,7 @@ SubtractFrom HoldFirst
 SubtractSides HoldFirst
 SubValues HoldAll
 Sum HoldAll
+SumConvergence
 Superscript
 Surd Listable NHoldRest NumericFunction
 Switch HoldAll
@@ -1068,6 +1105,7 @@ TraceScan HoldAll
 TraditionalForm
 Transpose
 TreeForm
+Triangle
 TriangleWave
 Trig
 TrigExpand

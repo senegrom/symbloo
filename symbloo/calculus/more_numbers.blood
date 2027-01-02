@@ -1,0 +1,141 @@
+/// Products, derivatives and limits by numbers: `NProduct`, `ND` and `NLimit`.
+// When a product is 0 or infinite follows NProduct.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `NProduct(f, {k, a, b})`, also in steps and with several ranges. As it holds its arguments, the index has no value of its own here.
+fn Kernel.n_product(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let ((args, rules), digits) = (k.without_options(t), 0.0f64)
+    for b in args[1..] { if k.what(b) != LIST { k.say("NProduct::nonopt: ${k.shown(b)} is neither a range nor an option that is known."); return .None } }
+    if k.value_of_option(rules, WORKING_PRECISION) is .Some(p) { digits = k.digits_wanted(k.evaluate(p)?)? ?? -1.0; if digits < 0.0 { return .None } }
+    if args.len() < 2 { return .None }
+    let r = args[1]
+    if k.len(r) < 2 || k.len(r) > 4 || !k.is_name(k.arg(r, 0)) || k.owner(k.arg(r, 0)) is .None { return .None }
+    let (x, parts) = (k.arg(r, 0), Vec.new<Term>())
+    for i in 1..k.len(r) { if k.has_part(k.arg(r, i), x) { return .None }; parts.push(k.exactly_within(k.evaluate(k.arg(r, i))?)) }
+    let (from, to, step) = (if parts.len() == 1 { ONE } else { parts[0] }, if parts.len() == 1 { parts[0] } else { parts[1] }, if parts.len() == 3 { parts[2] } else { ONE })
+    let before = k.exchange_meaning(x, Meaning {})
+    let found = try k.n_product_of(args, rules, x, from, to, step, digits)
+    let _ = k.exchange_meaning(x, move before)
+    found?
+}
+fn Kernel.n_product_of(mut k: Kernel, args: Vec<Term>, rules: Vec<Term>, x: Term, from: Term, to: Term, step: Term, digits: f64) -> Option<Term> fails { GivenUp } {
+    if args.len() > 2 {
+        // The outer one between two numbers, and the others for each of these
+        let .Some(all) = k.run_of(from, to, step)? else { return .None }
+        let product = ONE
+        for v in all { let inner: Vec<Term> = [k.fill(args[0], [(x, v)])]; for b in args[2..] { inner.push(k.fill(b, [(x, v)])) }; for o in rules { inner.push(o) }; product = k.product_term([product, k.make(N_PRODUCT, inner)])? }
+        return if k.is_number(product) { .Some(product) } else { .None }
+    }
+    let (y, w) = (k.exactly_within(k.evaluate(args[0])?), if digits > 0.0 { bits_for_right(digits) } else { 70 })
+    let endless = to == k.make(DIRECTED_INFINITY, [ONE])
+    let .Some(z) = (if endless { if step != ONE { Option<Term>.None } else { k.endless_product(y, x, from, w)? } } else { k.finite_product(y, x, from, to, step, w)? }) else { return .None }
+    if !k.is_finite(z) { return .Some(z) }
+    if digits > 0.0 { k.with_digits(z, digits)? } else { .Some(k.numeric(z)?) }
+}
+/// More factors than this are not multiplied one by one.
+const MOST_FACTORS: f64 = 20_000.0
+fn Kernel.finite_product(mut k: Kernel, y: Term, x: Term, from: Term, to: Term, step: Term, w: i64) -> Option<Term> fails { GivenUp } {
+    let .Some(many) = k.number_of_steps(Run { name: x, from, to, step })? else { return .None }
+    if many > MOST_FACTORS {
+        // All without an end, divided by those behind the last one
+        if step != ONE { return .None }
+        let (.Some(a), .Some(b)) = (k.endless_product(y, x, from, w)?, k.endless_product(y, x, k.sum_term([from, k.fraction(Fraction.small(many.to_i64()))])?, w)?) else { return .None }
+        return if k.is_finite(a) && k.is_finite(b) && b != ZERO { .Some(k.product_term([a, k.make(POWER, [b, MINUS_ONE])])?) } else { .None }
+    }
+    let product = Close.whole(1)
+    for i in 0..many.to_i64() {
+        k.count_step()?
+        let at = k.sum_term([from, k.make(TIMES, [k.whole(i), step])])?
+        let .Some(v) = k.value_or_number(y, x, at, w + 20)? else { return .None }
+        product = product.mul(v, w + 20)
+    }
+    .Some(k.number_with(product.middle(), w.to_f64() / 3.33))
+}
+/// The value where `x` is `at`, also of a function that only knows numbers.
+fn Kernel.value_or_number(mut k: Kernel, y: Term, x: Term, at: Term, w: i64) -> Option<Close> fails { GivenUp } {
+    if k.value_with(y, w, [(x, at)])? is .Some(v) { return .Some(v) }
+    let u = k.evaluate(k.fill(y, [(x, at)]))?
+    if k.notes[u.at.to_u64()].numeric { k.value_with(u, w)? } else { .None }
+}
+/// Without an end: by primes, by the limit of the factors, which has to be 1, and then by the sum of their logarithms.
+fn Kernel.endless_product(mut k: Kernel, y: Term, x: Term, from: Term, w: i64) -> Option<Term> fails { GivenUp } {
+    let (none, infinite, infinity) = (k.number(.Double { x: 0.0 }), k.make(DIRECTED_INFINITY, []), k.make(DIRECTED_INFINITY, [ONE]))
+    if k.has_part(y, k.make(PRIME, [x])) { return if k.small(from) is .Some(s) { k.prime_product_by_numbers(y, x, s, w)? } else { .None } }
+    // A factor that is 0 makes all of it 0, wherever it stands.
+    if k.quotient_in(y, x)? is .Some((r, o)) && k.zeros_of(r.numerator().to_owned(), o.x, o.ls)? is .Some(zeros) { for z in zeros { if k.whole_number(k.difference(z.at, from)?) is .Some(n) && n.sign() >= 0 { return .Some(none) } } }
+    if !k.has_part(y, x) { if k.near(y)? is .Some(z) { return .Some(if z.size() > 1.0 + z.off { infinite } else if z.size() < 1.0 - z.off { none } else { y }) } }
+    // Factors that come near to 1 very fast, whatever they are
+    let (product, quiet, w_) = (Close.whole(1), 0i64, w + 40)
+    for i in 0..400i64 {
+        k.count_step()?
+        let .Some(v) = k.value_or_number(y, x, k.sum_term([from, k.whole(i)])?, w_)? else { break }
+        if v.can_be_zero() { return .Some(none) }
+        product = product.mul(v, w_)
+        let gap = v.add(Close.whole(-1), w_)
+        quiet = if gap.can_be_zero() || gap.middle().size() < -w - 10 { quiet + 1 } else { 0 }
+        // `MoebiusMu(k)` can be 0 a few times in a row, but the next term would be far too small as well.
+        if quiet == 12 { return .Some(k.number_with(product.middle(), w.to_f64() / 3.33)) }
+        if i == 60 && quiet == 0 && gap.middle().size() > -30 { break }
+    }
+    let .Some(l) = k.limit_far_out(y, x)? else { return .None }
+    if !k.is_finite(l) { return .Some(infinite) }
+    let .Some(z) = k.near(l)? else { return .None }
+    if z.size() < 1.0 - 1.0e-9 { return .Some(none) }
+    if z.size() > 1.0 + 1.0e-9 { return .Some(infinite) }
+    if l != ONE { return .None }
+    // Of a quotient of polynomials it is known exactly.
+    if k.quotient_in(y, x)? is .Some(_) {
+        let z = k.evaluate(k.make(PRODUCT, [y, k.make(LIST, [x, from, infinity])]))?
+        if !k.has_part(z, Term.of(PRODUCT)) && k.value_with(z, w + 20)? is .Some(v) { return .Some(k.number_with(v.middle(), w.to_f64() / 3.33)) }
+    }
+    let log = k.make(LOG, [y])
+    // Two neighbours together say which way the logarithms go if their signs change.
+    let pair = k.make(PLUS, [k.with_value(log, x, k.make(TIMES, [TWO, x]))?, k.with_value(log, x, k.make(PLUS, [k.make(TIMES, [TWO, x]), ONE]))?])
+    if k.limit_far_out(k.make(TIMES, [x, pair]), x)? is .Some(s) && s != ZERO && s != Term.of(INDETERMINATE) { if k.near(s)? is .Some(v) && v.real || !k.is_finite(s) { let way = if k.is_finite(s) { k.sign(s)? } else { k.side(s)? }; if way is .Some(i) && i != 0 { return .Some(if i < 0 { none } else { infinite }) } } }
+    // The first factors one by one, for the sum of the logarithms of the others settles sooner then.
+    let first = Close.whole(1)
+    for i in 0..30i64 { let .Some(v) = k.value_with(y, w_, [(x, k.sum_term([from, k.whole(i)])?)])? else { return .None }; first = first.mul(v, w_) }
+    let start = k.sum_term([from, k.whole(30)])?
+    let sum = if k.sum_with_digits(log, x, start, infinity, std.num.min(w, 400).to_f64() / 3.33)? is .Some(s) { s } else if w < 100 && k.sum_by_numbers(log, x, start, infinity)? is .Some(s) { let .Some(v) = k.value_with(k.number(s.value), w_)? else { return .None }; v.middle() } else { return .None }
+    let .Some(rest) = sum.exp(w_) else { return .None }
+    .Some(k.number_with(first.middle().mul(rest, w_), w.to_f64() / 3.33))
+}
+
+/// `ND(f, x, a)` and `ND(f, {x, n}, a)`: the derivative as a number. Where no formula says it it is `n!` times the residue of `f/(x-a)^(n+1)`, by numbers on a circle.
+fn Kernel.n_derivative(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, _) = k.without_options(t)
+    if args.len() != 3 { return .None }
+    let (f, by, a) = (args[0], args[1], args[2])
+    let (x, n) = if k.what(by) == LIST && k.len(by) == 2 { (k.arg(by, 0), k.small(k.arg(by, 1)) ?? -1) } else { (by, 1i64) }
+    if !k.is_variable(x) || n < 0 || n > 200 || !k.notes[a.at.to_u64()].numeric { return .None }
+    let d = f
+    for _ in 0..n { let .Some(e) = k.derivative(d, By { x: .Some(x) }, mut Map.new())? else { return .None }; d = e }
+    let z = k.numeric(k.with_value(d, x, a)?)?
+    if k.is_number(z) { return .Some(z) }
+    let u = k.make(TIMES, [f, k.make(FACTORIAL, [k.whole(n)]), k.make(POWER, [k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, a])]), k.whole(-1 - n)])])
+    for radius in [Fraction.small(1, 16), Fraction.small(1, 1024)] { if k.settled_mean(k.exactly_within(u), x, k.exactly_within(a), radius, 60, [])? is .Some(v) { return .Some(k.number(v.middle().round(53).doubles())) } }
+    .None
+}
+/// `NLimit(f, x->a)`: the limit as a number, or where nobody finds it what the values at `1/2^n` beside the place go to, if that settles after Lewis Fry Richardson.
+fn Kernel.n_limit(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let args = k.args(t)
+    if !k.is_rule(args[1]) || !k.is_variable(k.arg(args[1], 0)) { return .None }
+    let (x, a) = (k.arg(args[1], 0), k.arg(args[1], 1))
+    let plain = k.evaluate(k.make(LIMIT, args))?
+    if k.what(plain) != LIMIT { let z = k.numeric(plain)?; if k.is_number(z) || !k.is_finite(z) { return .Some(z) } }
+    let (rows, y): (Vec<Complex>, Term) = ([], k.exactly_within(args[0]))
+    let last: Option<Complex> = .None
+    for i in 4i64..24 {
+        let h = k.make(POWER, [TWO, k.whole(-i)])
+        let at = if k.is_finite(a) { k.make(PLUS, [a, h]) } else { k.make(TIMES, [k.arg(a, 0), k.make(POWER, [h, MINUS_ONE])]) }
+        let .Some(v) = k.value_or_number(y, x, k.evaluate(at)?, 200)? else { return .None }
+        // Each column takes one more power of `h` away.
+        let now: Vec<Complex> = [v.middle()]
+        for j in 0..rows.len() { let scale = Real.of_fraction(Fraction.small(1, (1i64 << (j.to_i64() + 1)) - 1), 200); let gap = now[j].sub(rows[j], 200); now.push(Complex { re: now[j].re.add(gap.re.mul(scale, 200), 200), im: now[j].im.add(gap.im.mul(scale, 200), 200) }) }
+        let best = now[now.len() - 1].clone()
+        if last is .Some(b) && best.sub(b, 200).size() < std.num.max(best.size(), -20) - 48 { return .Some(k.number(best.round(53).doubles())) }
+        last = .Some(best)
+        rows = now
+    }
+    .None
+}

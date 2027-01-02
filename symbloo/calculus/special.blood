@@ -13,7 +13,7 @@ fn Kernel.expansion_of_function(mut k: Kernel, t: Term, i: u64, x: Expansion, mu
             if is_hyperbolic(name) { return k.expansion_of_text(k.beyond(name, 0) ?? "", x, mut a)? }
             match name { GAMMA | FACTORIAL | LOG_GAMMA | POLY_GAMMA | ERFI | EXP_INTEGRAL_EI | SINH_INTEGRAL | COSH_INTEGRAL => return .None, _ => {} }
         }
-        if (alone || name == POLY_GAMMA && i == 1) && k.is_pole(name, c) || c == ZERO && k.is_apart_at_0(name, i) || c == ONE && name == POLY_LOG && i == 1 { return k.expansion_apart(t, i, c, x, mut a)? }
+        if (alone || name == POLY_GAMMA && i == 1) && k.is_pole(name, c) || c == ZERO && k.is_apart_at_0(name, i) || c == ONE && (name == POLY_LOG && i == 1 || alone && (name == ELLIPTIC_K || name == ELLIPTIC_E)) || alone && name == PRODUCT_LOG && k.is_branch_of_product_log(c)? { return k.expansion_apart(t, i, c, x, mut a)? }
         let (args, y, value) = (k.args(t), k.name(SMALL), k.with_value_at(t, i, c)?)
         // At 0 the arc cotangent goes round, and elsewhere functions have cuts.
         if k.is_finite(value) && !(c == ZERO && (name == ARC_COT || name == ARC_COTH) || name == SINC && c == ZERO) {
@@ -37,7 +37,11 @@ fn Kernel.expansion_of_function(mut k: Kernel, t: Term, i: u64, x: Expansion, mu
     if !a.short && name == POLY_GAMMA && !alone && i == 1 && k.small(k.arg(t, 0)) is .Some(m) && m >= 0 { return k.expansion_after_stirling(name, m, x, mut a)? }
     if a.short || !alone { return .None }
     // Where it has no value, it can be made of others that have one, or is known beyond all numbers.
+    // On both sides of 0 the inverse cotangents turn round: `ArcCot(x)` is `Pi/2*Sqrt(1/x^2)*x-ArcTan(x)`.
+    let low = a.both is .Some(_) && x.least() is .Some(e) && k.power_size(e)? > 0.0
     match name {
+        ARC_COT if low => k.expansion_of_text("Pi/2*Sqrt(1/#^2)*#-ArcTan(#)", x, mut a)?, ARC_COTH if low => k.expansion_of_text("-Pi/2*Sqrt(-1/#^2)*#+ArcTanh(#)", x, mut a)?
+        ARC_TANH if a.both is .Some(_) && x.least() is .Some(e) && k.is_negative(e) => { let .Some(u) = k.power_of_expansion(x, MINUS_ONE, mut a)? else { return .None }; k.expansion_of_text("-Pi/2*Sqrt(-1/#^2)*#+ArcTanh(#)", u, mut a)? }
         TAN => k.expansion_of_text("Sin(#)*Cos(#)^(-1)", x, mut a)?, COT => k.expansion_of_text("Cos(#)*Sin(#)^(-1)", x, mut a)?, SEC => k.expansion_of_text("Cos(#)^(-1)", x, mut a)?, CSC => k.expansion_of_text("Sin(#)^(-1)", x, mut a)?
         TANH => k.expansion_of_text("Sinh(#)*Cosh(#)^(-1)", x, mut a)?, COTH => k.expansion_of_text("Cosh(#)*Sinh(#)^(-1)", x, mut a)?, SECH => k.expansion_of_text("Cosh(#)^(-1)", x, mut a)?, CSCH => k.expansion_of_text("Sinh(#)^(-1)", x, mut a)?
         ARC_COT => k.expansion_of_text("ArcTan(1/#)", x, mut a)?, ARC_SEC => k.expansion_of_text("ArcCos(1/#)", x, mut a)?, ARC_CSC => k.expansion_of_text("ArcSin(1/#)", x, mut a)?
@@ -72,7 +76,9 @@ fn Kernel.is_pole(k: Kernel, name: u32, c: Term) -> bool {
     match name { GAMMA | LOG_GAMMA | POLY_GAMMA => n <= 0, FACTORIAL | HARMONIC_NUMBER => n < 0, ZETA | LOG_INTEGRAL => n == 1, EXP_INTEGRAL_EI | COS_INTEGRAL | COSH_INTEGRAL => n == 0, _ => false }
 }
 /// Functions whose expansion at 0 is not that of their derivatives there, by their argument `i`.
-fn Kernel.is_apart_at_0(k: Kernel, name: u32, i: u64) -> bool { match name { BESSEL_J | BESSEL_I | BESSEL_Y | BESSEL_K => i == 1, GAMMA => i == 1, PRODUCT_LOG => i == 0, POLY_LOG => i == 1, _ => false } }
+fn Kernel.is_apart_at_0(k: Kernel, name: u32, i: u64) -> bool { match name { BESSEL_J | BESSEL_I | BESSEL_Y | BESSEL_K | GAMMA | EXP_INTEGRAL_E => i == 1, PRODUCT_LOG => i == 0, POLY_LOG => i == 1, _ => false } }
+/// `-1/E`, where two branches of `ProductLog` meet.
+fn Kernel.is_branch_of_product_log(mut k: Kernel, c: Term) -> bool fails { GivenUp } { k.near(c)? is .Some(z) && z.real && (z.re + 0.36787944117144233).abs() < 1.0e-9 && k.is_zero(k.make(PLUS, [c, k.make(POWER, [Term.of(EULER), MINUS_ONE])]))? != .No }
 /// `t` where its argument `i` is `x`, which goes to `c`: a pole, or a 0 at which there is a power of `x` before a series, or a logarithm.
 fn Kernel.expansion_apart(mut k: Kernel, t: Term, i: u64, c: Term, x: Expansion, mut a: Approach) -> Option<Expansion> fails { GivenUp } {
     let (name, n, coefs) = (k.what(t), k.len(t), Vec.new<Term>())
@@ -111,6 +117,7 @@ fn Kernel.expansion_apart(mut k: Kernel, t: Term, i: u64, c: Term, x: Expansion,
             if inner is .Some(y) { k.integrated(k.evaluate(k.make(ZETA, [k.whole(less)]))?, k.multiply_expansions(y, over)?, x, a)? } else { .None }
         }
         LOG_INTEGRAL => { let .Some(l) = k.log_of_expansion(x, mut a)? else { return .None }; k.expansion_apart(k.make(EXP_INTEGRAL_EI, [ZERO]), 0, ZERO, l, mut a)? }
+        PRODUCT_LOG if n == 1 && c != ZERO => k.expansion_of_product_log(x, mut a)?
         PRODUCT_LOG if n == 1 => { for j in 0..a.many { coefs.push(if j == 0 { ZERO } else { k.fraction(Fraction.of(Whole.of(-j).pow((j - 1).to_u32()), factorial(j.to_u64()) ?? Whole.of(1))) }) }; .Some(k.power_series(coefs, x)?) }
         // `(x/2)^v/Gamma(1+v)` times a series in `x^2/4`
         BESSEL_J | BESSEL_I if k.whole_number(k.arg(t, 0)) is .None || !k.is_negative(k.arg(t, 0)) => {
@@ -120,6 +127,10 @@ fn Kernel.expansion_apart(mut k: Kernel, t: Term, i: u64, c: Term, x: Expansion,
             let sum = k.power_series(coefs, k.multiply_expansions(half, half)?)?
             .Some(k.multiply_by_part(k.multiply_expansions(front, sum)?, Part { of: k.evaluate(k.make(POWER, [k.make(GAMMA, [k.make(PLUS, [ONE, v])]), MINUS_ONE]))?, power: ZERO })?)
         }
+        BESSEL_K | BESSEL_Y => k.expansion_of_second_bessel(name, k.arg(t, 0), x, mut a)?
+        EXP_INTEGRAL_E => k.expansion_of_integral_e(k.arg(t, 0), x, mut a)?
+        ELLIPTIC_K | ELLIPTIC_E => k.expansion_of_complete_elliptic(name, x, mut a)?
+        GAMMA if n == 2 && k.whole_number(k.arg(t, 0)) is .Some(_) && k.is_negative(k.arg(t, 0)) => k.expansion_of_late_gamma(-(k.small(k.arg(t, 0)) ?? -1000), x, mut a)?
         // `Gamma(v)-x^v*(1/v-x/(v+1)+..)`, and for a `v` of 0 `-EulerGamma-Log(x)+x-x^2/4+..`
         GAMMA if n == 2 && (k.whole_number(k.arg(t, 0)) is .None || !k.is_negative(k.arg(t, 0))) => {
             let v = k.arg(t, 0)
@@ -246,6 +257,12 @@ fn Kernel.expansion_with_jumps(mut k: Kernel, name: u32, x: Expansion, mut a: Ap
         if u.terms.is_empty() { a.short = u.to is .Some(_); return if a.short { .None } else { .Some(Expansion.constant(k.evaluate(k.make(name, [c]))?)) } }
         let .Some(s) = k.sign_given(u.terms[0].of)? else { return .None }
         let n = [k.evaluate(k.make(if name == FRACTIONAL_PART { INTEGER_PART } else { name }, [k.make(PLUS, [c, k.fraction(Fraction.small(w * s, 1 << 50))])]))? for w in [1i64, -1]]
+        // `Floor(m-h)` is `m-1` for a whole `m`, and the numbers that letters have for now are whole if that is assumed.
+        if !k.is_number(n[0]) && (name == FLOOR || name == CEILING) && !a.changes_side(k, u.terms[0].power) {
+            let values = [v for v in k.work.given]
+            let v = k.evaluate(k.fill(c, values))?
+            return if k.whole_number(v) is .Some(_) { .Some(Expansion.constant(k.sum_term([c, k.make(TIMES, [MINUS_ONE, v]), k.make(name, [k.make(PLUS, [v, k.fraction(Fraction.small(s, 1 << 50))])])])?)) } else { .None }
+        }
         if !k.is_number(n[0]) || n[0] != n[1] && a.changes_side(k, u.terms[0].power) { return .None }
         return .Some(if name == FRACTIONAL_PART { k.add_expansions(x, Expansion.constant(k.negated(n[0])?))? } else { Expansion.constant(n[0]) })
     }

@@ -1,0 +1,126 @@
+/// What is made of whole series: the series of the inverse function, a series put into another one, and quotients of polynomials that begin with the same powers, after Henri Padé.
+// How many powers are known of each, and what is done where a series begins with a pole, after ASTSeriesData.java and SeriesFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `InverseSeries(s)`, or `InverseSeries(s, y)` with `y` for the letter of the inverse, and `InverseSeries(f, x)` for a function that is 0 at 0.
+fn Kernel.inverse_series(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, _) = k.without_options(t)
+    if args.is_empty() || args.len() > 2 { return .None }
+    if k.what(args[0]) != SERIES_DATA {
+        if args.len() < 2 || !k.is_variable(args[1]) || k.with_value(args[0], args[1], ZERO)? != ZERO { return .None }
+        let .Some(s) = k.series(args[0], [k.make(LIST, [args[1], ZERO, k.whole(5)])])? else { return .None }
+        return if k.what(s) == SERIES_DATA { k.inverse_series(k.make(INVERSE_SERIES, [s]))? } else { .None }
+    }
+    let .Some(z) = k.expansion_of_series(args[0])? else { return .None }
+    let (x, a) = (k.arg(args[0], 0), k.arg(args[0], 1))
+    let y = if args.len() == 2 { args[1] } else { x }
+    if z.terms.any({ p => k.has_part(p.of, x) }) || z.terms.is_empty() { return .None }
+    let (infinite, below) = (k.what(a) == DIRECTED_INFINITY, k.what(a) == DIRECTED_INFINITY && k.len(a) == 1 && k.arg(a, 0) == MINUS_ONE)
+    if infinite && !below && a != k.make(DIRECTED_INFINITY, [ONE]) { return .None }
+    // `h` is `x-a`, or `1/x`, or `-1/x` below all numbers.
+    if below { for i in 0..z.terms.len() { let .Some(e) = k.small(z.terms[i].power) else { return .None }; if e % 2 != 0 { z.terms[i].of = k.negated(z.terms[i].of)? } } }
+    let (many, pole) = (z.terms.len().to_i64() + 20, k.power_size(z.terms[0].power)? < 0.0)
+    let c = Approach { h: k.name(TINY), log: k.name(LONG), grows: k.name(LONG), many }
+    let start = ZERO
+    if pole { let .Some(u) = k.power_of_expansion(z, MINUS_ONE, mut c)? else { return .None }; z = u } else if z.terms[0].power == ZERO { start = z.terms[0].of; z.terms = z.terms[1..].to_vec() }
+    if z.terms.is_empty() || infinite && z.terms.len() > 0 && k.whole_number(z.terms[0].power) != .Some(Whole.of(1)) && k.sign(z.terms[0].of)? == .Some(-1) { return .None }
+    let .Some(h) = k.reversed_expansion(z, mut c)? else { return .None }
+    if infinite {
+        let .Some(u) = k.power_of_expansion(h, MINUS_ONE, mut c)? else { return .None }
+        h = if below { k.multiply_by_part(u, Part { of: MINUS_ONE, power: ZERO })? } else { u }
+    } else if a != ZERO { h = k.add_expansions(h, Expansion.constant(a))? }
+    let terms: Vec<Part> = [Part { of: k.multiplied_out(p.of)?, power: p.power } for p in h.terms]
+    k.series_data(Expansion { terms, to: h.to }, y, if pole { k.make(DIRECTED_INFINITY, [ONE]) } else { start }, k.power_size(h.to ?? ZERO)?.ceil().to_i64())
+}
+/// `h` by the powers of `z`, which goes to 0 with it, after Joseph-Louis Lagrange: what stands before `z^n` is that before `h^(n-1)` in `(h/z)^n`, divided by `n`. For `z = c*h^p*(1+..)` that is done with the root `z^(1/p)`, and if `p` is no whole number with a root
+/// of `h`.
+fn Kernel.reversed_expansion(mut k: Kernel, z: Expansion, mut a: Approach) -> Option<Expansion> fails { GivenUp } {
+    let (.Some(to), d) = (k.rational(z.to ?? I), 1i64) else { return .None }
+    for p in z.terms { let .Some(q) = k.rational(p.power) else { return .None }; let b = q.denominator().to_i64() ?? 0; if b == 0 || b > 60 { return .None }; d = d / gcd_of_words(d.to_u64(), b.to_u64()).to_i64() * b; if d > 60 { return .None } }
+    let (by, end) = (k.whole(d), to.mul(Fraction.small(d)).floor().to_i64() ?? 0)
+    let s = Expansion { terms: [Part { of: p.of, power: k.product_term([p.power, by])? } for p in z.terms], to: .Some(k.whole(end)) }
+    let p = k.small(s.terms[0].power) ?? 0
+    if p < 1 || end - p < 1 || end - p > 200 { return .None }
+    a.many = end - p + 2
+    let (one, minus) = (k.fraction(Fraction.small(1, p)), Part { of: ONE, power: MINUS_ONE })
+    let .Some(g) = k.power_of_expansion(s, one, mut a)? else { return .None }
+    let .Some(over) = k.power_of_expansion(k.multiply_by_part(g, minus)?, MINUS_ONE, mut a)? else { return .None }
+    let (power, terms) = (over.clone(), Vec.new<Part>())
+    for n in 1..end - p + 1 {
+        k.count_step()?
+        for c in power.terms { if c.power == k.whole(n - 1) { terms.push(Part { of: k.product_term([k.fraction(Fraction.small(1, n)), c.of])?, power: k.fraction(Fraction.small(n, p)) }) } }
+        // With letters before the powers these would get longer and longer.
+        let next = k.multiply_expansions(power, over)?
+        power = Expansion { terms: [Part { of: k.multiplied_out(c.of)?, power: c.power } for c in next.terms], to: next.to }
+    }
+    let found = Expansion { terms, to: .Some(k.fraction(Fraction.small(end - p + 1, p))) }
+    if d == 1 { .Some(found) } else { k.power_of_expansion(found, by, mut a)? }
+}
+
+/// `ComposeSeries(s, t, ..)`: the letter of the first one stands for the second one.
+fn Kernel.compose_series(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, _) = k.without_options(t)
+    if args.len() < 2 || !args.all({ a => k.what(a) == SERIES_DATA && k.len(a) == 6 }) { return .None }
+    let now = args[0]
+    for b in args[1..] {
+        if k.what(now) != SERIES_DATA { return .None }
+        let parts = k.args(now)
+        parts[0] = b
+        let .Some(u) = k.series_at(k.make(SERIES_DATA, parts))? else { return .None }
+        now = u
+    }
+    .Some(now)
+}
+
+/// `PadeApproximant(f, {x, a, {m, n}})`: a polynomial of the degree `m` divided by one of the degree `n` whose expansion is that of `f` up to the power `m+n`. With a pole of the order `p` the denominator has `(x-a)^p`.
+fn Kernel.pade_approximant(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, _) = k.without_options(t)
+    if args.len() != 2 || k.what(args[1]) != LIST || k.len(args[1]) != 3 { return .None }
+    let (f, x, a, degrees) = (args[0], k.arg(args[1], 0), k.arg(args[1], 1), k.args_of(k.arg(args[1], 2), LIST))
+    if !k.is_variable(x) { k.say("PadeApproximant::ivar: ${k.shown(x)} is no variable."); return .None }
+    let (.Some(m), .Some(n)) = (k.small(degrees[0]), k.small(degrees[degrees.len() - 1])) else { return .None }
+    if degrees.is_empty() || degrees.len() > 2 || m < 0 || n < 0 || m + n > 200 || !k.is_finite(a) { return .None }
+    if !k.has_part(f, x) { return .Some(f) }
+    let .Some(z) = k.expansion_near(f, x, a, m + n)? else { return .None }
+    if z.terms.is_empty() || z.terms.any({ p => k.whole_number(p.power) is .None || k.has_part(p.of, x) }) { return .None }
+    let first = k.small(z.terms[0].power) ?? 0
+    if first > m { k.say("PadeApproximant::degnum: The zero of ${k.shown(f)} at ${k.shown(a)} has the order $first, which is more than $m."); return .None }
+    let (pole, u) = (std.num.max(-first, 0), k.difference(x, a)?)
+    if n < pole { return .None }
+    // `c[i]` stands before `u^i` in `u^pole*f`, and is 0 for an `i` below 0.
+    let (c, below) = ([ZERO for _ in 0..m + n - pole + 1], n - pole)
+    for p in z.terms { let i = (k.small(p.power) ?? 0) + pole; if i < c.len().to_i64() { c[i.to_u64()] = p.of } }
+    // For `i` from `m+1` to `m+n` nothing may stand before `u^i` in the product with the denominator `1+q1*u+..`.
+    let (rows, right) = (Vec.new<Term>(), Vec.new<Term>())
+    for i in 1..below + 1 { let row = [if m + i - j < 0 { ZERO } else { c[(m + i - j).to_u64()] } for j in 1..below + 1]; rows.push(k.make(LIST, row)); right.push(k.negated(c[(m + i).to_u64()])?) }
+    let q: Vec<Term> = [ONE]
+    if below > 0 {
+        let before = std.mem.take(mut k.work.messages)
+        let solved = try k.evaluate(k.make(LINEAR_SOLVE, [k.make(LIST, rows), k.make(LIST, right)]))
+        k.work.messages = before
+        let s = solved?
+        if k.what(s) != LIST { return k.pade_by_null_space(rows, right, c, m, u, pole)? }
+        q.append_move(k.args(s))
+    }
+    let (above, down) = (k.pade_numerator(c, q, m, u)?, k.sum_term([k.make(TIMES, [q[j], k.make(POWER, [u, k.whole(j.to_i64())])]) for j in 0..q.len()])?)
+    .Some(k.product_term([above, k.make(POWER, [u, k.whole(-pole)]), k.make(POWER, [down, MINUS_ONE])])?)
+}
+fn Kernel.pade_numerator(mut k: Kernel, c: Vec<Term>, q: Vec<Term>, m: i64, u: Term) -> Term fails { GivenUp } {
+    let all: Vec<Term> = []
+    for i in 0..m.to_u64() + 1 {
+        let parts = [k.make(TIMES, [c[i - j], q[j]]) for j in 0..std.num.min(i + 1, q.len())]
+        all.push(k.make(TIMES, [k.sum_term(parts)?, k.make(POWER, [u, k.whole(i.to_i64())])]))
+    }
+    k.sum_term(all)?
+}
+/// Where no denominator begins with 1 one begins with a power of `u` that cancels, as for `Cos(x)` and the degrees 1 and 1, where it is `x/x`.
+fn Kernel.pade_by_null_space(mut k: Kernel, rows: Vec<Term>, right: Vec<Term>, c: Vec<Term>, m: i64, u: Term, pole: i64) -> Option<Term> fails { GivenUp } {
+    let whole: Vec<Term> = []
+    for i in 0..rows.len() { let row = k.args(rows[i]); row.insert(0, k.negated(right[i])?) ?? (); whole.push(k.make(LIST, row)) }
+    let found = k.evaluate(k.make(NULL_SPACE, [k.make(LIST, whole)]))?
+    if k.what(found) != LIST || k.len(found) == 0 { return .None }
+    let q = k.args_of(k.arg(found, k.len(found) - 1), LIST)
+    let (above, down) = (k.pade_numerator(c, q, m, u)?, k.sum_term([k.make(TIMES, [q[j], k.make(POWER, [u, k.whole(j.to_i64())])]) for j in 0..q.len()])?)
+    if down == ZERO { return .None }
+    .Some(k.product_term([k.multiplied_out(k.make(TIMES, [above, k.make(POWER, [down, MINUS_ONE])]))?, k.make(POWER, [u, k.whole(-pole)])])?)
+}

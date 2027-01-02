@@ -1,0 +1,196 @@
+/// Residues: what stands before `1/(z-a)` in the expansion of a function near `a`. At a pole that expansion is known. Where there is something like `E^(1/z)` it has no first term, but all residues in the plane add up to 0 together with that for
+/// something infinite, and products such as `z^2*E^(p*z+q/z)` give Bessel functions. And the same by numbers, as the mean of the function on a circle.
+// What is done where there is no first term follows SeriesFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The arguments of a call without its options, and these options: rules for a name that the library knows, or for a text. `x->0` is a place.
+fn Kernel.without_options(k: Kernel, t: Term) -> (Vec<Term>, Vec<Term>) {
+    let (args, rules) = (k.args(t), Vec.new<Term>())
+    while args.len() > 1 {
+        let some = k.rules_within(args[args.len() - 1])
+        if some.is_empty() || !some.all({ r => k.arg(r, 0).at < KNOWN || k.is_text(k.arg(r, 0)) }) { break }
+        rules.append_move(some)
+        args.truncate(args.len() - 1)
+    }
+    (args, rules)
+}
+/// What an option is, or nothing if it is not given, or given as `Automatic`.
+fn Kernel.value_of_option(k: Kernel, rules: [Term], name: u32) -> Option<Term> { if k.option_among(rules, Term.of(name)) is .Some(r) && k.arg(r, 1) != Term.of(AUTOMATIC) { .Some(k.arg(r, 1)) } else { .None } }
+
+/// `Residue(f, {z, a})`. Nothing if none is known, as where a function has a cut.
+fn Kernel.residue(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, _) = k.without_options(t)
+    if args.len() != 2 || k.what(args[1]) != LIST || k.len(args[1]) != 2 { return .None }
+    let (y, x, a) = (args[0], k.arg(args[1], 0), k.arg(args[1], 1))
+    if !k.is_variable(x) { k.say("Residue::ivar: ${k.shown(x)} is no variable."); return .None }
+    if k.has_part(a, x) { return .None }
+    if k.what(y) == LIST { let all: Vec<Term> = []; for f in k.args(y) { let .Some(z) = k.residue(k.make(RESIDUE, [f, args[1]]))? else { return .None }; all.push(z) }; return .Some(k.make(LIST, all)) }
+    if (k.has_decimal(y) || k.has_decimal(a)) && k.residue_of_decimals(y, x, a)? is .Some(z) { return .Some(z) }
+    k.residue_at(y, x, a)?
+}
+fn Kernel.residue_at(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    if !k.has_part(y, x) { return .Some(ZERO) }
+    if k.residue_by_expansion(y, x, a)? is .Some(z) { return .Some(z) }
+    if !k.is_finite(a) { return .None }
+    let places: Vec<Term> = []
+    if !k.collect_lone_places(y, x, mut places)? { return .None }
+    let others = [c for c in places if c != a]
+    for c in others.clone() { if k.is_zero(k.difference(c, a)?)? != .No { others.retain({ d => d != c }) } }
+    let found = k.residue_by_others(y, x, others)?
+    if found is .None && others.is_empty() { found = k.residue_by_bessel(y, x, a)? }
+    if found is .Some(z) && k.is_mean_around(y, x, a, others, z)? { found } else { .None }
+}
+/// What the expansion near `a` says, or for something infinite that by powers of `1/x`, where it is what stands before the first power with the other sign.
+fn Kernel.residue_by_expansion(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    let (infinite, power) = (!k.is_finite(a), if k.is_finite(a) { MINUS_ONE } else { ONE })
+    let .Some(z) = k.expansion_near(y, x, if infinite { k.make(DIRECTED_INFINITY, [ONE]) } else { a }, if infinite { 1 } else { -1 })? else { return .None }
+    // A root or a logarithm is another one after a way round such a place, so there is no residue.
+    if z.terms.any({ p => k.whole_number(p.power) is .None || k.has_part(p.of, x) }) { return .None }
+    for p in z.terms { if p.power == power { return .Some(k.in_short_form(if infinite { k.negated(p.of)? } else { p.of })?) } }
+    .Some(ZERO)
+}
+fn Kernel.on_one_line(mut k: Kernel, t: Term) -> Term fails { GivenUp } { k.evaluate(k.make(TOGETHER, [t]))? }
+/// The shorter one of what it is over one denominator, and that multiplied out.
+fn Kernel.in_short_form(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    let best = t
+    if k.is_number(t) { return t }
+    for u in [k.on_one_line(t)?, k.multiplied_out(t)?] { if k.notes[u.at.to_u64()].size < k.notes[best.at.to_u64()].size || best == t && u != t && k.what(t) == PLUS { best = u } }
+    best
+}
+
+/// The places where something has no value, if it is made of quotients of polynomials, exponentials and sines by adding, multiplying and whole powers: only the quotients have some. False for anything else.
+fn Kernel.collect_lone_places(mut k: Kernel, t: Term, x: Term, mut all: Vec<Term>) -> bool fails { GivenUp } {
+    if !k.has_part(t, x) { return true }
+    if k.quotient_in(t, x)? is .Some((r, o)) {
+        let .Some(zeros) = k.zeros_of(r.denominator().to_owned(), o.x, o.ls)? else { return false }
+        for z in zeros { if !all.contains(z.at) { all.push(z.at) } }
+        return true
+    }
+    let open = match k.what(t) { PLUS | TIMES | SIN | COS | SINH | COSH => true, POWER => !k.has_part(k.arg(t, 0), x) || k.small(k.arg(t, 1)) is .Some(n) && n > 0, _ => false }
+    if !open { return false }
+    for b in k.args(t) { if !k.collect_lone_places(b, x, mut all)? { return false } }
+    true
+}
+/// The residue at the one place that is not among these `others`, by all others: `E^(1/z)/(z-3)` has `E^(1/3)` at 3 and -1 for something infinite, so it is `1-E^(1/3)` at 0.
+fn Kernel.residue_by_others(mut k: Kernel, y: Term, x: Term, others: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    let .Some(far) = k.residue_by_expansion(y, x, k.make(DIRECTED_INFINITY, [ONE]))? else { return .None }
+    let all: Vec<Term> = [far]
+    for c in others { let .Some(z) = k.residue_by_expansion(y, x, c)? else { return .None }; all.push(z) }
+    .Some(k.expanded(k.negated(k.sum_term(all)?)?)?)
+}
+/// That of a sum of products of powers of `h = x-a` with `E^(p*h+q/h)`, also in the form of sines: what stands before `h^n` in the latter is a Bessel function.
+fn Kernel.residue_by_bessel(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    let (h, all) = (k.name(TINY), Vec.new<Term>())
+    let sum = k.expanded(k.in_exponentials(k.with_value(y, x, k.make(PLUS, [a, h]))?)?)?
+    for t in k.args_of(sum, PLUS) {
+        let ((outside, inside), n, exponents) = (k.without_letter(t, h), -1i64, Vec.new<Term>())
+        for f in k.args_of(inside, TIMES) {
+            let (b, e) = k.base_and_exponent(f)
+            if b == h && k.small(e) is .Some(m) && m.abs() < 1000 { n -= m; continue }
+            if f == ONE { continue }
+            if !k.is_power(f) || k.has_part(b, h) { return .None }
+            exponents.push(k.exponent_to_e(f)?)
+        }
+        // `q+r*h+p*h^2`
+        let c = k.coefficients_of(k.multiplied_out(k.make(TIMES, [h, k.make(PLUS, exponents)]))?, h)?
+        if c.is_empty() || c.len() > 3 { return .None }
+        let (q, r, p) = (c[0], if c.len() > 1 { c[1] } else { ZERO }, if c.len() > 2 { c[2] } else { ZERO })
+        all.push(k.product_term([outside, k.make(POWER, [Term.of(EULER), r]), k.coefficient_of_bessel(p, q, n)?])?)
+    }
+    .Some(k.sum_term(all)?)
+}
+/// What stands before `h^n` in `E^(p*h+q/h)`: `(p/q)^(n/2)*BesselI(n, 2*Sqrt(p*q))`.
+fn Kernel.coefficient_of_bessel(mut k: Kernel, p: Term, q: Term, n: i64) -> Term fails { GivenUp } {
+    if n == 0 && (p == ZERO || q == ZERO) { return ONE }
+    let (base, m, other) = (if n < 0 { q } else { p }, k.whole(n.abs()), if n < 0 { p } else { q })
+    if base == ZERO { return ZERO }
+    if other == ZERO { return k.product_term([k.make(POWER, [base, m]), k.make(POWER, [k.make(FACTORIAL, [m]), MINUS_ONE])])? }
+    let both = k.product_term([p, q])?
+    let round = k.is_negative(both)
+    let root = k.raised_term(if round { k.negated(both)? } else { both }, HALF)?
+    k.product_term([k.make(POWER, [base, m]), k.make(POWER, [root, k.whole(-(n.abs()))]), k.make(if round { BESSEL_J } else { BESSEL_I }, [m, k.make(TIMES, [TWO, root])])])?
+}
+
+/// The mean of `f(z)*(z-a)` at `2^rounds` places on the circle around `a`, each worked out with `bits` digits: that is the residue at `a`, if nothing else lies within the circle, but for what so many places do not show. Nothing if it has no value at one of them.
+fn Kernel.mean_on_circle(mut k: Kernel, y: Term, x: Term, a: Term, radius: Fraction, rounds: i64, bits: i64, letters: [(Term, Term)]) -> Option<Close> fails { GivenUp } {
+    let (sum, values) = (Close.whole(0), letters.to_vec())
+    values.push((x, ZERO))
+    for j in 0..1i64 << rounds {
+        k.count_step()?
+        let by = k.make(TIMES, [k.fraction(radius.clone()), k.make(POWER, [Term.of(EULER), k.make(TIMES, [k.fraction(Fraction.small(2 * j, 1i64 << rounds)), I, Term.of(PI)])])])
+        values[values.len() - 1].1 = k.make(PLUS, [a, by])
+        let .Some(v) = k.value_with(k.make(TIMES, [y, by]), bits, values, bits + 2000)? else { return .None }
+        sum = sum.add(v, 2 * bits)
+    }
+    .Some(Close { re: sum.re.shifted(-rounds), im: sum.im.shifted(-rounds) })
+}
+fn Span.shifted(s: Span, by: i64) -> Span { Span { x: s.x.shift(by), off: s.off.shift(by) } }
+/// The mean with so many places that twice as many do not change it by more than `2^-bits`. Nothing if it does not settle.
+fn Kernel.settled_mean(mut k: Kernel, y: Term, x: Term, a: Term, radius: Fraction, bits: i64, letters: [(Term, Term)]) -> Option<Close> fails { GivenUp } {
+    let (before, w): (Option<Close>, i64) = (.None, bits + 40)
+    for rounds in 4i64..13 {
+        let now = k.mean_on_circle(y, x, a, radius, rounds, w, letters)?
+        // Where the function is large on the circle nearly everything cancels, and takes more digits.
+        if now is .Some(z) && !z.off().is_zero() && z.off().size() > -bits - 10 { w += z.off().size() + bits + 20; if w > 20_000 { return .None }; now = k.mean_on_circle(y, x, a, radius, rounds, w, letters)? }
+        let .Some(z) = now else { return .None }
+        if before is .Some(old) && z.middle().sub(old.middle(), w).size() < -bits + std.num.max(z.middle().size(), 0) { return .Some(z) }
+        before = .Some(z)
+    }
+    .None
+}
+/// Whether numbers say that `z` is the residue at `a`, where the `others` are all other places without a value. True if nobody has numbers.
+fn Kernel.is_mean_around(mut k: Kernel, y: Term, x: Term, a: Term, others: Vec<Term>, z: Term) -> bool fails { GivenUp } {
+    let letters: Vec<(Term, Term)> = []
+    for t in [y, a, z] { k.add_unknowns(t, mut letters, mut Map.new())? }
+    if letters.any({ l => l.0 != x && (k.has_part(l.0, x) || k.is_without_digits(l.0)) }) { return true }
+    letters.retain({ l => l.0 != x })
+    let (values, radius) = (k.point(letters, 0), Fraction.small(1, 2))
+    for c in others {
+        let .Some(d) = k.value_with(k.make(PLUS, [c, k.make(TIMES, [MINUS_ONE, a])]), 20, values, 400)? else { return true }
+        // Half as far as the nearest one
+        while d.middle().size() < radius.numerator().bits().to_i64() - radius.denominator().bits().to_i64() + 2 && !d.can_be_zero() { radius = radius.mul(Fraction.small(1, 2)) }
+    }
+    let (.Some(mean), .Some(own)) = (k.settled_mean(y, x, a, radius, 40, values)?, k.value_with(z, 60, values, 800)?) else { return true }
+    mean.middle().sub(own.middle(), 100).size() < std.num.max(own.middle().size(), 0) - 30
+}
+
+/// That of a quotient of polynomials with decimals in it: `a` is taken for the nearest zero of the denominator if it is as near as its digits allow, and otherwise there is nothing. Nothing for other functions.
+fn Kernel.residue_of_decimals(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    let g = k.with_fractions(y)?
+    let (.Some((r, o)), .Some(at)) = (k.quotient_in(g, x)?, k.value_with(a, 60)?) else { return .None }
+    if o.ls.len() != 1 { return .None }
+    if r.denominator().degree(o.x) == 0 { return .Some(ZERO) }
+    let (found, places) = (k.evaluate(k.make(N_SOLVE, [k.make(EQUAL, [k.from_poly(r.denominator().to_owned(), o.ls)?, ZERO]), x]))?, Vec.new<Number>())
+    for s in k.args_of(found, LIST) { if k.what(s) == LIST && k.len(s) == 1 && k.is_rule(k.arg(s, 0)) && k.number_of(k.arg(k.arg(s, 0), 1)) is .Some(n) { places.push(n.to_owned()) } else { return .None } }
+    if places.is_empty() { return .None }
+    let (here, sizes) = (at.doubles(), [p.size() for p in places])
+    places.sort_by({ p, q => p.add(here.times(-1.0)).size().cmp(q.add(here.times(-1.0)).size()) })
+    let (pole, scale) = (places[0].clone(), sizes.fold(1.0f64, { m, s => std.f64.max(m, s) }))
+    // Zeros that lie together are one of a higher degree, for which a double has fewer right digits.
+    let together = [p.clone() for p in places if p.add(pole.times(-1.0)).size() < 1.0e-6 * std.f64.max(pole.size(), 1.0e-8 * scale)]
+    let middle = together.fold(Number.Double { x: 0.0 }, { m, p => m.add(p) }).times(1.0 / together.len().to_f64())
+    if middle.add(here.times(-1.0)).size() > (if together.len() > 1 { 1.0e-6 } else { 1.0e-9 }) * std.f64.max(here.size(), pole.size()) + 1.0e-14 * scale { return .Some(ZERO) }
+    // Half of the way to the next one
+    let far = places.fold(1.0f64, { m, p => let d = p.add(middle.times(-1.0)).size(); if d > 1.0e-5 * pole.size() && d < m { d } else { m } })
+    let center = k.exactly(k.number(middle)) ?? a
+    let .Some(z) = k.settled_mean(g, x, center, Fraction.of_f64(far / 2.0) ?? Fraction.small(1, 2), 60, [])? else { return .None }
+    let (re, im) = z.doubles().to_f64s()
+    let size = std.f64.max(re.abs(), im.abs())
+    // A part that is only what the digits leave over is none.
+    .Some(k.number(if im.abs() < 1.0e-12 * size { Number.Double { x: re } } else { Number.DoubleComplex { re: if re.abs() < 1.0e-12 * size { 0.0 } else { re }, im } }))
+}
+
+/// `NResidue(f, {z, a})`: the mean on a circle around `a` with the `Radius` 1/100, if nobody wants another one. As it holds its first argument, a function that only knows numbers can be there.
+fn Kernel.n_residue(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let ((args, rules), digits) = (k.without_options(t), 0.0f64)
+    if args.len() != 2 || k.what(args[1]) != LIST || k.len(args[1]) != 2 || !k.is_variable(k.arg(args[1], 0)) { return .None }
+    for r in rules { if ![RADIUS, WORKING_PRECISION, METHOD, PRECISION_GOAL, ACCURACY_GOAL, MAX_RECURSION].any({ n => k.is_same_option(k.arg(r, 0), Term.of(n)) }) { k.say("NResidue::optx: ${k.shown(r)} is no option here."); return .None } }
+    if k.value_of_option(rules, WORKING_PRECISION) is .Some(p) { digits = k.digits_wanted(k.evaluate(p)?)? ?? -1.0; if digits < 0.0 { return .None } }
+    let (x, a, y, radius) = (k.arg(args[1], 0), k.arg(args[1], 1), k.evaluate(args[0])?, Fraction.small(1, 100))
+    if k.value_of_option(rules, RADIUS) is .Some(r) { let .Some(q) = k.rational(k.exactly(k.evaluate(r)?) ?? ZERO) else { return .None }; if q.is_zero() { return .None }; radius = q.abs() }
+    if k.what(y) == LIST { let each: Vec<Term> = []; for f in k.args(y) { let all = k.args(t); all[0] = f; each.push(k.evaluate(k.make(N_RESIDUE, all))?) }; return .Some(k.make(LIST, each)) }
+    if !k.is_finite(a) { return .None }
+    let .Some(z) = k.settled_mean(k.exactly_within(y), x, k.exactly_within(a), radius, if digits > 0.0 { bits_for_right(digits) } else { 60 }, [])? else { k.say("NResidue::ncvb: The numbers on the circle do not settle."); return .None }
+    .Some(if digits > 15.95 { k.number_with(z.middle(), digits) } else { k.number(z.middle().round(53).doubles()) })
+}
+fn Complex.doubles(z: Complex) -> Number { if z.im.is_zero() { .Double { x: z.re.to_f64() } } else { .DoubleComplex { re: z.re.to_f64(), im: z.im.to_f64() } } }
