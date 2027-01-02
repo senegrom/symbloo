@@ -1,5 +1,4 @@
-/// Contexts: a name can belong to one, as the `x` of ``a`b`x`` to ``a`b` ``. Those that the library knows belong to ``System` ``, and where somebody types one without a context it is looked for along `$ContextPath`, and made in
-/// `$Context` if it is not there, which is ``Global` `` at first. In the
+/// Contexts: a name can belong to one, as the `x` of ``a`b`x`` to ``a`b` ``. Those that the library knows belong to ``System` ``, and where somebody types one without a context it is looked for along `$ContextPath`, and made in `$Context` if it is not there, which is ``Global` `` at first. In the
 /// kernel a name of ``Global` `` has the text `x`, and one of another context the whole text ``a`b`x``.
 // After PatternMatching.java, FileFunctions.java, IOFunctions.java, StructureFunctions.java and ContextPath.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
 namespace symbloo

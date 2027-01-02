@@ -147,7 +147,7 @@ fn Kernel.norm(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         // The largest sum of the sizes in a column, or in a row.
         if p == ONE || k.what(p) == DIRECTED_INFINITY {
             let lines = if p == ONE { [[r[j] for r in rows] for j in 0..rows[0].len()] } else { rows.clone() }
-            return .Some(k.make(MAX, [k.make(PLUS, [k.make(ABS, [a]) for a in l]) for l in lines]))
+            return .Some(k.largest_of_each([k.make(PLUS, [k.make(ABS, [a]) for a in l]) for l in lines])?)
         }
         if k.text_of(p) != "Frobenius" { return if p == TWO { k.matrix_norm(rows)? } else { .None } }
         entries = []
@@ -158,7 +158,7 @@ fn Kernel.norm(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     // Zeros add nothing, and of a single one the size is all.
     let sizes = [k.make(ABS, [a]) for a in entries if a != ZERO]
     if sizes.len() < 2 { return .Some(if sizes.is_empty() { ZERO } else { sizes[0] }) }
-    if k.what(p) == DIRECTED_INFINITY { return .Some(k.make(MAX, sizes)) }
+    if k.what(p) == DIRECTED_INFINITY { return .Some(k.largest_of_each(sizes)?) }
     if p == ONE { return .Some(k.make(PLUS, sizes)) }
     let e = if k.is_text(p) { TWO } else { p }
     if k.is_number(e) && (e != TWO && k.order_of(e, ONE)? != .Some(.Greater)) { return .None }

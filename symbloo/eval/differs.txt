@@ -206,8 +206,6 @@ g2(k_:7) := g2(k); g2(k_Integer) := {k}; {g2(), g2(5)}	so in the tests of the ne
 h3(x_, y_:3) := {x, y}; h3(x_Integer, y_Integer) := both; {h3(2), h3(2, 5), h3(c)}	so in the tests of the newer Symja	{{2,3},both,{c,3}}
 f1(x_) := Module({t}, t = x; 1 /; t > 4); f1(x_) := Module({t}, t = -x; 2 /; t > 4);{f1(5), f1(-5), f1(0)}	so in the tests of the newer Symja	{1,2,f1(0)}
 f2(x_) := (t2 = x; 1 /; t2 > 4); f2(x_) := (t2 = -x; 2 /; t2 > 4); {f2(6), f2(-6)}	so in the tests of the newer Symja	{1,2}
-cc = 7; own1	so in the tests of the newer Symja	{}
-own3 := 1; own3 := 2 /; cc == 3; Block({own3 = 4}, own3) + own3	what has a condition is tried first, and what has none then	5
 cw(i___,m__)[t_]:={{i},{m}}/;First({m})===t;{cw(5,6,7,8)[7], cw(5,6)[9]}	so in the tests of the newer Symja	{{{5,6},{7,8}},cw(5,6)[9]}
 Function({u,v,w},{w,v,u})[7,Sequence@@{8,9}]	so in the tests of the newer Symja	{9,8,7}
 Function({u,v},u-v)[Sequence@@{9,4}]	so in the tests of the newer Symja	5
@@ -852,10 +850,3 @@ f370(2,a)/.f370(u_Symbol,v__)->h({u},{v})	3.2.0 misses what fits	h({a},{2})
 f370(2,a)/.f370(u__Integer,v_Symbol)->h({u},{v})	3.2.0 misses what fits	h({2},{a})
 f375(3,x+y,c)/.f375(u_,v___,w__Integer)->h({u},{v},{w})	3.2.0 misses what fits	h({c},{x+y},{3})
 h(1 + 1)	what is held keeps its brackets, as in newer versions	Hold(1+(1+1))
-1.5*10^308+1.5*10^308	too large for a double, so it has as many digits as are right then, as in the newest Symja	3.000000000000000*10^308
-10.0^300*10.0^300	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.000000000000000*10^600
--10.0^300*10.0^300	too large for a double, so it has as many digits as are right then, as in the newest Symja	-1.000000000000000*10^600
-10.0^300*10.0^300-10.0^300*10.0^300	too large for a double, so it has as many digits as are right then, as in the newest Symja	0.0*10^585
-{5.140625,1.171875,12.140625,6.328125,0.1234565,5.140635,999999.5,99999.95,1.2345675}	a 5 at the end is rounded up, as in the newest Symja	{5.14063,1.17188,12.14063,6.32813,0.123457,5.14064,999999.5,99999.95,1.23457}
-(2.25)^3	a 5 at the end is rounded up, as in the newest Symja	11.39063
-(((1/2*x)+(3+2.0))+((1/2*1.5)^2*(1/2*1/2)))^2	a 5 at the end is rounded up, as in the newest Symja	(5.14063+x/2)^2

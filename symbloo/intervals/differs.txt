@@ -1,0 +1,114 @@
+Interval({1,2},y)	A letter can still become a number or an interval, so it stays, as in the newest Symja.	Interval({1,2},y)
+Interval({1,2})^Sqrt(2)	Symja 3.2.0 leaves it as it is.	Interval({1,2^Sqrt(2)})
+Interval({1,2})==Interval({3,4})	That is so for all numbers of the one and of the other, or for none of them.	False
+Interval({1,2})==3	That is so for all numbers of the one and of the other, or for none of them.	False
+Interval({2,3})<Interval({1,2})	That is so for all numbers of the one and of the other, or for none of them.	False
+Max(Interval({1,2}),Interval({3,4}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	4
+(0)*IntervalData({-3.0,LessEqual,LessEqual,7})	A value that is exactly 0 stays exact.	IntervalData({0,LessEqual,LessEqual,0})
+1/2^IntervalData({-3,Less,Less,4})	Symja 3.2.0 leaves it as it is.	IntervalData({1/16,Less,Less,8})
+1/2^IntervalData({-4.8,Less,LessEqual,-1.9})	Symja 3.2.0 leaves it as it is.	IntervalData({3.73213,LessEqual,Less,27.85762})
+1/2^IntervalData({-5/4,LessEqual,Less,0})	Symja 3.2.0 leaves it as it is.	IntervalData({1,Less,LessEqual,2*2^(1/4)})
+2^IntervalData({-Pi/3,LessEqual,Less,0})	Symja 3.2.0 leaves it as it is.	IntervalData({2^(-Pi/3),LessEqual,Less,1})
+2^IntervalData({0,Less,LessEqual,6})	Symja 3.2.0 leaves it as it is.	IntervalData({1,Less,LessEqual,64})
+2^IntervalData({1,Less,LessEqual,2*Pi})	Symja 3.2.0 leaves it as it is.	IntervalData({2,Less,LessEqual,2^(2*Pi)})
+2^IntervalData({1.3,Less,Less,4})	Symja 3.2.0 leaves it as it is.	IntervalData({2.46229,Less,Less,16})
+2^IntervalData({Pi,LessEqual,LessEqual,Pi})	Symja 3.2.0 leaves it as it is.	IntervalData({2^Pi,LessEqual,LessEqual,2^Pi})
+3^IntervalData({-3.5,Less,LessEqual,5/5})	Symja 3.2.0 leaves it as it is.	IntervalData({0.0213833,Less,LessEqual,3})
+3^IntervalData({-9,LessEqual,Less,-8})	Symja 3.2.0 leaves it as it is.	IntervalData({1/19683,LessEqual,Less,1/6561})
+3^IntervalData({-Pi,LessEqual,Less,2})	Symja 3.2.0 leaves it as it is.	IntervalData({3^(-Pi),LessEqual,Less,9})
+7+Interval({-4.2,3/4*Pi},{-9/5,0.8})	An exact end stays exact beside a decimal at the other one.	Interval({2.8,7+3/4*Pi})
+E^IntervalData({-2,Less,LessEqual,0.2},{-2,Less,LessEqual,2.1})	Symja 3.2.0 leaves it as it is.	IntervalData({1/E^2,Less,LessEqual,8.16617})
+E^IntervalData({-5,Less,LessEqual,-Pi})	Symja 3.2.0 leaves it as it is.	IntervalData({1/E^5,Less,LessEqual,E^(-Pi)})
+E^IntervalData({-8/4,LessEqual,Less,0})	Symja 3.2.0 leaves it as it is.	IntervalData({1/E^2,LessEqual,Less,1})
+E^IntervalData({-Infinity,Less,Less,3})	Symja 3.2.0 leaves it as it is.	IntervalData({0,Less,Less,E^3})
+E^IntervalData({-Pi,Less,LessEqual,3/4*Pi})	Symja 3.2.0 leaves it as it is.	IntervalData({E^(-Pi),Less,LessEqual,E^(3/4*Pi)})
+E^IntervalData({-Pi,LessEqual,LessEqual,3/5})	Symja 3.2.0 leaves it as it is.	IntervalData({E^(-Pi),LessEqual,LessEqual,E^(3/5)})
+E^IntervalData({0,LessEqual,LessEqual,6},{Pi/2,Less,Less,1.7})	Symja 3.2.0 leaves it as it is.	IntervalData({1,LessEqual,LessEqual,E^6})
+E^IntervalData({9/3,Less,Less,6})	Symja 3.2.0 leaves it as it is.	IntervalData({E^3,Less,Less,E^6})
+Sqrt(2)+Interval({-Pi/3,7})	Symja 3.2.0 leaves it as it is.	Interval({Sqrt(2)-Pi/3,7+Sqrt(2)})
+Sqrt(IntervalData({0.0,LessEqual,LessEqual,3.9},{3.5,LessEqual,Less,5}))	A value that is exactly 0 stays exact.	IntervalData({0,LessEqual,Less,Sqrt(5)})
+ArcCot(IntervalData({-3,Less,Less,6}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Pi/2,Less,Less,-ArcCot(3)},{ArcCot(6),Less,LessEqual,Pi/2})
+ArcCot(IntervalData({-3.3,LessEqual,Less,3.8}))	An exact end stays exact beside a decimal at the other one.	IntervalData({-Pi/2,Less,LessEqual,-0.294235},{0.257324,Less,LessEqual,Pi/2})
+ArcCot(IntervalData({-4,LessEqual,Less,-Pi/3},{-1.9,Less,LessEqual,6}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Pi/2,Less,LessEqual,-ArcCot(4)},{ArcCot(6),LessEqual,LessEqual,Pi/2})
+ArcCot(IntervalData({-7,Less,Less,8/2}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Pi/2,Less,Less,-ArcCot(7)},{ArcCot(4),Less,LessEqual,Pi/2})
+ArcCot(IntervalData({-8,Less,Less,6}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Pi/2,Less,Less,-ArcCot(8)},{ArcCot(6),Less,LessEqual,Pi/2})
+ArcCot(IntervalData({-Infinity,Less,LessEqual,7/3}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Pi/2,Less,Less,0},{ArcCot(7/3),LessEqual,LessEqual,Pi/2})
+ArcCot(IntervalData({-Infinity,Less,LessEqual,9}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Pi/2,Less,Less,0},{ArcCot(9),LessEqual,LessEqual,Pi/2})
+ArcCot(IntervalData({0.3,LessEqual,Less,3},{-1,LessEqual,Less,8/5}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Pi/2,Less,LessEqual,-Pi/4},{ArcCot(3),Less,LessEqual,Pi/2})
+ArcTanh(IntervalData({-1.0,LessEqual,LessEqual,-0.8}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Infinity,Less,LessEqual,-1.09861})
+Cos(IntervalData({-0.1,Less,LessEqual,Pi/2}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({0,LessEqual,LessEqual,1})
+Cos(IntervalData({-4,Less,Less,-Pi},{-0.1,Less,LessEqual,6}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-1,LessEqual,LessEqual,1})
+Cos(IntervalData({0,LessEqual,Less,4.5}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-1,LessEqual,LessEqual,1})
+Cos(IntervalData({1,LessEqual,LessEqual,3.9},{-4.0,Less,LessEqual,-2/4}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-1,LessEqual,LessEqual,Cos(1/2)})
+Cosh(IntervalData({-3,Less,Less,6}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({1,LessEqual,Less,Cosh(6)})
+Cosh(IntervalData({-9,Less,Less,5/3}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({1,LessEqual,Less,Cosh(9)})
+Cot(Interval({0,1}))	Symja 3.2.0 leaves it as it is.	Interval({Cot(1),Infinity})
+Cot(IntervalData({-Pi/3,Less,LessEqual,1}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Infinity,Less,Less,-1/Sqrt(3)},{Cot(1),LessEqual,Less,Infinity})
+Coth(IntervalData({-0.3,Less,Less,0/5}))	Towards a pole the values grow without an end, and ComplexInfinity is no end of an interval.	IntervalData({-Infinity,Less,Less,-3.43274})
+Coth(IntervalData({Pi/2,Less,LessEqual,4}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({Coth(4),LessEqual,Less,Coth(Pi/2)})
+Csc(Interval({2,Pi}))	Towards a pole the values grow without an end, and ComplexInfinity is no end of an interval.	Interval({Csc(2),Infinity})
+Csch(IntervalData({-5,LessEqual,Less,1.2},{Sqrt(2),LessEqual,LessEqual,6}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Infinity,Less,LessEqual,-Csch(5)},{Csch(6),LessEqual,LessEqual,Csch(Sqrt(2))},{0.662488,Less,Less,Infinity})
+Csch(IntervalData({-6/2,LessEqual,Less,Sqrt(2)}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Infinity,Less,LessEqual,-Csch(3)},{Csch(Sqrt(2)),Less,Less,Infinity})
+Csch(IntervalData({0,Less,LessEqual,4}))	Towards a pole the values grow without an end, and ComplexInfinity is no end of an interval.	IntervalData({Csch(4),LessEqual,Less,Infinity})
+Csch(IntervalData({0,LessEqual,Less,6}))	Towards a pole the values grow without an end, and ComplexInfinity is no end of an interval.	IntervalData({Csch(6),Less,Less,Infinity})
+Csch(IntervalData({1.2,LessEqual,Less,3.9}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({0.0405004,Less,LessEqual,0.662488})
+Csch(IntervalData({3/4*Pi,LessEqual,Less,Infinity}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({0,Less,LessEqual,Csch(3/4*Pi)})
+Csch(IntervalData({Sqrt(2),Less,LessEqual,4.6}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({0.0201057,LessEqual,Less,Csch(Sqrt(2))})
+Exp(IntervalData({-1.4,LessEqual,Less,Infinity},{0,LessEqual,Less,Infinity}))	Symja 3.2.0 leaves it as it is.	IntervalData({0.246597,LessEqual,Less,Infinity})
+Exp(IntervalData({-7,Less,LessEqual,5}))	Symja 3.2.0 leaves it as it is.	IntervalData({1/E^7,Less,LessEqual,E^5})
+Exp(IntervalData({-7,LessEqual,Less,0},{-9,LessEqual,LessEqual,3/4*Pi}))	Symja 3.2.0 leaves it as it is.	IntervalData({1/E^9,LessEqual,LessEqual,E^(3/4*Pi)})
+Exp(IntervalData({-8,LessEqual,Less,3.4},{-1,Less,Less,Sqrt(2)}))	Symja 3.2.0 leaves it as it is.	IntervalData({1/E^8,LessEqual,Less,29.9641})
+Exp(IntervalData({-Infinity,Less,Less,3/4*Pi}))	Symja 3.2.0 leaves it as it is.	IntervalData({0,Less,Less,E^(3/4*Pi)})
+Exp(IntervalData({3,Less,LessEqual,5},{2,LessEqual,LessEqual,2}))	Symja 3.2.0 leaves it as it is.	IntervalData({E^2,LessEqual,LessEqual,E^2},{E^3,Less,LessEqual,E^5})
+Exp(IntervalData({4,LessEqual,LessEqual,8}))	Symja 3.2.0 leaves it as it is.	IntervalData({E^4,LessEqual,LessEqual,E^8})
+Exp(IntervalData({7/5,LessEqual,Less,5}))	Symja 3.2.0 leaves it as it is.	IntervalData({E^(7/5),LessEqual,Less,E^5})
+Exp(IntervalData({Pi/2,LessEqual,LessEqual,2*Pi}))	Symja 3.2.0 leaves it as it is.	IntervalData({E^(Pi/2),LessEqual,LessEqual,E^(2*Pi)})
+Sec(IntervalData({-2.8,Less,LessEqual,2.7}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Infinity,Less,Less,-1.06132},{1,LessEqual,Less,Infinity})
+Sec(IntervalData({-3,Less,Less,-3},{7/4,Less,LessEqual,2}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({Sec(7/4),Less,LessEqual,Sec(2)})
+Sec(IntervalData({-9/4,LessEqual,Less,E}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-Infinity,Less,Less,Sec(E)},{1,LessEqual,Less,Infinity})
+Sech(IntervalData({-3,Less,LessEqual,2*Pi}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({Sech(2*Pi),LessEqual,LessEqual,1})
+Sech(IntervalData({1,Less,LessEqual,9}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({Sech(9),LessEqual,Less,Sech(1)})
+Sech(IntervalData({5/5,LessEqual,Less,Infinity}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({0,Less,LessEqual,Sech(1)})
+Sin(IntervalData({-Pi/3,Less,LessEqual,Sqrt(2)},{7/5,Less,Less,5}))	Which of the ends belong to it, and where the function turns, follows from its values: Symja 3.2.0 forgets one of both.	IntervalData({-1,LessEqual,LessEqual,1})
+IntervalComplement(IntervalData({-3,Less,LessEqual,E}),IntervalData({1,Less,LessEqual,5},{-4.2,LessEqual,Less,1}))	Each part of the one has to be held against each part of the other.	IntervalData({1,LessEqual,LessEqual,1})
+IntervalIntersection(Interval({-3.1,7}),Interval({Sqrt(2),Sqrt(2)},{-Pi,5/5}))	Each part of the one has to be held against each part of the other.	Interval({-3.1,1},{Sqrt(2),Sqrt(2)})
+IntervalIntersection(Interval({-Infinity,4},{-Infinity,4}),Interval({3,4},{-Pi/3,-3/3}))	Each part of the one has to be held against each part of the other.	Interval({-Pi/3,-1},{3,4})
+IntervalIntersection(Interval({-Pi,Pi},{-7/2,2.7}),Interval({-2.0,4},{-Infinity,-Pi},{-1/5,0}))	Each part of the one has to be held against each part of the other.	Interval({-7/2,-Pi},{-2.0,Pi})
+IntervalIntersection(Interval({Pi/2,2*Pi},{-4.5,Infinity},{E,3}),Interval({0,9/5},{E,Infinity}))	Each part of the one has to be held against each part of the other.	Interval({0,9/5},{E,Infinity})
+IntervalIntersection(Interval({Pi/2,6},{-Infinity,7/3},{1/5,7/4}),Interval({-3,-Pi/3},{0.3,Pi}))	Each part of the one has to be held against each part of the other.	Interval({-3,-Pi/3},{0.3,Pi})
+IntervalMemberQ(IntervalData({0,Less,LessEqual,6},{-5,Less,LessEqual,-Pi}),IntervalData({2,LessEqual,Less,5}))	Each part of the one has to be held against each part of the other.	True
+Interval({-2,Pi})>=Interval({-4,-2})	That is so for all numbers of the one and of the other, or for none of them.	True
+Interval({-7,-3.9})==Interval({1,E})	That is so for all numbers of the one and of the other, or for none of them.	False
+Interval({-9,-3})==Interval({-Pi/3,-1})	That is so for all numbers of the one and of the other, or for none of them.	False
+Interval({1,3.1})==Interval({-9/2,0.8})	That is so for all numbers of the one and of the other, or for none of them.	False
+Interval({2,3})==Interval({-4.1,-1.8})	That is so for all numbers of the one and of the other, or for none of them.	False
+Interval({5.0,6})<5	That is so for all numbers of the one and of the other, or for none of them.	False
+Interval({Pi,4})==Interval({0,Pi/2})	That is so for all numbers of the one and of the other, or for none of them.	False
+Max(Interval({-2,0}),Interval({2,3/4*Pi}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	3/4*Pi
+Max(Interval({-2,4}),Interval({3/4*Pi,6}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	6
+Max(Interval({-3.9,2}),Interval({3/2,4}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	4
+Max(Interval({-4,-1}),Interval({Sqrt(2),E}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	E
+Max(Interval({-4.8,Sqrt(2)}),Interval({-4.6,3/4*Pi}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	3/4*Pi
+Max(Interval({-6,-Pi/3}),Interval({3/4*Pi,3/4*Pi}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	3/4*Pi
+Max(Interval({-7,-Pi/3}),Interval({E,3.3}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	3.3
+Max(Interval({1,3/4*Pi}),Interval({-3,2}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	3/4*Pi
+Max(Interval({1,Sqrt(2)}),Interval({-4,-1.6}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	Sqrt(2)
+Max(Interval({1/3,1}),Interval({-Pi/3,7}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	7
+Max(Interval({3,9/2}),Interval({1/4,Pi}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	9/2
+Max(Interval({3/4*Pi,Infinity}),Interval({Pi/2,E}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	Infinity
+Max(Interval({Sqrt(2),Pi}),Interval({-Infinity,3.0}))	The largest number, or the least one, that lies in any of them, as in the newest Symja.	Pi
+Min(Interval({-2,Infinity}),4)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-2
+Min(Interval({-2,Pi/2}),3.3)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-2
+Min(Interval({-2,Sqrt(2)}),7/5)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-2
+Min(Interval({-3,4.4}),0.5)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-3
+Min(Interval({-4/5,0.2}),1/2)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-4/5
+Min(Interval({-8,E}),-3.8)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-8
+Min(Interval({-9,-0.4}),8/3)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-9
+Min(Interval({-Pi,-3}),1.8)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-Pi
+Min(Interval({-Pi,6}),2/5)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-Pi
+Min(Interval({-Pi/3,7/2}),-Pi)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-Pi
+Min(Interval({0,4.7}),5/4)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	0
+Min(Interval({2,3.6}),-Pi)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-Pi
+Min(Interval({3/4,2}),-Pi)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-Pi
+Min(Interval({Pi,4}),-Pi/3)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	-Pi/3
+Min(Interval({Pi/2,9/5}),6)	The largest number, or the least one, that lies in any of them, as in the newest Symja.	Pi/2

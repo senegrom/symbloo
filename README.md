@@ -13,7 +13,6 @@ What is there:
 | Expressions: reading, writing and ordering them | `symbloo/term` |
 | Expressions: working them out, with definitions, patterns and rules; sums, products and powers of numbers, letters, roots, `I`, `Pi` and `E` | `symbloo/eval` |
 | Sines, exponentials, logarithms and their relatives in expressions; the parts of complex numbers, rounding, comparing; the value of an expression, as a decimal or with as many digits as wanted; decimals that know how many of their digits are right | `symbloo/functions` |
-| Decimals with any number of digits in all of this, how many of them are right, and how numbers are written: `NumberForm`, `ScientificForm`, `RealDigits` and their relatives | `symbloo/decimals` |
 | `Expand`, `Together`, `Cancel`, `Factor`, `Apart`, `Collect`, `Coefficient`, `PolynomialGCD`, `Resultant`, `InterpolatingPolynomial`, `PowerExpand`, `Simplify` and their relatives | `symbloo/forms` |
 | Number theory, also for the numbers `n+m*I`; counting, digits, continued fractions; `Gamma`, `Beta`, `Zeta`, `Erf`, Bessel functions, elliptic integrals and their relatives; polynomials with names | `symbloo/integers` |
 | The search for a zero that does not look like one; a matrix of expressions, solved step by step as Gauss and Jordan do it | `symbloo/steps` |
@@ -23,6 +22,7 @@ What is there:
 | Talking with the kernel: texts of expressions, messages, options, definitions of all kinds, contexts, limits of time and memory, and functions about functions | `symbloo/talk` |
 | Texts: their pieces, patterns and regular expressions, alphabets, distances, bytes, hashes, templates, JSON and CSV, addresses | `symbloo/texts` |
 | Logic: its normal forms, functions of truth values, whether something can be true; quantifiers over real and whole numbers, and the cells in which conditions on polynomials hold | `symbloo/logic` |
+| Intervals with one or several pieces, with their ends or without them, and values with an error; sums, products, powers and functions of these | `symbloo/intervals` |
 | What is assumed: `Refine`, `Assuming`, `Element`; functions in pieces, as `Piecewise`, `Ramp` and `UnitBox`; `FunctionExpand`; where functions are defined, where they jump, rise or repeat themselves, and which values they have | `symbloo/assume` |
 
 The first aim, a matrix whose entries are such expressions, solved step by step without missing a hidden zero, is reached. The next one is all that Symja can do, and that is a long way: see how far it is under [How it is proven](#how-it-is-proven). Names can still change until version 1.
@@ -31,7 +31,7 @@ The first aim, a matrix whose entries are such expressions, solved step by step 
 
 It needs Blood 0.0.25 and nothing else, neither files nor the network. A package takes it from here with this line among its `deps`:
 
-    Dep { name: "symbloo", source: .Git { url: "https://github.com/senegrom/symbloo", tag: "v0.2.0", path: "symbloo" } }
+    Dep { name: "symbloo", source: .Git { url: "https://github.com/senegrom/symbloo", tag: "v0.1.0", path: "symbloo" } }
 
 `blood check` and `blood test` work in the top folder of this repository.
 
@@ -78,11 +78,11 @@ The sheet goes on from any of these tables, also after one of the entries was ch
 | `Solve(2*Log(x)-Log(x+2)==0,x)`, `Solve(Sin(x)==1/2&&0<x<2*Pi,x)`, `Solve(x^2==a,x,Reals)` | `{{x->2}}`, `{{x->Pi/6},{x->5/6*Pi}}`, `{{x->ConditionalExpression(-Sqrt(a),a>=0)},{x->ConditionalExpression(Sqrt(a),a>=0)}}` |
 | `Solve(Sin(3*x)/Sin(x)==0&&0<x<4,x)`, `Solve({Sin(x)==0,Cos(x/2)==0},x)`, `Solve(Abs(x-1)+Abs(x+1)==3,x,Reals)` | `{{x->Pi/3},{x->2/3*Pi}}`, `{{x->ConditionalExpression(Pi+2*Pi*C(1),C(1)∈Integers)}}`, `{{x->-3/2},{x->3/2}}` |
 | `NSolve(x^5-x-1==0,x)`, `FindRoot(Cos(x)==x,{x,0})` | five numbers, `{x->0.739085}` |
-| `Reduce(a*x==b,x)`, `Reduce(x^2==a,x,Reals)`, `Reduce(x^2>1,x)`, `Reduce(Abs(x-2)+Abs(x)<4,x)`, `Eliminate({p==r^2,s==r^3},r)` | `(a==0&&b==0)\|\|(x==b/a&&a!=0)`, `(x==-Sqrt(a)&&a>=0)\|\|(x==Sqrt(a)&&a>=0)`, `x<-1\|\|x>1`, `x>-1&&x<3`, `p^3-s^2==0` |
+| `Reduce(a*x==b,x)`, `Reduce(x^2==a,x,Reals)`, `Reduce(x^2>1,x)`, `Reduce(Abs(x-2)+Abs(x)<4,x)`, `Eliminate({p==r^2,s==r^3},r)` | `(a==0&&b==0)||(x==b/a&&a!=0)`, `(x==-Sqrt(a)&&a>=0)||(x==Sqrt(a)&&a>=0)`, `x<-1||x>1`, `x>-1&&x<3`, `p^3-s^2==0` |
 
 Nothing is divided by something that is zero without looking like it, and every solution is put into its equations before it is told. In what has a period `C(1)`, `C(2)` and so on stand for any whole numbers. `Solve` leaves out the cases in which a letter has one special
 value, as Symja does it, and `Reduce` tells them. Where there is
-no formula for the zeros of a polynomial `Solve` leaves the call as it was typed; `NSolve` has the numbers, and conditions on real numbers name such a place as `Root(..)`, see [Logic](#logic-quantifiers-and-conditions-on-real-numbers).
+no formula for the zeros of a polynomial the call stays as it was typed, for there are no objects that stand for such a zero; `NSolve` has the numbers.
 
 ### Associations, sparse arrays, and what is found in lists
 
@@ -156,12 +156,12 @@ What goes wrong is said by a message, which begins with its name, as in `Power::
 | `D(Piecewise({{x^2,x<0},{x^3,x>0}}),x)`, `D(Piecewise({{x^2,x<0}},x),x)` | `Piecewise({{2*x,x<0},{0,x==0}},3*x^2)`, `Piecewise({{2*x,x<0},{1,x>0}},Indeterminate)` |
 | `Integrate(x*UnitStep(x-a),{x,0,1})`, `Integrate(Boole(a<=x<=3),{x,-Infinity,Infinity})` | `1/2*(1-a^2)*UnitStep(1-a)+1/2*a^2*UnitStep(-a)`, `Piecewise({{3-a,a<3}},0)`, both for every real `a` |
 | `FunctionExpand(Gamma(x+2)/Gamma(x))`, `FunctionExpand(Cos(Pi/24))`, `FunctionExpand(BesselJ(3/2,x))` | `x*(1+x)`, `Sqrt(2+(1+Sqrt(3))/Sqrt(2))/2`, `(Sqrt(2/Pi)*(-x*Cos(x)+Sin(x)))/x^(3/2)` |
-| `FunctionDomain(Sqrt(x-1)/(x-3),x)`, `FunctionDomain(x^x,x)` | `1<=x<3\|\|x>3`, `(x∈Integers&&x<=-1)\|\|x>0` |
+| `FunctionDomain(Sqrt(x-1)/(x-3),x)`, `FunctionDomain(x^x,x)` | `1<=x<3||x>3`, `(x∈Integers&&x<=-1)||x>0` |
 | `FunctionRange(x/(x^2+1),x,y)`, `FunctionRange(E^Sin(x),x,y)`, `FunctionPeriod(Sin(2*x)+Cos(3*x),x)` | `-1/2<=y<=1/2`, `1/E<=y<=E`, `2*Pi` |
 | `FunctionContinuous({Floor(x),0<x<1},x)`, `FunctionMonotonicity({x^2,x>0},x)`, `FunctionDiscontinuities(Tan(x),x)` | `True`, `1`, `Cos(x)==0` |
 
 What is assumed by `Assuming` or by the option `Assumptions` counts in `Simplify`, `PowerExpand`, `Integrate`, `Limit`, `Series`, `Sum`, `Solve` and wherever else something is asked. Nothing is said that does not follow:
-what nobody can decide here stays as it was typed, and from assumptions that contradict each other nothing follows at all. Letters that are compared, as in `x^2+y<1`, count as real.
+what nobody can decide here stays as it was typed, and from assumptions that contradict each other nothing follows at all.
 
 ### Whole numbers, and functions with names of their own
 
@@ -214,18 +214,26 @@ Whether something holds for one real number or for all of them is decided for al
 letters are told when it holds. A place that has no formula stands there as `Root(1+u*#1+#1^5&,1,0)`, the first real zero of that polynomial. Over the whole numbers the same is done for
 conditions without products of letters, also with `Mod`: `Resolve(Exists(y,x==2*y+1),Integers)` is `Mod(x,2)==1`. Over the complex numbers there is only little yet.
 
-### Values and numbers
-
-A decimal has as many digits as it is asked for, and knows how many of them are right. What a sum, a function, a matrix, an equation, an integral or an endless sum makes of such numbers knows it as well.
+### Intervals, and values with an error
 
 | Typed | Written |
 | --- | --- |
-| `N(Sqrt(2),30)`, ``Precision(Cos(1.5`20))``, ``Precision(2.5`20-2.4007`3)`` | `1.41421356237309504880168872421`, `18.67465`, `1.61661` |
-| ``Det({{N(1/3,25),2},{3,N(1/7,25)}})``, `Solve(x^2==N(2,30),x)` | `-5.95238095238095238095238095`, `{{x->-1.41421356237309504880168872421},{x->1.41421356237309504880168872421}}` |
-| `NIntegrate(E^(-x^2),{x,0,1},WorkingPrecision->30)`, `N(Sum(1/k^3,{k,1,Infinity}),25)` | `0.746824132812427025399467436132`, `1.202056903159594285399738` |
-| `RealDigits(Pi,10,6)`, `RealDigits(19/7)`, `MantissaExponent(2.5*10^10)` | `{{3,1,4,1,5,9},1}`, `{{2,{7,1,4,2,8,5}},1}`, `{0.25,11}` |
-| `ScientificForm(123456.789)`, `NumberForm(3.14159,3)`, `PercentForm(0.256)`, `AccountingForm(-1234.5)` | `1.234568×10^5`, `3.14`, `25.6%`, `(1234.5)` |
-| `Exp(1000.0)`, `Gamma(2500.5)`, `Exp(10.0^20)` | `1.970071114017*10^434`, `3.25761396357*10^7409`, `Overflow()` |
+| `Interval({1,2})*Interval({-3,4})`, `Interval({-2,5})^2`, `1/Interval({-2,5})` | `Interval({-6,8})`, `Interval({0,25})`, `Interval({-Infinity,-1/2},{1/5,Infinity})` |
+| `Interval({2,7})*x+Interval({3,5})*x`, `Interval({1,2})-Interval({1,2})`, `Interval({2,3})^Interval({-1,1})` | `Interval({5,12})*x`, `Interval({-1,1})`, `Interval({1/3,3})` |
+| `Sin(Interval({2,7}))`, `Tan(Interval({0,2}))`, `Abs(Interval({-2,3}))`, `Floor(Interval({-1/3,3/4}))` | `Interval({-1,Sin(2)})`, `Interval({-Infinity,Tan(2)},{0,Infinity})`, `Interval({0,3})`, `Interval({-1,0})` |
+| `Interval({1,2})/3.0//FullForm`, `Sqrt(Interval({2.0,3.0}))//FullForm` | ``Interval(List(0.3333333333333333`, 0.6666666666666667`))``, ``Interval(List(1.414213562373095`, 1.7320508075688774`))``, where the nearest doubles would leave out some of the numbers |
+| `Cos(IntervalData({0,Less,LessEqual,Pi/2}))`, `ToIntervalData(x^2>=4,x)` | `IntervalData({0,LessEqual,Less,1})`, `IntervalData({-Infinity,Less,LessEqual,-2},{2,LessEqual,Less,Infinity})`, where each end says whether it belongs to it |
+| `IntervalUnion(Interval({1,3}),Interval({2,5},{7,8}))`, `IntervalMemberQ(Interval({4,10}),Interval({2*Pi,3*Pi}))`, `Interval({5,8})>2` | `Interval({1,5},{7,8})`, `True`, `True` |
+| `Solve(3*x+2==Interval({-2,5}),x)`, `Limit(Sin(x)+Sin(x^2),x->Infinity)`, `Exp(CenteredInterval(0,1/2))` | `{{x->Interval({-4/3,1})}}`, `Interval({-2,2})`, `CenteredInterval(1.12763,0.521095)` |
+| `Around(2,0.1)*Around(3,0.2)`, `Around(2,0.1)-Around(2,0.1)`, `AroundReplace(s-s,s->Around(2,0.1))` | `Around(6.0,0.5)`, `Around(0.0,0.141421)`, `Around(0.0,0.0)` |
+| `Exp(Around(1.0,0.1))`, `MeanAround({1,2,3,4,3,2,1})`, `MeanAround({Around(1,0.1),Around(2,0.5)})` | `Around(2.71828,0.271828)`, `Around(2.28571,0.42056)`, `Around(1.03846,0.0980581)` |
+
+Whatever numbers of the intervals stand in their places, the value lies in the result. With exact ends it stays exact, and decimals are rounded to the outer side. Where a letter stands only once, the result has no other numbers than the function has, but for what rounding adds: an interval is cut where a function turns or jumps, and `Floor` and its relatives give
+the numbers between their least and their largest value. Two intervals in the same expression have nothing to do with each other, even if they look the same. What has no real value for some of the numbers stays as it was typed, as `Sqrt(Interval({-1,1}))`.
+
+### Values and numbers
+
+A decimal has as many digits as it is asked for, and knows how many of them are right: `N(Sqrt(2), 30)` is `1.41421356237309504880168872421`, ``Precision(Cos(1.5`20))`` is 18.67456, and of ``2.5`20-2.4007`3`` not even two digits are left. Equations and matrices still give ordinary decimals, with the sixteen digits of a double, where such numbers stand in them.
 
 Of an expression without letters 200 binary digits, all of them certain, also where nearly everything cancels; letters can be given values:
 
@@ -255,8 +263,6 @@ of it, whatever the numbers that it comes from are within their own bounds.
 | Working out | Symja 3.2.0 | 10,123 | `tools/eval_table.py` |
 | Sines, logarithms, the parts of complex numbers, rounding | Symja 3.2.0 | 10,350 | `tools/functions_table.py` |
 | The value of an expression | mpmath 1.3 | 1,920 | `tools/values_table.py` |
-| The digits of numbers, their kinds and forms, and decimals with many digits | Symja 3.2.0, and what the tests of the newest one expect | 1,785 and 992 | `tools/decimals_table.py` |
-| The value of an expression with up to 100 digits | mpmath 1.3 | 700 | `tools/decimals_table.py` |
 | `Expand`, `Together`, `Factor`, `Simplify` and their relatives | Symja 3.2.0 | 5,417 | `tools/forms_table.py` |
 | Number theory, counting, special functions, polynomials with names | Symja 3.2.0 | 7,698 | `tools/integers_table.py` |
 | The same, in the newest Symja | its own tests | 2,137 | taken from there |
@@ -275,16 +281,17 @@ of it, whatever the numbers that it comes from are within their own bounds.
 | Regular expressions, with what their groups have found | Python | 1,500 | `tools/texts_regular.py` |
 | Logic, and functions of truth values | Symja 3.2.0, and what the newest Symja is known to answer | 2,694 | `tools/logic_table.py` |
 | Quantifiers, and the cells of conditions on real numbers | the conditions themselves at many points and on all cuts, a second method, and for whole numbers by trying them | 450 | `symbloo/logic/logic_tests.blood` |
+| Intervals: sums, products, functions, comparisons, sets | Symja 3.2.0, and what the tests of the newest one expect | 1,484 and 1,003 | `tools/intervals_table.py` |
+| From where to where the values of functions of an interval go | the interval arithmetic of mpmath 1.3 | 420 | `tools/intervals_table.py` |
+| That the value for each number of an interval lies in the result, and that decimals are rounded no farther than they have to be | the values themselves, and fractions | 780 random functions at nine places, 1,200 random sums and products | `symbloo/intervals/intervals_tests.blood` |
 | Assumptions, functions in pieces, where functions are defined | Symja 3.2.0, and 1,038 answers of its newest version | 3,105 | `tools/assume_table.py` |
-| Messages, definitions of all kinds, options, contexts, patterns for several arguments, and what ends early | Symja 3.2.0 | 6,413 | `tools/talk_table.py` |
-| The same, and how an expression is typed | what the tests of the newest Symja expect | 4,437 | see `symbloo/talk/newest.txt` |
 
 Of those of Symja more than 9 of 10 are the same letter by letter, of those of whole numbers and special functions, of which more is known here, 6 of 7, and of those of `Expand` and its relatives, of lists, matrices and equations, and of calculus, where there is more than one good form, 3 to 4 of 5. Of those about assumptions a little more than half are, for 3.2.0 leaves much as it was typed. The others are listed in the `differs.txt` beside the table, each with its reason: mostly another form
 of the same value, and some where Symja 3.2.0 is wrong. Whatever has another form has to keep its value as well, whatever numbers stand in the place of its letters.
 
-After each part was built, somebody else tried to break it, with some hundred thousand more random cases and with faults planted on purpose. What was found is repaired, each with a test. For the parts that are new in version 0.2, those in `talk`, `texts`, `logic`, `assume`, `decimals` and `structures`, that is still going on.
+After each part was built, somebody else tried to break it, with some hundred thousand more random cases and with faults planted on purpose. What was found is repaired, each with a test. Number theory and the special functions still have that before them.
 
-The newest Symja cannot be run here, but its own tests say what it expects: of 53,531 checks about 28,400 come out right so far, 53 percent. Most of the others ask for functions that are not there yet.
+The newest Symja cannot be run here, but its own tests say what it expects: of 53,531 checks about 20,500 come out right so far, 38 percent. Most of the others ask for functions that are not there yet.
 
 [DESIGN.md](DESIGN.md) says how the library is built, and in which order.
 

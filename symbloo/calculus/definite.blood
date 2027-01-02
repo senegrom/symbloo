@@ -77,13 +77,13 @@ fn Kernel.integral_between(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, as
         for i in 0..3u64 { exact[i] = k.evaluate(exact[i])? }
         if k.integral_between(exact[0], x, exact[1], exact[2], assumed, outer)? is .Some(y) && k.notes[y.at.to_u64()].numeric { return .Some(k.numeric(y)?) }
         // Nobody who types decimals wants to see the integral again.
-        if k.by_numbers(k.make(INTEGRATE, [f, k.make(LIST, [x, a, b])]))? is .Some(z) { return .Some(z) }
+        if k.integral_by_numbers(f, x, a, b)? is .Some(z) { return .Some(k.number(z.value.clone())) }
     }
     // In `{x, 0, x}` the limit is about another `x`.
     if k.has_part(a, x) || k.has_part(b, x) { let other = k.name("other ${k.text_of(x)}"); return k.integral_between(k.fill(f, [(x, other)]), other, a, b, assumed, outer)? }
     let g = k.evaluate(k.as_pieces(f, x))?
     if k.has_part(g, Term.of(DIRAC_DELTA)) { return k.integral_with_delta(g, x, a, b)? }
-    if k.integral_over_step(g, x, a, b, assumed)? is .Some(y) { return .Some(y) }
+    if k.integral_over_step(g, x, a, b)? is .Some(y) { return .Some(y) }
     if k.integral_between_places(g, x, a, b)? is .Some(y) { return .Some(y) }
     if k.has_pieces(g, x) && k.has_pieces(k.as_pieces(f, x, false), x) { return k.integral_by_pieces(g, x, a, b, assumed, outer)? }
     // For other letters this is tried with several numbers above 0, and where there is no value for some of these, the others are taken for granted. `Tan(a)` is right for the integral from 0 to an `a` below `Pi/2`, and that of `Sqrt(d^2-x^2)` has a value up to a

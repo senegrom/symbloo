@@ -185,7 +185,7 @@ Re(Erf(1.5*10^-20+1.25*I))	so in the tests of the newer Symja	8.07479*10^-20
 {Erfc(2.5+0.125*I), Erfi(0.375-4.5*I)}	so in the tests of the newer Symja	{0.000323957-I*0.000256163,-6.94515*10^-11-I*1.0}
 Erfc(28.5+11.25*I)*10^300	so in the tests of the newer Symja	2.20153-I*2.01301
 Erf(30.5+40.25*I)	so in the tests of the newer Symja	-3.6286*10^297-I*2.24122*10^297
-Erf(41.0+50.0*I)	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.90530502146*10^353-I*3.79446734244*10^353
+Erf(41.0+50.0*I)	3.2.0 has a wrong value there, or none	Erf(41.0+I*50.0)
 Erf(1.5-I)	so in the tests of the newer Symja	1.0784+I*0.0279637
 Erfc(I*u)	so in the tests of the newer Symja	1-I*Erfi(u)
 Erfi((-1)^(1/4)*2.0^2)	so in the tests of the newer Symja	-0.121816+I*1.07044
@@ -202,7 +202,7 @@ Gamma(1/6)*Gamma(5/6)	the same rule as for Gamma(x)*Gamma(1-x), as in the newer 
 Gamma(-1/3)*Gamma(4/3)	the same rule as for Gamma(x)*Gamma(1-x), as in the newer Symja	(-2*Pi)/Sqrt(3)
 Gamma(1/3)^2*Gamma(2/3)^2	the same rule as for Gamma(x)*Gamma(1-x), as in the newer Symja	4/3*Pi^2
 Gamma(1+I*0.5,10,12)	so in the tests of the newer Symja	0.0000148068+I*0.0000363437
-Gamma(-9223372036854775808/11,0.5)	too small for a double	0.0
+Gamma(-9223372036854775808/11,0.5)	too large for a double	Gamma(-9223372036854775808/11,0.5)
 Gamma(2.3 + I)	so in the tests of the newer Symja	0.719141+I*0.540614
 Table(Gamma(x+I*y), {x,-0.5, 0.5, 1/4}, {y,-0.5, 0.5, 1/4})	so in the tests of the newer Symja	{{-1.58148+I*0.0548502,-2.75473+I*0.0310004,-3.54491,-2.75473-I*0.0310004,-1.58148-I*0.0548502},{-1.31815+I*1.01078,-2.77536+I*1.61484,-4.90167,-2.77536-I*1.61484,-1.31815-I*1.01078},{-0.399279+I*1.60339,-0.524105+I*3.76716,ComplexInfinity,-0.524105-I*3.76716,-0.399279-I*1.60339},{0.515524+I*1.30733,1.65113+I*1.83788,3.62561,1.65113-I*1.83788,0.515524-I*1.30733},{0.818164+I*0.763314,1.38511+I*0.673182,1.77245,1.38511-I*0.673182,0.818164-I*0.763314}}
 Table(Gamma(-x+0.5*y, x*y), {x,-0.5, 0.5, 1/4}, {y,-0.5, 0.5, 1/4})	so in the tests of the newer Symja	{{0.929324,1.18798,1.77245,1.60979-I*0.423147,1.59749-I*0.372071},{1.62343,1.91573,3.62561,2.00338-I*0.886162,1.77245-I*0.737708},{ComplexInfinity,ComplexInfinity,Infinity,7.53394,3.62561},{-3.54491-I*4.93464,-1.04856-I*6.70384,ComplexInfinity,2.69605,1.62343},{-5.44839-I*0.614248,-5.56253-I*4.27276,ComplexInfinity,2.41664,1.20262}}
@@ -214,7 +214,7 @@ Multinomial(1 + I, .2, 4)	so in the tests of the newer Symja	2.89406+I*9.10463
 Pochhammer(2.0+5.0*I, 8.0*I)	so in the tests of the newer Symja	2.13868*10^-6-I*0.0000142187
 PolyGamma(2, 1.5+0.5*I)	so in the tests of the newer Symja	-0.488189+I*0.51677
 Table(SinIntegral(x+I), {x,-4.0, 4.0, 1/4})	so in the tests of the newer Symja	{-1.81528-I*0.231827,-1.89116-I*0.195138,-1.95531-I*0.14116,-2.00247-I*0.0705645,-2.02772+I*0.0152109,-2.02661+I*0.114003,-1.99549+I*0.222995,-1.93158+I*0.338819,-1.83321+I*0.457692,-1.6999+I*0.575567,-1.53242+I*0.688309,-1.33279+I*0.791868,-1.10422+I*0.882454,-0.851043+I*0.956708,-0.578517+I*1.01185,-0.292658+I*1.04579,I*1.05725,0.292658+I*1.04579,0.578517+I*1.01185,0.851043+I*0.956708,1.10422+I*0.882454,1.33279+I*0.791868,1.53242+I*0.688309,1.6999+I*0.575567,1.83321+I*0.457692,1.93158+I*0.338819,1.99549+I*0.222995,2.02661+I*0.114003,2.02772+I*0.0152109,2.00247-I*0.0705645,1.95531-I*0.14116,1.89116-I*0.195138,1.81528-I*0.231827}
-Gamma(1.0*^15)	nobody can write it down, as in the newest Symja	Overflow()
+Gamma(1.0*^15)	too large for a double	Gamma(1.*10^15)
 {Gamma(-170.25)<0, Gamma(-171.25)>0}	so in the tests of the newer Symja	{True,True}
 FactorInteger(5+12*I)	so in the tests of the newer Symja	{{3+I*2,2}}
 FactorInteger(6*I)	so in the tests of the newer Symja	{{1+I,2},{3,1}}
@@ -383,7 +383,7 @@ ProductLog(-1.5)	so in the tests of the newer Symja	-0.0327837+I*1.54964
 {Quotient(-2,3),Quotient(2,-3),Quotient(-2,-3),Quotient(-2*10^30,3*10^30)}	so in the tests of the newer Symja	{-1,-1,0,-1}
 QuotientRemainder(-2,3)	so in the tests of the newer Symja	{-1,1}
 QuotientRemainder(-15/4-I*1/3.0, 2/33*I)	written differently	{-5+I*62,0.00757576-I*0.030303}
-{Gamma(1.0*^-309), Gamma(-1.0*^-309)}	too large for a double, so it has as many digits as are right then, as in the newest Symja	{9.999999999999981*10^308,-9.999999999999981*10^308}
+{Gamma(1.0*^-309), Gamma(-1.0*^-309)}	too large for a double	{Infinity,-Infinity}
 Binomial(2.0*^300, 3.0*^20)	too large or too small on the way, so it stays	Binomial(2.*10^300,3.*10^20)
 SquareFreeQ(x*y^2, x)	the other letters are numbers then, as in the newer Symja	True
 SquareFreeQ(x*y^2, y)	the other letters are numbers then, as in the newer Symja	False
@@ -503,8 +503,8 @@ Gamma(1.0*^-20)	so in the tests of the newer Symja	1.*10^20
 ExpIntegralEi(1.0*^-20)	so in the tests of the newer Symja	-45.47449
 BesselK(0,1.0*^-20)	so in the tests of the newer Symja	46.16763
 SinIntegral(1.0*^-20)	so in the tests of the newer Symja	1.*10^-20
-Factorial(1000.0)	too large for a double, so it has as many digits as are right then, as in the newest Symja	4.02387260077*10^2567
-ExpIntegralEi(1000.0)	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.972045137141*10^431
+Factorial(1000.0)	too large for a double	Infinity
+ExpIntegralEi(1000.0)	too large for a double	Infinity
 Quotient(1.0*^25,7)	so in the tests of the newer Symja	1428571428571428815896576
 Erfc(-5.0+5.0*I)	so in the tests of the newer Symja	1.93038-I*0.0389362
 BesselJ(0,1.0*^20)*10^12	so in the tests of the newer Symja	6.69801
@@ -1117,9 +1117,3 @@ ContinuedFraction(0.25)	the terms that belong to all numbers that are rounded to
 ContinuedFraction(0.1)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0}
 HarmonicNumber(3,1,t)	so in the tests of the newer Symja	t+t^2/2+t^3/3
 Quotient(-3,Infinity)	a finite number is less than all of it, as in the newer Symja	0
-Factorial(200.0)	too large for a double, so it has as many digits as are right then, as in the newest Symja	7.886578673648*10^374
-Gamma(172.0)	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.241018070218*10^309
-Gamma(-1.0*^15-0.5)	too small for a double	0.0
-{Gamma(250.), Factorial(190.), Gamma(2500.5)}	too large for a double, so it has as many digits as are right then, as in the newest Symja	{1.293142504364*10^490,9.680322675255*10^351,3.25761396357*10^7409}
-BesselI(0,1000.0)	too large for a double, so it has as many digits as are right then, as in the newest Symja	2.485686096076*10^432
-Head(Zeta(-1001, 2.0))	too large for a double, so it has as many digits as are right then, as in the newest Symja	Real

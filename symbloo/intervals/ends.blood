@@ -1,0 +1,153 @@
+/// Intervals: the numbers between two ends. To `Interval({1,2},{4,7})` its ends belong, `IntervalData({1,Less,LessEqual,2})` says of each end whether it does, and `CenteredInterval(3,1/2)` goes from `5/2` to `7/2`. Here they are read, put in order and written, and their ends rounded.
+///
+/// An exact end stays exact. A decimal is exactly the number that it is, and wherever something new has to be rounded, that is done to the outer side. So the true value always lies within, and no decimal that is nearer to it does.
+// After IntervalSym.java, IntervalDataSym.java and CenteredIntervalSym.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The numbers between two ends, with these or without them. An end can be infinite.
+@derive(Copy) struct IntervalPart { low: Term, high: Term, with_low: bool = true, with_high: bool = true }
+
+fn is_interval_name(name: u32) -> bool { name == INTERVAL || name == INTERVAL_DATA || name == CENTERED_INTERVAL }
+/// Whether something with this head stands for more than one number: an interval, or a value with an error.
+fn is_wide_name(name: u32) -> bool { is_interval_name(name) || name == AROUND || name == VECTOR_AROUND }
+fn Kernel.is_interval(k: Kernel, t: Term) -> bool { is_interval_name(k.what(t)) }
+
+/// The parts of an interval as they stand. Nothing if one of them has another form.
+fn Kernel.parts_of_interval(mut k: Kernel, t: Term) -> Option<Vec<IntervalPart>> fails { GivenUp } {
+    if k.what(t) == CENTERED_INTERVAL { return if k.part_around_center(t)? is .Some(p) { .Some([p]) } else { .None } }
+    let all: Vec<IntervalPart> = []
+    for a in k.parts_of(t) { let .Some(p) = k.interval_part(a, k.what(t) == INTERVAL_DATA) else { return .None }; all.push(p) }
+    .Some(all)
+}
+/// The same in order, see `joined_parts`.
+fn Kernel.parts_in_order(mut k: Kernel, t: Term) -> Option<Vec<IntervalPart>> fails { GivenUp } { if k.parts_of_interval(t)? is .Some(parts) { k.joined_parts(k.what(t), parts)? } else { .None } }
+/// Whether all ends of an interval are known numbers, or infinite.
+fn Kernel.has_numbers_at_ends(mut k: Kernel, t: Term) -> bool fails { GivenUp } {
+    let .Some(parts) = k.parts_of_interval(t)? else { return false }
+    for p in parts { if k.side(p.low)? is .None || k.side(p.high)? is .None { return false } }
+    true
+}
+/// `{a, b}` for an `Interval`, and `{a, Less, LessEqual, b}` for one that is `marked`, as `IntervalData`.
+fn Kernel.interval_part(k: Kernel, t: Term, marked: bool) -> Option<IntervalPart> {
+    if k.what(t) != LIST || k.len(t) != (if marked { 4 } else { 2 }) { return .None }
+    if !marked { return .Some(IntervalPart { low: k.arg(t, 0), high: k.arg(t, 1) }) }
+    for i in [1u64, 2] { if k.arg(t, i) != Term.of(LESS) && k.arg(t, i) != Term.of(LESS_EQUAL) { return .None } }
+    .Some(IntervalPart { low: k.arg(t, 0), high: k.arg(t, 3), with_low: k.arg(t, 1) == Term.of(LESS_EQUAL), with_high: k.arg(t, 2) == Term.of(LESS_EQUAL) })
+}
+/// An interval with this head and these parts, which are in order.
+fn Kernel.interval_with(mut k: Kernel, name: u32, parts: [IntervalPart]) -> Term {
+    let all: Vec<Term> = []
+    for p in parts {
+        let (left, right) = (Term.of(if p.with_low { LESS_EQUAL } else { LESS }), Term.of(if p.with_high { LESS_EQUAL } else { LESS }))
+        all.push(if name == INTERVAL_DATA { k.make(LIST, [p.low, left, right, p.high]) } else { k.make(LIST, [p.low, p.high]) })
+    }
+    k.make(name, all)
+}
+/// The same for parts in any order. Nothing if nobody knows their order, or for a `CenteredInterval` without an end.
+fn Kernel.interval_of(mut k: Kernel, name: u32, parts: [IntervalPart]) -> Option<Term> fails { GivenUp } {
+    let .Some(all) = k.joined_parts(name, parts)? else { return .None }
+    if name == CENTERED_INTERVAL { k.centered(all)? } else { .Some(k.interval_with(name, all)) }
+}
+
+/// Which of two ends is the larger one, to their last digit. Nothing if that is not known, or for one that is neither real nor infinite.
+fn Kernel.order_of_ends(mut k: Kernel, a: Term, b: Term) -> Option<Ordering> fails { GivenUp } {
+    let (.Some(p), .Some(q)) = (k.side(a)?, k.side(b)?) else { return .None }
+    if p != 0 || q != 0 { return .Some(p.cmp(q)) }
+    if a == b { return .Some(.Equal) }
+    let (x, y) = (k.exactly(a) ?? a, k.exactly(b) ?? b)
+    if k.is_number(x) && k.is_number(y) { .Some(k.compare(x, y)) } else { k.order_on_line(x, y)? }
+}
+/// The parts of an interval with this head in order, each with its lower end first, and those that meet as one. One in which no number lies is left out. Nothing if nobody knows the order of some ends.
+fn Kernel.joined_parts(mut k: Kernel, name: u32, given: [IntervalPart]) -> Option<Vec<IntervalPart>> fails { GivenUp } {
+    let (left, all, clear): (Vec<IntervalPart>, Vec<IntervalPart>, bool) = ([], [], true)
+    for g in given {
+        let .Some(o) = k.order_of_ends(g.low, g.high)? else { return .None }
+        let p = if o is .Greater { IntervalPart { low: g.high, high: g.low, with_low: g.with_high, with_high: g.with_low } } else { g }
+        // No number is infinite itself, and only `IntervalData` has ends that do not belong to it.
+        if name == INTERVAL_DATA { p.with_low = p.with_low && k.what(p.low) != DIRECTED_INFINITY; p.with_high = p.with_high && k.what(p.high) != DIRECTED_INFINITY } else { p.with_low = true; p.with_high = true }
+        if !(o is .Equal) || p.with_low && p.with_high { left.push(p) }
+    }
+    left.sort_by({ a, b => match k.order_of_ends(a.low, b.low)? { .Some(.Equal) => b.with_low.cmp(a.with_low), .Some(o) => o, .None => { clear = false; Ordering.Equal } } })?
+    for p in left {
+        k.count_step()?
+        if all.is_empty() { all.push(p); continue }
+        let last = all[all.len() - 1]
+        let (.Some(gap), .Some(more)) = (k.order_of_ends(last.high, p.low)?, k.order_of_ends(last.high, p.high)?) else { return .None }
+        if gap is .Less || gap is .Equal && !last.with_high && !p.with_low { all.push(p); continue }
+        if more is .Less || more is .Equal && !last.with_high { last.high = p.high; last.with_high = p.with_high }
+        all[all.len() - 1] = last
+    }
+    if clear { .Some(all) } else { .None }
+}
+
+/// `Interval(..)` or `IntervalData(..)`, which is `t`, with its parts in order. A number in it goes from itself to itself, and a decimal, of which only the digits are known, from the decimal before it to the next one.
+fn Kernel.ordered_interval(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, parts) = (k.what(t), Vec.new<IntervalPart>())
+    for a in k.args(t) {
+        if k.what(a) == LIST { let .Some(p) = k.interval_part(a, name == INTERVAL_DATA) else { k.say("Interval::nvld: The expression ${k.shown(t)} is not a valid interval."); return .None }; parts.push(p); continue }
+        if k.what(a) == CENTERED_INTERVAL && k.part_around_center(a)? is .Some(p) { parts.push(p); continue }
+        // With a letter it can become one later.
+        if k.side(a)? is .None { return .None }
+        let (low, high) = k.beside_decimal(a)
+        parts.push(IntervalPart { low, high })
+    }
+    let u = k.interval_of(name, parts)? ?? k.interval_with(name, parts)
+    if u == t { .None } else { .Some(u) }
+}
+
+/// The next double above `x`, or the one below it. That of the largest one is infinite.
+fn next_double(x: f64, up: bool) -> f64 { if x == 0.0 { if up { LEAST } else { -LEAST } } else if (x > 0.0) == up { std.f64.from_bits(x.to_bits() + 1) } else { std.f64.from_bits(x.to_bits() - 1) } }
+/// The decimals beside one: 1 less and 1 more in the last of its digits. What is exact is its own neighbour.
+fn Kernel.beside_decimal(mut k: Kernel, t: Term) -> (Term, Term) {
+    if k.number_of(t) is .Some(.Double { x }) { return (k.double(next_double(x, false)), k.double(next_double(x, true))) }
+    let .Some(.Long { x }) = k.number_of(t) else { return (t, t) }
+    let (s, place) = (x.clone(), if x.x.is_zero() { x.p } else { x.p - 1.0 - x.x.log10().floor() })
+    let unit = if place == place.floor() && place.abs() < 9999.0 { Real.of_fraction(Fraction.small(10).pow(-place.to_i32()), bits_for_right(s.p) + 20) } else { tenth_to(place) }
+    (k.rounded_outwards(Span { x: s.x.clone(), off: unit.clone() }, s.p, false), k.rounded_outwards(Span { x: s.x.clone(), off: unit }, s.p, true))
+}
+/// The upper end, or the lower one, of what a number can be, as the next decimal beyond it: a double, or if it is to have `digits` right ones a decimal with as many.
+fn Kernel.rounded_outwards(mut k: Kernel, s: Span, digits: f64, up: bool) -> Term {
+    let edge = s.x.add(if up { s.off.clone() } else { s.off.neg() }, EXACT_BITS)
+    if edge.is_zero() { return if digits > 0.0 { ZERO } else { k.double(0.0) } }
+    if digits <= 0.0 {
+        let x = edge.to_f64()
+        if Real.of_f64(x) is .Some(y) && (if up { y < edge } else { y > edge }) { x = next_double(x, up) }
+        if x.is_finite() { return k.double(x + 0.0) }
+    }
+    let p = if digits > 0.0 { digits } else { DIGITS_OF_A_DOUBLE }
+    let y = edge.round(bits_for_right(p))
+    if if up { y < edge } else { y > edge } { y = y.add(Real.small(if up { 1 } else { -1 }, y.size() - bits_for_right(p)), EXACT_BITS) }
+    k.number(.Long { x: Sure { x: y, p } })
+}
+/// What a call of numbers is worth as an end of an interval: as it is if all of them are exact, and else the next decimal on the outer side, above it if `up` and below it if not. Nothing if it is neither real nor infinite, or not known.
+fn Kernel.outer_value(mut k: Kernel, call: Term, up: bool) -> Option<Term> fails { GivenUp } {
+    let args = k.args(call)
+    if !args.any({ a => k.is_decimal(a) }) { let v = k.evaluate(call)?; return if k.side(v)? is .Some(_) { .Some(v) } else { .None } }
+    let digits = if args.any({ a => k.is_double(a) }) { 0.0 } else { k.best_digits(args) }
+    let exact = k.apply(k.head(call), [k.exactly(a) ?? a for a in args])
+    // Most functions have digits as they stand. A sum or a product of fractions is one, so that nothing is rounded before the end, and something like `Ramp` has digits only when it is worked out.
+    if k.what(call) != PLUS && k.what(call) != TIMES && k.decimal_end(exact, digits, up)? is .Some(end) { return .Some(end) }
+    let value = k.evaluate(exact)?
+    k.decimal_end(value, digits, up)?
+}
+/// The same for an expression without decimals, with so many digits, 0 for a double.
+fn Kernel.decimal_end(mut k: Kernel, t: Term, digits: f64, up: bool) -> Option<Term> fails { GivenUp } {
+    if k.what(t) == DIRECTED_INFINITY { return if k.side(t)? is .Some(_) { .Some(t) } else { .None } }
+    if k.rational(t) is .Some(q) { let s = Side.Exact { x: q.clone() }.span(std.num.max(q.numerator().bits().to_i64(), bits_for_right(digits) + 90)); return .Some(k.rounded_outwards(s, digits, up)) }
+    let .Some(z) = k.value_with(t, bits_for_right(digits) + 50)? else { return .None }
+    if z.is_real() { .Some(k.rounded_outwards(z.re, digits, up)) } else { .None }
+}
+/// The parts of an interval with decimals at their ends, for `N`: with `p` right digits, or doubles if it is below 0. Nothing if they are not known.
+fn Kernel.interval_in_decimals(mut k: Kernel, t: Term, p: f64) -> Option<Term> fails { GivenUp } {
+    let .Some(parts) = k.parts_of_interval(t)? else { return .None }
+    for i in 0..parts.len() {
+        for up in [false, true] {
+            let e = if up { parts[i].high } else { parts[i].low }
+            // A decimal with fewer digits than that keeps them.
+            if k.what(e) == DIRECTED_INFINITY || k.is_double(e) || k.is_long(e) && p > 0.0 && k.best_digits([e]) <= p { continue }
+            let .Some(d) = k.decimal_end(k.exactly(e) ?? e, std.f64.max(p, 0.0), up)? else { return .None }
+            if up { parts[i].high = d } else { parts[i].low = d }
+        }
+    }
+    k.interval_of(k.what(t), parts)?
+}

@@ -1081,7 +1081,6 @@ Integrate(Abs(x^2-y),{x,-1,1},{y,0,1/2})	3.2.0 does not find it	1/12+2/15*Sqrt(2
 Integrate(x^2+y,{x,0,1},{y,0,x},Assumptions->a>0)	3.2.0 does not find it	5/12
 Integrate(1/(x-y),{x,0,1},{y,0,1})	not found here	Integrate(1/(x-y),{x,0,1},{y,0,1})
 Integrate(x*Boole(x^2+y^2<=1&&x>0),{x,-Infinity,Infinity},{y,-Infinity,Infinity})	3.2.0 does not find it	2/3
-Integrate(Sin(p*x)*Sin(q*x)/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)	it stays, but another form of it	Integrate((Sin(p*x)*Sin(q*x))/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)
 Integrate(Sin(p*x)*Sin(q*x)/x^2,{x,0,Infinity},Assumptions->p>q>0)	3.2.0 does not find it	1/2*Pi*q
 Integrate(1/Sqrt((x-a)*(b-x)),{x,a,b})	3.2.0 divides by 0	Pi
 Integrate(Sqrt(a^2-x^2),{x,-a,a})	3.2.0 does not find it	1/2*a^2*Pi
@@ -1413,6 +1412,7 @@ Integrate(1.5*a*x^2,{x,0,1})	decimals stay decimals	0.5*a
 Series(x^0.5,{x,0,2})	3.2.0 is wrong, as numbers say	Sqrt(x)+O(x)^(5/2)
 Sum(1.5*k,{k,1,n})	another form of the same	1.5*(n/2+n^2/2)
 D(Sin(0.1*x)*x^1.5,{x,2})	another form of the same	0.3*x^0.5*Cos(0.1*x)+(0.75*Sin(0.1*x))/x^0.5-0.01*x^1.5*Sin(0.1*x)
+NIntegrate(x,{x,0,1},WorkingPrecision->20)	not found here	NIntegrate(x,{x,0,1},WorkingPrecision->20)
 NIntegrate(1/x^(1/2),{x,0,1})	3.2.0 does not find it	2.0
 NIntegrate(1/x^(9/10),{x,0,1})	3.2.0 does not find it	10.0
 NIntegrate(1/x^(99/100),{x,0,1})	3.2.0 does not find it	100.0
@@ -1422,9 +1422,9 @@ NIntegrate(1/(x*Log(x)^2),{x,2,Infinity})	3.2.0 does not find it	1.4427
 NIntegrate(1/(x*Log(x)),{x,2,Infinity})	not found here	NIntegrate(1/(x*Log(x)),{x,2,Infinity})
 NIntegrate(Sin(x^2),{x,0,Infinity})	3.2.0 does not find it	0.626657
 NIntegrate(Cos(20*x)/(1+x^2),{x,0,Infinity})	3.2.0 does not find it	3.23765*10^-9
-NIntegrate(10^400*x,{x,0,1})	too large for a double, so it has as many digits as are right then, as in the newest Symja	5.000000000000000*10^399
-NIntegrate(x^1000,{x,0,10})	too large for a double, so it has as many digits as are right then, as in the newest Symja	9.990009990009990*10^997
-NIntegrate(E^x,{x,0,1000})	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.970071114017047*10^434
+NIntegrate(10^400*x,{x,0,1})	3.2.0 does not find it	5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+NIntegrate(x^1000,{x,0,10})	3.2.0 does not find it	100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000/1001
+NIntegrate(E^x,{x,0,1000})	3.2.0 does not find it	-1+E^1000
 NIntegrate(E^(-x),{x,0,10^6})	3.2.0 does not find it	1.0
 NIntegrate(E^(-x),{x,0,10^12})	3.2.0 does not find it	1.0
 NIntegrate(1/Cosh(x-100)^2,{x,-Infinity,Infinity})	3.2.0 is wrong, as numbers say	2.0
@@ -1664,5 +1664,3 @@ Integrate(E^(-2*t)*HeavisideTheta(3*t-b),t)	3.2.0 does not find it	1/2*(E^(-2/3*
 D(Piecewise({{x,x>0},{x^2,x<0}},x^3),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{2*x,x<0},{1,x>0}},Indeterminate)
 D(Piecewise({{x,x>0}},-x),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{-1,x<0},{1,x>0}},Indeterminate)
 D(Piecewise({{x^2,x<0},{x,x>0}}),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{2*x,x<0},{1,x>0}},Indeterminate)
-Product(0.5,{k,1,10})	a 5 at the end is rounded up, as in the newest Symja	0.000976563
-Integrate(Sin(p*x)*Sin(q*x)/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)	given back with its parts worked out, as in the newest Symja	Integrate((Sin(p*x)*Sin(q*x))/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)

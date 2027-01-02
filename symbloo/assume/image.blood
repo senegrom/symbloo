@@ -188,12 +188,10 @@ fn Kernel.period_of(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { Giv
         let .Some(q) = k.rational(k.evaluate(k.make(TIMES, [p, k.make(POWER, [whole, MINUS_ONE])]))?) else { return .None }
         whole = k.evaluate(k.multiple(whole, Fraction.whole(q.numerator().to_owned())))?
     }
-    // It can begin anew before that, as `Sin(x)*Cos(x)*Cos(2*x)` does after Pi/2.
-    for n in [2i64, 3, 5, 7] { for _ in 0..8u64 {
+    for n in [6i64, 5, 4, 3, 2] {
         let part = k.evaluate(k.multiple(whole, Fraction.small(1, n)))?
-        if k.is_zero(k.difference(k.with_value(f, x, k.make(PLUS, [x, part]))?, f)?)? != .Yes { break }
-        whole = part
-    } }
+        if k.is_zero(k.difference(k.with_value(f, x, k.make(PLUS, [x, part]))?, f)?)? == .Yes { return .Some(part) }
+    }
     .Some(whole)
 }
 /// Collects the steps after which the waves in `t` begin anew. False if `x` stands outside of them.
@@ -220,8 +218,7 @@ fn Kernel.add_periods(mut k: Kernel, t: Term, x: Term, mut all: Vec<Term>) -> bo
 fn Kernel.function_period(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (f, x) = (k.arg(t, 0), k.arg(t, 1))
     if !k.is_variable(x) { return .None }
-    // Of what is always the same no step is the smallest one.
-    if !k.has_part(f, x) || k.is_zero(k.evaluate(k.make(DERIVE, [f, x]))?)? == .Yes { .Some(ZERO) } else { k.period_of(f, x)? }
+    if !k.has_part(f, x) { .Some(ZERO) } else { k.period_of(f, x)? }
 }
 
 /// `FunctionMonotonicity(f, x)`: 1 if it nowhere falls, -1 if it nowhere rises, 0 if it is constant, and `Indeterminate` if it does both; `FunctionConvexity` in the same way for how it bends. With `StrictInequalities->True` a constant does not count.

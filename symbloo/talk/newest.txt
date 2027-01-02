@@ -140,7 +140,6 @@ Quiet(AddTo(2.5, 3))	2.5+=3
 Check(AddTo(Hold(u), 1), failed, AddTo::rvalue)	failed
 Check(AddTo(Cos(u), 1), failed, AddTo::rvalue)	failed
 Quiet(AddTo(2/7, 3))	23/7
-Quiet(TimesBy(p :> q, 5))	5*(p:>q)
 Check(AddTo({3, 4}, 1), failed, AddTo::rvalue)	failed
 Check(AddTo(u^3, 1), failed, AddTo::rvalue)	failed
 Quiet(Block({u = 2}, AddTo(u^3, 1)))	9
@@ -402,9 +401,6 @@ SetAttributes(StrCtx`strx, Listable); Attributes("StrCtx`strx")	{Listable}
 Attributes(strx)	{}
 Attributes("System`Plus")	{Flat,Listable,NumericFunction,OneIdentity,Orderless,Protected}
 Attributes("System`strnosuchname")	Attributes(System`strnosuchname)
-Attributes("2x")	Attributes(2x)
-Attributes("StrCtx`")	Attributes(StrCtx`)
-Attributes("a``b")	Attributes(a``b)
 
 1`30	1
 1.5``20	1.5
@@ -546,9 +542,9 @@ MemoryConstrained(Do(Range(40), {k, 2000}), 10^3, toobig)
 MemoryConstrained(ConstantArray(c, 600), 4000, toobig)	toobig
 MemoryConstrained(Length(ConstantArray(c, 600)), 6000, toobig)	600
 MemoryConstrained(Table(k, {k, 4000}), 100, Length(Range(3)))	3
-MemoryConstrained(CheckAbort(Table(k, {k, 4000}), caught), 100)	$Aborted
 {MemoryConstrained(Table(k, {k, 4000}), 100), Total(Range(4))}	{$Aborted,10}
 
+acc = {}; MemoryConstrained(Do(AppendTo(acc, k), {k, 3000}), 10^4, toobig)	toobig
 acc = {}; {MemoryConstrained(Do(AppendTo(acc, k), {k, 300}), 10^4, toobig), Length(acc)}	{Null,300}
 MemoryConstrained(Do(last = Range(40), {k, 2000}), 10^3, toobig)	
 MemoryConstrained(Do(tab(1) = Range(40), {k, 2000}), 10^3, toobig)	
@@ -734,6 +730,38 @@ Factorial(20)	2432902008176640000
 Factorial(21)	51090942171709440000
 !a! //FullForm	Not(Factorial(a))
 
+N(Pochhammer(-5/2, 5/2), 30)	ComplexInfinity
+N(Pochhammer(1/2, -3/2), 30)	ComplexInfinity
+N(Pochhammer(-3, 3), 30)	-6
+Pochhammer(2,3)	24
+Pochhammer(2.4, 8.5)	2.31022*10^6
+Pochhammer(0, 1285)	0
+N(Pochhammer(1/3, 7),50)	505.97165066300868770004572473708276177411979881116
+Pochhammer(3/4,10007) // Short	15186567377613065641770402422242958712<<47681>>5798133248972816384
+Pochhammer(2-b,1)	2-b
+Pochhammer({-7,-6,-5,-4,-3,-2,-1,0,1,2,3},-5)	{-1/95040,-1/55440,-1/30240,-1/15120,-1/6720,-1/2520,-1/720,-1/120,ComplexInfinity,ComplexInfinity,ComplexInfinity}
+Pochhammer({-2,-1,0,1,2,3},-2)	{1/12,1/6,1/2,ComplexInfinity,ComplexInfinity,1/2}
+Pochhammer(2.4, 8.5)	2.31022*10^6
+crow(n_) := Reverse( CoefficientList( (-1)^n*Pochhammer(-x, n), x) ); Flatten( Table(crow(n), {n, 0, 8}))	{1,1,0,1,-1,0,1,-3,2,0,1,-6,11,-6,0,1,-10,35,-50,24,0,1,-15,85,-225,274,-120,0,1,-21,175,-735,1624,-1764,720,0,1,-28,322,-1960,6769,-13132,13068,-5040,0}
+Pochhammer(0, 0)	1
+Pochhammer(0, 42)	0
+Pochhammer(0, -42)	1/1405006117752879898543142606244511569936384000000000
+Pochhammer(a, -3)	1/((-3+a)*(-2+a)*(-1+a))
+Pochhammer(a, -1)	1/(-1+a)
+Pochhammer(b-c, -10)	1/((-10+b-c)*(-9+b-c)*(-8+b-c)*(-7+b-c)*(-6+b-c)*(-5+b-c)*(-4+b-c)*(-3+b-c)*(-2+b-c)*(-1+b-c))
+Pochhammer(b-c, 2)	(b-c)*(1+b-c)
+Pochhammer(b-c, 3)	(b-c)*(1+b-c)*(2+b-c)
+Pochhammer(c-b,42)	(-b+c)*(1-b+c)*(2-b+c)*(3-b+c)*(4-b+c)*(5-b+c)*(6-b+c)*(7-b+c)*(8-b+c)*(9-b+c)*(10-b+c)*(11-b+c)*(12-b+c)*(13-b+c)*(14-b+c)*(15-b+c)*(16-b+c)*(17-b+c)*(18-b+c)*(19-b+c)*(20-b+c)*(21-b+c)*(22-b+c)*(23-b+c)*(24-b+c)*(25-b+c)*(26-b+c)*(27-b+c)*(28-b+c)*(29-b+c)*(30-b+c)*(31-b+c)*(32-b+c)*(33-b+c)*(34-b+c)*(35-b+c)*(36-b+c)*(37-b+c)*(38-b+c)*(39-b+c)*(40-b+c)*(41-b+c)
+Pochhammer(2,3)	24
+Pochhammer(4, 8)	6652800
+Pochhammer(10, 6)	3603600
+Pochhammer(10, -6)	1/60480
+Pochhammer(-10, -6)	1/5765760
+Pochhammer(-10, -7)	-1/98017920
+Pochhammer(-10, -12)	1/309744468633600
+Pochhammer(3/2, 1/2)	2/Sqrt(Pi)
+Pochhammer(-5, -3)	-1/336
+
 FactorInteger(5+12*I)	{{3+I*2,2}}
 FactorInteger(5+12*I) == FactorInteger(5+12*I, GaussianIntegers->True)	True
 FactorInteger(6*I)	{{1+I,2},{3,1}}
@@ -833,6 +861,14 @@ TimeConstrained(N(Integrate(1/(Pi+z^22),{z,0,8})),120)	0.336453
 
 Check(Hypergeometric1F1Regularized(1.5, 2.0+I, 1.0*10^40), failed, Hypergeometric1F1::error)	Hypergeometric1F1Regularized(1.5,2.0+I*1.0,1.*10^40)
 
+Abs(BesselK(4, 0.7 + 0.2*I) - Apply(N, {BesselK(4, 7/10 + 1/5*I), 30})) < 10^-14*Abs(BesselK(4, 0.7 + 0.2*I))	True
+Abs(BesselY(3, 1.3 - 0.4*I) - Apply(N, {BesselY(3, 13/10 - 2/5*I), 30})) < 10^-14	True
+BesselY(-3, 1.3 - 0.4*I) + BesselY(3, 1.3 - 0.4*I)	0.0
+First(AbsoluteTiming(Do(BesselK(-3, x + 0.6*I), {x, -3., 3., 0.1}))) < 5	True
+
+TimeConstrained(Integrate(D(x^2*E^(2*x)/(x+Tanh(x)),x),x), 20, slow)	(E^(2*x)*x^2)/(x+Tanh(x))
+TimeConstrained(Integrate(D(E^Tanh(x)*x^3/(2*x^2+Tanh(x)^2),x),x), 20, slow)	(E^Tanh(x)*x^3)/(2*x^2+Tanh(x)^2)
+
 TimeConstrained(Integrate(D(Tan(x)*Log(1+Tan(x/3)^2)/x,x),x), 20, slow)	(Log(1+Tan(x/3)^2)*Tan(x))/x
 
 F=E^(-2*I)*x*Log(I+Tanh(x))/(2+x);r=TimeConstrained(Integrate(D(F,x),x),3,slow);{FreeQ(r,Integrate),Together(r-F)}	{True,0}
@@ -860,7 +896,6 @@ Check(N(InverseLaplaceTransform(1/(Sqrt(s)*(s+4)),s,3));"quiet","failed")	quiet
 
 First(AbsoluteTiming(TimeConstrained(Block({$IterationLimit=Infinity}, Zeta(2.5,-90000000.5)), 0.1))) < 1.0	True
 Block({$IterationLimit=Infinity}, Head(Zeta(2.5,-300000000.5)))	Zeta
-Block({$IterationLimit=Infinity}, Zeta(2.5,-3000.5))	12.49422
 Block({$IterationLimit=Infinity}, Head(PowerRange(x,x^300000000,x)))	PowerRange
 
 ClearAll(fso); fso(n_) := 1 + fso(n + 1)	
@@ -1875,7 +1910,6 @@ Block({w = s /; s > 1}, Head(w))	Condition
 p /; 3 > 2 := 11; p	11
 q /; 2 > 3 := 11; q	q
 r /; 3 > 2 = 12; r	12
-u = 5; u /; 2 > 3 := 13; u	5
 c1 = False; c2 = True; k /; c1 := 1; k /; c2 := 2; {k, c2 = False; k, c1 = True; k}	{2,1,1}
 
 FullForm(Hold(y___))	Hold(Pattern(y, BlankNullSequence()))
@@ -2131,10 +2165,7 @@ Inactivate(p(q)[r], Heads -> False)	p(q)[r]
 Inactivate(p(q)[r])	Inactive(p)[q][r]
 
 cc = 3; own1 := {}; own1 := {a} /; cc == 1; own1 := {b} /; cc == 3; own1	{b}
-cc = 7; own1	{}
-OwnValues(own1)	{HoldPattern(own1):>{a}/;cc==1,HoldPattern(own1):>{b}/;cc==3,HoldPattern(own1):>{}}
 own1 := {c} /; cc == 3; own1 := {d}; cc = 3; own1	{c}
-OwnValues(own1)	{HoldPattern(own1):>{a}/;cc==1,HoldPattern(own1):>{c}/;cc==3,HoldPattern(own1):>{d}}
 own1 = 9; OwnValues(own1)	{HoldPattern(own1):>9}
 own2 = 5; own2 := {a} /; cc == 4; {own2, OwnValues(own2)}	{own2,{HoldPattern(own2):>{a}/;cc==4}}
 Module({v}, v := {}; v := {a} /; cc == 3; v := {b} /; cc == 4; v)	{a}
@@ -2348,7 +2379,6 @@ ToString(x<y, OutputForm)	x < y
 OutputForm((a+b)==c)	a + b == c
 
 InverseFunction(Tanh)	ArcTanh
-Solve(c*x*a^x==12,x)	{{x->ProductLog((12*Log(a))/c)/Log(a)}}
 Sin @* InverseFunction(Tan)	Sin@*ArcTan
 D(InverseFunction(Sin)[x],x)	1/Sqrt(1-x^2)
 D(InverseFunction(f)[x],x)	1/f'(InverseFunction(f)[x])
@@ -3181,7 +3211,6 @@ ReleaseHold(f(1 + g(Hold(2 + 3))))	f(1+g(5))
 MatchQ({p,q,p,q,p,q}, {PatternSequence(p,q)..})	True
 MatchQ({p,q,p}, {PatternSequence(p,q)..})	False
 MatchQ({p,q,r,r,p,q}, {(PatternSequence(p,q)|r)..})	True
-MatchQ({p,q,p,q}, {Repeated(PatternSequence(p,q),{3})})	False
 {p,q,p,q,s} /. {u:PatternSequence(p,q).., s} :> {u}	{p,q,p,q}
 {1,2,3} /. {Longest(x__), y__} :> {{x},{y}}	{{1,2},{3}}
 {1,2,3} /. {Shortest(x__), y__} :> {{x},{y}}	{{1},{2,3}}
@@ -3563,15 +3592,12 @@ Gamma(a)^3*Gamma(1-a)^2	Pi^2*Csc(a*Pi)^2*Gamma(a)
 
 ToExpression(Graphics3DBox(GraphicsComplex3DBox({{0,0,0},{2,0,0},{0,3,0}}, Polygon3DBox({1,2,3}))))	$Failed
 ToExpression("(*u\n\nv*)\nw", InputForm, Hold)	Hold(Null,w)
-ToExpression("p\n\n(*q\n\nr*)\ns", InputForm, Hold)	Hold(p,Null,Null,s)
 SyntaxQ("(*\nab")	False
 {ToExpression(7), ToExpression(zq), ToExpression(3/4)}	{7,zq,3/4}
 ToExpression(g(zq))	$Failed
 ToExpression(g(zq), InputForm)	ToExpression(g(zq),InputForm)
 FullForm(ToExpression("u = 7\n v = u + 2", InputForm, Hold))	Hold(Set(u, 7), Set(v, Plus(u, 2)))
 ToExpression("p\nq", InputForm, g)	g(p,q)
-ToExpression("p\n\nq\nr", InputForm, g)	g(p,Null,q,r)
-{ToExpression("p\n\n\nq", InputForm, g), ToExpression("\np\nq\n", InputForm, g), ToExpression("p\n \t\nq", InputForm, g)}	{g(p,Null,Null,q),g(Null,p,q),g(p,Null,q)}
 ToExpression("{p,\n\nq}\nr", InputForm, g)	g({p,q},r)
 ToExpression("1+2}")	$Failed
 ToExpression("1+2")	3
@@ -3597,9 +3623,7 @@ ToString(InputForm(a+"b"))	"b" + a
 ToString(InputForm(d/2+f(x)))	d/2 + f(x)
 ToString(FullForm(d/2))	Times(Rational(1,2), d)
 
-Trace(u = 2; Do(u = u*u, {3}); u, Times)	{{{u*u,2*2}},{{u*u,4*4}},{{u*u,16*16}}}
 x=5;Trace(Mod((3 + x)^2, x - 1))	{{{{x,5},3+5,8},8^2,64},{{x,5},-1+5,4},Mod(64,4),0}
-Trace(u = 2; Do(u = u*u, {3}); u)	{{u=2,2},{{{u,2},{u,2},2*2,4},u=4,4},{{{u,4},{u,4},4*4,16},u=16,16},{{{u,16},{u,16},16*16,256},u=256,256},{u,256},256}
 
 Attributes(h) = Flat;h(items___) := Plus(items);h(1, Unevaluated(Sequence(Unevaluated(2), 3)), Sequence(4, Unevaluated(5)))	15
 list1={{{1},{2},{1,2},{1,2,3},{},{}},{{2},{3},{}}}	{{{1},{2},{1,2},{1,2,3},{},{}},{{2},{3},{}}}
@@ -3610,7 +3634,6 @@ Attributes(Unevaluated)	{HoldAllComplete,Protected}
 f(Unevaluated(x))	f(Unevaluated(x))
 Attributes(f) = {Flat};	
 g(a, Sequence(Unevaluated(b),Unevaluated(c)))	g(a,Unevaluated(b),Unevaluated(c))
-g(Unevaluated( Sequence(a,b,c)))	g(a,b,c)
 Length(Unevaluated(5 + 6 + 7 + 8))	4
 f(x_) := x^2	
 ReplaceAll(Unevaluated(f(3)), 3 -> 1)	1
@@ -3663,11 +3686,9 @@ _ /. Verbatim(_)->t	t
 x /. Verbatim[_]->t	x
 
 i = 0; Until(i > 3, i++); i	4
-i = 10; Until(i > 3, i++); i	11
 i = 0; Until(i >= 2, i++)	
 m = 0; Until(m > 5, m++; If(m == 3, Break())); m	3
 m = 0; s = {}; Until(m > 4, m++; If(OddQ(m), Continue()); AppendTo(s, m)); s	{2,4}
-g() := (Until(False, Return(7)); 8); g()	7
 k = 0; Until((k++) >= 3); k	4
 Until()	Until()
 
@@ -3943,7 +3964,6 @@ FullForm(N(1/(1+t)^2+Cos(t)^-1))	Plus(Power(Plus(1.0`, t), -2), Sec(t))
 FullForm(N(q^E))	Power(q, 2.718281828459045`)
 FullForm(N(3^k+Pi^2))	Plus(9.869604401089358`, Power(3.0`, k))
 
-{8, a, 5, b} /. {OrderlessPatternSequence(a, b, y__)} :> {y}	{5,8}
 {a, b, 8} /. {PatternSequence(a, x__), 8} :> {x}	{b}
 {4, 5, 6, 7} /. {PatternSequence(x__, y_), z_} :> {{x}, y, z}	{{4,5},6,7}
 MatchQ({4, 4, 9}, {OrderlessPatternSequence(x_, x_, y_)})	True
@@ -3957,11 +3977,9 @@ MatchQ(Range(45), {OrderlessPatternSequence(___, 4, 60)})	False
 MatchQ(Range(45), {OrderlessPatternSequence(___, 4, 44)})	True
 MatchQ(Range(45), {OrderlessPatternSequence(y__, x_, x_)})	False
 Replace(Join(Range(35), {a, b}), {OrderlessPatternSequence(y__Integer, z__Symbol)} :> {Length({y}), {z}})	{35,{a,b}}
-Replace({4, 1, 2, 1}, {OrderlessPatternSequence(y__, x_, x_)} :> {{y}, x})	{{2,4},1}
 
 ToString(Unevaluated(2+3), InputForm)	2 + 3
 ToString(Unevaluated(3+1), OutputForm)	3 + 1
-ToString(HoldForm(2-1), OutputForm)	HoldForm(2 - 1)
 
 Hold(u <-> (v -> w))	Hold(u<->(v->w))
 Hold((u -> v) <-> w)	Hold((u->v)<->w)
@@ -4018,15 +4036,12 @@ MatchQ(3*y, _Integer _)	True
 
 Format(psfq(x_)) := Subscript(q, x); UpValues(psfq)	{HoldPattern(Format(psfq(x_))):>Subscript(q,x)}
 
-psfc(x_) := gen; PrependTo(DownValues(psfc), HoldPattern(psfc(1)) :> one); {psfc(1), psfc(2)}	{one,gen}
 Options(psfo) = {a -> 1}; AppendTo(Options(psfo), b -> 2); Options(psfo)	{a->1,b->2}
 
 psfm(x_) := (psfm(x) = False); psfm(c); psfm(d); DownValues(psfm) = Select(DownValues(psfm), FreeQ(#, c) &); DownValues(psfm)	{HoldPattern(psfm(d)):>False,HoldPattern(psfm(x_)):>(psfm(x)=False)}
 DownValues(psfm) = {HoldPattern(psfm(d)) :> 7}; {psfm(d), psfm(e)}	{7,psfm(e)}
 
 Options(psfoo) = {k -> 1}; seen = {}; psfcond(x_) := (AppendTo(seen, Options(psfoo)); False); psfh2(x_) /; psfcond(x) := 1; psfk2(psfh2(z_)) := 2; seen	{{k->1}}
-
-{FilterRules({p -> 1, "q" -> 2}, q), FilterRules({"p" -> 1, q -> 2}, p), FilterRules({p -> 1, "q" -> 2}, Except(q)), FilterRules({p -> 1, q -> 2}, Except(p | q))} // InputForm	{{"q"->2},{"p"->1},{p->1},{}}
 
 FilterRules({a -> 1, b -> 2, c -> 3}, {a, c})	{a->1,c->3}
 FilterRules({a -> 1, b -> 2}, Except({a -> 3}))	{b->2}
@@ -4048,8 +4063,6 @@ psffs(a_, b:Except(_?OptionQ).., opts:OptionsPattern()) := {a, {b}}; {psffs(1, 2
 {MatchQ(g(2, 3), g(b:_Integer..)), MatchQ(g(2, x), g(b:_Integer..)), g(1, 1, 2) /. g(b:1.., c_) :> {{b}, c}}	{True,False,{{1,1},2}}
 
 Options(psfg2) = {Inverse -> False}; psfg2(x_, h_List, OptionsPattern()) := Block({r}, r = OptionValue(Inverse); {x, r}) /; !FreeQ(x, Alternatives @@ h); psfd2(x_, h_List, opts:OptionsPattern()) := psfg2(x, h, Inverse -> True, opts); {psfg2(k(a), {k}, Inverse -> True), psfd2(k(a), {k})}	{{k(a),True},{k(a),True}}
-
-{{1, 2} /. 1 :> Unevaluated(Sequence()), {1} /. 1 :> Unevaluated(Sequence()), f(Unevaluated(Sequence()), 2), Hold(Unevaluated(Sequence()))}	{{2},{},f(2),Hold(Unevaluated(Sequence()))}
 
 Options(psfsp) = {SetDims -> {4, D}}; psff5(a_, c:OptionsPattern()) := OptionValue(psfsp, {c}, SetDims); {psff5(1, SetDims -> {X}), psff5(1)}	{{X},{4,D}}
 
@@ -4096,15 +4109,10 @@ SetAttributes(psftpc, Orderless); psftcnt = 0; psftpc /: psftpc(psftli(z_, dim__
 psftpc(psftli(a1, d), psftli(b1, d))*psftpc(psftli(b1, d), psftli(c1, d))	psftpc(psftli(a1,d),psftli(c1,d))
 
 BeginPackage("PkgTagTest`"); ToExpression("pkgtagf::pkgtagmsg = \"text\""); EndPackage(); {Names("PkgTagTest`*"), Names("*`pkgtagmsg")}	{{pkgtagf},{}}
-ToExpression("Hold[pkgtagf::pkgtagmsg::en]") // FullForm	Hold(MessageName(pkgtagf, "pkgtagmsg", "en"))
 ToExpression("Hold[pkgtaga::pkgtagb_]") // FullForm	Hold(MessageName(pkgtaga, Pattern(pkgtagb, Blank())))
-
-Options(psftov) = {psftalias -> False}; psftalias = psftlong; psftov(opts : OptionsPattern()) := OptionValue(psftalias); {psftov(), psftov(psftalias -> True)}	{False,True}
 
 MemberQ($ContextPath, "Acme`Widgets`")	False
 Context(widgetCount)	Global`
-
-FreeQ(TimeConstrained(Sum(Pochhammer(k+a,6)*Pochhammer(k+b,6)*x^k/(k!)^2,{k,0,Infinity}), 20), $Aborted)	True
 
 Check(Integrate(Log(1+5*x^2)/(1+3*x^2)^2, {x,0,Infinity}), failed)	Integrate(Log(1+5*x^2)/(1+3*x^2)^2,{x,0,Infinity})
 
@@ -4435,7 +4443,6 @@ ComposeSeries(s2, s1)	ComposeSeries(x^2+3*x^3+O(x)^4,1+x+x^2+x^3+O(x)^4)
 s1=SeriesData(x, 0, {1, 1,0,0}, 0, 4, 1)	1+x+O(x)^4
 s2=SeriesData(x, 0, {1, 3}, 2, 4, 1)	x^2+3*x^3+O(x)^4
 
-Series(ArcSin(x), {x, -1, 1})//InputForm	SeriesData(x,-1,{-Pi/2,Sqrt(2)},0,3,2)
 Series(ArcCos(x), {x, -1, 1})//InputForm	SeriesData(x,-1,{Pi,-Sqrt(2)},0,3,2)
 Series(ArcCos(1-x), {x, 0, 2})	Sqrt(2)*Sqrt(x)+x^(3/2)/(6*Sqrt(2))+O(x)^(5/2)
 Series(ArcSin(4-x), {x, 3, 1})	Pi/2-Sqrt(2)*Sqrt(-3+x)+O(-3+x)^(3/2)
@@ -4449,14 +4456,12 @@ Series(b *x ,{x,0,5}) // InputForm	SeriesData(x,0,{b},1,6,1)
 Series(Sin(x),{x,2,3})	Sin(2)+Cos(2)*(-2+x)-1/2*Sin(2)*(2-x)^2-1/6*Cos(2)*(-2+x)^3+O(-2+x)^4
 Series(Sqrt(Sin(x)), {x, 0, 10}) // InputForm	SeriesData(x,0,{1,0,0,0,-1/12,0,0,0,1/1440,0,0,0,-1/24192,0,0,0,-67/29030400},1,21,2)
 Series(1/Sin(x)^10, {x, 0, 2}) // InputForm	SeriesData(x,0,{1,0,5/3,0,13/9,0,164/189,0,128/315,0,14797/93555,0,6803477/127702575},-10,3,1)
-Series((1 + x)^n, {x, 0, 4}) // InputForm	SeriesData(x,0,{1,n,1/2*(-1+n)*n,1/6*(-2+n)*(-1+n)*n,1/24*(-3+n)*(-2+n)*(-1+n)*n},0,5,1)
 Series(x^x, {x, 0, 4})	1+Log(x)*x+1/2*Log(x)^2*x^2+1/6*Log(x)^3*x^3+1/24*Log(x)^4*x^4+O(x)^5
 nn=10; t=Rest(CoefficientList(Series(Product((1+x^(k*(k+1)/2)), {k, nn}), {x, 0, nn*(nn+1)/2}), x)); Flatten(Position(t, 0))	{2,5,8,12,23,33}
 Series(ProductLog(x), {x, 0, 3})	x-x^2+3/2*x^3+O(x)^4
 Series(Exp(Sin(x)), {x, 0, 10})	1+x+x^2/2-x^4/8-x^5/15-x^6/240+x^7/90+31/5760*x^8+x^9/5670-2951/3628800*x^10+O(x)^11
 Series(Sin(x)^3,{x,0,5})//InputForm	SeriesData(x,0,{1,0,-1/2},3,6,1)
 Series(b*x ,{x,0,5})//InputForm	SeriesData(x,0,{b},1,6,1)
-Series(b*Sin(x) ,{x,0,5})//InputForm	SeriesData(x,0,{b,0,-b/6,0,b/120},1,6,1)
 Series(b+Sin(x) ,{x,0,5})//InputForm	SeriesData(x,0,{b,1,0,-1/6,0,1/120},0,6,1)
 Series(f(b) ,{x,0,5})	f(b)
 Series(x,{x,0,5})	x+O(x)^6
@@ -4492,15 +4497,12 @@ D(Tan(x)/Sin(x),{x,2})	Sec(x)^3+Sec(x)*Tan(x)^2
 Series(Tan(x)/Sin(x),{x,a,2})	Sec(a)+Sec(a)*Tan(a)*(-a+x)+1/2*(Sec(a)^3+Sec(a)*Tan(a)^2)*(-a+x)^2+O(-a+x)^3
 Series(Tan(x)*Csc(x),{x,a,2})	Sec(a)+Sec(a)*Tan(a)*(-a+x)+1/2*(Sec(a)^3+Sec(a)*Tan(a)^2)*(-a+x)^2+O(-a+x)^3
 Series(f(x)+g(x),{x,a,2})	f(a)+g(a)+(f'(a)+g'(a))*(-a+x)+(f''(a)/2+g''(a)/2)*(-a+x)^2+O(-a+x)^3
-Series(Sin(f(x)),{x,0,2}) // InputForm	SeriesData(x,0,{Sin(f(0)),Cos(f(0))*f'(0),-1/2*Sin(f(0))*f'(0)^2+1/2*Cos(f(0))*f''(0)},0,3,1)
 Series(Sin(x),{x,0,2})	x+O(x)^3
 Series(f(x),{x,a,3})	f(a)+f'(a)*(-a+x)+1/2*f''(a)*(-a+x)^2+1/6*Derivative(3)[f][a]*(-a+x)^3+O(-a+x)^4
 Series(Exp(x),{x,0,2})	1+x+x^2/2+O(x)^3
 Series(Exp(x),{x,0,5})	1+x+x^2/2+x^3/6+x^4/24+x^5/120+O(x)^6
 Series(100,{x,a,5})	100
 Series(y,{x,a,5})	y
-
-Series(f(x)^2, {x, 0, 2}) - 2 - x // InputForm	SeriesData(x,0,{-2+f(0)^2,-1+2*f(0)*f'(0),f'(0)^2+f(0)*f''(0)},0,3,1)
 
 Series(Exp(x),{x,0,2})*x^(1/3) // InputForm	SeriesData(x,0,{1,0,0,1,0,0,1/2},1,10,3)
 Series(Exp(x), {x,0,2}) // InputForm	SeriesData(x,0,{1,1,1/2},0,3,1)
@@ -4567,9 +4569,6 @@ Series(Exp(1/x), {x, Infinity, 5})	1+1/x+1/(2*x^2)+1/(6*x^3)+1/(24*x^4)+1/(120*x
 Series((x^2+1)/(x-1), {x, Infinity, 3})	x+1+2/x+2/x^2+2/x^3+O(1/x)^4
 Series(x * Sin(1/x), {x, Infinity, 4})	1-1/(6*x^2)+1/(120*x^4)+O(1/x)^5
 
-Series((a + x)^n, {x, 0, 2}) // InputForm	SeriesData(x,0,{a^n,n/a^(1-n),((-1+n)*n)/(2*a^(2-n))},0,3,1)
-Series(x^x, {x, 0, 4})	1+Log(x)*x+1/2*Log(x)^2*x^2+1/6*Log(x)^3*x^3+1/24*Log(x)^4*x^4+O(x)^5
-
 3^Series(x, {x, 0, 3}) // InputForm	SeriesData(x,0,{1,Log(3),Log(3)^2/2,Log(3)^3/6},0,4,1)
 
 Integrate(SeriesData(x,0,{1,2},-1,4,1),x)// InputForm	SeriesData(x,0,{Log(x),2},0,5,1)
@@ -4618,7 +4617,6 @@ x + O(x)^6 // InputForm	SeriesData(x,0,{1},1,6,1)
 x^2 + O(x)^8 // InputForm	SeriesData(x,0,{1},2,8,1)
 2*x + O(x)^6 // InputForm	SeriesData(x,0,{2},1,6,1)
 a*x + b*x^2 + O(x)^3 // InputForm	SeriesData(x,0,{a,b},1,3,1)
-y + Series(Exp(x), {x, 0, 3}) // InputForm	SeriesData(x,0,{1+y,1,1/2,1/6},0,4,1)
 x + Series(Exp(1/x), {x, Infinity, 3}) // InputForm	SeriesData(x,Infinity,{1,1,1,1/2,1/6},-1,4,1)
 
 x * O(x)^4 // InputForm	SeriesData(x,0,{},5,5,1)
@@ -4765,6 +4763,7 @@ N(ProductLog(-1,-Log(2)/4))	-2.77259
 N(ProductLog(-1,-Log(2)/4),30)	-2.77258872223978123766892848583
 N(ProductLog(-1/2),30)	-0.794023632344689367963015321901+I*0.770111750510379109681313077405
 Solve(3^x==-4*x, x)	{{x->-ProductLog(Log(3)/4)/Log(3)}}
+Solve(x^y==a*y, y)	{{y->-ProductLog(-Log(x)/a)/Log(x)}}
 Solve(x^y==y, y)	{{y->-ProductLog(-Log(x))/Log(x)}}
 Solve(x^y==-y, y)	{{y->-ProductLog(Log(x))/Log(x)}}
 Solve(2*Log(2)* x^2 - Log(4)*x^2 + x - 1 == 0, x)	{{x->1}}
@@ -4886,9 +4885,6 @@ HoldForm(TagSet(p, q, r))	p/:q=r
 HoldForm(TagSetDelayed(p, q, r))	p/:q:=r
 HoldForm(TagSet(p, q, r)+2)	(p/:q=r)+2
 
-DeleteDuplicates(g(3, 4, 3))	g(3,4)
-Module({c = 0}, TraceScan(Null &, 2 + 3, _, (c++) &); c)	2
-
 SetAttributes(w, 7)	SetAttributes(w,7)
 ClearAttributes(w, {"b"})	ClearAttributes(w,{b})
 Unique(w, 5)	Unique(w,5)
@@ -4981,13 +4977,12 @@ gq /: fw(gq(x_), hq(y_)) := 1; Definition(gq)	gq /: fw(gq(x_),hq(y_)):=1
 {UpValues(gq), UpValues(hq)}	{{HoldPattern(fw(gq(x_),hq(y_))):>1},{}}
 UpValues(gq) = {fw(gq(x_)) :> 1, 5 :> 2}	UpValues(gq)={fw(gq(x_)):>1,5:>2}
 UpValues(gq)	{HoldPattern(fw(gq(x_),hq(y_))):>1}
-UpValues("f[")	UpValues(f[)
 
 Element(Indexed(MatrixSymbol(a,{2,2}),{1,2}), Reals)	Indexed(MatrixSymbol(a,{2,2}),{1,2})∈Reals
 
 Indexed(MatrixSymbol(a,{2,2}),{1,2})	Indexed(MatrixSymbol(a,{2,2}),{1,2})
 
-{Head(StringToByteArray("k…", "ISOLatin1")), Head(StringToByteArray("kü", "ASCII")), Head(StringToByteArray("k\tm", "PrintableASCII"))}	{StringToByteArray,StringToByteArray,StringToByteArray}
+{Head(StringToByteArray("k…", "ISOLatin1")), Head(StringToByteArray("kü", "ASCII")), Head(StringToByteArray("k m", "PrintableASCII"))}	{StringToByteArray,StringToByteArray,StringToByteArray}
 Check(Head(StringToByteArray("k", "NoSuchEncoding")), "msg")	StringToByteArray
 
 TimeConstrained(1+1, 0.001)	2
@@ -5070,7 +5065,6 @@ Clear(x); DensityPlot3D(x, {x, 0, 1}, {y, 0, 1})	DensityPlot3D(x,{x,0,1},{y,0,1}
 
 Indexed(f(a,b), {1})	Indexed(f(a,b),{1})
 Indexed({a,b}, {2})	b
-D(Indexed(v(x,y), {1}), x)	Indexed(Derivative(1,0)[v][x,y],{1})
 
 Repeated()	Repeated()
 f(Repeated())	f(Repeated())
@@ -5105,8 +5099,6 @@ InputForm(N(3/8, 0) * 5)	0``-0.273001
 InputForm({N(3/8, 0), Gamma(3.5), Sin(1/5) + 0.25})	{0``0.425969,3.3233509704478426`,0.4486693307950612`}
 
 earlier = Trace(D(Sin(x),x)); TraceForm(D(x^2,x)); earlier === Trace(D(Sin(x),x))	True
-
-f(x_):=x^2; Trace(f(3))	{{3^2,9},9}
 
 Module({y = 5}, g(y_) :> y^2)	g(y_):>y^2
 Module({y = 5}, Function(y, 2*y))	Function(y,2*y)

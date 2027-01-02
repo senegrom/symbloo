@@ -205,7 +205,8 @@ fn Kernel.conjugate_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
 fn Kernel.arg_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let x = k.arg(t, 0)
     if k.number_of(x) is .Some(.DoubleComplex { .. } | .Long { .. } | .LongComplex { .. }) { return k.by_doubles(t)? }
-    if k.what(x) == DIRECTED_INFINITY { return .Some(if k.len(x) == 1 { k.make(ARG, [k.arg(x, 0)]) } else { Term.of(INDETERMINATE) }) }
+    // In all directions at once every angle is there.
+    if k.what(x) == DIRECTED_INFINITY { return .Some(if k.len(x) == 1 { k.make(ARG, [k.arg(x, 0)]) } else { k.say_indeterminate(t); k.make(INTERVAL, [k.make(LIST, [k.make(TIMES, [MINUS_ONE, Term.of(PI)]), Term.of(PI)])]) }) }
     if k.sure_sign(x)? is .Some(s) { return .Some(if s < 0 { Term.of(PI) } else { ZERO }) }
     if k.least_sign(x)? is .Some(_) { return .Some(ZERO) }
     if k.what(x) == TIMES {

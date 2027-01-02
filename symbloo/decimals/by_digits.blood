@@ -1,20 +1,13 @@
 /// Integrals, sums and zeros by numbers with as many digits as `WorkingPrecision` asks for, and `N` of an integral or a sum that has no formula.
 namespace symbloo
 
-/// The functions themselves do not look at the clock while they work out a value with so many digits.
-const MOST_WORKING: f64 = 10_000.0
 /// How many digits `WorkingPrecision->p` asks for, 0 for those of a double or if nothing is said, and -1 if `p` is no number; and the call without such an option and those that only say how near something has to be.
 fn Kernel.working_precision(mut k: Kernel, t: Term) -> (Term, f64) fails { GivenUp } {
     let (args, digits): (Vec<Term>, f64) = ([], 0.0)
     for a in k.args(t) {
         if k.what(a) == RULE && k.len(a) == 2 && !args.is_empty() {
             let name = k.arg(a, 0).at
-            if name == WORKING_PRECISION {
-                let p = k.evaluate(k.arg(a, 1))?
-                digits = if p == Term.of(MACHINE_PRECISION) { 0.0 } else { k.digits_wanted(p)? ?? -1.0 }
-                if digits > MOST_WORKING { k.say("${k.text_of(k.head(t))}: With more than 10000 digits this takes too long."); digits = -1.0 }
-                continue
-            }
+            if name == WORKING_PRECISION { let p = k.evaluate(k.arg(a, 1))?; digits = if p == Term.of(MACHINE_PRECISION) { 0.0 } else { k.digits_wanted(p)? ?? -1.0 }; continue }
             if name == ACCURACY_GOAL || name == PRECISION_GOAL { continue }
         }
         args.push(a)

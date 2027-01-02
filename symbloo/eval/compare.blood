@@ -7,6 +7,7 @@ fn Kernel.is_equal(mut k: Kernel, a: Term, b: Term) -> Option<bool> fails { Give
     if a == Term.of(INDETERMINATE) || b == Term.of(INDETERMINATE) { return .None }
     if a == b { return .Some(true) }
     if k.number_of(a) is .Some(x) && k.number_of(b) is .Some(y) { return .Some(x.is_close(y)) }
+    if k.notes[a.at.to_u64()].wide || k.notes[b.at.to_u64()].wide { if k.are_equal_wide(a, b)? is .Some(yes) { return .Some(yes) } }
     if (k.is_text(a) || k.is_number(a)) && (k.is_text(b) || k.is_number(b)) || is_truth(a) && is_truth(b) { return .Some(false) }
     if k.what(a) == LIST && k.what(b) == LIST {
         if k.len(a) != k.len(b) { return .Some(false) }
@@ -46,21 +47,10 @@ fn Number.is_within(a: Number, b: Number, part: f64) -> bool {
 /// The size of the larger one: a measure for a complex number that is never too large for a double.
 fn larger(x: f64, y: f64) -> f64 { std.f64.max(x.abs(), y.abs()) }
 
-/// Whether two decimals that know their right digits are typed with the same ones, as far as the shorter one goes. So what was typed is the same when it is read again.
-fn Number.is_typed_as(a: Number, b: Number) -> bool {
-    match (a, b) { (.Long { x }, .Long { x: y }) => x.is_typed_as(y), (.LongComplex { re, im }, .LongComplex { re: u, im: v }) => re.is_typed_as(u) && im.is_typed_as(v), _ => false }
-}
-fn Sure.is_typed_as(a: Sure, b: Sure) -> bool {
-    if a.x.is_zero() || b.x.is_zero() { return a.x.is_zero() && b.x.is_zero() }
-    let p = std.f64.min(a.p, b.p)
-    let ((u, m), (v, n)) = (Sure { x: a.x.clone(), p }.digits(), Sure { x: b.x.clone(), p }.digits())
-    m == n && u == v && a.x.sign() == b.x.sign()
-}
-
 /// For `===`: whether they are the same expression, where the last binary digit of a double does not count.
 fn Kernel.is_same(k: Kernel, a: Term, b: Term) -> bool {
     if a == b { return true }
-    if k.number_of(a) is .Some(x) && k.number_of(b) is .Some(y) { return if x.is_long() && y.is_long() { x.is_close(y) || x.is_typed_as(y) } else { !x.is_exact() && k.head(a) == k.head(b) && x.is_within(y, 2.220446049250314e-16) } }
+    if k.number_of(a) is .Some(x) && k.number_of(b) is .Some(y) { return if x.is_long() && y.is_long() { x.is_close(y) } else { !x.is_exact() && k.head(a) == k.head(b) && x.is_within(y, 2.220446049250314e-16) } }
     k.is_applied(a) && k.is_applied(b) && k.len(a) == k.len(b) && k.is_same(k.head(a), k.head(b)) && [i for i in 0..k.len(a)].all({ i => k.is_same(k.arg(a, i), k.arg(b, i)) })
 }
 /// Whether no two are the same.
@@ -97,6 +87,7 @@ fn Kernel.side(mut k: Kernel, t: Term) -> Option<i64> fails { GivenUp } {
 
 /// Whether `a` stands in this relation to `b`.
 fn Kernel.is_related(mut k: Kernel, name: u32, a: Term, b: Term) -> Option<bool> fails { GivenUp } {
+    if name != EQUAL && name != UNEQUAL && (k.is_interval(a) || k.is_interval(b)) { return k.is_related_to_interval(name, a, b)? }
     if name == EQUAL { return k.is_equal(a, b)? }
     if name == UNEQUAL { return if k.is_equal(a, b)? is .Some(yes) { .Some(!yes) } else { .None } }
     let .Some(o) = k.order_of(a, b)? else { return .None }

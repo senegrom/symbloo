@@ -71,6 +71,10 @@ Public License, version 3, as they are here.
 - `symbloo/logic/virtual.blood`, `whole.blood`, `quantifiers.blood` and `bounds.blood`: conditions without quantifiers by virtual substitution and for whole numbers by the method of Cooper, and the form in which they and the cells are written, after `QuadraticQE.java`, `Presburger.java`, `Resolve.java`,
   `CylindricalDecomposition.java` and `CylindricalAlgebraicDecomposition.java`.
 - `tools/logic_inputs.txt`, `symbloo/logic/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
+- `symbloo/intervals/ends.blood`, `courses.blood`, `reckon.blood` and `sets.blood`: how intervals are put in order and written, what sums, products, powers and functions make of them, and what is asked about them, after `IntervalFunctions.java`, `IntervalSym.java`, `IntervalDataSym.java`, `CenteredIntervalSym.java` and `BooleanFunctions.java`. That decimals are rounded to the
+  outer side is not from there, nor how a function is cut into ways.
+- `symbloo/intervals/around.blood`: how errors go on through sums, products and functions, after `AroundFunctions.java`.
+- `tools/intervals_inputs.txt`, `symbloo/intervals/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
 - `symbloo/assume/facts.blood`, `assuming.blood` and `domains.blood`: what is taken from an assumption, and how several are put together, after `Assumptions.java`, `OptionArgs.java` and `AssumptionFunctions.java`.
 - `symbloo/assume/follow.blood`: some of what becomes of an expression by an assumption, after `Refine.java`, which follows SymPy, see below.
 - `symbloo/assume/pieces.blood` and `borders.blood`: which cases a function has, in which order they are told, and how their slopes are, after `PiecewiseFunctions.java`, `PiecewiseUtil.java`, `PiecewiseFold.java` and `D.java`.
@@ -93,7 +97,7 @@ Changed in 2026: written anew in Blood, and much shorter. This is not Symja, and
 - `symbloo/digits/constants.blood` and `elementary.blood`: the series for the constants, the reductions and the series for exponentials and angles (`libelefun.py`, `gammazeta.py`).
 - `symbloo/digits/complex.blood`, `gamma.blood` and `erf.blood`: which formula is good where (`libmpc.py`, `gammazeta.py`, `libhyper.py`).
 - `symbloo/digits/series.blood`, `gauss.blood`, `elliptic.blood` and `zeta.blood`: which series makes which function where, and how long it is good (`mpmath/functions/expintegrals.py`, `bessel.py`, `hypergeometric.py`, `elliptic.py`, `zeta.py`, `functions.py`).
-- `symbloo/digits/reference.txt`, `symbloo/functions/values.txt`, `symbloo/integers/values.txt`, `symbloo/calculus/values.txt` and `symbloo/decimals/values.txt`: numbers that mpmath has worked out, for the tests.
+- `symbloo/digits/reference.txt`, `symbloo/functions/values.txt`, `symbloo/integers/values.txt`, `symbloo/calculus/values.txt`, `symbloo/decimals/values.txt` and `symbloo/intervals/values.txt`: numbers that mpmath has worked out, for the tests.
 
 Changed in 2026: written anew in Blood, and much shorter. The numbers are rounded to the nearest one only. Logarithms and arc tangents start from those of doubles instead of tables, sines are tripled, the arc functions of complex numbers
 are made by W. Kahan's formulas, their powers from the nearest eighth of a circle, the gamma function always by Stirling's series, and wherever a part of a complex result comes out short it is worked out again with more digits.

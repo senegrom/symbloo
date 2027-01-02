@@ -76,9 +76,8 @@ fn Reader.letter(r: Reader) -> bool { r.at < r.text.len() && (r.byte() == '$' ||
 /// What stands for `\[Alpha]` here, and how many bytes that takes. Nothing if it is the name of something else than letters.
 fn Reader.named_letter(r: Reader) -> Option<(str, u64)> {
     if !r.sees("\\[") { return .None }
-    // No name is longer.
-    for n in 2..40u64 { if r.byte(n) == ']' { return if letter_with_name(r.text[r.at + 2..r.at + n]) is .Some(s) { .Some((s, n + 1)) } else { .None } } }
-    .None
+    let .Ok(n) = (try r.text[r.at..].find("]")) else { return .None }
+    if letter_with_name(r.text[r.at + 2..r.at + n]) is .Some(s) { .Some((s, n + 1)) } else { .None }
 }
 
 /// `t` with the operator `o` that stands behind it, and with its other operands.

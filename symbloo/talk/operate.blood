@@ -87,15 +87,14 @@ fn Kernel.composed(mut k: Kernel, t: Term) -> Option<Term> {
     .Some(match parts.len() { 0 => Term.of(IDENTITY), 1 => parts[0], _ => k.apply(k.head(t), parts) })
 }
 /// `Comap({f, g}, x)` is `{f(x), g(x)}`, and `ComapApply({f, g}, {x, y})` is `{f(x, y), g(x, y)}`. With `Heads -> True` the head is called as well.
-fn Kernel.comapped(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+fn Kernel.comapped(mut k: Kernel, t: Term) -> Option<Term> {
     let (args, heads) = k.without_option(k.args(t), HEADS)
     if args.len() != 2 { return .None }
     let (functions, x) = (args[0], args[1])
     if !k.is_applied(functions) { return .Some(functions) }
     if k.what(t) == COMAP_APPLY && !k.is_applied(x) { return .None }
     let given: Vec<Term> = if k.what(t) == COMAP { [x] } else { k.args(x) }
-    let rows: Vec<Term> = []
-    for f in k.args(functions) { k.count_step()?; rows.push(k.apply(f, given)) }
+    let rows = [k.apply(f, given) for f in k.args(functions)]
     let head = k.head(functions)
     .Some(k.apply(if heads == .Some(Term.of(TRUE)) { k.apply(head, given) } else { head }, rows))
 }

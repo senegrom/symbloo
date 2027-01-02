@@ -42,6 +42,8 @@ fn Kernel.with_plus_first(mut k: Kernel, t: Term) -> Term {
 /// Whether both are numbers, or the same but for the number before them.
 fn Kernel.is_like(k: Kernel, a: Term, b: Term) -> bool {
     if k.is_number(a) || k.is_number(b) { return k.is_number(a) && k.is_number(b) }
+    // Two intervals have nothing to do with each other, even if they look the same.
+    if k.notes[a.at.to_u64()].wide { return false }
     match (k.behind_number(a), k.behind_number(b)) { (.Some(p), .Some(q)) => p == q, (.Some(p), .None) => k.has_factors(b, p), (.None, .Some(q)) => k.has_factors(a, q), (.None, .None) => a == b }
 }
 fn Kernel.has_factors(k: Kernel, t: Term, factors: [Term]) -> bool { if factors.len() == 1 { factors[0] == t } else { k.what(t) == TIMES && k.parts_of(t) == factors } }

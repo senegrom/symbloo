@@ -56,8 +56,6 @@ fn Kernel.owner(k: Kernel, t: Term) -> Option<u64> {
 }
 /// Whether the name at this place cannot get another meaning.
 fn Kernel.is_protected(k: Kernel, i: u64) -> bool { k.names[i].marks & IS_PROTECTED != 0 || k.names[i].text.starts_with("\\[") || i < KNOWN.to_u64() && k.names[i].marks & IS_OPEN == 0 && i != DEFAULT.to_u64() && !is_setting(i.to_u32()) }
-/// Whether its marks stay as they are for ever.
-fn Kernel.is_locked(k: Kernel, i: u64) -> bool { k.names[i].marks & IS_LOCKED != 0 }
 /// What it was defined as.
 fn Kernel.definition(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let .Some(i) = k.owner(t) else { return .None }
@@ -83,9 +81,10 @@ fn Kernel.define(mut k: Kernel, left: Term, right: Term, delayed: bool = false) 
     if left == core && k.is_name(left) && !guard { k.names[i].meaning.value = .Some(right); if i == THE_MESSAGE_LIST.to_u64() { k.work.listed = k.work.messages.len() } }
     else if !k.is_name(left) && !guard && !k.notes[left.at.to_u64()].pattern && k.marks(k.head(left)) & IS_FLAT == 0 { k.names[i].meaning.calls.insert(left, right) }
     else {
-        // `x := 7 /; c` ends what `x = 5` has said, but not what was said by `x := 5`, and neither does `x /; c := 7`.
-        if k.is_name(left) && !k.names[i].meaning.delayed.contains(left) { k.names[i].meaning.value = .None }
-        k.names[i].meaning.rules = k.with_rule(k.names[i].meaning.rules.clone(), left, right)
+        let rules = k.with_rule(k.names[i].meaning.rules.clone(), left, right)
+        // What a name stands for under a condition ends what it has stood for without one.
+        if k.is_name(core) { k.names[i].meaning.value = .None }
+        k.names[i].meaning.rules = move rules
     }
     k.note_delayed(i, left, delayed)
     k.begin_round(i)
@@ -94,11 +93,10 @@ fn Kernel.define(mut k: Kernel, left: Term, right: Term, delayed: bool = false) 
 fn Kernel.note_delayed(mut k: Kernel, i: u64, left: Term, delayed: bool) { if delayed { let _ = k.names[i].meaning.delayed.insert(left) } else { let _ = k.names[i].meaning.delayed.remove(left) } }
 /// The rules with one more. What fits the same is defined anew, anything else goes before the first one that is more general.
 fn Kernel.with_rule(mut k: Kernel, move rules: Vec<(Term, Term)>, left: Term, right: Term) -> Vec<(Term, Term)> {
-    let (mine, bare) = (k.form_of_rule(left, right), !k.notes[left.at.to_u64()].pattern)
-    // Two without patterns only fit the same if they are the same, and none of these is more general than anything.
-    for at in 0..rules.len() { if (!bare || rules[at].0 == left) && k.form_of_rule(rules[at].0, rules[at].1) == mine { rules[at] = (left, right); return rules } }
+    let mine = k.form_of_rule(left, right)
+    for at in 0..rules.len() { if k.form_of_rule(rules[at].0, rules[at].1) == mine { rules[at] = (left, right); return rules } }
     let at = 0u64
-    while at < rules.len() && (!k.notes[rules[at].0.at.to_u64()].pattern || k.has_guard(rules[at].1) && k.what(rules[at].1) != CONDITION || !k.is_more_general(k.with_condition(rules[at]), k.with_condition((left, right)))) { at += 1 }
+    while at < rules.len() && (k.has_guard(rules[at].1) && k.what(rules[at].1) != CONDITION || !k.is_more_general(k.with_condition(rules[at]), k.with_condition((left, right)))) { at += 1 }
     rules.insert(at, (left, right)) ?? ()
     rules
 }
@@ -322,8 +320,7 @@ fn Kernel.one_of(mut k: Kernel, p: Term) -> Term {
 /// The names of the marks. How they are typed does not matter.
 const MARK_NAMES: [(str, u32); 18] = [
     ("Constant", IS_CONSTANT), ("Flat", IS_FLAT), ("HoldAll", IS_HOLD_FIRST | IS_HOLD_REST), ("HoldAllComplete", IS_HOLD_ALL_COMPLETE), ("HoldFirst", IS_HOLD_FIRST), ("HoldRest", IS_HOLD_REST), ("Listable", IS_LISTABLE)
-    ("NHoldAll", IS_N_HOLD_FIRST | IS_N_HOLD_REST), ("NHoldFirst", IS_N_HOLD_FIRST), ("NHoldRest", IS_N_HOLD_REST), ("NumericFunction", IS_NUMERIC_FUNCTION), ("OneIdentity", IS_ONE_IDENTITY), ("Orderless", IS_ORDERLESS)
-    ("SequenceHold", IS_SEQUENCE_HOLD)
+    ("NHoldAll", IS_N_HOLD_FIRST | IS_N_HOLD_REST), ("NHoldFirst", IS_N_HOLD_FIRST), ("NHoldRest", IS_N_HOLD_REST), ("NumericFunction", IS_NUMERIC_FUNCTION), ("OneIdentity", IS_ONE_IDENTITY), ("Orderless", IS_ORDERLESS), ("SequenceHold", IS_SEQUENCE_HOLD)
     ("Protected", IS_PROTECTED), ("ReadProtected", IS_READ_PROTECTED), ("Locked", IS_LOCKED), ("Temporary", IS_TEMPORARY)
 ]
 /// `{Flat, Listable}`: all marks of a name, where one that is a part of another one there is left out.
@@ -341,14 +338,13 @@ fn Kernel.marks_in(k: Kernel, t: Term) -> Option<u32> {
     for a in k.args_of(t, LIST) { let .Some(i) = MARK_NAMES.find_index({ m => std.text.lower(m.0) == std.text.lower(k.text_of(a)) }) else { return .None }; marks |= MARK_NAMES[i].1 }
     .Some(marks)
 }
-/// `SetAttributes(names, marks)`, `ClearAttributes(names, marks)` or `Attributes(name) = marks`, where the last one also works for a name that somebody has protected. False if one of the names cannot be changed, and nothing, with
-/// a message, if one of the marks is none.
+/// `SetAttributes(names, marks)`, `ClearAttributes(names, marks)` or `Attributes(name) = marks`. False if one of the names is protected. What is no mark is said, and nothing comes of it if it stands alone.
 fn Kernel.change_marks(mut k: Kernel, names: Term, marks: Term, how: u32) -> Option<bool> {
     let change = 0u32
-    for m in k.args_of(marks, LIST) { let .Some(one) = k.marks_in(m) else { k.say("${k.text_of(Term.of(how))}::attnf: ${k.shown(m)} is no mark of a name."); return .None }; change |= one }
+    for m in k.args_of(marks, LIST) { if k.marks_in(m) is .Some(one) { change |= one } else { k.say("${k.text_of(Term.of(how))}::attnf: ${k.shown(m)} is no mark of a name."); if k.what(marks) != LIST { return .None } } }
     for name in k.args_of(names, LIST) {
         let .Some(i) = k.named(name) else { return .None }
-        if k.is_locked(i) || k.is_protected(i) && !(i >= KNOWN.to_u64() && (how == ATTRIBUTES || how == CLEAR_ATTRIBUTES && change & IS_PROTECTED != 0)) { k.say("${k.text_of(Term.of(how))}::write: ${k.names[i].text} is protected."); return .Some(false) }
+        if k.is_protected(i) && !(how == CLEAR_ATTRIBUTES && change & IS_PROTECTED != 0 && i >= KNOWN.to_u64()) { k.say("${k.text_of(Term.of(how))}::write: ${k.names[i].text} is protected."); return .Some(false) }
         let old = k.names[i].marks
         k.names[i].marks = match how { SET_ATTRIBUTES => old | change, CLEAR_ATTRIBUTES => old & (change ^ std.u32.MAX), _ => change }
         k.begin_round(i)

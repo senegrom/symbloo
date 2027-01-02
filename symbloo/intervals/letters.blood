@@ -1,0 +1,78 @@
+/// Intervals in functions that take expressions apart as polynomials: `Factor`, `Simplify`, `Det`, `Solve` and their relatives. What looks the same is the same letter there, but two intervals that look the same are not the same number. So each interval gets a letter of its own, and comes back when the function is done.
+namespace symbloo
+
+/// Whether a function works with polynomials, or needs to know of a letter only that it is a number.
+fn goes_by_letters(name: u32) -> bool { table_of(name) == OF_FORMS && name != VARIABLES || (match name { DET | INVERSE | LINEAR_SOLVE | MINORS | CHARACTERISTIC_POLYNOMIAL | EIGENVALUES | EIGENVECTORS | MATRIX_POWER | INTEGRATE | SOLVE | N_SOLVE | ROOTS | N_ROOTS | ELIMINATE | REDUCE => true, _ => false }) }
+/// The call `t` of such a function, worked out for any numbers in the places of the intervals: `Solve(3*x+2==Interval({-2,5}),x)` is `{{x->Interval({-4/3,1})}}`. If it stays as it is for letters it does so for intervals.
+fn Kernel.with_letters_for_intervals(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let all: Vec<(Term, Term)> = []
+    let lettered = k.with_own_letters(t, mut all)
+    if all.is_empty() { return .None }
+    let (name, u) = (k.what(t), k.evaluate(lettered)?)
+    if k.has_part(u, Term.of(name)) { return .Some(t) }
+    // These also look at the ends.
+    if name == SIMPLIFY || name == FULL_SIMPLIFY { for i in 0..all.len() { let (letter, x) = all[i]; all[i] = (letter, k.evaluate(k.apply(k.head(x), [k.make(name, [a]) for a in k.args(x)]))?) } }
+    .Some(k.with_intervals(u, all)?)
+}
+/// The letters are others in each such call inside another one.
+fn Kernel.with_own_letters(mut k: Kernel, t: Term, mut all: Vec<(Term, Term)>) -> Term {
+    if !k.notes[t.at.to_u64()].wide || !k.is_applied(t) { return t }
+    if is_wide_name(k.what(t)) { let letter = k.name("interval ${k.work.depth} ${all.len()}"); all.push((letter, t)); return letter }
+    let args = [k.with_own_letters(a, mut all) for a in k.args(t)]
+    k.apply(k.head(t), args)
+}
+/// `t` with the intervals in the places of their letters. What of it has no other letters is worked out as a whole.
+fn Kernel.with_intervals(mut k: Kernel, t: Term, all: [(Term, Term)]) -> Term fails { GivenUp } {
+    k.count_step()?
+    if !all.any({ a => k.has_part(t, a.0) }) { return t }
+    if k.is_made_of(t, all) { return k.within_ends(t, all)? }
+    let (own, args): (Vec<Term>, Vec<Term>) = ([], [])
+    for a in k.args(t) { if (k.what(t) == PLUS || k.what(t) == TIMES) && k.is_made_of(a, all) { own.push(a) } else { args.push(k.with_intervals(a, all)?) } }
+    if own.len() > 0 { args.push(k.within_ends(if own.len() == 1 { own[0] } else { k.make(k.what(t), own) }, all)?) }
+    k.apply(k.with_intervals(k.head(t), all)?, args)
+}
+/// Whether it would be a number if these letters were.
+fn Kernel.is_made_of(mut k: Kernel, t: Term, all: [(Term, Term)]) -> bool { k.notes[k.fill(t, [(a.0, ONE) for a in all]).at.to_u64()].numeric }
+/// Whether a letter stands in `t` more than once.
+fn Kernel.is_repeated(k: Kernel, t: Term, x: Term) -> bool {
+    let within = [a for a in k.parts_of(t) if k.has_part(a, x)]
+    within.len() > 1 || within.len() == 1 && k.is_repeated(within[0], x)
+}
+/// Whether it is made of these letters by sums, products and powers with numbers in the exponent, and so has no jumps but at its poles.
+fn Kernel.is_without_jumps(k: Kernel, t: Term, all: [(Term, Term)]) -> bool {
+    if !all.any({ a => k.has_part(t, a.0) }) || k.len(t) == 0 { return true }
+    (match k.what(t) { PLUS | TIMES => true, POWER => k.is_number(k.arg(t, 1)), _ => false }) && k.parts_of(t).all({ a => k.is_without_jumps(a, all) })
+}
+/// All that `t` can be worth, which has no letters but these. If one of them stands in it more than once, as in `a/(a*b-1)`, intervals in their places would count as so many numbers and make it too wide. But if it has no pole there, and goes only up or only down with each letter, or is linear in it, then it is least and largest where all are at an end.
+fn Kernel.within_ends(mut k: Kernel, t: Term, all: [(Term, Term)]) -> Term fails { GivenUp } {
+    let wide = k.evaluate(k.fill(t, all))?
+    let inside = [a for a in all if k.has_part(t, a.0)]
+    if inside.len() > 6 || !inside.any({ a => k.is_repeated(t, a.0) }) || !k.is_without_jumps(t, inside) { return wide }
+    if !(k.whole_reach(wide)? is .Some(p) && k.side(p.low)? == .Some(0) && k.side(p.high)? == .Some(0)) { return wide }
+    let (parts, digits): (Vec<IntervalPart>, f64) = ([], -1.0)
+    for (letter, interval) in inside {
+        let .Some(some) = k.parts_of_interval(interval)? else { return wide }
+        if some.len() != 1 || !some[0].with_low || !some[0].with_high { return wide }
+        // As a product its sign can be seen.
+        let slope = k.evaluate(k.make(FACTOR, [k.make(DERIVE, [t, letter])]))?
+        if k.has_part(slope, letter) {
+            let .Some(q) = k.whole_reach(k.evaluate(k.fill(slope, all))?)? else { return wide }
+            let (.Some(low), .Some(high)) = (k.side_of_end(q.low)?, k.side_of_end(q.high)?) else { return wide }
+            if low < 0 && high > 0 { return wide }
+        }
+        for e in [some[0].low, some[0].high] { if k.is_double(e) { digits = 0.0 } else if k.is_long(e) && digits != 0.0 { digits = std.f64.max(digits, k.best_digits([e])) } }
+        parts.push(some[0])
+    }
+    let values: Vec<IntervalPart> = []
+    for corner in 0..1u64 << parts.len() {
+        let ends: Vec<(Term, Term)> = []
+        for i in 0..parts.len() { let e = if corner >> i & 1 == 0 { parts[i].low } else { parts[i].high }; ends.push((inside[i].0, k.exactly(e) ?? e)) }
+        let v = k.evaluate(k.fill(t, ends))?
+        if k.side(v)? != .Some(0) { return wide }
+        if digits < 0.0 { values.push(IntervalPart { low: v, high: v }); continue }
+        let (.Some(low), .Some(high)) = (k.decimal_end(v, digits, false)?, k.decimal_end(v, digits, true)?) else { return wide }
+        values.push(IntervalPart { low, high })
+    }
+    let .Some(p) = k.whole_reach(k.interval_with(INTERVAL, values))? else { return wide }
+    k.interval_of(k.what(wide), [p])? ?? wide
+}

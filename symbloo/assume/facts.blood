@@ -90,7 +90,7 @@ fn Kernel.add_fact(mut k: Kernel, t: Term, mut f: Facts) fails { GivenUp } {
         LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | EQUAL => for i in 1..args.len() { k.add_relation(args[i - 1], k.what(t), args[i], mut f)? }
         UNEQUAL => for i in 0..args.len() { for j in 0..i { k.add_relation(args[j], UNEQUAL, args[i], mut f)? } }
         INEQUALITY => for i in 0..args.len() / 2 { k.add_relation(args[2 * i], args[2 * i + 1].at, args[2 * i + 2], mut f)? }
-        NOT if args.len() == 1 => { let u = k.contrary(args[0])?; if k.what(u) == NOT { f.truths.push((args[0], false)) } else { k.add_fact(u, mut f)? } }
+        NOT if args.len() == 1 => f.truths.push((args[0], false))
         _ => if t == Term.of(FALSE) { f.impossible = true } else if !is_truth(t) && !k.is_number(t) && !k.is_text(t) { f.truths.push((t, true)) }
     }
 }
@@ -103,7 +103,7 @@ fn Kernel.add_relation(mut k: Kernel, a: Term, name: u32, b: Term, mut f: Facts)
     if k.what(a) == DIRECTED_INFINITY || k.what(b) == DIRECTED_INFINITY { return }
     if name == EQUAL { for (x, v) in [(a, b), (b, a)] {
         if k.is_name(x) && !k.notes[x.at.to_u64()].numeric && k.notes[v.at.to_u64()].numeric { f.values.push((x, v)) }
-        // `Mod(n, 2) == 1` says that `(n-1)/2` is whole, for nobody asks that of an `n` that is not.
+        // `Mod(n, 2) == 1` says that `(n-1)/2` is whole.
         if k.what(x) == MOD && k.len(x) == 2 && k.rational(k.arg(x, 1)) is .Some(m) && !m.is_zero() && k.rational(v) is .Some(_) { let d = k.difference(k.arg(x, 0), v)?; f.note(k.evaluate(k.multiple(d, m.inverse()))?, .None, IN_INTEGERS) }
     } }
     let d = k.linear_form(k.difference(a, b)?)?
@@ -113,7 +113,7 @@ fn Kernel.add_relation(mut k: Kernel, a: Term, name: u32, b: Term, mut f: Facts)
     k.add_sum(d, name != GREATER, mut f)
     if name == EQUAL { k.add_sum(d.times(Fraction.small(-1)), true, mut f) }
 }
-/// The letters that stand in sums, products and whole powers of something that is compared count as real. Those in `Abs(z)<1` need not be.
+/// The letters that stand in sums, products and whole powers of something that is compared are real, if nobody says that they are complex. Those in `Abs(z)<1` need not be.
 fn Kernel.add_real_letters(mut k: Kernel, t: Term, mut f: Facts) fails { GivenUp } {
     k.count_step()?
     match k.what(t) {

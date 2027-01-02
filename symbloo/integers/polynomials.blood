@@ -6,7 +6,7 @@ namespace symbloo
 fn Kernel.polynomial(mut k: Kernel, c: Vec<Fraction>, x: Term) -> Term fails { GivenUp } {
     // Of something infinite only the highest power counts. What has no `x` in it stays what it is.
     if k.what(x) == DIRECTED_INFINITY && c.len() > 1 { return k.evaluate(k.make(TIMES, [k.fraction(c[c.len() - 1].clone()), k.make(POWER, [x, k.whole(c.len().to_i64() - 1)])]))? }
-    if k.number_of(x) is .Some(n) && !n.is_far_out() {
+    if k.number_of(x) is .Some(n) {
         let (z, decimal, sum) = (n.to_exact(), !n.is_exact(), Number.Whole { n: Whole.of(0) })
         for i in 1..=c.len() { sum = sum.mul(z).add(.Fraction { x: c[c.len() - i].clone() }); k.count_step()?; k.check_length(sum)? }
         return k.number(if decimal { sum.to_decimal() } else { move sum })
@@ -48,7 +48,7 @@ fn Kernel.in_row(mut k: Kernel, name: u32, n: i64, s: Fraction) -> Vec<Fraction>
 }
 /// The one at the place `n`, times `factor`, for `x`. For a number only the values of those before it are needed, exactly, and a decimal is rounded once.
 fn Kernel.at_place(mut k: Kernel, name: u32, n: i64, s: Fraction, x: Term, factor: Fraction) -> Term fails { GivenUp } {
-    if !(k.number_of(x) is .Some(v) && !v.is_far_out()) { return k.polynomial([c.mul(factor) for c in k.in_row(name, n, s)?], x)? }
+    if !k.is_number(x) { return k.polynomial([c.mul(factor) for c in k.in_row(name, n, s)?], x)? }
     let given = k.coefficient(x)
     let (z, before, now): (Number, Number, Number) = (given.to_exact(), .Whole { n: Whole.of(0) }, .Whole { n: Whole.of(if name == LUCAS_L { 2 } else { 1 }) })
     for i in 0..n {

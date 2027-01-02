@@ -12,7 +12,7 @@ test "what is typed means what it means to Symja" {
             assert "${p[0]}: ${k.write_full(u)} ${worth(k, u) == worth(k, t)}" == "${p[0]}: ${k.write_full(u)} true"
             seen += 1
         }
-        assert seen == 6931
+        assert seen == 6933
     }
 }
 

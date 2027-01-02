@@ -1,0 +1,201 @@
+/// Functions of intervals: where a function goes only up, or only down, its values lie between those at both ends. So each interval is cut where the function turns, and what comes of its pieces is put together. That is exact: nothing is in the result that is no value of the function, but for the steps of `Floor` and its relatives.
+// After IntervalSym.java and IntervalDataSym.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// A function goes straight from `start` to `end` while its argument goes from `from` to `to`. These two belong to this way or to another one. Where its value is infinite there is none.
+@derive(Copy) struct Course { from: Term, to: Term, with_from: bool = true, with_to: bool = true, start: Term, end: Term }
+
+/// All the ways of a function: from which argument to which one, and then from which value to which one. `<0` is everything below 0, but not 0 itself. What lies between no two of these arguments has no real value.
+const COURSES: [(u32, str); 58] = [
+    (SINH, "-Infinity..Infinity: -Infinity..Infinity"), (TANH, "-Infinity..Infinity: -1..1"), (COSH, "-Infinity..0: Infinity..1"), (COSH, "0..Infinity: 1..Infinity"), (SECH, "-Infinity..0: 0..1"), (SECH, "0..Infinity: 1..0"),
+    (COTH, "-Infinity..0: -1..-Infinity"), (COTH, "0..Infinity: Infinity..1"), (CSCH, "-Infinity..0: 0..-Infinity"), (CSCH, "0..Infinity: Infinity..0"),
+    (ARC_SIN, "-1..1: -Pi/2..Pi/2"), (ARC_COS, "-1..1: Pi..0"), (ARC_TAN, "-Infinity..Infinity: -Pi/2..Pi/2"), (ARC_COT, "-Infinity..<0: 0..-Pi/2"), (ARC_COT, "0..Infinity: Pi/2..0"),
+    (ARC_SEC, "-Infinity..-1: Pi/2..Pi"), (ARC_SEC, "1..Infinity: 0..Pi/2"), (ARC_CSC, "-Infinity..-1: 0..-Pi/2"), (ARC_CSC, "1..Infinity: Pi/2..0"),
+    (ARC_SINH, "-Infinity..Infinity: -Infinity..Infinity"), (ARC_COSH, "1..Infinity: 0..Infinity"), (ARC_TANH, "-1..1: -Infinity..Infinity"), (ARC_COTH, "-Infinity..-1: 0..-Infinity"), (ARC_COTH, "1..Infinity: Infinity..0"),
+    (ARC_SECH, "0..1: Infinity..0"), (ARC_CSCH, "-Infinity..0: 0..-Infinity"), (ARC_CSCH, "0..Infinity: Infinity..0"),
+    (LOG, "0..Infinity: -Infinity..Infinity"), (ABS, "-Infinity..0: Infinity..0"), (ABS, "0..Infinity: 0..Infinity"), (ARG, "-Infinity..<0: Pi..Pi"), (ARG, "0..Infinity: 0..0"), (RAMP, "-Infinity..0: 0..0"), (RAMP, "0..Infinity: 0..Infinity"),
+    (ERF, "-Infinity..Infinity: -1..1"), (ERFC, "-Infinity..Infinity: 2..0"), (ERFI, "-Infinity..Infinity: -Infinity..Infinity"), (INVERSE_ERF, "-1..1: -Infinity..Infinity"), (INVERSE_ERFC, "0..2: Infinity..-Infinity"),
+    (PRODUCT_LOG, "-1/E..Infinity: -1..Infinity"), (EXP_INTEGRAL_EI, "-Infinity..0: 0..-Infinity"), (EXP_INTEGRAL_EI, "0..Infinity: -Infinity..Infinity"), (ZETA, "1..Infinity: Infinity..1"),
+    (LOG_INTEGRAL, "0..1: 0..-Infinity"), (LOG_INTEGRAL, "1..Infinity: -Infinity..Infinity"), (SINH_INTEGRAL, "-Infinity..Infinity: -Infinity..Infinity"), (SIN_INTEGRAL, "-Pi..Pi: -SinIntegral(Pi)..SinIntegral(Pi)"), (INVERSE_HAVERSINE, "0..1: 0..Pi"),
+    // Somewhere between 1.46 and 1.47 it turns, and that place has no formula. So it is with the others here.
+    (GAMMA, "0..73/50: Infinity..Gamma(73/50)"), (GAMMA, "147/100..Infinity: Gamma(147/100)..Infinity"), (LOG_GAMMA, "0..73/50: Infinity..LogGamma(73/50)"), (LOG_GAMMA, "147/100..Infinity: LogGamma(147/100)..Infinity"),
+    (FACTORIAL, "-1..23/50: Infinity..Gamma(73/50)"), (FACTORIAL, "47/100..Infinity: Gamma(147/100)..Infinity"), (SINC, "-449/100..0: Sinc(449/100)..1"), (SINC, "0..449/100: 1..Sinc(449/100)"),
+    // An interval that reaches the place where it is infinite stays as it is, as in Symja.
+    (ELLIPTIC_K, "-Infinity..<1: 0..Infinity"), (ELLIPTIC_E, "-Infinity..1: Infinity..1")]
+/// The six functions that go round, from one quarter of the circle to the next: their values where it begins and where it ends. 2 stands for infinity.
+const QUARTERS: [(u32, [(i64, i64); 4]); 6] = [
+    (SIN, [(0, 1), (1, 0), (0, -1), (-1, 0)]), (COS, [(1, 0), (0, -1), (-1, 0), (0, 1)]), (TAN, [(0, 2), (-2, 0), (0, 2), (-2, 0)]),
+    (COT, [(2, 0), (0, -2), (2, 0), (0, -2)]), (SEC, [(1, 2), (-2, -1), (-1, -2), (2, 1)]), (CSC, [(2, 1), (1, 2), (-2, -1), (-1, -2)])]
+
+/// Whether the ways of a function are known.
+fn has_courses(name: u32) -> bool { (match name { POWER | SURD | CLIP | FRACTIONAL_PART | SAWTOOTH_WAVE | MOD => true, _ => false }) || QUARTERS.any({ q => q.0 == name }) || COURSES.any({ c => c.0 == name }) }
+/// What becomes of an interval in the place `at` of the call `t`. Nothing for a function whose ways are not known, or if it has no real value for some of the numbers.
+fn Kernel.through_courses(mut k: Kernel, t: Term, at: u64) -> Option<Term> fails { GivenUp } {
+    if !has_courses(k.what(t)) { return .None }
+    let (x, all) = (k.arg(t, at), Vec.new<IntervalPart>())
+    let .Some(parts) = k.parts_in_order(x)? else { return .None }
+    for p in parts {
+        let .Some(ways) = k.courses_of(t, at, p)? else { return .None }
+        let .Some(values) = k.values_along(t, at, p, ways)? else { return .None }
+        all.append_move(values)
+    }
+    // `1/Interval({0,0})` has no value, and could be anything.
+    if all.is_empty() && !parts.is_empty() { if k.what(t) != POWER { return .None }; all.push(IntervalPart { low: k.make(DIRECTED_INFINITY, [MINUS_ONE]), high: k.make(DIRECTED_INFINITY, [ONE]) }) }
+    k.interval_of(k.what(x), all)?
+}
+/// The ways of the function `t` on one part of its interval. Nothing if they are not known, or if one of both ends of the part lies on none of them, or a gap between both.
+fn Kernel.courses_of(mut k: Kernel, t: Term, at: u64, p: IntervalPart) -> Option<Vec<Course>> fails { GivenUp } {
+    let name = k.what(t)
+    for (f, quarters) in QUARTERS { if f == name { return k.quarters_along(quarters, p)? } }
+    if name == FRACTIONAL_PART || name == SAWTOOTH_WAVE || name == MOD { return k.steps_back_to_zero(name, if name == MOD { k.arg(t, 1) } else { ONE }, p)? }
+    let ways: Vec<Course> = []
+    let lines: Vec<str> = if name == POWER || name == SURD { k.ways_of_power(t, at)? } else { [text.clone() for (f, text) in COURSES if f == name] }
+    for text in lines { let .Some(c) = k.course(text)? else { return .None }; ways.push(c) }
+    if name == CLIP && k.ends_of_clip(t)? is .Some((a, b)) { ways = [Course { from: k.small_or_infinite(-2), to: a, start: a, end: a }, Course { from: a, to: b, start: a, end: b }, Course { from: b, to: k.small_or_infinite(2), start: b, end: b }] }
+    let (first, last): (Option<u64>, Option<u64>) = (.None, .None)
+    for i in 0..ways.len() {
+        if first is .None && k.is_on_course(ways[i], p.low)? { first = .Some(i) }
+        if k.is_on_course(ways[i], p.high)? { last = .Some(i) }
+    }
+    let (.Some(i), .Some(j)) = (first, last) else { return .None }
+    for m in i..j { if ways[m].to != ways[m + 1].from { return .None } }
+    .Some(ways)
+}
+fn Kernel.is_on_course(mut k: Kernel, c: Course, x: Term) -> bool fails { GivenUp } {
+    let (.Some(a), .Some(b)) = (k.order_of_ends(c.from, x)?, k.order_of_ends(x, c.to)?) else { return false }
+    (a is .Less || a is .Equal && c.with_from) && (b is .Less || b is .Equal && c.with_to)
+}
+/// A line of `COURSES`.
+fn Kernel.course(mut k: Kernel, text: str) -> Option<Course> fails { GivenUp } {
+    let ends: Vec<Term> = []
+    for part in std.text.split(text.replace("<", "").replace(": ", ".."), "..") { let .Some(t) = k.formula(part) else { return .None }; ends.push(k.evaluate(t)?) }
+    .Some(Course { from: ends[0], to: ends[1], with_to: !text.contains("<"), start: ends[2], end: ends[3] })
+}
+/// The values of the function `t` for the numbers in `p`, in pieces.
+fn Kernel.values_along(mut k: Kernel, t: Term, at: u64, p: IntervalPart, ways: [Course]) -> Option<Vec<IntervalPart>> fails { GivenUp } {
+    let all: Vec<IntervalPart> = []
+    for c in ways {
+        k.count_step()?
+        let (.Some(low), .Some(high), .Some(slope)) = (k.order_of_ends(p.low, c.from)?, k.order_of_ends(p.high, c.to)?, k.order_of_ends(c.start, c.end)?) else { return .None }
+        // Where the part and the way of the function have both begun, and where the first of them ends.
+        let (x, with_x) = match low { .Less => (c.from, c.with_from), .Equal => (c.from, c.with_from && p.with_low), .Greater => (p.low, p.with_low) }
+        let (y, with_y) = match high { .Greater => (c.to, c.with_to), .Equal => (c.to, c.with_to && p.with_high), .Less => (p.high, p.with_high) }
+        let .Some(o) = k.order_of_ends(x, y)? else { return .None }
+        if o is .Greater || o is .Equal && !(with_x && with_y) { continue }
+        if slope is .Equal { all.push(IntervalPart { low: c.start, high: c.start }); continue }
+        let up = slope is .Less
+        // At the ends of the way the values are known, and the function need not have them itself. Both can be the same number.
+        let (first, last) = (!(low is .Greater) || o is .Equal && !(high is .Less), !(high is .Less) || o is .Equal && !(low is .Greater))
+        let (.Some(u), .Some(v)) = (if first { Option.Some(if low is .Greater { c.end } else { c.start }) } else { k.value_on_course(t, at, x, !up)? }, if last { Option.Some(if high is .Less { c.start } else { c.end }) } else { k.value_on_course(t, at, y, up)? }) else { return .None }
+        let (with_u, with_v) = (with_x && k.what(u) != DIRECTED_INFINITY, with_y && k.what(v) != DIRECTED_INFINITY)
+        // A single number at which there is no value.
+        if o is .Equal && !(with_u && with_v) { continue }
+        all.push(if up { IntervalPart { low: u, high: v, with_low: with_u, with_high: with_v } } else { IntervalPart { low: v, high: u, with_low: with_v, with_high: with_u } })
+    }
+    .Some(all)
+}
+/// The value for the number `x` in the place `at`. `Clip` changes none between its bounds, and as Symja does it `ArcSec(3)` is written as `ArcCos(1/3)`.
+fn Kernel.value_on_course(mut k: Kernel, t: Term, at: u64, x: Term, up: bool) -> Option<Term> fails { GivenUp } {
+    if k.what(t) == CLIP { return .Some(x) }
+    let inverse = match k.what(t) { ARC_SEC => ARC_COS, ARC_CSC => ARC_SIN, ARC_SECH => ARC_COSH, ARC_CSCH => ARC_SINH, ARC_COTH => ARC_TANH, _ => NOBODY }
+    if inverse != NOBODY && !k.is_decimal(x) { return k.outer_value(k.make(inverse, [k.evaluate(k.over(ONE, x))?]), up)? }
+    let args = k.args(t)
+    args[at] = x
+    k.outer_value(k.apply(k.head(t), args), up)?
+}
+
+/// The whole number below an end, times `by`. For one that is infinite nothing.
+fn Kernel.whole_below(mut k: Kernel, x: Term, by: [Term]) -> Option<Whole> fails { GivenUp } {
+    if k.what(x) == DIRECTED_INFINITY { return .None }
+    let factors: Vec<Term> = [k.exactly(x) ?? x]
+    for b in by { factors.push(b) }
+    let n = k.evaluate(k.make(FLOOR, [k.make(TIMES, factors)]))?
+    k.whole_number(n)
+}
+/// Which of the steps of length 1 both ends lie on, for a function that repeats itself after `many` of these: beyond so many nothing new comes. Nothing if that is not known.
+fn Kernel.steps_along(mut k: Kernel, p: IntervalPart, by: [Term], many: i64) -> Option<(Whole, Whole)> fails { GivenUp } {
+    let (a, b, more) = (k.whole_below(p.low, by)?, k.whole_below(p.high, by)?, Whole.of(many))
+    if a is .None && k.what(p.low) != DIRECTED_INFINITY || b is .None && k.what(p.high) != DIRECTED_INFINITY { return .None }
+    match (a, b) { (.Some(m), .Some(n)) => .Some((m.clone(), if n > m.add(more) { m.add(more) } else { n })), (.Some(m), .None) => .Some((m.clone(), m.add(more))), (.None, .Some(n)) => .Some((n.sub(more), n)), (.None, .None) => .Some((Whole.of(0), more)) }
+}
+/// The ways of `Sin` and its relatives on a part: one for each quarter of the circle.
+fn Kernel.quarters_along(mut k: Kernel, quarters: [(i64, i64); 4], p: IntervalPart) -> Option<Vec<Course>> fails { GivenUp } {
+    let (ways, quarter) = (Vec.new<Course>(), k.evaluate(k.make(TIMES, [HALF, Term.of(PI)]))?)
+    let .Some((m, last)) = k.steps_along(p, [TWO, k.make(POWER, [Term.of(PI), MINUS_ONE])], 5)? else { return .None }
+    while m <= last {
+        let (start, end) = quarters[(m.modulo(Whole.of(4)).to_i64() ?? 0).to_u64()]
+        let next = m.add(Whole.of(1))
+        let (from, to) = (k.times_whole(m, quarter)?, k.times_whole(next, quarter)?)
+        ways.push(Course { from, to, start: k.small_or_infinite(start), end: k.small_or_infinite(end) })
+        m = next
+    }
+    .Some(ways)
+}
+fn Kernel.times_whole(mut k: Kernel, n: Whole, size: Term) -> Term fails { GivenUp } { k.evaluate(k.make(TIMES, [k.number(.Whole { n: n.clone() }), size]))? }
+fn Kernel.small_or_infinite(mut k: Kernel, n: i64) -> Term { if n.abs() == 2 { k.make(DIRECTED_INFINITY, [k.whole(n / 2)]) } else { k.whole(n) } }
+/// The ways of `Mod(x, size)`, which goes from 0 to `size` between two multiples of it, of `SawtoothWave`, which is that for 1, and of `FractionalPart`, which does the same above 0, and below it goes from -1 to 0.
+fn Kernel.steps_back_to_zero(mut k: Kernel, name: u32, size: Term, p: IntervalPart) -> Option<Vec<Course>> fails { GivenUp } {
+    let (ways, by) = (Vec.new<Course>(), [k.make(POWER, [size, MINUS_ONE])])
+    let (.Some(low), .Some(high)) = (k.order_of_ends(p.low, ZERO)?, k.order_of_ends(p.high, ZERO)?) else { return .None }
+    // What lies below 0 and what does not, each for itself.
+    for below in [true, false] {
+        if !(if below { low is .Less } else { !(high is .Less) }) { continue }
+        let side = IntervalPart { low: if !below && low is .Less { ZERO } else { p.low }, high: if below && !(high is .Less) { ZERO } else { p.high }, ..p }
+        let .Some((m, last)) = k.steps_along(side, by, 2)? else { return .None }
+        while m <= last {
+            let next = m.add(Whole.of(1))
+            if below && m.sign() >= 0 { break }
+            let (from, to) = (k.times_whole(m, size)?, k.times_whole(next, size)?)
+            ways.push(if below && name == FRACTIONAL_PART { Course { from, to, with_from: false, start: MINUS_ONE, end: ZERO } } else { Course { from, to, with_to: false, start: ZERO, end: size } })
+            m = next
+        }
+    }
+    .Some(ways)
+}
+
+/// The ways of a power whose base or whose exponent is the interval, and of a real root, `Surd(x, n)`.
+fn Kernel.ways_of_power(mut k: Kernel, t: Term, at: u64) -> Vec<str> fails { GivenUp } {
+    let other = k.arg(t, 1 - at)
+    let .Some(s) = k.sign_or_zero(other)? else { return [] }
+    if at == 1 {
+        // `c^x` for a number `c` above 0
+        if s <= 0 { return [] }
+        return match k.order_of_ends(other, ONE)? { .Some(.Greater) => ["-Infinity..Infinity: 0..Infinity"], .Some(.Less) => ["-Infinity..Infinity: Infinity..0"], .Some(.Equal) => ["-Infinity..Infinity: 1..1"], .None => [] }
+    }
+    let whole = k.whole_number(k.exactly(other) ?? other)
+    if s == 0 { return if k.what(t) == SURD { [] } else { ["-Infinity..Infinity: 1..1"] } }
+    let (up, down) = ("0..Infinity: 0..Infinity", "0..Infinity: Infinity..0")
+    let .Some(n) = whole else { return if k.what(t) == SURD { [] } else if s > 0 { [up] } else { [down] } }
+    if n.is_even() { return if k.what(t) == SURD { [if s > 0 { up } else { down }] } else if s > 0 { ["-Infinity..0: Infinity..0", up] } else { ["-Infinity..0: 0..Infinity", down] } }
+    if s > 0 { ["-Infinity..Infinity: -Infinity..Infinity"] } else { ["-Infinity..0: 0..-Infinity", down] }
+}
+/// The two bounds of `Clip`, if they are numbers in the right order and what is beyond them is cut down to them.
+fn Kernel.ends_of_clip(mut k: Kernel, t: Term) -> Option<(Term, Term)> fails { GivenUp } {
+    if k.len(t) == 1 { return .Some((MINUS_ONE, ONE)) }
+    let b = k.arg(t, 1)
+    if k.what(b) != LIST || k.len(b) != 2 || k.len(t) == 3 && k.arg(t, 2) != b { return .None }
+    if k.order_of_ends(k.arg(b, 0), k.arg(b, 1))? is .Some(.Less) { .Some((k.arg(b, 0), k.arg(b, 1))) } else { .None }
+}
+
+/// `Floor`, `Sign` and other functions that go up in steps, of an interval: from the least value to the largest one of each part. Just inside of an end that does not belong to it the value can be another one than at the end itself.
+fn Kernel.through_steps(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, all) = (k.arg(t, 0), Vec.new<IntervalPart>())
+    let .Some(given) = k.parts_of_interval(x)? else { return .None }
+    let .Some(parts) = k.joined_parts(k.what(x), given)? else { return .None }
+    for p in parts {
+        let (.Some(low), .Some(high)) = (k.step_at(t, p.low, p.with_low, 1)?, k.step_at(t, p.high, p.with_high, -1)?) else { return .None }
+        all.push(IntervalPart { low, high })
+    }
+    if all.is_empty() { return if k.what(t) == SIGN { .None } else { .Some(x) } }
+    // All signs together, and as a number if there is only one.
+    if k.what(t) == SIGN && all.all({ p => p.low == all[0].low && p.high == all[0].low }) { return .Some(all[0].low) }
+    if k.what(t) == SIGN && k.what(x) == INTERVAL_DATA { all = [IntervalPart { low: all[0].low, high: all[all.len() - 1].high }] }
+    k.interval_of(k.what(x), all)?
+}
+fn Kernel.step_at(mut k: Kernel, t: Term, x: Term, with_end: bool, inwards: i64) -> Option<Term> fails { GivenUp } {
+    let y = k.exactly(x) ?? x
+    // All steps are at whole numbers or in the middle between two of them.
+    if !with_end && k.whole_number(k.evaluate(k.make(TIMES, [TWO, y]))?) is .Some(_) { y = k.evaluate(k.make(PLUS, [y, k.fraction(Fraction.small(inwards, 4))]))? }
+    let v = k.evaluate(k.make(k.what(t), [y]))?
+    if k.side(v)? is .Some(_) { .Some(v) } else { .None }
+}

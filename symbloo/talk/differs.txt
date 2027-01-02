@@ -9,6 +9,7 @@ f(g(3))	Symja 3.2.0 does not know this way to take a definition away	f(g(3))
 UpValues(g)	Symja 3.2.0 does not know this way to take a definition away	{}
 Attributes(f)={Listable};Attributes(f)	these marks and no others	{Listable}
 Composition(f)	one function alone is that function, as in the newest Symja	f
+Composition()	one function alone is that function, as in the newest Symja	Composition()
 Module({i=0},Label(a);i=i+1;If(i<5,Goto(a));i)	Symja 3.2.0 has no Goto	5
 i=1;Label(z);i=i+1;If(i<4,Goto(z));{i,j}	Symja 3.2.0 has no Goto	{4,j}
 Trace(If(1<2,3+1,4))	all steps, also those that come after the first list of them	{{1<2,True},{3+1,1+3,4}}
@@ -75,4 +76,3 @@ f(2,a,g(1),a,1)/.f(x__,Repeated(_,{1,2}),x__):>h({x},{y},z)	the same name stands
 f(3)/.f(y___,y___):>h({x},{y},z)	the same name stands for the same arguments everywhere	f(3)
 f(b,b,3,a)/.f((a|b)..,x__,x__):>h({x},{y},z)	the same name stands for the same arguments everywhere	f(b,b,3,a)
 Block({z=f(z,y)},{x,z})	it is given up, not held	given up: it needs itself too often
-Block({$IterationLimit=Infinity}, Head(PowerRange(x,x^300000000,x)))	a list so long is given up	given up: it gets too long

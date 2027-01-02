@@ -11,7 +11,8 @@ fn Kernel.multiply(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
         else if k.what(a) == DIRECTED_INFINITY { infinite = true; parts.push(a) }
         else {
             let base = k.base_and_exponent(a).0
-            while j < args.len() && k.base_and_exponent(args[j]).0 == base { j += 1 }
+            // Two intervals have nothing to do with each other, even if they look the same.
+            while j < args.len() && k.base_and_exponent(args[j]).0 == base && !k.notes[base.at.to_u64()].wide { j += 1 }
             parts.push(if j == i + 1 { a } else { k.join_powers(base, args[i..j])? })
         }
         i = j

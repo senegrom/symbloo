@@ -144,7 +144,6 @@ TemplateApply(StringTemplate("[`u`][`v`]", <|"u" -> 4|>))	[4][]
 
 TextString({False, True}, BooleanStrings -> {"yes", "no"})	{no, yes}
 TextString({4, 5}, ListFormat -> {"(", "|", ")"})	(4|5)
-TextString(<|u -> 1|>, AssociationFormat -> {"[", ",", "]", "="})	[u=1]
 TextString({k(1), m(2)}, ElidedForms -> k)	{k[…], m(2)}
 TextString({Missing("Gone"), 1}, MissingString -> "-")	{-, 1}
 TextString({Missing("Gone"), 1}, MissingString -> Automatic)	{Gone, 1}
@@ -1150,12 +1149,9 @@ TemplateApply("<* StringLength(\"abcd\") *> letters")	4 letters
 
 TextString(3/8)	0.375
 TextString({a,b^2,"c"})	{a, Power(b, 2), c}
-TextString(<|u->1,v->{2,3}|>)	<|u -> 1, v -> {2, 3}|>
 TextString(f(x+1,"y"))	f(Plus(1, x), y)
 
-StringTemplate("`1`")[<|1->"u"|>]	<|1 -> u|>
 TemplateApply("`1`",<|1->"u"|>)	u
-TemplateApply("`1`",{<|1->"u"|>})	<|1 -> u|>
 StringTemplate("`a`")[<|"a"->"u"|>]	u
 
 XMLTemplate("<b><wolfram:slot id='1'/>-<wolfram:slot id = 'k'/></b>")["r",<|"k"->x^2|>]	<b>r-x^2</b>

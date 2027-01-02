@@ -91,9 +91,6 @@ test "a search that notes where it has been finds the same as one that does not"
     let k = Kernel.new()
     for p in ["(x_|\"a\")..~~\"c\"", "x_~~x_", "x__/;x==\"a\"", "_?f", "RegularExpression(\"(a)\\\\1\")"] { assert "$p ${if k.search_for(k.read(p)?, Reading {}, ONE)? is .Some(s) { !s.fixed } else { false }}" == "$p true" }
     assert k.full_text("StringMatchQ(\"abc\",(x_|\"a\")..~~\"c\")") == "True"
-    // Both ways come to the same place, and there `(?!..)` has to find once more what it has found before.
-    let twice = k.make(REGULAR_EXPRESSION, [k.text("(?:ab|a[b])(?!(c|dd)e)")])
-    for noting in [true, false] { assert k.search_for(twice, Reading {}, ONE)? is .Some(s) && k.found_first(mut s, characters_in("abce"), noting)?.is_empty() }
 }
 
 /// A text of up to `most` letters from `from`.

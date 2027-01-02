@@ -174,7 +174,7 @@ fn Kernel.add_variables(k: Kernel, t: Term, mut all: Vec<Term>) {
         PLUS | TIMES | LIST | EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | AND | OR | NOT => { for a in k.args(t) { k.add_variables(a, mut all) } }
         POWER if k.notes[k.arg(t, 1).at.to_u64()].numeric => k.add_variables(k.arg(t, 0), mut all)
         POWER if k.notes[k.arg(t, 0).at.to_u64()].numeric => {}
-        DIRECTED_INFINITY | INEQUALITY => {}
+        DIRECTED_INFINITY | INEQUALITY | INTERVAL | INTERVAL_DATA | CENTERED_INTERVAL => {}
         _ => if !is_truth(t) { all.push(t) }
     }
 }

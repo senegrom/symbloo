@@ -24,7 +24,7 @@ fn Kernel.of_talk(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenU
         // Functions about functions
         OPERATE if n == 2 || n == 3 => k.operate(t)
         COMPOSITION | RIGHT_COMPOSITION => k.composed(t)
-        COMAP | COMAP_APPLY if n > 1 => k.comapped(t)?
+        COMAP | COMAP_APPLY if n > 1 => k.comapped(t)
         MAP_APPLY if n == 2 => .Some(k.at_levels(APPLY, k.arg(t, 0), k.arg(t, 1), Levels { from: 1, to: 1 }, 0)?)
         CONSTRUCT if n > 0 => .Some(k.apply(k.arg(t, 0), k.args(t)[1..]))
         ACTIVATE if n > 0 => k.change_activity(t)?

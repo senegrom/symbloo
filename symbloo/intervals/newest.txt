@@ -1,0 +1,1106 @@
+Interval(y)	Interval(y)
+Check(Interval({1,2,3}), failed)	failed
+
+Interval({3,4},z)	Interval({3,4},z)
+Check(Interval({3,4},z), failed)	Interval({3,4},z)
+
+Check(Interval({1, 2, 3}, z), failed)	failed
+
+WeberE(a,IntervalData({x,-1,1,1},{3,LessEqual,LessEqual,3}))	WeberE(a,IntervalData({x,-1,1,1},{3,LessEqual,LessEqual,3}))
+
+Between(a,Interval({x1,y1},{x2,y2}))	x1<=a<=y1||x2<=a<=y2
+Between(7, Interval({0, 10}))	True
+
+Interval(1/2*(1+Sqrt(5)))	Interval({1/2*(1+Sqrt(5)),1/2*(1+Sqrt(5))})
+
+EllipticK(Interval({0.25, 0.75}))	Interval({1.68575,2.15652})
+EllipticK(Interval({1/4, 3/4}))	Interval({EllipticK(1/4),EllipticK(3/4)})
+EllipticK(Interval({-2.0, -1.0}, {0.25, 0.75}))	Interval({1.17142,1.31103},{1.68575,2.15652})
+EllipticK(Interval({0, 1}))	EllipticK(Interval({0,1}))
+EllipticK(Interval({0.75, 1.25}))	EllipticK(Interval({0.75,1.25}))
+
+EllipticE(Interval({0.25, 0.75}))	Interval({1.21106,1.46746})
+EllipticE(Interval({-1, 0}))	Interval({Pi/2,(Pi^2+2*Gamma(3/4)^4)/(2*Sqrt(2*Pi)*Gamma(3/4)^2)})
+EllipticE(Interval({0, 1}))	Interval({1,Pi/2})
+EllipticE(Interval({0.75, 1.25}))	EllipticE(Interval({0.75,1.25}))
+
+EllipticK(IntervalData({0.25, Less, LessEqual, 0.75}))	IntervalData({1.68575,Less,LessEqual,2.15652})
+EllipticK(IntervalData({-1, Less, Less, 0}))	IntervalData({Gamma(1/4)^2/(4*Sqrt(2*Pi)),Less,Less,Pi/2})
+EllipticK(IntervalData({0, LessEqual, Less, 1}))	EllipticK(IntervalData({0,LessEqual,Less,1}))
+EllipticK(IntervalData({0.75, Less, LessEqual, 1.25}))	EllipticK(IntervalData({0.75,Less,LessEqual,1.25}))
+
+EllipticE(IntervalData({0.25, Less, LessEqual, 0.75}))	IntervalData({1.21106,LessEqual,Less,1.46746})
+EllipticE(IntervalData({0, LessEqual, Less, 1}))	IntervalData({1,Less,LessEqual,Pi/2})
+
+Max(Interval({0,4}), Interval({1,9}))	9
+
+SignedRegionDistance(Interval({-1,2}),5)	SignedRegionDistance(Interval({-1,2}),5)
+
+Map(FreeQ(RegionWithin(#,FullRegion(1)),False)&,{Interval({-Infinity,Infinity}),Interval({-Infinity,3},{2,Infinity}),Line({{-Infinity},{Infinity}})})	{True,True,True}
+{FreeQ(RegionWithin(EmptyRegion(1),Interval()),False),FreeQ(RegionWithin(EmptyRegion(2),Disk({0,0},r)),False),FreeQ(RegionWithin(EmptyRegion(2),Rectangle({1,1},{0,0})),False)}	{True,True,True}
+
+Interval({-Infinity,0})-Log(3)	Interval({-Infinity,-Log(3)})
+Interval({-1,1})+Log(3)	Interval({-1+Log(3),1+Log(3)})
+
+IntervalData({-Infinity,Less,LessEqual,0})-Log(3)	IntervalData({-Infinity,Less,LessEqual,-Log(3)})
+IntervalData({-Infinity,Less,Less,0})-Log(3)	IntervalData({-Infinity,Less,Less,-Log(3)})
+1+IntervalData({-1,Less,Less,1})	IntervalData({0,Less,Less,2})
+IntervalData({-1,Less,Less,1})+Log(3)	IntervalData({-1+Log(3),Less,Less,1+Log(3)})
+IntervalData({0,LessEqual,LessEqual,2},Sqrt(2))	IntervalData({0,LessEqual,LessEqual,2})
+
+Positive(IntervalData({1,LessEqual,LessEqual,5}))	True
+Negative(IntervalData({1,LessEqual,LessEqual,5}))	False
+NonNegative(IntervalData({1,LessEqual,LessEqual,5}))	True
+NonPositive(IntervalData({1,LessEqual,LessEqual,5}))	False
+Positive(IntervalData({-5,LessEqual,LessEqual,-1}))	False
+Negative(IntervalData({-5,LessEqual,LessEqual,-1}))	True
+NonNegative(IntervalData({-5,LessEqual,LessEqual,-1}))	False
+NonPositive(IntervalData({-5,LessEqual,LessEqual,-1}))	True
+Positive(IntervalData({-1,LessEqual,LessEqual,5}))	Positive(IntervalData({-1,LessEqual,LessEqual,5}))
+Negative(IntervalData({-1,LessEqual,LessEqual,5}))	Negative(IntervalData({-1,LessEqual,LessEqual,5}))
+Positive(IntervalData({-2,LessEqual,LessEqual,-1},{1,LessEqual,LessEqual,2}))	Positive(IntervalData({-2,LessEqual,LessEqual,-1},{1,LessEqual,LessEqual,2}))
+Positive(IntervalData({1,LessEqual,LessEqual,2},{3,LessEqual,LessEqual,4}))	True
+Positive(IntervalData({-4,LessEqual,LessEqual,-3},{-2,LessEqual,LessEqual,-1}))	False
+Positive(IntervalData({0,LessEqual,LessEqual,5}))	False
+NonNegative(IntervalData({0,LessEqual,LessEqual,5}))	True
+Negative(IntervalData({-5,LessEqual,LessEqual,0}))	False
+NonPositive(IntervalData({-5,LessEqual,LessEqual,0}))	True
+Positive(IntervalData({0,Less,LessEqual,5}))	True
+NonPositive(IntervalData({0,Less,LessEqual,5}))	False
+Negative(IntervalData({-5,LessEqual,Less,0}))	True
+NonNegative(IntervalData({-5,LessEqual,Less,0}))	False
+Floor(IntervalData({-1/3,LessEqual,LessEqual,3/4}))	IntervalData({-1,LessEqual,LessEqual,0})
+Floor(IntervalData({0,LessEqual,LessEqual,1}))	IntervalData({0,LessEqual,LessEqual,1})
+Floor(IntervalData({0,LessEqual,Less,1}))	IntervalData({0,LessEqual,LessEqual,0})
+Floor(IntervalData({-Infinity,Less,LessEqual,3/4}))	IntervalData({-Infinity,Less,LessEqual,0})
+Ceiling(IntervalData({-1/3,LessEqual,LessEqual,3/4}))	IntervalData({0,LessEqual,LessEqual,1})
+Ceiling(IntervalData({0,Less,LessEqual,1}))	IntervalData({1,LessEqual,LessEqual,1})
+IntegerPart(IntervalData({-3/2,LessEqual,LessEqual,3/2}))	IntervalData({-1,LessEqual,LessEqual,1})
+Round(IntervalData({-1/3,LessEqual,LessEqual,3/4}))	IntervalData({0,LessEqual,LessEqual,1})
+
+IntervalData({1,LessEqual,LessEqual,2})+IntervalData({3,LessEqual,LessEqual,4})	IntervalData({4,LessEqual,LessEqual,6})
+IntervalData({1,LessEqual,LessEqual,2})*IntervalData({3,LessEqual,LessEqual,4})	IntervalData({3,LessEqual,LessEqual,8})
+-IntervalData({1,Less,LessEqual,2})	IntervalData({-2,LessEqual,Less,-1})
+IntervalData({1,Less,LessEqual,2})-IntervalData({1,LessEqual,LessEqual,2})	IntervalData({-1,Less,LessEqual,1})
+1/IntervalData({2,LessEqual,LessEqual,4})	IntervalData({1/4,LessEqual,LessEqual,1/2})
+1/IntervalData({-4,LessEqual,LessEqual,-2})	IntervalData({-1/2,LessEqual,LessEqual,-1/4})
+IntervalData({2,LessEqual,LessEqual,3})^2	IntervalData({4,LessEqual,LessEqual,9})
+IntervalData({-1,LessEqual,LessEqual,2})^2	IntervalData({0,LessEqual,LessEqual,4})
+IntervalData({-3,LessEqual,LessEqual,-1})^2	IntervalData({1,LessEqual,LessEqual,9})
+IntervalData({2,LessEqual,LessEqual,3})^3	IntervalData({8,LessEqual,LessEqual,27})
+IntervalData({2,Less,LessEqual,3})^2	IntervalData({4,Less,LessEqual,9})
+IntervalData({2,LessEqual,LessEqual,3})^IntervalData({2,LessEqual,LessEqual,3})	IntervalData({4,LessEqual,LessEqual,27})
+IntervalData({1/2,LessEqual,LessEqual,2})^IntervalData({2,LessEqual,LessEqual,3})	IntervalData({1/8,LessEqual,LessEqual,8})
+IntervalData({2,LessEqual,LessEqual,3})^IntervalData({-1,LessEqual,LessEqual,1})	IntervalData({1/3,LessEqual,LessEqual,3})
+IntervalData({3,LessEqual,LessEqual,5})^IntervalData({-2,LessEqual,LessEqual,-1})	IntervalData({1/25,LessEqual,LessEqual,1/3})
+IntervalData({0,LessEqual,LessEqual,2})^IntervalData({2,LessEqual,LessEqual,3})	IntervalData({0,LessEqual,LessEqual,8})
+IntervalData({-2,LessEqual,LessEqual,3})^IntervalData({2,LessEqual,LessEqual,3})	IntervalData({-2,LessEqual,LessEqual,3})^IntervalData({2,LessEqual,LessEqual,3})
+IntervalData({2,Less,LessEqual,3})^IntervalData({2,LessEqual,LessEqual,3})	IntervalData({4,Less,LessEqual,27})
+
+Abs(IntervalData({-43,LessEqual,LessEqual,-42}))	IntervalData({42,LessEqual,LessEqual,43})
+Sqrt(IntervalData({1,LessEqual,LessEqual,4}))	IntervalData({1,LessEqual,LessEqual,2})
+Log(IntervalData({1,LessEqual,LessEqual,E}))	IntervalData({0,LessEqual,LessEqual,1})
+Exp(IntervalData({0,LessEqual,LessEqual,1}))	IntervalData({1,LessEqual,LessEqual,E})
+Sinh(IntervalData({-1,LessEqual,LessEqual,1}))	IntervalData({-Sinh(1),LessEqual,LessEqual,Sinh(1)})
+Cosh(IntervalData({-1,LessEqual,LessEqual,1}))	IntervalData({1,LessEqual,LessEqual,Cosh(1)})
+Tanh(IntervalData({-1,LessEqual,LessEqual,1}))	IntervalData({-Tanh(1),LessEqual,LessEqual,Tanh(1)})
+Sech(IntervalData({-1,LessEqual,LessEqual,1}))	IntervalData({Sech(1),LessEqual,LessEqual,1})
+Coth(IntervalData({1,LessEqual,LessEqual,2}))	IntervalData({Coth(2),LessEqual,LessEqual,Coth(1)})
+Coth(IntervalData({0,Less,LessEqual,2}))	IntervalData({Coth(2),LessEqual,Less,Infinity})
+Coth(IntervalData({-1,LessEqual,LessEqual,2}))	IntervalData({-Infinity,Less,LessEqual,-Coth(1)},{Coth(2),LessEqual,Less,Infinity})
+Csch(IntervalData({1,LessEqual,LessEqual,2}))	IntervalData({Csch(2),LessEqual,LessEqual,Csch(1)})
+Csch(IntervalData({0,Less,LessEqual,2}))	IntervalData({Csch(2),LessEqual,Less,Infinity})
+Coth(IntervalData({-2,LessEqual,LessEqual,0}))	IntervalData({-Infinity,Less,LessEqual,-Coth(2)})
+Csch(IntervalData({-3,LessEqual,Less,0}))	IntervalData({-Infinity,Less,LessEqual,-Csch(3)})
+ArcCos(IntervalData({-1/2,LessEqual,Less,1/3}))	IntervalData({ArcCos(1/3),Less,LessEqual,2/3*Pi})
+ArcTanh(IntervalData({-1/2,Less,LessEqual,1/3}))	IntervalData({-ArcTanh(1/2),Less,LessEqual,ArcTanh(1/3)})
+Sin(IntervalData({0,LessEqual,LessEqual,Pi}))	IntervalData({0,LessEqual,LessEqual,1})
+Cos(IntervalData({0,LessEqual,LessEqual,Pi}))	IntervalData({-1,LessEqual,LessEqual,1})
+Cos(IntervalData({0,Less,Less,Pi/2}))	IntervalData({0,Less,Less,1})
+Tan(IntervalData({0,LessEqual,LessEqual,1}))	IntervalData({0,LessEqual,LessEqual,Tan(1)})
+Cot(IntervalData({1,LessEqual,LessEqual,2}))	IntervalData({Cot(2),LessEqual,LessEqual,Cot(1)})
+Cot(IntervalData({-1,LessEqual,LessEqual,1}))	IntervalData({-Infinity,Less,LessEqual,-Cot(1)},{Cot(1),LessEqual,Less,Infinity})
+Cot(IntervalData({Pi/6,LessEqual,LessEqual,Pi/3}))	IntervalData({1/Sqrt(3),LessEqual,LessEqual,Sqrt(3)})
+ArcSin(IntervalData({-1,LessEqual,LessEqual,1}))	IntervalData({-Pi/2,LessEqual,LessEqual,Pi/2})
+ArcCos(IntervalData({0,LessEqual,LessEqual,1/2}))	IntervalData({Pi/3,LessEqual,LessEqual,Pi/2})
+ArcTan(IntervalData({0,LessEqual,LessEqual,1}))	IntervalData({0,LessEqual,LessEqual,Pi/4})
+ArcSinh(IntervalData({0,LessEqual,LessEqual,1}))	IntervalData({0,LessEqual,LessEqual,ArcSinh(1)})
+ArcTanh(IntervalData({0,LessEqual,LessEqual,1/2}))	IntervalData({0,LessEqual,LessEqual,ArcTanh(1/2)})
+
+IntervalMemberQ(IntervalData({1,LessEqual,LessEqual,5}),3)	True
+IntervalMemberQ(IntervalData({1,LessEqual,LessEqual,5}),6)	False
+IntervalMemberQ(IntervalData({1,LessEqual,LessEqual,5}),1)	True
+IntervalMemberQ(IntervalData({1,Less,Less,5}),1)	False
+IntervalMemberQ(IntervalData({1,Less,Less,5}),5)	False
+IntervalMemberQ(IntervalData({1,LessEqual,LessEqual,5}),{2,7})	{True,False}
+Less(IntervalData({1,LessEqual,LessEqual,2}),IntervalData({5,LessEqual,LessEqual,6}))	True
+Greater(IntervalData({5,LessEqual,LessEqual,6}),IntervalData({1,LessEqual,LessEqual,2}))	True
+Greater(IntervalData({5,LessEqual,LessEqual,6}),3)	True
+Less(IntervalData({2,LessEqual,LessEqual,3}),4)	True
+Less(3,IntervalData({4,LessEqual,LessEqual,5}))	True
+Less(IntervalData({1,LessEqual,LessEqual,2}),IntervalData({2,LessEqual,LessEqual,3}))	IntervalData({1,LessEqual,LessEqual,2})<IntervalData({2,LessEqual,LessEqual,3})
+LessEqual(IntervalData({1,LessEqual,LessEqual,2}),IntervalData({2,LessEqual,LessEqual,3}))	True
+GreaterEqual(IntervalData({5,LessEqual,LessEqual,6}),IntervalData({3,LessEqual,LessEqual,4}))	True
+Less(IntervalData({1,LessEqual,Less,2}),IntervalData({2,LessEqual,LessEqual,3}))	True
+Less(IntervalData({1,LessEqual,LessEqual,2}),IntervalData({2,Less,LessEqual,3}))	True
+Less(IntervalData({1,LessEqual,LessEqual,5}),IntervalData({3,LessEqual,LessEqual,7}))	IntervalData({1,LessEqual,LessEqual,5})<IntervalData({3,LessEqual,LessEqual,7})
+IntervalData({2,LessEqual,LessEqual,3})==IntervalData({4,LessEqual,LessEqual,5})	False
+IntervalData({2,LessEqual,LessEqual,3})!=IntervalData({4,LessEqual,LessEqual,5})	True
+IntervalData({2,LessEqual,LessEqual,3})==IntervalData({2,LessEqual,LessEqual,3})	True
+IntervalData({1,LessEqual,Less,2})==IntervalData({2,LessEqual,LessEqual,3})	False
+
+Min(IntervalData({3,LessEqual,LessEqual,5}))	3
+Max(IntervalData({3,LessEqual,LessEqual,5}))	5
+Min(IntervalData({3,LessEqual,LessEqual,5},{1,LessEqual,LessEqual,2}))	1
+Max(IntervalData({1,LessEqual,LessEqual,3},{5,LessEqual,LessEqual,7}))	7
+MinMax(IntervalData({2,LessEqual,LessEqual,7}))	{2,7}
+MinMax(IntervalData({1,LessEqual,LessEqual,2},{5,LessEqual,LessEqual,8}))	{1,8}
+MinMax(IntervalData({a,LessEqual,LessEqual,b}))	MinMax(IntervalData({a,LessEqual,LessEqual,b}))
+IntervalUnion(IntervalData({1,LessEqual,LessEqual,3}),IntervalData({5,LessEqual,LessEqual,7}))	IntervalData({1,LessEqual,LessEqual,3},{5,LessEqual,LessEqual,7})
+IntervalUnion(IntervalData({1,LessEqual,LessEqual,4}),IntervalData({3,LessEqual,LessEqual,7}))	IntervalData({1,LessEqual,LessEqual,7})
+IntervalIntersection(IntervalData({1,LessEqual,LessEqual,3}),IntervalData({2,LessEqual,LessEqual,5}))	IntervalData({2,LessEqual,LessEqual,3})
+IntervalIntersection(IntervalData({1,LessEqual,LessEqual,2}),IntervalData({4,LessEqual,LessEqual,5}))	IntervalData()
+IntervalComplement(IntervalData({0,LessEqual,LessEqual,10}),IntervalData({2,LessEqual,LessEqual,4}))	IntervalData({0,LessEqual,Less,2},{4,Less,LessEqual,10})
+
+Cos(IntervalData({-Infinity,Less,Less,0}))	IntervalData({-1,LessEqual,LessEqual,1})
+Cos(IntervalData({0,LessEqual,Less,Pi/2}))	IntervalData({0,Less,LessEqual,1})
+Cos(IntervalData({0,Less,LessEqual,Pi/2}))	IntervalData({0,LessEqual,Less,1})
+Cos(IntervalData({0,LessEqual,LessEqual,Pi/2}))	IntervalData({0,LessEqual,LessEqual,1})
+Cos(IntervalData({Pi/2,Less,Less,Pi}))	IntervalData({-1,Less,Less,0})
+Cos(IntervalData({Pi/2,LessEqual,Less,Pi}))	IntervalData({-1,Less,LessEqual,0})
+Cos(IntervalData({Pi/2,Less,LessEqual,Pi}))	IntervalData({-1,LessEqual,Less,0})
+Cos(IntervalData({Pi/2,LessEqual,LessEqual,Pi}))	IntervalData({-1,LessEqual,LessEqual,0})
+Cos(IntervalData({Pi,Less,Less,3/2*Pi}))	IntervalData({-1,Less,Less,0})
+Cos(IntervalData({Pi,LessEqual,Less,3/2*Pi}))	IntervalData({-1,LessEqual,Less,0})
+Cos(IntervalData({Pi,Less,LessEqual,3/2*Pi}))	IntervalData({-1,Less,LessEqual,0})
+Cos(IntervalData({Pi,LessEqual,LessEqual,3/2*Pi}))	IntervalData({-1,LessEqual,LessEqual,0})
+
+Sin(IntervalData({-Infinity,Less,Less,0}))	IntervalData({-1,LessEqual,LessEqual,1})
+Sin(IntervalData({0,Less,Less,Pi/2}))	IntervalData({0,Less,Less,1})
+Sin(IntervalData({0,LessEqual,Less,Pi/2}))	IntervalData({0,LessEqual,Less,1})
+Sin(IntervalData({0,Less,LessEqual,Pi/2}))	IntervalData({0,Less,LessEqual,1})
+Sin(IntervalData({0,LessEqual,LessEqual,Pi/2}))	IntervalData({0,LessEqual,LessEqual,1})
+Sin(IntervalData({Pi/2,Less,Less,Pi}))	IntervalData({0,Less,Less,1})
+Sin(IntervalData({Pi/2,LessEqual,Less,Pi}))	IntervalData({0,Less,LessEqual,1})
+Sin(IntervalData({Pi/2,Less,LessEqual,Pi}))	IntervalData({0,LessEqual,Less,1})
+Sin(IntervalData({Pi/2,LessEqual,LessEqual,Pi}))	IntervalData({0,LessEqual,LessEqual,1})
+Sin(IntervalData({Pi,Less,Less,3/2*Pi}))	IntervalData({-1,Less,Less,0})
+Sin(IntervalData({Pi,LessEqual,Less,3/2*Pi}))	IntervalData({-1,Less,LessEqual,0})
+Sin(IntervalData({Pi,Less,LessEqual,3/2*Pi}))	IntervalData({-1,LessEqual,Less,0})
+Sin(IntervalData({Pi,LessEqual,LessEqual,3/2*Pi}))	IntervalData({-1,LessEqual,LessEqual,0})
+
+Cos(IntervalData({1,LessEqual,LessEqual,5}))	IntervalData({-1,LessEqual,LessEqual,Cos(1)})
+Cos(IntervalData({-1,LessEqual,LessEqual,3}))	IntervalData({Cos(3),LessEqual,LessEqual,1})
+Cos(IntervalData({-1,LessEqual,LessEqual,4}))	IntervalData({-1,LessEqual,LessEqual,1})
+Cos(IntervalData({-1,Less,Less,4}))	IntervalData({-1,LessEqual,LessEqual,1})
+Sin(IntervalData({0,Less,Less,5}))	IntervalData({-1,LessEqual,LessEqual,1})
+Sin(IntervalData({2,LessEqual,LessEqual,6}))	IntervalData({-1,LessEqual,LessEqual,Sin(2)})
+Sin(IntervalData({0,Less,Less,3}))	IntervalData({0,Less,LessEqual,1})
+Cos(IntervalData({2,Less,Less,4}))	IntervalData({-1,LessEqual,Less,Cos(2)})
+Sin(IntervalData({Pi/2,Less,Less,3}))	IntervalData({Sin(3),Less,Less,1})
+Cos(Interval({1,5}))	Interval({-1,Cos(1)})
+Sin(Interval({-1,3}))	Interval({-Sin(1),1})
+
+Interval({2,7})*x+Interval({3,5})*x	Interval({5,12})*x
+
+Interval({2,7})*x+IntervalData({3,LessEqual,Less,5})*x	IntervalData({5,LessEqual,Less,12})*x
+IntervalData({2,Less,Less,7})*x+IntervalData({3,LessEqual,Less,5})*x	IntervalData({5,Less,Less,12})*x
+
+Interval({2,7})*y^2*IntervalData({3,LessEqual,Less,5})*x^3	IntervalData({6,LessEqual,Less,35})*x^3*y^2
+IntervalData({2,Less,Less,7})*y^2*IntervalData({3,LessEqual,Less,5})*x^3	IntervalData({6,Less,Less,35})*x^3*y^2
+
+Interval({-3,2})^4	Interval({0,81})
+
+ArcCos(IntervalData({-1,LessEqual,LessEqual,1/2}))	IntervalData({Pi/3,LessEqual,LessEqual,Pi})
+
+IntervalData({-3,LessEqual,LessEqual,2})^4	IntervalData({0,LessEqual,LessEqual,81})
+IntervalData({-3,LessEqual,Less,3})^2	IntervalData({0,LessEqual,LessEqual,9})
+
+Equal(IntervalData({2,Less,Less, 5}), IntervalData({2,Less,Less, 5}))	True
+
+ToIntervalData(Reals)	IntervalData({-Infinity,Less,Less,Infinity})
+ToIntervalData(a<42,a)	IntervalData({-Infinity,Less,Less,42})
+ToIntervalData(a>17||a<42,a)	IntervalData({-Infinity,Less,Less,Infinity})
+ToIntervalData(a>17&&a<42,a)	IntervalData({17,Less,Less,42})
+
+IntervalComplement(IntervalData(),IntervalData({1, LessEqual, LessEqual, 5}))	IntervalData()
+IntervalComplement(IntervalData({1, LessEqual, LessEqual, 5}),IntervalData())	IntervalData({1,LessEqual,LessEqual,5})
+IntervalComplement(IntervalData({1, LessEqual, LessEqual, 5}),IntervalData({6, LessEqual, LessEqual,10}))	IntervalData({1,LessEqual,LessEqual,5})
+IntervalComplement(IntervalData({0, LessEqual, LessEqual, 10}),IntervalData({3, LessEqual, LessEqual,7}))	IntervalData({0,LessEqual,Less,3},{7,Less,LessEqual,10})
+IntervalComplement(IntervalData({3, LessEqual, LessEqual, 7}),IntervalData({0, LessEqual, LessEqual,10}))	IntervalData()
+IntervalComplement(IntervalData({1, LessEqual, LessEqual, 5}),IntervalData({3, LessEqual, LessEqual,7}))	IntervalData({1,LessEqual,Less,3})
+IntervalComplement(IntervalData({0, Less, Less, 10}),IntervalData({3, LessEqual, LessEqual,7}))	IntervalData({0,Less,Less,3},{7,Less,Less,10})
+IntervalComplement(IntervalData({-Infinity, Less, Less, Infinity}),IntervalData({-5, LessEqual, Less,5}))	IntervalData({-Infinity,Less,Less,-5},{5,LessEqual,Less,Infinity})
+IntervalComplement(IntervalData({0, LessEqual, LessEqual, 10},{20, LessEqual, LessEqual, 30}),IntervalData({5, LessEqual, LessEqual,25}))	IntervalData({0,LessEqual,Less,5},{25,Less,LessEqual,30})
+IntervalComplement(IntervalData({0, LessEqual, LessEqual, 10}),IntervalData({0, Less, Less,10}))	IntervalData({0,LessEqual,LessEqual,0},{10,LessEqual,LessEqual,10})
+IntervalComplement(IntervalData({-Infinity, LessEqual, LessEqual, Infinity}),IntervalData({-Infinity, Less, Less, Infinity}))	IntervalData()
+IntervalComplement(IntervalData({-Infinity, LessEqual, LessEqual, Infinity}),IntervalData({-Infinity, LessEqual, LessEqual, Infinity}))	IntervalData()
+IntervalComplement(IntervalData({-3/4, LessEqual, LessEqual, 3/4}),IntervalData({-3/4, LessEqual, LessEqual, 3/4}))	IntervalData()
+IntervalComplement(IntervalData(),IntervalData({-42, LessEqual, LessEqual, 42}))	IntervalData()
+IntervalComplement(IntervalData({-3/4, LessEqual, LessEqual, 3/4}),IntervalData( ))	IntervalData({-3/4,LessEqual,LessEqual,3/4})
+IntervalComplement(IntervalData({-3, Less, Less, 4}),IntervalData({-3, LessEqual, LessEqual, 1}))	IntervalData({1,Less,Less,4})
+IntervalComplement(IntervalData({-3, LessEqual, Less, 4}),IntervalData({-3, Less, LessEqual, 1}))	IntervalData({-3,LessEqual,LessEqual,-3},{1,Less,Less,4})
+IntervalComplement(IntervalData({-3, LessEqual, Less, 4}),IntervalData({-3, LessEqual, LessEqual, 1}))	IntervalData({1,Less,Less,4})
+IntervalComplement(IntervalData({-4, LessEqual, Less, 3}),IntervalData({0, LessEqual, LessEqual, 3}))	IntervalData({-4,LessEqual,Less,0})
+IntervalComplement(IntervalData({-4, LessEqual, LessEqual, 3}),IntervalData({0, LessEqual, Less, 3}))	IntervalData({-4,LessEqual,Less,0},{3,LessEqual,LessEqual,3})
+IntervalComplement(IntervalData({1/2, LessEqual, LessEqual, 3}),IntervalData({0, LessEqual, LessEqual, 1}, {E, LessEqual, Less, 4}))	IntervalData({1,Less,Less,E})
+IntervalComplement(ToIntervalData(Reals),IntervalData({0, LessEqual, LessEqual, 1}, {E, LessEqual, Less, 4}))	IntervalData({-Infinity,Less,Less,0},{1,Less,Less,E},{4,LessEqual,Less,Infinity})
+
+IntervalData(True,2+I,7*Sqrt(2))	IntervalData(True,2+I,7*Sqrt(2))
+
+IntervalData({-Infinity,Less, Less, Infinity })	IntervalData({-Infinity,Less,Less,Infinity})
+IntervalData({Infinity,Less, Less, Infinity })	IntervalData()
+IntervalData({-Infinity,Less,  Less, -Infinity })	IntervalData()
+IntervalData({1,LessEqual,  Less, -1 })	IntervalData({-1,Less,LessEqual,1})
+IntervalData({0,Less,  Less, 0 })	IntervalData()
+IntervalData({1, LessEqual, LessEqual, 2}, {2, Less, LessEqual, 3})	IntervalData({1,LessEqual,LessEqual,3})
+IntervalData({-1/2, LessEqual})	IntervalData({-1/2,LessEqual})
+IntervalData({-1/2, LessEqual, LessEqual, 1/2}, {2, Less, LessEqual, 3 + 1/2})	IntervalData({-1/2,LessEqual,LessEqual,1/2},{2,Less,LessEqual,7/2})
+
+IntervalMemberQ(IntervalData({2,Less,Less, 5}), Pi)	True
+IntervalMemberQ(IntervalData({2,Less,Less, Pi}), Pi)	False
+IntervalMemberQ(IntervalData({2,Less,LessEqual, Pi}), Pi)	True
+
+IntervalMemberQ(IntervalData({1,LessEqual,Less,2},{3,Less,Less,5}), IntervalData({1,Less,Less,3/2},{4,Less,Less,5}))	True
+IntervalMemberQ(IntervalData({1,Less,Less,5}), IntervalData({1,Less,Less,2},{3,LessEqual,LessEqual,4}))	True
+IntervalMemberQ(IntervalData({1,Less,Less,5}), IntervalData({1,LessEqual,Less,2},{3,Less,Less,4}))	False
+
+IntervalData({-1/2, LessEqual, LessEqual, 1/2})+IntervalData( {2, LessEqual, LessEqual, 3 + 1/2})	IntervalData({3/2,LessEqual,LessEqual,4})
+IntervalData({-1/2, LessEqual, LessEqual, 1/2})+IntervalData( {2, Less, LessEqual, 3 + 1/2})	IntervalData({3/2,Less,LessEqual,4})
+IntervalData({-1/2, LessEqual, Less, 1/2})+IntervalData( {2, Less, LessEqual, 3 + 1/2})	IntervalData({3/2,Less,Less,4})
+IntervalData({-1/2, Less, Less, 1/2})+IntervalData( {2, Less, Less, 3 + 1/2})	IntervalData({3/2,Less,Less,4})
+
+IntervalData({0,LessEqual,LessEqual,1})*IntervalData({-Infinity,Less,LessEqual,-1})	IntervalData({-Infinity,Less,LessEqual,0})
+IntervalData({0,LessEqual, LessEqual,1})*IntervalData({1,LessEqual, Less,Infinity})	IntervalData({0,LessEqual,Less,Infinity})
+IntervalData({0,LessEqual, LessEqual,1})*(IntervalData({0,LessEqual, LessEqual,1})^(-1))	IntervalData({0,LessEqual,Less,Infinity})
+-1/2 * Interval( {2, 3 + 1/2})	Interval({-7/4,-1})
+-1/2 * IntervalData( {2, Less, LessEqual, 3 + 1/2})	IntervalData({-7/4,LessEqual,Less,-1})
+IntervalData({1,Less,Less, 6}) * IntervalData({0, Less,Less,2})	IntervalData({0,Less,Less,12})
+IntervalData({-1/2, LessEqual, LessEqual, 1/2})*IntervalData( {2, Less, LessEqual, 3 +   1/2})	IntervalData({-7/4,LessEqual,LessEqual,7/4})
+IntervalData({-1/2, LessEqual, Less, 1/2})*IntervalData( {2, Less, LessEqual, 3 +   1/2})	IntervalData({-7/4,LessEqual,Less,7/4})
+IntervalData({-1/2, Less, Less, 1/2})*IntervalData( {2, Less, Less, 3 +   1/2})	IntervalData({-7/4,Less,Less,7/4})
+
+IntervalData({2,LessEqual,LessEqual,3})*IntervalData({4,LessEqual,LessEqual,5})	IntervalData({8,LessEqual,LessEqual,15})
+IntervalData({-5,LessEqual,LessEqual,-2})*IntervalData({-3,LessEqual,LessEqual,-1})	IntervalData({2,LessEqual,LessEqual,15})
+IntervalData({2,LessEqual,LessEqual,3})*IntervalData({-5,LessEqual,LessEqual,-1})	IntervalData({-15,LessEqual,LessEqual,-2})
+IntervalData({0,LessEqual,LessEqual,3})*IntervalData({2,LessEqual,LessEqual,5})	IntervalData({0,LessEqual,LessEqual,15})
+IntervalData({0,Less,LessEqual,3})*IntervalData({2,LessEqual,LessEqual,5})	IntervalData({0,Less,LessEqual,15})
+IntervalData({-2,LessEqual,LessEqual,3})*IntervalData({4,LessEqual,LessEqual,5})	IntervalData({-10,LessEqual,LessEqual,15})
+IntervalData({-2,LessEqual,LessEqual,3})*IntervalData({-4,LessEqual,LessEqual,5})	IntervalData({-12,LessEqual,LessEqual,15})
+IntervalData({3,LessEqual,LessEqual,3})*IntervalData({2,LessEqual,LessEqual,5})	IntervalData({6,LessEqual,LessEqual,15})
+IntervalData({0,LessEqual,LessEqual,0})*IntervalData({2,LessEqual,LessEqual,5})	IntervalData({0,LessEqual,LessEqual,0})
+IntervalData({0,LessEqual,LessEqual,0})*IntervalData({-3,LessEqual,LessEqual,5})	IntervalData({0,LessEqual,LessEqual,0})
+IntervalData({1,LessEqual,Less,Infinity})*IntervalData({2,LessEqual,LessEqual,3})	IntervalData({2,LessEqual,Less,Infinity})
+IntervalData({-Infinity,Less,LessEqual,-1})*IntervalData({2,LessEqual,LessEqual,3})	IntervalData({-Infinity,Less,LessEqual,-2})
+IntervalData({1,Less,Less,3})*IntervalData({2,Less,Less,4})	IntervalData({2,Less,Less,12})
+IntervalData({1,Less,LessEqual,3})*IntervalData({2,LessEqual,Less,4})	IntervalData({2,Less,Less,12})
+IntervalData({-2,LessEqual,LessEqual,-1})*IntervalData({-Infinity,Less,LessEqual,-1})	IntervalData({1,LessEqual,Less,Infinity})
+IntervalData({1,LessEqual,LessEqual,2},{4,LessEqual,LessEqual,5})*IntervalData({3,LessEqual,LessEqual,3})	IntervalData({3,LessEqual,LessEqual,6},{12,LessEqual,LessEqual,15})
+IntervalData({1,LessEqual,LessEqual,2},{5,LessEqual,LessEqual,6})*IntervalData({1,LessEqual,LessEqual,1},{3,LessEqual,LessEqual,3})	IntervalData({1,LessEqual,LessEqual,2},{3,LessEqual,LessEqual,6},{15,LessEqual,LessEqual,18})
+IntervalData({0,Less,Less,1})*IntervalData({0,Less,Less,1})	IntervalData({0,Less,Less,1})
+
+IntervalIntersection(IntervalData({1, LessEqual, LessEqual, 2}),IntervalData({0,LessEqual,LessEqual,1},{2,LessEqual,LessEqual,3}))	IntervalData({1,LessEqual,LessEqual,1},{2,LessEqual,LessEqual,2})
+IntervalIntersection(IntervalData({0,LessEqual,LessEqual,1},{2,LessEqual,LessEqual,3}),IntervalData({1, LessEqual, LessEqual, 2}))	IntervalData({1,LessEqual,LessEqual,1},{2,LessEqual,LessEqual,2})
+IntervalIntersection(IntervalData({0,LessEqual,LessEqual,1},{2,LessEqual,LessEqual,3}),IntervalData({1, Less, Less, 2}))	IntervalData()
+IntervalIntersection(IntervalData({0, Less, Less, 2.0}),IntervalData({1, LessEqual, LessEqual, 2}))	IntervalData({1,LessEqual,Less,2.0})
+IntervalIntersection(IntervalData({1, LessEqual, Less, 2.0}),IntervalData({1.0, Less, LessEqual, 2}))	IntervalData({1.0,Less,Less,2.0})
+
+IntervalUnion(IntervalData({1, Less, Less, 1}),IntervalData({2, LessEqual, LessEqual, 3}))	IntervalData({2,LessEqual,LessEqual,3})
+IntervalUnion(IntervalData({1, LessEqual, LessEqual, 3}),IntervalData({2, Less, Less, 3}))	IntervalData({1,LessEqual,LessEqual,3})
+IntervalUnion(IntervalData({1, LessEqual, LessEqual, 1} ),IntervalData({1, Less, Less, 2} ),IntervalData({2, LessEqual, LessEqual, 2} ))	IntervalData({1,LessEqual,LessEqual,2})
+IntervalUnion(IntervalData({-1/2, LessEqual, LessEqual, 1/2}, {2, Less, LessEqual, 3 + 1/2}),IntervalData({0, LessEqual, LessEqual, 1}, {E, LessEqual, Less, 4}))	IntervalData({-1/2,LessEqual,LessEqual,1},{2,Less,Less,4})
+IntervalUnion(IntervalData({1, LessEqual, Less, 2.0}),IntervalData({1.0, Less, LessEqual, 2}))	IntervalData({1,LessEqual,LessEqual,2})
+IntervalUnion(IntervalData({0, Less, Less, 2.0}),IntervalData({1, LessEqual, LessEqual, 2}))	IntervalData({0,Less,LessEqual,2})
+
+Clip(IntervalData({-3,Less,Less,5}))	IntervalData({-1,LessEqual,LessEqual,1})
+Clip(IntervalData({-1/2,Less,Less,1/2}))	IntervalData({-1/2,Less,Less,1/2})
+Clip(IntervalData({-1,Less,Less,5}))	IntervalData({-1,Less,LessEqual,1})
+Clip(IntervalData({-1,LessEqual,Less,5}))	IntervalData({-1,LessEqual,LessEqual,1})
+Clip(IntervalData({-Infinity,Less,Less,Infinity}))	IntervalData({-1,LessEqual,LessEqual,1})
+Clip(IntervalData({-5,Less,Less,-1}))	IntervalData({-1,LessEqual,LessEqual,-1})
+Clip(IntervalData({-5,Less,LessEqual,-1}))	IntervalData({-1,LessEqual,LessEqual,-1})
+Clip(IntervalData({3,LessEqual,LessEqual,5}))	IntervalData({1,LessEqual,LessEqual,1})
+Clip(IntervalData({-5,Less,Less,-2},{3,Less,Less,7}))	IntervalData({-1,LessEqual,LessEqual,-1},{1,LessEqual,LessEqual,1})
+Clip(IntervalData({-3,Less,Less,5}),{0,2})	IntervalData({0,LessEqual,LessEqual,2})
+Clip(IntervalData({-3,Less,Less,5}),{0,Infinity})	IntervalData({0,LessEqual,Less,5})
+Clip(IntervalData({a,LessEqual,LessEqual,b}))	Clip(IntervalData({a,LessEqual,LessEqual,b}))
+Clip(IntervalData())	Clip(IntervalData())
+Clip(IntervalData({3,LessEqual,LessEqual,5}),{-1,1},{a,b})	b
+
+IntervalData({4,Less,Less,4},{6,LessEqual,LessEqual,9})	IntervalData({6,LessEqual,LessEqual,9})
+IntervalData({-7,LessEqual,Less,-5},{2,Less,LessEqual,2},{3,LessEqual,LessEqual,4},{8,Less,Less,11})	IntervalData({-7,LessEqual,Less,-5},{3,LessEqual,LessEqual,4},{8,Less,Less,11})
+IntervalUnion(IntervalData({3,Less,Less,3}),IntervalData({5,LessEqual,LessEqual,6}))	IntervalData({5,LessEqual,LessEqual,6})
+
+IntervalComplement(IntervalData({-4,LessEqual,LessEqual,7}),IntervalData({-4,LessEqual,Less,3},{3,Less,LessEqual,7}))	IntervalData({3,LessEqual,LessEqual,3})
+IntervalComplement(IntervalData({-4,LessEqual,LessEqual,7}),IntervalData({-4,LessEqual,Less,3},{3,LessEqual,LessEqual,7}))	IntervalData()
+ToIntervalData(Not(2<x<6),x)	IntervalData({-Infinity,Less,LessEqual,2},{6,LessEqual,Less,Infinity})
+ToIntervalData(Not(a<x<b),x)	ToIntervalData(!a<x<b,x)
+ToIntervalData(Not(a<x<b)&&x>3,x)	ToIntervalData(!a<x<b&&x>3,x)
+ToIntervalData(Not(a<x<b)||x>3,x)	ToIntervalData(!a<x<b||x>3,x)
+
+ToIntervalData(Pi<x<2,x)	IntervalData()
+ToIntervalData(2<=x<=Pi,x)	IntervalData({2,LessEqual,LessEqual,Pi})
+ToIntervalData(2>=x>=Pi,x)	IntervalData()
+ToIntervalData(Inequality(2,Less,x,LessEqual,Pi),x)	IntervalData({2,Less,LessEqual,Pi})
+ToIntervalData(x>Sin(x),x)	ToIntervalData(x>Sin(x),x)
+
+IntervalData({0,LessEqual,LessEqual,3})*IntervalData({2,Less,Less,5})	IntervalData({0,LessEqual,Less,15})
+IntervalData({-3,LessEqual,LessEqual,0})*IntervalData({2,Less,Less,5})	IntervalData({-15,Less,LessEqual,0})
+IntervalData({0,LessEqual,LessEqual,0})*IntervalData({3,Less,Less,8})	IntervalData({0,LessEqual,LessEqual,0})
+IntervalData({0,Less,Less,3})*IntervalData({2,LessEqual,LessEqual,5})	IntervalData({0,Less,Less,15})
+IntervalData({-2,Less,LessEqual,2})*IntervalData({-2,Less,LessEqual,2})	IntervalData({-4,Less,LessEqual,4})
+IntervalData({a,LessEqual,LessEqual,b})*IntervalData({1,LessEqual,LessEqual,3})	IntervalData({1,LessEqual,LessEqual,3})*IntervalData({a,LessEqual,LessEqual,b})
+
+IntervalData({-3,Less,Less,0})^2	IntervalData({0,Less,Less,9})
+IntervalData({-3,Less,LessEqual,0})^2	IntervalData({0,LessEqual,Less,9})
+IntervalData({-3,Less,Less,1})^4	IntervalData({0,LessEqual,Less,81})
+0^IntervalData({2,Less,Less,5})	IntervalData({0,LessEqual,LessEqual,0})
+IntervalData({1,LessEqual,LessEqual,3})^IntervalData({2,Less,Less,4})	IntervalData({1,LessEqual,Less,81})
+IntervalData({0,LessEqual,LessEqual,3})^IntervalData({2,Less,Less,4})	IntervalData({0,LessEqual,Less,81})
+IntervalData({2,Less,Less,3})^IntervalData({0,LessEqual,LessEqual,2})	IntervalData({1,LessEqual,Less,9})
+
+1/IntervalData({0,LessEqual,LessEqual,0})	IntervalData({-Infinity,Less,Less,Infinity})
+1/IntervalData({2,Less,LessEqual,4})	IntervalData({1/4,LessEqual,Less,1/2})
+1/IntervalData({-2,LessEqual,Less,5})	IntervalData({-Infinity,Less,LessEqual,-1/2},{1/5,Less,Less,Infinity})
+Assuming(Element(a|b,Reals),1/IntervalData({a,LessEqual,LessEqual,b}))	1/IntervalData({a,LessEqual,LessEqual,b})
+
+Cot(IntervalData({1/3,Less,LessEqual,8/3}))	IntervalData({Cot(8/3),LessEqual,Less,Cot(1/3)})
+Cot(IntervalData({0,Less,LessEqual,1}))	IntervalData({Cot(1),LessEqual,Less,Infinity})
+Cot(IntervalData({-1,LessEqual,Less,0}))	IntervalData({-Infinity,Less,LessEqual,-Cot(1)})
+Cot(IntervalData({2,LessEqual,Less,Pi}))	IntervalData({-Infinity,Less,LessEqual,Cot(2)})
+Cot(IntervalData({0,LessEqual,LessEqual,0}))	Cot(IntervalData({0,LessEqual,LessEqual,0}))
+Csc(IntervalData({0,Less,LessEqual,1}))	IntervalData({Csc(1),LessEqual,Less,Infinity})
+Csc(IntervalData({-1,LessEqual,Less,0}))	IntervalData({-Infinity,Less,LessEqual,-Csc(1)})
+Sec(IntervalData({-Pi/2,Less,LessEqual,0}))	IntervalData({1,LessEqual,Less,Infinity})
+Cot(Interval({1/3,8/3}))	Interval({Cot(8/3),Cot(1/3)})
+
+ArcCot(IntervalData({-1,LessEqual,Less,1}))	IntervalData({-Pi/2,Less,LessEqual,-Pi/4},{Pi/4,Less,LessEqual,Pi/2})
+ArcCot(IntervalData({-1,Less,Less,0}))	IntervalData({-Pi/2,Less,Less,-Pi/4})
+ArcCot(IntervalData({-1,LessEqual,LessEqual,0}))	IntervalData({-Pi/2,Less,LessEqual,-Pi/4},{Pi/2,LessEqual,LessEqual,Pi/2})
+
+Cosh(IntervalData({-1,Less,LessEqual,3}))	IntervalData({1,LessEqual,LessEqual,Cosh(3)})
+Cosh(IntervalData({-3,LessEqual,Less,0}))	IntervalData({1,Less,LessEqual,Cosh(3)})
+Cosh(IntervalData({-2,Less,LessEqual,2}))	IntervalData({1,LessEqual,LessEqual,Cosh(2)})
+Sech(IntervalData({-3,LessEqual,Less,1}))	IntervalData({Sech(3),LessEqual,LessEqual,1})
+Sech(IntervalData({-3,LessEqual,Less,0}))	IntervalData({Sech(3),LessEqual,Less,1})
+Sech(IntervalData({0,LessEqual,Less,2}))	IntervalData({Sech(2),Less,LessEqual,1})
+Sech(IntervalData({-Infinity,Less,Less,Infinity}))	IntervalData({0,Less,LessEqual,1})
+Assuming(Element(a|b,Reals),Cosh(IntervalData({a,LessEqual,LessEqual,b})))	Cosh(IntervalData({a,LessEqual,LessEqual,b}))
+Assuming(Element(a|b,Reals),Sech(IntervalData({a,LessEqual,LessEqual,b})))	Sech(IntervalData({a,LessEqual,LessEqual,b}))
+Assuming(Element(a|b,Reals),Cosh(Interval({a,b})))	Cosh(Interval({a,b}))
+
+Cos(IntervalData({0,LessEqual,LessEqual,2*Pi}))	IntervalData({-1,LessEqual,LessEqual,1})
+Cos(IntervalData({0,Less,Less,2*Pi}))	IntervalData({-1,LessEqual,Less,1})
+Cos(IntervalData({0,Less,LessEqual,2*Pi}))	IntervalData({-1,LessEqual,LessEqual,1})
+Sin(IntervalData({Pi/2,Less,Less,5/2*Pi}))	IntervalData({-1,LessEqual,Less,1})
+Cos(IntervalData({0,Less,Less,4}))	IntervalData({-1,LessEqual,Less,1})
+Cos(IntervalData({0,LessEqual,Less,4}))	IntervalData({-1,LessEqual,LessEqual,1})
+Cos(IntervalData({Pi,Less,Less,3*Pi}))	IntervalData({-1,Less,LessEqual,1})
+Sin(IntervalData({0,Less,LessEqual,Pi}))	IntervalData({0,LessEqual,LessEqual,1})
+Sin(IntervalData({0,Less,Less,Pi}))	IntervalData({0,Less,LessEqual,1})
+
+Floor(IntervalData({2.0,LessEqual,Less,4.0}))	IntervalData({2,LessEqual,LessEqual,3})
+Ceiling(IntervalData({2.0,Less,LessEqual,4.0}))	IntervalData({3,LessEqual,LessEqual,4})
+Round(IntervalData({1/2,Less,Less,3/2}))	IntervalData({1,LessEqual,LessEqual,1})
+Round(IntervalData({5/2,Less,LessEqual,4}))	IntervalData({3,LessEqual,LessEqual,4})
+Round(IntervalData({1/2,LessEqual,LessEqual,3/2}))	IntervalData({0,LessEqual,LessEqual,2})
+
+IntervalUnion(IntervalData({-Infinity,Less,Less,0}),IntervalData({0,Less,Less,Infinity}),IntervalData({0,LessEqual,Less,Infinity}))	IntervalData({-Infinity,Less,Less,Infinity})
+
+Interval({1,2})*Interval({3,4})	Interval({3,8})
+Sqrt(Interval({1.0,2.0}))	Interval({1.0,1.41421})
+Sqrt(Interval({-1,1}))	Sqrt(Interval({-1,1}))
+Interval({1,2})+Interval({3,4})	Interval({4,6})
+Interval({1,2})/Interval({3,4})	Interval({1/4,2/3})
+Interval({1.0,2.0})^2	Interval({1.0,4.0})
+Interval({0.1,10.0})^(3/4)	Interval({0.177828,5.62341})
+Interval({0.1,10.0})^(4/3)	Interval({0.0464159,21.54435})
+Interval({0.1,10.0})^0.75	Interval({0.177828,5.62341})
+Interval({0.1,10.0})^1.33333	Interval({0.0464162,21.54418})
+Interval({-2,5})	Interval({-2,5})
+Interval({-2,5})^2	Interval({0,25})
+1/Interval({-2,5})	Interval({-Infinity,-1/2},{1/5,Infinity})
+Abs(Interval({-Infinity,-1/2},{1/5,Infinity}))	Interval({1/5,Infinity})
+Solve(3*x+2==Interval({-2,5}),x)	{{x->Interval({-4/3,1})}}
+Interval(0.0``40)	Interval({0,0})
+Interval(N(Pi,60))+Pi	Interval({6.28318530717958647692528676655900576839433879875021164194988,6.2831853071795864769252867665590057683943387987502116419499})
+Interval(1.0``40)	Interval({0.999999999999999999999999999999999999999,1.000000000000000000000000000000000000001})
+1/Interval({-Infinity,Infinity})	Interval({-Infinity,Infinity})
+1/Interval(-Infinity,Infinity)	Interval({0,0})
+1/Interval(-Infinity,-1/2)	Interval({-2,-2},{0,0})
+1/Interval(-Infinity,-2)	Interval({-1/2,-1/2},{0,0})
+1/Interval(1/3,Infinity)	Interval({0,0},{3,3})
+1/Interval(2,Infinity)	Interval({0,0},{1/2,1/2})
+1/Interval({-Infinity,Infinity})	Interval({-Infinity,Infinity})
+1/Interval({-Infinity,-1/2})	Interval({-2,0})
+1/Interval({-Infinity,-2})	Interval({-1/2,0})
+1/Interval({1/3,Infinity})	Interval({0,3})
+1/Interval({2,Infinity})	Interval({0,1/2})
+1/Interval({3/7,Infinity})	Interval({0,7/3})
+Max(Interval({3, 5},{11, 37/2}))	37/2
+Min(Interval({3, 5},{11, 37/2}))	3
+1/Interval({-2, 5})	Interval({-Infinity,-1/2},{1/5,Infinity})
+Abs(1/Interval({-2, 5}))	Interval({1/5,Infinity})
+Solve(3*x + 2 == Interval({-2, 5}), x)	{{x->Interval({-4/3,1})}}
+Interval({-1,1})	Interval({-1,1})
+Cos(Interval({0, Pi}))	Interval({-1,1})
+Interval(0.)	Interval({-4.9*10^-324,4.9*10^-324})
+Interval(0.1)-0.1	Interval({-1.38778*10^-17,1.38778*10^-17})
+Interval(100.)-100.0	Interval({-1.42109*10^-14,1.42109*10^-14})
+Sin(Interval(N(Pi)))	Interval({-3.21625*10^-16,5.66554*10^-16})
+Sign(Interval({-Infinity, Infinity}))	Interval({-1,1})
+Sign(Interval({-43, -42}))	-1
+Sign(Interval({0,0}))	0
+Sign(Interval({17,2^12}))	1
+Sign(Interval({0,-14}))	Interval({-1,0})
+Conjugate(Interval({-Infinity, Infinity}))	Interval({-Infinity,Infinity})
+Re(Interval({-43, -42}))	Interval({-43,-42})
+Re(Interval({3/4, 13/3}))	Interval({3/4,13/3})
+Re(Interval({-2, Infinity}))	Interval({-2,Infinity})
+Re(Interval({1, Infinity}))	Interval({1,Infinity})
+Re(Interval({-Infinity, Infinity}))	Interval({-Infinity,Infinity})
+Im(Interval({-43, -42}))	0
+Im(Interval({-Infinity, Infinity}))	0
+IntegerPart(Interval({-Infinity,Infinity}))	Interval({-Infinity,Infinity})
+Floor(Interval({-1/3, 3/4}))	Interval({-1,0})
+Floor(Interval({-Infinity, 3/4}))	Interval({-Infinity,0})
+Abs(Interval({-43, -42}))	Interval({42,43})
+Abs(Interval({3/4, 13/3}))	Interval({3/4,13/3})
+Abs(Interval({-2, Infinity}))	Interval({0,Infinity})
+Abs(Interval({1, Infinity}))	Interval({1,Infinity})
+Abs(Interval({-Infinity, Infinity}))	Interval({0,Infinity})
+Cosh(Interval({-1, 1}))	Interval({1,Cosh(1)})
+Cosh(Interval({0, Log(3)}))	Interval({1,5/3})
+Coth(Interval({-1, 1}))	Interval({-Infinity,-Coth(1)},{Coth(1),Infinity})
+Coth(Interval({1.0, 2.0}))	Interval({1.03731,1.31304})
+Coth(Interval({-1.0, 2.0}))	Interval({-Infinity,-1.31304},{1.03731,Infinity})
+Csch(Interval({-1, 1}))	Interval({-Infinity,-Csch(1)},{Csch(1),Infinity})
+Csch(Interval({1.0, 2.0}))	Interval({0.275721,0.850918})
+Csch(Interval({-1.0, 2.0}))	Interval({-Infinity,-0.850918},{0.275721,Infinity})
+Sech(Interval({-1, 1}))	Interval({Sech(1),1})
+Sech(Interval({1.0, 2.0}))	Interval({0.265802,0.648054})
+Sech(Interval({-1.0, 2.0}))	Interval({0.265802,1})
+Sinh(Interval({-1, 1}))	Interval({-Sinh(1),Sinh(1)})
+Sinh(Interval({0, Log(3)}))	Interval({0,4/3})
+Tanh(Interval({-1, 1}))	Interval({-Tanh(1),Tanh(1)})
+Tanh(Interval({-1.0, 2.0}))	Interval({-0.761594,0.964028})
+ArcCot(Interval({-1, Infinity}))	Interval({-Pi/2,-Pi/4},{0,Pi/2})
+ArcCot(Interval({1-Sqrt(2), 1+Sqrt(2)}))	Interval({-Pi/2,-3/8*Pi},{Pi/8,Pi/2})
+ArcCot(Interval({1, Infinity}))	Interval({0,Pi/4})
+ArcCot(Interval({-Pi,-1}))	Interval({-Pi/4,-ArcCot(Pi)})
+ArcTan(Interval({-1, 1-Sqrt(2)}))	Interval({-Pi/4,-Pi/8})
+ArcSin(Interval({-1/2,1/2}))	Interval({-Pi/6,Pi/6})
+ArcSin(Interval({-1,1}))	Interval({-Pi/2,Pi/2})
+ArcCos(Interval({-1/2,1/2}))	Interval({Pi/3,2/3*Pi})
+ArcCos(Interval({-1,1}))	Interval({0,Pi})
+ArcCosh(Interval({-1/2,1/2}))	ArcCosh(Interval({-1/2,1/2}))
+ArcCosh(Interval({2,42}))	Interval({ArcCosh(2),ArcCosh(42)})
+ArcSinh(Interval({-1, Infinity}))	Interval({-ArcSinh(1),Infinity})
+ArcSinh(Interval({1-Sqrt(2), 1+Sqrt(2)}))	Interval({ArcSinh(1-Sqrt(2)),ArcSinh(1+Sqrt(2))})
+ArcSinh(Interval({1, Infinity}))	Interval({ArcSinh(1),Infinity})
+ArcSinh(Interval({-Pi,-1}))	Interval({-ArcSinh(Pi),-ArcSinh(1)})
+ArcTanh(Interval({-1/2,1/2}))	Interval({-ArcTanh(1/2),ArcTanh(1/2)})
+ArcTanh(Interval({-1,1}))	Interval({-Infinity,Infinity})
+Csc(Interval({Pi/4,3*Pi/5}))	Interval({1,Sqrt(2)})
+Csc(Interval({-Pi/4,2*Pi/3}))	Interval({-Infinity,-Sqrt(2)},{1,Infinity})
+Csc(Interval({4,7}))	Interval({-Infinity,-1},{Csc(7),Infinity})
+Csc(Interval({4,8}))	Interval({-Infinity,-1},{1,Infinity})
+Csc(Interval({2,3}))	Interval({Csc(2),Csc(3)})
+Csc(Interval({Pi/4,5*Pi/4}))	Interval({-Infinity,-Sqrt(2)},{1,Infinity})
+Csc(Interval({Pi/4,5*Pi/2}))	Interval({-Infinity,-1},{1,Infinity})
+Cot(Interval({3*Pi/4,6*Pi/5}))	Interval({-Infinity,-1},{Sqrt(1+2/Sqrt(5)),Infinity})
+Cot(Interval({Pi/4,3*Pi/4}))	Interval({-1,1})
+Cot(Interval({-Pi/4,2*Pi/3}))	Interval({-Infinity,-1},{-1/Sqrt(3),Infinity})
+Cot(Interval({4,7}))	Interval({-Infinity,Cot(4)},{Cot(7),Infinity})
+Cot(Interval({4,8}))	Interval({-Infinity,Infinity})
+Cot(Interval({2,3}))	Interval({Cot(3),Cot(2)})
+Cot(Interval({Pi/4,5*Pi/4}))	Interval({-Infinity,Infinity})
+Cot(Interval({Pi/4,5*Pi/2}))	Interval({-Infinity,Infinity})
+Sec(Interval({-Pi/4,2*Pi/3}))	Interval({-Infinity,-2},{1,Infinity})
+Sec(Interval({4,7}))	Interval({-Infinity,Sec(4)},{1,Infinity})
+Sec(Interval({4,8}))	Interval({-Infinity,Sec(4)},{1,Infinity})
+Sec(Interval({2,3}))	Interval({Sec(2),Sec(3)})
+Sec(Interval({Pi/4,5*Pi/4}))	Interval({-Infinity,-1},{Sqrt(2),Infinity})
+Sec(Interval({Pi/4,5*Pi/2}))	Interval({-Infinity,-1},{1,Infinity})
+Tan(Interval({Pi/4,3*Pi/5}))	Interval({-Infinity,-Sqrt(5+2*Sqrt(5))},{1,Infinity})
+Tan(Interval({-Pi/4,2*Pi/3}))	Interval({-Infinity,-Sqrt(3)},{-1,Infinity})
+Tan(Interval({4,7}))	Interval({-Infinity,Tan(7)},{Tan(4),Infinity})
+Tan(Interval({4,8}))	Interval({-Infinity,Infinity})
+Tan(Interval({2,3}))	Interval({Tan(2),Tan(3)})
+Tan(Interval({Pi/4,5*Pi/4}))	Interval({-Infinity,Infinity})
+Tan(Interval({Pi/4,5*Pi/2}))	Interval({-Infinity,Infinity})
+Cos(Interval({0, Pi}))	Interval({-1,1})
+Cos(Interval({0, 2*Pi}))	Interval({-1,1})
+Cos(Interval({Pi/2, (3/2)*Pi}))	Interval({-1,0})
+Cos(Interval({(3/4)*Pi, (7/4)*Pi}))	Interval({-1,1/Sqrt(2)})
+Cos(Interval({2, 8}))	Interval({-1,1})
+Cos(Interval({2, 7}))	Interval({-1,1})
+Cos(Interval({2, 10}))	Interval({-1,1})
+Cos(Interval({3, 4}))	Interval({-1,Cos(4)})
+Cos(Interval({3, 5}))	Interval({-1,Cos(5)})
+Cos(Interval({4, 7}))	Interval({Cos(4),1})
+Sin(Interval({0, Pi}))	Interval({0,1})
+Sin(Interval({0, 2*Pi}))	Interval({-1,1})
+Sin(Interval({Pi/2, (3/2)*Pi}))	Interval({-1,1})
+Sin(Interval({(3/4)*Pi, (7/4)*Pi}))	Interval({-1,1/Sqrt(2)})
+Sin(Interval({2, 8}))	Interval({-1,1})
+Sin(Interval({2, 7}))	Interval({-1,Sin(2)})
+Sin(Interval({2, 10}))	Interval({-1,1})
+Sin(Interval({3, 4}))	Interval({Sin(4),Sin(3)})
+Sin(Interval({3, 5}))	Interval({-1,Sin(3)})
+Sin(Interval({4, 7}))	Interval({-1,Sin(7)})
+test = Interval({-1, 1}); test^2+test	Interval({-1,2})
+Sin(Interval({2.5, 5.5}))	Interval({-1,0.598472})
+Interval({6,9},{12,14})*Interval({5,8},{11,13})	Interval({30,117},{132,182})
+3/4*Interval({5,8},{11,13})	Interval({15/4,6},{33/4,39/4})
+Interval({6,9},{12,14})+Interval({5,8},{11,13})	Interval({11,22},{23,27})
+3/4+Interval({5,8},{11,13})	Interval({23/4,35/4},{47/4,55/4})
+Log(Interval({11,Infinity},{7,4}))	Interval({Log(4),Log(7)},{Log(11),Infinity})
+Log(Interval({3,Infinity},{-7,-4}))	Log(Interval({-7,-4},{3,Infinity}))
+Interval({3,Infinity},{-7,-4})	Interval({-7,-4},{3,Infinity})
+(0)^Interval({2,4},{-42,43})	Indeterminate
+(0)^Interval({2,4},{-42,43})	Indeterminate
+(0)^Interval({2,4},{42,43})	Interval({0,0})
+Interval({-7,11},{27,31},{1,17})	Interval({-7,17},{27,31})
+Interval({-7,11},{9,13},{1,17})	Interval({-7,17})
+Interval({7,11},{9,13},{1,17})	Interval({1,17})
+Interval({7,11},{9,13})	Interval({7,13})
+Interval({7,11},{9,10})	Interval({7,11})
+(1/2)^Interval({-3, 4},{42, 43})	Interval({1/8796093022208,1/4398046511104},{1/16,8})
+E^Interval({3, 4},{42, 43})	Interval({E^3,E^4},{E^42,E^43})
+(-Pi)^Interval({-3, 4},{42, 43})	(-1)^Interval({-3,4},{42,43})*Interval({1/Pi^3,Pi^4},{Pi^42,Pi^43})
+Interval({-Infinity,Infinity})^2	Interval({0,Infinity})
+Interval({-2, 5})^(-2)	Interval({1/25,Infinity})
+Interval({0, 0})^(-1)	Interval({-Infinity,Infinity})
+Interval({-2, 0})^(-1)	Interval({-Infinity,-1/2})
+Interval({-2, 1})^(-1)	Interval({-Infinity,-1/2},{1,Infinity})
+Interval({-2, 5})^(-1)	Interval({-Infinity,-1/2},{1/5,Infinity})
+Interval({-2, 5})^2	Interval({0,25})
+Interval({-7, 5})^2	Interval({0,49})
+Interval({-2, 5})^2	Interval({0,25})
+Interval({2, 5})^2	Interval({4,25})
+Interval({-2, 5})^3	Interval({-8,125})
+Interval({-10, -5})^2	Interval({25,100})
+Interval(42,43,44)	Interval({42,42},{43,43},{44,44})
+Interval({3,-1})	Interval({-1,3})
+Interval({-1,1})/Infinity	Interval({0,0})
+Interval({1,1})	Interval({1,1})
+Interval({1.5, 6}) * Interval({0.1, 2.7})	Interval({0.15,16.2})
+Interval({1, 6}) * Interval({0, 2})	Interval({0,12})
+Interval({1, 6}) + Interval({0, 2})	Interval({1,8})
+Interval({5,8})>2	True
+Interval({3,4})>Pi	Interval({3,4})>Pi
+Interval({1,2})>Pi	False
+Interval({5,8})<2	False
+Interval({3,4})<Pi	Interval({3,4})<Pi
+Interval({1,2})<Pi	True
+Interval({5,8})>=2	True
+Interval({3,4})>=Pi	Interval({3,4})>=Pi
+Interval({1,2})>=Pi	False
+Interval({5,8})<=2	False
+Interval({3,4})<=Pi	Interval({3,4})<=Pi
+Interval({1,2})<=Pi	True
+Interval({5,8})>Interval({1,2})	True
+Interval({3,4})>Interval({Pi,5})	Interval({3,4})>Interval({Pi,5})
+Interval({1,2})>Interval({Pi,5})	False
+Interval({5,8})<Interval({1,2})	False
+Interval({3,4})<Interval({Pi,5})	Interval({3,4})<Interval({Pi,5})
+Interval({1,2})<Interval({Pi,5})	True
+Max(Interval({2,4}))	4
+Min(Interval({2,4}))	2
+Max(Interval({-43/3,4}))	4
+Min(Interval({-43/3,-4}))	-43/3
+u=Interval({-1,1});u+u^2	Interval({-1,2})
+
+Cos(Interval({-Infinity,0}))	Interval({-1,1})
+Cos(Interval({0,Pi/2}))	Interval({0,1})
+Cos(Interval({Pi/2,Pi}))	Interval({-1,0})
+Cos(Interval({Pi,3/2*Pi}))	Interval({-1,0})
+
+Sin(Interval({-Infinity,0}))	Interval({-1,1})
+Sin(Interval({0,Pi/2}))	Interval({0,1})
+Sin(Interval({Pi/2,Pi}))	Interval({0,1})
+Sin(Interval({Pi, 3/2*Pi}))	Interval({-1,0})
+
+IntervalMemberQ(Interval({4,6}), 2*E)	True
+IntervalMemberQ(Interval({4,6}), 5.5)	True
+IntervalMemberQ(Interval({4,10}), Interval({2*Pi, 3*Pi}))	True
+IntervalMemberQ(Interval({4,10}), Interval({2*Pi, 4*Pi}))	False
+IntervalMemberQ(Interval({4,6}), Interval({4, 6}))	True
+IntervalMemberQ(Interval({3,7}), Interval({4, 6}))	True
+
+IntervalMemberQ(Interval(1), Interval(1.0))	False
+IntervalMemberQ(Interval(1.0), Interval(1))	True
+
+IntervalIntersection(Interval({-2, 3}), Interval({1, 4}))	Interval({1,3})
+IntervalIntersection(Interval({-2, 0}), Interval({1, 4}))	Interval()
+IntervalIntersection(Interval({-2, Pi}), Interval({E, 4}))	Interval({E,Pi})
+IntervalIntersection(Interval({1, 2}, {3, 4}, {5, 7}, {8, 8.5}), Interval({1.5, 3.5}, {4.1, 6}, {9, 10}))	Interval({1.5,2},{3,3.5},{5,6})
+
+IntervalIntersection(Interval({-8,5}), Interval({-9,1},{2,6}))	Interval({-8,1},{2,5})
+IntervalIntersection(Interval({-9,1},{2,6}), Interval({-8,5}))	Interval({-8,1},{2,5})
+IntervalIntersection(Interval({0,20}), Interval({1,2},{4,5},{7,30}), Interval({3/2,9/2}))	Interval({3/2,2},{4,9/2})
+
+IntervalMemberQ(Interval({-1,1}), Interval({-3/4,-1/4},{1/4,1}))	True
+IntervalMemberQ(Interval({-1,0},{1/4,3}), Interval({-3/4,-1/4},{1/2,1},{2,3}))	True
+IntervalMemberQ(Interval({-1,0},{1/4,3}), Interval({-3/4,-1/4},{0,1}))	False
+IntervalMemberQ(Interval({-3/4,-1/4},{1/4,1}), Interval({-1,1}))	False
+
+IntervalUnion(Interval({-2, 3}), Interval({1, 4}))	Interval({-2,4})
+IntervalUnion(Interval({-2, 0}), Interval({1, 4}))	Interval({-2,0},{1,4})
+IntervalUnion(Interval({-2, Pi}), Interval({E, 4}))	Interval({-2,4})
+IntervalUnion(Interval({-2, E}), Interval({Pi, 4}))	Interval({-2,E},{Pi,4})
+IntervalUnion(Interval({1, 2}, {3, 4}, {5, 7}, {8, 8.5}), Interval({1.5, 3.5}, {4.1, 6}, {9, 10}))	Interval({1,4},{4.1,7},{8,8.5},{9,10})
+
+Interval({0,0})+Interval({3,4})	Interval({3,4})
+Interval({-4,-2})+Interval({-3,-1})	Interval({-7,-3})
+Interval({-3,-1})+Interval({2,4})	Interval({-1,3})
+Interval({-2,3})+Interval({-4,5})	Interval({-6,8})
+Interval({1,Infinity})+Interval({2,3})	Interval({3,Infinity})
+Interval({-Infinity,-1})+Interval({2,3})	Interval({-Infinity,2})
+Interval({1,Infinity})+Interval({1,Infinity})	Interval({2,Infinity})
+Interval({-Infinity,Infinity})+Interval({1,2})	Interval({-Infinity,Infinity})
+Interval({-Infinity,-1})+Interval({-Infinity,-2})	Interval({-Infinity,-3})
+3+Interval({2,5})	Interval({5,8})
+-3+Interval({2,5})	Interval({-1,2})
+0+Interval({2,5})	Interval({2,5})
+-1+Interval({-3,4})	Interval({-4,3})
+Interval({1,2},{5,6})+Interval({3,4})	Interval({4,6},{8,10})
+Interval({3,3})+Interval({7,7})	Interval({10,10})
+Interval({1.5,6.0})+Interval({0.1,2.7})	Interval({1.6,8.7})
+Interval({0,0})+Interval({0,0})	Interval({0,0})
+Interval({-Infinity,0})+Interval({0,Infinity})	Interval({-Infinity,Infinity})
+Interval({1/1000,1/999})+Interval({1/1000,1/999})	Interval({1/500,2/999})
+Interval({0,1})+Pi	Interval({Pi,1+Pi})
+Interval({-1,1})+E	Interval({-1+E,1+E})
+Interval({1,2})-Interval({3,4})	Interval({-3,-1})
+Interval({-2,3})-Interval({-1,4})	Interval({-6,4})
+Interval({1,Infinity})-Interval({1,Infinity})	Interval({-Infinity,Infinity})
+Interval({-5,5})+0	Interval({-5,5})
+Interval({0,3},{4,7})+Interval({-1,1})	Interval({-1,8})
+Interval({10^10, 10^11})+Interval({10^10, 10^11})	Interval({20000000000,200000000000})
+
+Interval({-3, 2})^4	Interval({0,81})
+Interval({2, 3})^4	Interval({16,81})
+Interval({-3, -2})^4	Interval({16,81})
+Interval({-3, -1})^3	Interval({-27,-1})
+Interval({1, 4})^3	Interval({1,64})
+Interval({2, 5})^0	Interval({1,1})
+Interval({-3, 3})^0	Interval({0,1})
+Interval({-2, 5})^1	Interval({-2,5})
+Interval({2, 5})^(-1)	Interval({1/5,1/2})
+Interval({-5, -2})^(-1)	Interval({-1/2,-1/5})
+Interval({1, 4})^(-2)	Interval({1/16,1})
+Interval({-4, -1})^(-2)	Interval({1/16,1})
+Interval({-4, -1})^(-3)	Interval({-1,-1/64})
+Interval({0,Infinity})^2	Interval({0,Infinity})
+Interval({1,Infinity})^(-1)	Interval({0,1})
+Interval({-Infinity,-1})^2	Interval({1,Infinity})
+Interval({-Infinity,0})^2	Interval({0,Infinity})
+Interval({3,3})^2	Interval({9,9})
+Interval({-1,-1})^2	Interval({1,1})
+Interval({-1,-1})^3	Interval({-1,-1})
+Interval({0,0})^2	Interval({0,0})
+Interval({-2,1},{3,5})^2	Interval({0,4},{9,25})
+Interval({-3,-1},{2,4})^3	Interval({-27,-1},{8,64})
+Sqrt(Interval({4,9}))	Interval({2,3})
+Interval({-1,1})^100	Interval({0,1})
+Interval({2,3})^10	Interval({1024,59049})
+
+Interval({0,2})*Interval({3,4})	Interval({0,8})
+Interval({-4,-2})*Interval({-3,-1})	Interval({2,12})
+Interval({-3,-1})*Interval({2,4})	Interval({-12,-2})
+Interval({-2,3})*Interval({-4,5})	Interval({-12,15})
+Interval({0,0})*Interval({3,4})	Interval({0,0})
+Interval({1,Infinity})*Interval({2,3})	Interval({2,Infinity})
+Interval({-Infinity,-1})*Interval({2,3})	Interval({-Infinity,-2})
+Interval({1,Infinity})*Interval({1,Infinity})	Interval({1,Infinity})
+Interval({-Infinity,Infinity})*Interval({1,2})	Interval({-Infinity,Infinity})
+3*Interval({2,5})	Interval({6,15})
+-3*Interval({2,5})	Interval({-15,-6})
+0*Interval({2,5})	Interval({0,0})
+-1*Interval({-3,4})	Interval({-4,3})
+Interval({1,2},{5,6})*Interval({3,4})	Interval({3,8},{15,24})
+Interval({3,3})*Interval({7,7})	Interval({21,21})
+Interval({0,1})*Interval({0,Infinity})	Interval({0,Infinity})
+Interval({-Infinity,0})*Interval({1,2})	Interval({-Infinity,0})
+Interval({0,0})*Interval({0,0})	Interval({0,0})
+Interval({-1,1})*Interval({1,Infinity})	Interval({-Infinity,Infinity})
+Interval({1,2})*(Interval({3,4})*Interval({5,6}))	Interval({15,48})
+Interval({-Infinity,-1})*Interval({-3,-2})	Interval({2,Infinity})
+Interval({1/1000,1/999})*Interval({1/1000,1/999})	Interval({1/1000000,1/998001})
+
+Interval({1,3})	Interval({1,3})
+Interval({5,1})	Interval({1,5})
+Interval({1,3},{2,4})	Interval({1,4})
+Interval({1,3},{3,5})	Interval({1,5})
+Interval({1,2},{4,5})	Interval({1,2},{4,5})
+Interval()	Interval()
+Interval({1,3},{5,7},{2,6})	Interval({1,7})
+Interval({1/3,2/3})	Interval({1/3,2/3})
+Interval({-Infinity,5})	Interval({-Infinity,5})
+
+Interval({1,2})+3	Interval({4,5})
+Interval({1,2})+Interval({3,5},{7,9})	Interval({4,7},{8,11})
+Interval({-2,1})*Interval({3,4})	Interval({-8,4})
+2*Interval({1,3})	Interval({2,6})
+0*Interval({1,3})	Interval({0,0})
+Interval({1,2})*Interval({3,5},{7,9})	Interval({3,18})
+1/Interval({2,4})	Interval({1/4,1/2})
+Interval({1,2})^(-1)	Interval({1/2,1})
+1/Interval({-2,3})	Interval({-Infinity,-1/2},{1/3,Infinity})
+Interval({-2,3})^(-1)	Interval({-Infinity,-1/2},{1/3,Infinity})
+2/Interval({-2,3})	Interval({-Infinity,-1},{2/3,Infinity})
+1/Interval({0,3})	Interval({1/3,Infinity})
+1/Interval({-3,0})	Interval({-Infinity,-1/3})
+1/Interval({-4,-2})	Interval({-1/2,-1/4})
+Interval({-1,2})^2	Interval({0,4})
+Interval({-3,-1})^2	Interval({1,9})
+Interval({2,3})^2	Interval({4,9})
+Interval({2,3})^3	Interval({8,27})
+Interval({-2,1})^3	Interval({-8,1})
+Interval({2,3})^Interval({2,3})	Interval({4,27})
+Interval({1/2,2})^Interval({2,3})	Interval({1/8,8})
+Interval({2,3})^Interval({-1,1})	Interval({1/3,3})
+Interval({3,5})^Interval({-2,-1})	Interval({1/25,1/3})
+Interval({0,2})^Interval({2,3})	Interval({0,8})
+Interval({-2,3})^Interval({2,3})	Interval({-2,3})^Interval({2,3})
+
+Min(Interval({3,5}))	3
+Max(Interval({1,3},{5,7}))	7
+Min(Interval({3,5},{1,2}))	1
+MinMax(Interval({2,7}))	{2,7}
+MinMax(Interval({-3,4}))	{-3,4}
+MinMax(Interval({1,2},{5,8}))	{1,8}
+MinMax(Interval({2,7}),1)	{1,8}
+MinMax(Interval({a,b}))	MinMax(Interval({a,b}))
+IntervalUnion(Interval({1,3}),Interval({5,7}))	Interval({1,3},{5,7})
+IntervalUnion(Interval({1,4}),Interval({3,7}))	Interval({1,7})
+IntervalIntersection(Interval({1,3}),Interval({2,5}))	Interval({2,3})
+IntervalIntersection(Interval({1,2}),Interval({4,5}))	Interval()
+
+IntervalMemberQ(Interval({1,5}),3)	True
+IntervalMemberQ(Interval({1,5}),6)	False
+IntervalMemberQ(Interval({1,5}),Interval({2,3}))	True
+IntervalMemberQ(Interval({1,3},{5,7}),4)	False
+IntervalMemberQ(Interval({1,3},{5,7}),6)	True
+IntervalMemberQ(Interval({1,5}),{2,7})	{True,False}
+IntervalMemberQ(Interval({1,5}),{0,3,6})	{False,True,False}
+IntervalMemberQ(Interval({1,3},{5,7}),{2,4,6})	{True,False,True}
+IntervalMemberQ(Interval({1,5}),{})	{}
+Less(Interval({1,2}),Interval({5,6}))	True
+Less(Interval({1,5}),Interval({3,7}))	Interval({1,5})<Interval({3,7})
+Greater(Interval({5,6}),3)	True
+LessEqual(Interval({1,2}),Interval({2,3}))	True
+GreaterEqual(Interval({5,6}),Interval({3,4}))	True
+Interval({2,3})<Interval({4,5})	True
+Interval({4,5})<Interval({2,3})	False
+Interval({2,3})>Interval({4,5})	False
+Interval({2,3})<=Interval({3,5})	True
+Interval({2,3})<4	True
+3<Interval({4,5})	True
+Interval({2,5})<Interval({4,7})	Interval({2,5})<Interval({4,7})
+Interval({1,2})<Interval({2,3})	Interval({1,2})<Interval({2,3})
+Interval({2,3})<2.5	Interval({2,3})<2.5
+Interval({2,3})==Interval({4,5})	False
+Interval({2,3})!=Interval({4,5})	True
+Interval({2,3})==Interval({2,3})	True
+
+Precision(First(CenteredInterval(N(3,30), N(1/2,30)) + CenteredInterval(N(1,30), N(1/4,30))))	30
+IntervalMemberQ(Sin(CenteredInterval(N(3/2,30), N(1/5,30))), Sin(N(13/10,30)))	True
+LeafCount(Nest(Exp(#)-#&, CenteredInterval(1/3,1/7), 6))<30	True
+IntervalMemberQ(Exp(CenteredInterval(1/2, 1/4)), Exp(3/4))	True
+CenteredInterval(5, 1/3) + CenteredInterval(-2, 1/6)	CenteredInterval(3,1/2)
+CenteredInterval(2, 1/2) * CenteredInterval(-3, 1)	CenteredInterval(-13/2,7/2)
+3 * CenteredInterval(1/3, 1/9)	CenteredInterval(1,1/3)
+CenteredInterval(1/2, 1/4)^2	CenteredInterval(5/16,1/4)
+CenteredInterval(4, 1) - CenteredInterval(4, 1)	CenteredInterval(0,2)
+1/CenteredInterval(3, 1)	CenteredInterval(3/8,1/8)
+Cos(CenteredInterval(0., 0.5))	CenteredInterval(0.938791,0.0612087)
+IntervalMemberQ(Exp(CenteredInterval(1/2, 1/4)), Exp(0.7))	True
+IntervalMemberQ(CenteredInterval(2.5, 0.25) * CenteredInterval(-1, 1/2), -2.75*1.5)	True
+1/CenteredInterval(0, 1)	1/CenteredInterval(0,1)
+CenteredInterval(2+I, 1/2) + 1	1+CenteredInterval(2+I,1/2)
+CenteredInterval(4, 1) + y	y+CenteredInterval(4,1)
+Interval(CenteredInterval(4, 3/2))	Interval({5/2,11/2})
+CenteredInterval(Interval({-1, 7}))	CenteredInterval(3,4)
+CenteredInterval(Interval({0, 1}, {3, 6}))	CenteredInterval(3,3)
+
+Positive(Interval({1,5}))	True
+Negative(Interval({1,5}))	False
+NonNegative(Interval({1,5}))	True
+NonPositive(Interval({1,5}))	False
+Positive(Interval({-5,-1}))	False
+Negative(Interval({-5,-1}))	True
+NonPositive(Interval({-5,-1}))	True
+Positive(Interval({-1,5}))	Positive(Interval({-1,5}))
+Negative(Interval({-1,5}))	Negative(Interval({-1,5}))
+Positive(Interval({0,5}))	False
+NonNegative(Interval({0,5}))	True
+NonPositive(Interval({-5,0}))	True
+Positive(Interval({-2,-1},{1,2}))	Positive(Interval({-2,-1},{1,2}))
+Negative(Interval({-2,-1},{1,2}))	Negative(Interval({-2,-1},{1,2}))
+Positive(Interval({1,2},{-2,-1}))	Positive(Interval({-2,-1},{1,2}))
+Positive(Interval({1,2},{3,4}))	True
+Positive(Interval({-4,-3},{-2,-1}))	False
+Positive(Interval({-5,5},{-3,-2}))	Positive(Interval({-5,5}))
+
+Abs(Interval({-2,3}))	Interval({0,3})
+Abs(Interval({-3,1}))	Interval({0,3})
+Abs(Interval({2,5}))	Interval({2,5})
+Abs(Interval({-5,-2}))	Interval({2,5})
+Abs(Interval({1,2},{4,5}))	Interval({1,2},{4,5})
+Abs(Interval({-5,-2},{2,5}))	Interval({2,5})
+
+Round(Interval({1.2,3.8}))	Interval({1,4})
+Floor(Interval({1.2,3.8}))	Interval({1,3})
+Ceiling(Interval({1.2,3.8}))	Interval({2,4})
+Floor(Interval({-2,2}))	Interval({-2,2})
+Round(Interval({1,3},{5,7}))	Interval({1,3},{5,7})
+
+Sqrt(Interval({0,16}))	Interval({0,4})
+Sqrt(Interval({1,4},{9,16}))	Interval({1,2},{3,4})
+Exp(Interval({0,1}))	Interval({1,E})
+Exp(Interval({-1,1}))	Interval({1/E,E})
+Log(Interval({1,E}))	Interval({0,1})
+Log(Interval({1,100}))	Interval({0,Log(100)})
+Sqrt(Interval({-1,4}))	Sqrt(Interval({-1,4}))
+Sinh(Interval({0,1}))	Interval({0,Sinh(1)})
+Tanh(Interval({0,1}))	Interval({0,Tanh(1)})
+ArcSinh(Interval({0,1}))	Interval({0,ArcSinh(1)})
+ArcTanh(Interval({0,1/2}))	Interval({0,ArcTanh(1/2)})
+Cosh(Interval({-1,1}))	Interval({1,Cosh(1)})
+Cosh(Interval({-2,1}))	Interval({1,Cosh(2)})
+Cosh(Interval({1,2}))	Interval({Cosh(1),Cosh(2)})
+Cosh(Interval({-2,-1}))	Interval({Cosh(1),Cosh(2)})
+ArcCosh(Interval({2,3}))	Interval({ArcCosh(2),ArcCosh(3)})
+Sech(Interval({-1,1}))	Interval({Sech(1),1})
+Sech(Interval({1,2}))	Interval({Sech(2),Sech(1)})
+Coth(Interval({1,2}))	Interval({Coth(2),Coth(1)})
+Csch(Interval({1,2}))	Interval({Csch(2),Csch(1)})
+Coth(Interval({-1,2}))	Interval({-Infinity,-Coth(1)},{Coth(2),Infinity})
+Csch(Interval({-1,1}))	Interval({-Infinity,-Csch(1)},{Csch(1),Infinity})
+Coth(Interval({0,2}))	Interval({Coth(2),Infinity})
+Csch(Interval({0,3}))	Interval({Csch(3),Infinity})
+Coth(Interval({-2,0}))	Interval({-Infinity,-Coth(2)})
+Csch(Interval({-3,0}))	Interval({-Infinity,-Csch(3)})
+ArcTanh(Interval({0,2}))	ArcTanh(Interval({0,2}))
+Tan(Interval({0,1}))	Interval({0,Tan(1)})
+Tan(Interval({-1,1}))	Interval({-Tan(1),Tan(1)})
+Tan(Interval({0,2}))	Interval({-Infinity,Tan(2)},{0,Infinity})
+Tan(Interval({0,Pi}))	Interval({-Infinity,Infinity})
+Tan(Interval({0,5}))	Interval({-Infinity,Infinity})
+Cot(Interval({1,2}))	Interval({Cot(2),Cot(1)})
+Cot(Interval({Pi/6,Pi/3}))	Interval({1/Sqrt(3),Sqrt(3)})
+Cot(Interval({-1,1}))	Interval({-Infinity,-Cot(1)},{Cot(1),Infinity})
+Sec(Interval({0,1}))	Interval({1,Sec(1)})
+Sec(Interval({-1,1}))	Interval({1,Sec(1)})
+Sec(Interval({2,4}))	Interval({Sec(2),-1})
+Sec(Interval({0,2}))	Interval({-Infinity,Sec(2)},{1,Infinity})
+Sec(Interval({0,Pi}))	Interval({-Infinity,-1},{1,Infinity})
+Csc(Interval({1,2}))	Interval({1,Csc(1)})
+Csc(Interval({-1,1}))	Interval({-Infinity,-Csc(1)},{Csc(1),Infinity})
+Csc(Interval({0,7}))	Interval({-Infinity,-1},{1,Infinity})
+ArcTan(Interval({0,1}))	Interval({0,Pi/4})
+ArcSin(Interval({0,1/2}))	Interval({0,Pi/6})
+ArcCos(Interval({0,1/2}))	Interval({Pi/3,Pi/2})
+Sin(Interval({Pi/6,Pi/3}))	Interval({1/2,Sqrt(3)/2})
+Sin(Interval({0,Pi}))	Interval({0,1})
+Sin(Interval({0,2*Pi}))	Interval({-1,1})
+Sin(Interval({-Pi/2,Pi/2}))	Interval({-1,1})
+Sin(Interval({Pi,2*Pi}))	Interval({-1,0})
+Cos(Interval({0,Pi}))	Interval({-1,1})
+Cos(Interval({Pi/3,2*Pi/3}))	Interval({-1/2,1/2})
+
+ArcSec(Interval({3, 4}))	Interval({ArcCos(1/3),ArcCos(1/4)})
+ArcCsc(Interval({2, 3}))	Interval({ArcSin(1/3),Pi/6})
+ArcCoth(Interval({2, 3}))	Interval({ArcTanh(1/3),ArcTanh(1/2)})
+ArcCsch(Interval({-2, 3}))	Interval({-Infinity,-ArcSinh(1/2)},{ArcSinh(1/3),Infinity})
+ArcSec(Interval({1/3, 3}))	ArcSec(Interval({1/3,3}))
+Sign(Interval({-7, -5}, {-2, -1}))	-1
+Sign(Interval({-7, -5}, {2, 3}))	Interval({-1,-1},{1,1})
+
+{Between(Interval({4, 5}), CenteredInterval(4, 2)), Between(7, CenteredInterval(4, 2))}	{True,False}
+IntervalMemberQ(CenteredInterval(1+I, 1/2+I/2), 5/4+5/4*I)	True
+IntervalMemberQ(CenteredInterval(1+I, 1/2+I/2), 2+I)	False
+IntervalIntersection(Interval({0, 3}), CenteredInterval(2, 1/2))	Interval({3/2,5/2})
+IntervalUnion(Interval({0, 1}), CenteredInterval(3, 1))	Interval({0,1},{2,4})
+IntervalMemberQ(Interval({1, 2}))[3/2]	True
+Between(y, Interval({p, q}))	(p<=y&&y<=q)||(q<=y&&y<=p)
+
+Arg(Interval({1, 3}))	Interval({0,0})
+Arg(Interval({-7/3, -1/3}))	Interval({Pi,Pi})
+Arg(ComplexInfinity)	Interval({-Pi,Pi})
+
+Clip(Interval({-3,5}))	Interval({-1,1})
+Clip(Interval({-1/2,1/2}))	Interval({-1/2,1/2})
+Clip(Interval({-Infinity,5}))	Interval({-1,1})
+Clip(Interval({-3,5}),{0,2})	Interval({0,2})
+Clip(Interval({6,7}),{0,2})	Interval({2,2})
+
+Exp(Interval({-1, Log(2)}))	Interval({1/E,2})
+
+Positive(Interval({-1, 5}, {-3, -2}))	Positive(Interval({-3,-2},{-1,5}))
+Positive(Interval({-1, 5}))	Positive(Interval({-1,5}))
+
+Log(Interval({1/3, E}))	Interval({-Log(3),1})
+Log(Interval({0, 3}))	Interval({-Infinity,Log(3)})
+Log(Interval({-1, 3}))	Log(Interval({-1,3}))
+
+Log2(Interval({1/3, 2}))	Interval({-Log(3)/Log(2),1})
+
+Max(Interval({1,2}))	2
+Max(Interval({1,2}, {5, 8}))	8
+Max(IntervalData({1, Less, LessEqual, 5}))	5
+Max(IntervalData({0, Less, Less, 2}, {5, Less, Less, 9}))	9
+
+Min(Interval({1,2}))	1
+Min(Interval({1,2}, {5, 8}))	1
+Min(IntervalData({1, Less, LessEqual, 5}))	1
+Min(IntervalData({0, Less, Less, 2}, {5, Less, Less, 9}))	0
+
+MinMax(Interval({1, 5}))	{1,5}
+MinMax(Interval({1, 2}, {5, 8}))	{1,8}
+MinMax(IntervalData({1, Less, LessEqual, 5}))	{1,5}
+MinMax(IntervalData({0, Less, Less, 2}, {5, Less, Less, 9}))	{0,9}
+MinMax(Interval({1, 5}), 1)	{0,6}
+MinMax(IntervalData({1, Less, LessEqual, 5}), {0, 1})	{1,6}
+
+-I+y+Interval({c,d})	-I+Interval({c,d})+y
+-I+<|x->y|>+Interval({c,d})	<|x->-I+Interval({c,d})+y|>
+Interval({1,6})+Interval({0,2})	Interval({1,8})
+Interval({a,b})+z	Interval({a,b})+z
+(Interval({-1,1})+1/2)^2 - 1/4	Interval({-1/4,2})
+f+Interval({a,b})+Interval({c,d})	Interval({a+c,b+d})+f
+Interval({a,b})+Interval({c,d})	Interval({a+c,b+d})
+1+Interval({2,3})	Interval({3,4})
+
+RealAbs(Interval({-1, 2}))	Interval({0,2})
+
+Sin(Interval({-Infinity,Infinity}))	Interval({-1,1})
+
+UnitStep(Interval({0,42}))	Interval({1,1})
+UnitStep(Interval({-3,-1}))	Interval({0,0})
+UnitStep(Interval({-1,2}))	Interval({0,1})
+
+Csc(Interval({0,1/2}))	Interval({Csc(1/2),Infinity})
+Cot(Interval({0,2}))	Interval({Cot(2),Infinity})
+Cot(Interval({-1,0}))	Interval({-Infinity,-Cot(1)})
+
+{IntervalMemberQ(Interval({7/10,1}),0.7), IntervalMemberQ(Interval({2^53+1,2^54}),2.^53), IntervalMemberQ(Interval({2^53+4,2^54}),2.^53)}	{True,True,False}
+
+Length(Cases(ListPlot({Around(1,0.25),2,3}),_Point,Infinity)[[1,1]])	3
+
+Around(5,2)["Value"]	5.0
+Around(5,2)["Uncertainty"]	2.0
+Around(5,{1,2})["Uncertainty"]	{1.0,2.0}
+Around(5,2)[3]	Around(5.0,2.0)[3]
+
+Around(2, 1/10)	Around(2.0,0.1)
+Around(2,0.1) + Around(2,0.1)	Around(4.0,0.141421)
+2*Around(2,0.1)	Around(4.0,0.2)
+Around(2,0.1) * Around(3,0.2)	Around(6.0,0.5)
+Around(2,0.1) + 3	Around(5.0,0.1)
+Around(2,0.1)/2	Around(1.0,0.05)
+Around(2,0.1) - Around(2,0.1)	Around(0.0,0.141421)
+Sin(Around(1.56,0.01))	Around(0.999942,0.000107961)
+Exp(Around(1.0,0.1))	Around(2.71828,0.271828)
+Sqrt(Around(4.0,0.1))	Around(2.0,0.025)
+Log(Around(2.0,0.1))	Around(0.693147,0.05)
+Abs(Around(-2.0,0.1))	Around(2.0,0.1)
+Around(Quantity(3,"Meters"), Quantity(5,"Centimeters"))	Around(Quantity(3.0,"Meters"),Quantity(5.0,"Centimeters"))
+
+MeanAround({1, 2, 3, 4, 3, 2, 1})	Around(2.28571,0.42056)
+MeanAround({Around(1, 0.1), Around(2, 0.5)})	Around(1.03846,0.0980581)
+Around({1, 2, 3, 4, 3, 2, 1})	Around(2.28571,1.1127)
+MeanAround({Around(1,0.1)})	Around(1.0,0.1)
+MeanAround({5})	5
+MeanAround({})	MeanAround({})
+MeanAround({1, Around(2,0.1)})	MeanAround({1,Around(2.0,0.1)})
+
+AroundReplace(Sin(s), s -> Around(1.56, 0.01))	Around(0.999942,0.000107961)
+AroundReplace(Sin(s), s -> Around(1.56, 0.01)) == Sin(Around(1.56,0.01))	True
+AroundReplace(s + s, s -> Around(2, 0.1))	Around(4.0,0.2)
+AroundReplace(s - s, s -> Around(2, 0.1))	Around(0.0,0.0)
+AroundReplace(s^2, s -> Around(2, 0.1))	Around(4.0,0.4)
+AroundReplace(s*r, {s -> Around(2,0.1), r -> Around(3,0.2)})	Around(6.0,0.5)
+AroundReplace(s + r, {s -> Around(2,0.1), r -> Around(2,0.1)})	Around(4.0,0.141421)
+AroundReplace(s*r, {s -> Around(2,0.1), r -> 3})	Around(6.0,0.3)
+AroundReplace(s + r, {s -> 1, r -> 2})	3
+
+VectorAround({1,2},{1/10,1/5})	VectorAround({1,2},{1/10,1/5})
+VectorAround({1.8,2.4},{{0.3,0.4},0.5})	VectorAround({1.8,2.4},{{0.09,0.06},{0.06,0.16}})
+VectorAround({1.8,2.4},{{0.09,0.02},{0.02,0.16}})	VectorAround({1.8,2.4},{{0.09,0.02},{0.02,0.16}})
+VectorAround({1.8,2.4},{{0.3,0.4},{{1,0.5},{0.5,1}}})	VectorAround({1.8,2.4},{{0.09,0.06},{0.06,0.16}})
+VectorAround({1.8,2.4},{{0.3,0.4},{{1,0.5},{0.5,1}}}) == VectorAround({1.8,2.4},{{0.3,0.4},0.5})	True
+VectorAround({1,2,3},{{1,2,3},{{1,0,0},{0,1,0},{0,0,1}}})	VectorAround({1,2,3},{{1,0,0},{0,4,0},{0,0,9}})
+VectorAround({1,2,3},{{1,2,3},{{1,1/2,0},{1/2,1,1/3},{0,1/3,1}}})	VectorAround({1,2,3},{{1,1,0},{1,4,2},{0,2,9}})
+VectorAround({1,2},{{0.3,0.4},{{1,0.5,0},{0.5,1,0},{0,0,1}}})	VectorAround({1,2},{{0.3,0.4},{{1,0.5,0}, {0.5,1,0}, {0,0,1}}})
+VectorAround(3,{0.1})	VectorAround(3,{0.1})
+VectorAround({1,2},0.1)	VectorAround({1,2},0.1)
+MeanAround({{1,2},{3,5},{4,4},{2,3}})	VectorAround({5/2,7/2},{{5/12,1/3},{1/3,5/12}})
+MeanAround({{1,2},{3,5},{4,4},{2,3}})[[1]] == Mean({{1,2},{3,5},{4,4},{2,3}})	True
+MeanAround({{1,2,3},{4,5,7},{2,2,2},{6,1,4}})	VectorAround({13/4,5/2,4},{{59/48,-1/24,7/12},{-1/24,3/4,3/4},{7/12,3/4,7/6}})
+MeanAround({{1},{2},{3}})	VectorAround({2},{{1/3}})
+MeanAround({{1,2}})	MeanAround({{1,2}})
+Around({{1,2},{3,5}})	Around({{1,2},{3,5}})
+Around({{1,2},{3,5},{4,4},{2,3}})	Around({{1,2},{3,5},{4,4},{2,3}})
+VectorAround({1.8,2.4},{0.3,0.4}) + VectorAround({1.,1.},{0.1,0.1})	VectorAround({2.8,3.4},{0.316228,0.412311})
+VectorAround({1,2},{3,4}) + VectorAround({1,1},{4,3})	VectorAround({2,3},{5,5})
+VectorAround({1,2},{1,2}) + VectorAround({1,1},{2,2}) + VectorAround({0,0},{2,1})	VectorAround({2,3},{3,3})
+VectorAround({1,2},{{1,0},{0,2}}) + VectorAround({3,4},{{2,1},{1,1}})	VectorAround({4,6},{{3,1},{1,3}})
+VectorAround({1,2},{0.3,0.4}) + VectorAround({1,1},{{1,0},{0,1}})	VectorAround({1,1},{{1,0}, {0,1}})+VectorAround({1,2},{0.3,0.4})
+VectorAround({1,2},{0.3,0.4}) + VectorAround({1,1,1},{0.1,0.1,0.1})	VectorAround({1,2},{0.3,0.4})+VectorAround({1,1,1},{0.1,0.1,0.1})
+VectorAround({1,2},{0.3,0.4}) + 5	5+VectorAround({1,2},{0.3,0.4})
+2*VectorAround({1.8, 2.4}, {0.3, 0.4})	VectorAround({3.6,4.8},{0.6,0.8})
+-VectorAround({1,2},{3,4})	VectorAround({-1,-2},{3,4})
+VectorAround({1,2},{3,4})/2	VectorAround({1/2,1},{3/2,2})
+2*VectorAround({1,2},{{1,0},{0,2}})	VectorAround({2,4},{{4,0},{0,8}})
+VectorAround({1,2},{3,4}) * VectorAround({1,1},{1,1})	VectorAround({1,1},{1,1})*VectorAround({1,2},{3,4})
+x*VectorAround({1,2},{3,4})	x*VectorAround({1,2},{3,4})
+
+Around(2, {1/10, 3/10})	Around(2.0,{0.1,0.3})
+Around(2,{0.1,0.3}) + Around(2,{0.1,0.3})	Around(4.0,{0.141421,0.424264})
+Around(2,{0.1,0.3}) + 5	Around(7.0,{0.1,0.3})
+Around(2,{0.1,0.3}) + Around(1,0.4)	Around(3.0,{0.412311,0.5})
+2*Around(2,{0.1,0.3})	Around(4.0,{0.2,0.6})
+-Around(2,{0.1,0.3})	Around(-2.0,{0.3,0.1})
+Around(2,{0.1,0.3}) - Around(2,{0.1,0.3})	Around(0.0,{0.316228,0.316228})
+Around(2,{0.1,0.3})^2	Around(4.0,{0.4,1.2})
+1/Around(2,{0.1,0.3})	Around(0.5,{0.025,0.075})
+Exp(Around(0.0,{0.1,0.3}))	Around(1.0,{0.1,0.3})
+Around(2,0.1)+Around(2,0.1)	Around(4.0,0.141421)
+Around(2,0.1)*Around(3,0.2)	Around(6.0,0.5)
+
+AroundReplace(s^2, s -> Around(2,0.1), 2)	Around(4.01,0.40025)
+AroundReplace(s^2, s -> Around(2,0.1))	Around(4.0,0.4)
+AroundReplace(3*s, s -> Around(2,0.1), 2) == AroundReplace(3*s, s -> Around(2,0.1))	True
+AroundReplace(s + s, s -> Around(2,0.1), 1)	Around(4.0,0.2)
+N(AroundReplace(Sin(s), s -> Around(1.56,0.01), 2), 20)	Around(0.9998917231439549,0.00012905437448170262)
+AroundReplace(Sin(s), s -> Around(1.56,0.01))	Around(0.999942,0.000107961)
+AroundReplace(r*s^2, {s -> Around(2,0.1), r -> 3}, 2)	Around(12.03,1.20075)
+AroundReplace(s^2, s -> Around(2,0.1), 3)	AroundReplace(s^2,s->Around(2.0,0.1),3)
+AroundReplace(s*r, {s -> Around(2,0.1), r -> Around(3,0.2)}, 2)	AroundReplace(r*s,{s->Around(2.0,0.1),r->Around(3.0,0.2)},2)
+
+FractionalPart(Interval({1/4,3/4}))	Interval({1/4,3/4})
+FractionalPart(Interval({9/4,11/4}))	Interval({1/4,3/4})
+FractionalPart(Interval({1/2,5/4}))	Interval({0,1/4},{1/2,1})
+FractionalPart(Interval({0,3}))	Interval({0,1})
+FractionalPart(Interval({-1/2,4}))	Interval({-1/2,1})
+FractionalPart(Interval({-7/2,-5/2}))	Interval({-1,0})
+
+Around({2.5})	2.5
+Around(3)	3
+Around({1,3})	Around(2.0,1.41421)
+Around(20,Scaled(1/10))	Around(20.0,2.0)
+Re(Around(4,1))	Around(4.0,1.0)
+Im(Around(4,1))	0
+Conjugate(Around(4,1))	Around(4.0,1.0)
+
+Around(-I*Infinity, {1, 3})	-I*Infinity
+Around(Infinity, 0.5)	Infinity
+Around(Indeterminate, 2)	Indeterminate
+
+Limit(Interval(), x->0)	Interval()
+Limit(Interval({1,2}), x->0)	Indeterminate
+NumberLinePlot(IntervalData())	NumberLinePlot(IntervalData())

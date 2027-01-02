@@ -94,7 +94,6 @@ fn Kernel.as_digited(k: Kernel, x: Term, base: Whole, all: bool) -> Option<Digit
 }
 /// The digits of an expression without letters. They are cut off and not rounded, but what comes nearer to a place where they all change than eleven more digits can tell is taken for that place.
 fn Kernel.digits_of_value(mut k: Kernel, t: Term, x: Term, base: Whole, many: Option<i64>, first: Option<i64>) -> Option<Term> fails { GivenUp } {
-    // Of something like `Pi` there are endlessly many, so somebody has to say how many of them, as `N` does for what is in it.
     let (name, .Some(m)) = (k.text_of(k.head(t)).to_owned(), many) else { return .None }
     if !k.notes[x.at.to_u64()].numeric { return .None }
     let .Some(about) = k.value_with(x, 60)? else { return .None }

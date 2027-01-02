@@ -1,0 +1,195 @@
+/// Sums, products and powers of intervals, and what other functions make of them. Two intervals in a sum have nothing to do with each other, even if they look the same: `Interval({1,2})-Interval({1,2})` goes from -1 to 1.
+// After IntervalSym.java and IntervalDataSym.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// What the call `t` makes of the intervals and the values with an error among its arguments. Nothing if it does nothing with them.
+fn Kernel.with_wide(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, n) = (k.what(t), k.len(t))
+    if name == PLUS || name == TIMES { return k.reckon_with_wide(t)? }
+    if goes_by_letters(name) { return k.with_letters_for_intervals(t)? }
+    let .Some(at) = k.parts_of(t).find_index({ a => is_wide_name(k.what(a)) }) else { return .None }
+    let x = k.arg(t, at)
+    if !k.is_interval(x) { return k.with_around(t, at)? }
+    match name {
+        POWER if n == 2 => k.power_of_interval(t, k.arg(t, 0), k.arg(t, 1))?
+        FLOOR | CEILING | ROUND | INTEGER_PART | SIGN | UNIT_STEP if n == 1 => k.through_steps(t)?
+        ROUND if n == 2 && at == 0 => .Some(k.make(TIMES, [k.arg(t, 1), k.make(ROUND, [k.over(x, k.arg(t, 1))])]))
+        MOD | QUOTIENT if n == 2 && at == 0 => match k.sign_or_zero(k.arg(t, 1))? {
+            .Some(1) if name == MOD => k.through_courses(t, 0)?
+            .Some(-1) if name == MOD => .Some(k.make(TIMES, [MINUS_ONE, k.make(MOD, [k.negated(x)?, k.negated(k.arg(t, 1))?])]))
+            .Some(s) if s != 0 => .Some(k.make(FLOOR, [k.over(x, k.arg(t, 1))]))
+            _ => .None
+        }
+        HAVERSINE if n == 1 => .Some(k.make(TIMES, [HALF, k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, k.make(COS, [x])])])]))
+        RE | CONJUGATE | IM | REAL_ABS if n == 1 => if k.has_numbers_at_ends(x)? { .Some(if name == IM { ZERO } else if name == REAL_ABS { k.make(ABS, [x]) } else { x }) } else { .None }
+        CLIP if at == 0 && n < 4 => { let u = k.through_courses(t, 0)?; if u is .None && n == 3 { k.clipped_to(t)? } else { u } }
+        SURD if n == 2 && at == 0 => k.through_courses(t, 0)?
+        MIN_MAX if at == 0 && n < 3 => { let args = k.args(t); args[0] = k.make(LIST, [k.make(MIN, [x]), k.make(MAX, [x])]); if k.has_numbers_at_ends(x)? { .Some(k.make(MIN_MAX, args)) } else { .None } }
+        POSITIVE | NEGATIVE | NON_NEGATIVE | NON_POSITIVE if n == 1 => k.sign_of_all(t)?
+        BETWEEN if n == 2 => k.between_centered(t)?
+        // What can be any number of an interval comes to none.
+        LIMIT if at == 0 && n > 1 && k.len(x) > 0 => if k.whole_reach(x)? is .Some(p) { .Some(if k.order_of_ends(p.low, p.high)? is .Some(.Equal) { p.low } else { Term.of(INDETERMINATE) }) } else { .None }
+        _ => if n == 1 { k.through_courses(t, 0)? } else { .None }
+    }
+}
+
+/// The arguments of a sum or a product, `t`, after they were worked out. What decimals have made, as `1/3.0`, was rounded to the nearest one. Beside an interval that has to go to the outer side, so it is an interval as well.
+fn Kernel.with_outer_decimals(mut k: Kernel, t: Term, move args: Vec<Term>) -> Vec<Term> fails { GivenUp } {
+    if k.len(t) != args.len() || !args.any({ a => k.is_interval(a) }) { return args }
+    let raw = k.args(t)
+    for i in 0..args.len() {
+        if raw[i] == args[i] || !k.is_decimal(args[i]) || !k.notes[raw[i].at.to_u64()].numeric { continue }
+        let digits = if k.is_double(args[i]) { 0.0 } else { k.best_digits([args[i]]) }
+        if k.decimal_end(raw[i], digits, false)? is .Some(low) && k.decimal_end(raw[i], digits, true)? is .Some(high) && low != high { args[i] = k.interval_with(INTERVAL, [IntervalPart { low, high }]) }
+    }
+    args
+}
+/// A sum or a product, `t`: the intervals in it and the numbers beside them become one interval, and so do in a sum those that stand before the same letters, as in `Interval({2,7})*x+Interval({3,5})*x`. Nothing if nothing comes together.
+fn Kernel.reckon_with_wide(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, wide, numbers, others) = (k.what(t), Vec.new<Term>(), Vec.new<Term>(), Vec.new<Term>())
+    for a in k.args(t) { if is_wide_name(k.what(a)) { wide.push(a) } else if k.side(a)? is .Some(_) { numbers.push(a) } else { others.push(a) } }
+    if !wide.is_empty() && wide.len() + numbers.len() > 1 {
+        let value = if wide.all({ a => k.is_interval(a) }) { k.interval_of_several(name, wide, numbers)? } else if wide.all({ a => k.what(a) == AROUND }) { k.around_of_several(name, wide, numbers)? } else { k.vector_of_several(name, wide, numbers)? }
+        if value is .Some(v) { if others.is_empty() { return value }; others.push(v); return .Some(k.make(name, others)) }
+    }
+    if name == TIMES { return .None }
+    for i in 0..others.len() {
+        let .Some((c, rest)) = k.wide_factor(others[i]) else { continue }
+        let (before, left): (Vec<Term>, Vec<Term>) = ([c], [])
+        for j in 0..others.len() {
+            if j == i { continue }
+            let (d, r) = k.wide_factor(others[j]) ?? k.number_factor(others[j])
+            if r == rest && (k.what(d) == k.what(c) || k.what(c) != VECTOR_AROUND && k.side(d)? is .Some(_) || k.is_interval(d) && k.is_interval(c)) { before.push(d) } else { left.push(others[j]) }
+        }
+        if before.len() < 2 { continue }
+        left.append_move(wide)
+        left.append_move(numbers)
+        left.push(k.make(TIMES, [k.make(PLUS, before), rest]))
+        return .Some(k.make(PLUS, left))
+    }
+    .None
+}
+/// The only interval, or value with an error, among the factors of a product, and the other factors.
+fn Kernel.wide_factor(mut k: Kernel, t: Term) -> Option<(Term, Term)> {
+    let args = k.args(t)
+    if k.what(t) != TIMES || [a for a in args if is_wide_name(k.what(a))].len() != 1 || args.len() < 2 { return .None }
+    let i = args.find_index({ a => is_wide_name(k.what(a)) }) ?? 0
+    let c = args[i]
+    let _ = args.try_remove(i)
+    .Some((c, if args.len() == 1 { args[0] } else { k.make(TIMES, args) }))
+}
+fn Kernel.number_factor(mut k: Kernel, t: Term) -> (Term, Term) {
+    let .Some(rest) = k.behind_number(t) else { return (ONE, t) }
+    let all = rest.to_vec()
+    (k.arg(t, 0), if all.len() == 1 { all[0] } else { k.make(TIMES, all) })
+}
+
+/// The sum or the product of these intervals and numbers. Between letters nobody knows which end is the larger one: such intervals are only added, or multiplied with a number.
+fn Kernel.interval_of_several(mut k: Kernel, name: u32, wide: [Term], numbers: [Term]) -> Option<Term> fails { GivenUp } {
+    let (head, all, known) = (if wide.any({ a => k.what(a) == CENTERED_INTERVAL }) { CENTERED_INTERVAL } else if wide.any({ a => k.what(a) == INTERVAL_DATA }) { INTERVAL_DATA } else { INTERVAL }, Vec.new<Vec<IntervalPart>>(), true)
+    for w in wide { let .Some(parts) = k.parts_of_interval(w)? else { return .None }; known = known && k.has_numbers_at_ends(w)?; all.push(parts) }
+    if known {
+        // Beside an infinite number all of them can become infinite, and that is no interval.
+        let infinite = numbers.any({ n => k.what(n) == DIRECTED_INFINITY })
+        let .Some(parts) = k.combined(if infinite { INTERVAL } else { head }, name, all, numbers)? else { return .None }
+        return if infinite && parts.len() == 1 && parts[0].low == parts[0].high && k.what(parts[0].low) == DIRECTED_INFINITY { .Some(parts[0].low) } else { k.interval_of(head, parts)? }
+    }
+    if name == PLUS {
+        let parts = [IntervalPart { low: ZERO, high: ZERO }].to_vec()
+        for n in numbers { all.push([IntervalPart { low: n, high: n }]) }
+        for more in all {
+            let next: Vec<IntervalPart> = []
+            for p in parts { for q in more { k.count_step()?; next.push(IntervalPart { low: k.evaluate(k.make(PLUS, [p.low, q.low]))?, high: k.evaluate(k.make(PLUS, [p.high, q.high]))?, with_low: p.with_low && q.with_low, with_high: p.with_high && q.with_high }) } }
+            parts = next
+        }
+        return .Some(k.interval_with(head, parts))
+    }
+    let c = k.evaluate(k.make(TIMES, numbers))?
+    let .Some(s) = k.sign_or_zero(c)? else { return .None }
+    if all.len() > 1 || s == 0 { return .None }
+    let parts = all[0].clone()
+    for i in 0..parts.len() {
+        let (p, low, high) = (parts[i], k.evaluate(k.make(TIMES, [c, parts[i].low]))?, k.evaluate(k.make(TIMES, [c, parts[i].high]))?)
+        parts[i] = if s > 0 { IntervalPart { low, high, ..p } } else { IntervalPart { low: high, high: low, with_low: p.with_high, with_high: p.with_low } }
+    }
+    .Some(k.interval_with(head, parts))
+}
+/// The same as parts for an interval with this head: one for each way to take one part of every interval, and then put in order. More than four are taken in halves.
+fn Kernel.combined(mut k: Kernel, head: u32, name: u32, all: [Vec<IntervalPart>], numbers: [Term]) -> Option<Vec<IntervalPart>> fails { GivenUp } {
+    if all.len() > 4 {
+        let .Some(a) = k.combined(head, name, all[0..all.len() / 2], numbers)? else { return .None }
+        let .Some(b) = k.combined(head, name, all[all.len() / 2..], [])? else { return .None }
+        return k.combined(head, name, [a, b], [])?
+    }
+    let (ways, parts) = (1u64, Vec.new<IntervalPart>())
+    for a in all { ways = ways.saturating_mul(a.len()) }
+    for way in 0..ways {
+        k.count_step()?
+        let (rest, some) = (way, Vec.new<IntervalPart>())
+        for a in all { some.push(a[rest % a.len()]); rest /= a.len() }
+        let .Some(p) = k.between_corners(name, some, numbers)? else { return .None }
+        parts.push(p)
+    }
+    k.joined_parts(head, parts)?
+}
+/// A sum, a product or a power of one part of each interval, and of some numbers. Each of these goes only up or only down as long as the others stay, so it is least and largest where all are at an end.
+fn Kernel.between_corners(mut k: Kernel, name: u32, some: [IntervalPart], numbers: [Term]) -> Option<IntervalPart> fails { GivenUp } {
+    let best: Option<IntervalPart> = .None
+    for corner in 0..1u64 << some.len() {
+        // In a sum all lower ends belong together, and all upper ones.
+        if name == PLUS && corner != 0 && corner + 1 != 1u64 << some.len() { continue }
+        let (ends, with_all, fixed) = (numbers.to_vec(), true, false)
+        for i in 0..some.len() {
+            let p = some[i]
+            let (e, with_end) = if corner >> i & 1 == 0 { (p.low, p.with_low) } else { (p.high, p.with_high) }
+            with_all = with_all && with_end
+            // 0 makes a product 0, whatever the others are, and some numbers do the same for a power.
+            fixed = fixed || with_end && (name == TIMES && k.sign(e)? == .Some(0) || name == POWER && (k.sign(e)? == .Some(0) || i == 0 && k.order_of_ends(e, ONE)? is .Some(.Equal)))
+            ends.push(e)
+        }
+        let (.Some(low), .Some(high)) = (k.value_at_corner(name, ends, false)?, k.value_at_corner(name, ends, true)?) else { return .None }
+        let with_end = with_all || fixed
+        let .Some(b) = best else { best = .Some(IntervalPart { low, high, with_low: with_end, with_high: with_end }); continue }
+        let (.Some(under), .Some(over)) = (k.order_of_ends(low, b.low)?, k.order_of_ends(high, b.high)?) else { return .None }
+        if under is .Less || under is .Equal && with_end { b.low = low; b.with_low = with_end }
+        if over is .Greater || over is .Equal && with_end { b.high = high; b.with_high = with_end }
+        best = .Some(b)
+    }
+    best
+}
+/// The value with these ends. 0 times something infinite is 0 here, and the power `0^0` counts as 1, for nothing beside such a corner is farther out than the corners beside it.
+fn Kernel.value_at_corner(mut k: Kernel, name: u32, given: [Term], up: bool) -> Option<Term> fails { GivenUp } {
+    let ends = given.to_vec()
+    if name == TIMES {
+        let zero = false
+        for e in ends { zero = zero || k.sign(e)? == .Some(0) }
+        if zero { for i in 0..ends.len() { if k.what(ends[i]) == DIRECTED_INFINITY { ends[i] = ONE } } }
+    }
+    if name == POWER {
+        let (.Some(x), .Some(e)) = (k.side_of_end(ends[0])?, k.side_of_end(ends[1])?) else { return .None }
+        if e == 0 || k.order_of_ends(ends[0], ONE)? is .Some(.Equal) { return .Some(ONE) }
+        if x == 0 || k.what(ends[0]) == DIRECTED_INFINITY { return .Some(if (x == 0) == (e > 0) { ZERO } else { k.make(DIRECTED_INFINITY, [ONE]) }) }
+    }
+    k.outer_value(k.make(name, ends), up)?
+}
+/// The sign of an end, also of an infinite one.
+fn Kernel.side_of_end(mut k: Kernel, t: Term) -> Option<i64> fails { GivenUp } { if k.what(t) == DIRECTED_INFINITY { k.side(t)? } else { k.sign_or_zero(t)? } }
+
+/// `x^e`, which is `t`, where one of both is an interval, or both are.
+fn Kernel.power_of_interval(mut k: Kernel, t: Term, x: Term, e: Term) -> Option<Term> fails { GivenUp } {
+    if !k.is_interval(e) { return if k.side(e)? == .Some(0) { k.through_courses(t, 0)? } else { .None } }
+    let .Some(all) = k.parts_of_interval(e)? else { return .None }
+    if k.is_interval(x) {
+        let .Some(base) = k.parts_of_interval(x)? else { return .None }
+        // A number below 0 has no real powers but the whole ones.
+        for p in base { if !(k.side_of_end(p.low)? is .Some(s) && s >= 0 && k.side_of_end(p.high)? is .Some(r) && r >= 0) { return .None } }
+        let head = if k.what(x) == k.what(e) { k.what(x) } else if k.what(x) == CENTERED_INTERVAL || k.what(e) == CENTERED_INTERVAL { CENTERED_INTERVAL } else { INTERVAL_DATA }
+        return if k.combined(head, POWER, [base, all], [])? is .Some(parts) { k.interval_of(head, parts)? } else { .None }
+    }
+    let .Some(s) = k.sign_or_zero(x)? else { return .None }
+    if s > 0 { return k.through_courses(t, 1)? }
+    if s < 0 { return if x == MINUS_ONE { .None } else { .Some(k.make(TIMES, [k.make(POWER, [MINUS_ONE, e]), k.make(POWER, [k.negated(x)?, e])])) } }
+    // `0^y` is 0 for all `y` above 0, and else it has no value.
+    for p in all { let .Some(r) = k.side_of_end(p.low)? else { return .None }; if r < 0 || r == 0 && p.with_low { return .Some(Term.of(INDETERMINATE)) } }
+    k.interval_of(k.what(e), [IntervalPart { low: x, high: x }])?
+}

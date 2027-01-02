@@ -71,14 +71,8 @@ fn Kernel.is_in_domain(mut k: Kernel, v: Term, domain: Term) -> Option<bool> fai
     if !x.im.is_split() && !x.im.is_zero() { return .Some(false) }
     let (.Some(at), .Some(off)) = (x.re.x.short_fraction(), x.re.off.short_fraction()) else { return if domain == Term.of(INTEGERS) && x.re.x.size() < 0 && !x.can_be_zero() { .Some(false) } else { .None } }
     let q = k.simplest_between(at.sub(off), at.add(off))?
-    if q.denominator().bits() < 64 {
-        // `Erfc(-24)` is so near to 2 that no digits tell it from that.
-        let same = k.is_zero(k.difference(u, k.fraction(q.clone()))?)?
-        if same == .Yes || same != .No && k.is_made_of_roots(u) { return .Some(domain == Term.of(RATIONALS) || q.is_whole()) }
-        if same != .No { return .None }
-    }
-    // Of a very large number the digits leave several whole numbers.
-    if k.is_made_of_roots(u) || domain == Term.of(INTEGERS) && off < Fraction.small(1, 2) { .Some(false) } else { .None }
+    if q.denominator().bits() < 64 && k.is_zero(k.difference(u, k.fraction(q.clone()))?)? != .No { return .Some(domain == Term.of(RATIONALS) || q.is_whole()) }
+    if k.is_made_of_roots(u) || domain == Term.of(INTEGERS) { .Some(false) } else { .None }
 }
 /// Whether there are only numbers, sums, products and powers with fractions as exponents in it.
 fn Kernel.is_made_of_roots(k: Kernel, t: Term) -> bool { k.is_number(t) || match k.what(t) { PLUS | TIMES => k.args(t).all({ a => k.is_made_of_roots(a) }), POWER => k.is_made_of_roots(k.arg(t, 0)) && k.rational(k.arg(t, 1)) is .Some(_), _ => false } }

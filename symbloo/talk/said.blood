@@ -7,8 +7,8 @@ pub fn Kernel.take_printed(mut k: Kernel) -> Vec<str> { k.work.room = MOST_PRINT
 /// Keeps a line for whoever asks, as long as there is room for it: for so many letters, where a line takes the room of a hundred more.
 fn Kernel.print_line(mut k: Kernel, line: str) { if line.len() + 100 <= k.work.room { k.work.room -= line.len() + 100; k.work.printed.push(line.clone()) } }
 const MOST_PRINTED: u64 = 10_000_000
-/// To be asked before something is written on the way to a value, where nobody looks at the time. `Short(x)` and `Shallow(x)` are for what is too long.
-fn Kernel.check_text(k: Kernel, t: Term) fails { GivenUp } { if k.notes[t.at.to_u64()].size > 1_000_000 && k.what(t) != SHORT && k.what(t) != SHALLOW { fail GivenUp { why: TOO_LONG } } }
+/// To be asked before something is written on the way to a value, where nobody looks at the time.
+fn Kernel.check_text(k: Kernel, t: Term) fails { GivenUp } { if k.notes[t.at.to_u64()].size > 1_000_000 { fail GivenUp { why: TOO_LONG } } }
 
 /// `Power::infy` of "Power::infy: Infinite expression 1/0 encountered."
 fn name_of_message(message: str) -> view str { if (try message.find(": ")) is .Ok(at) { message[0..at] } else { message } }
@@ -42,8 +42,7 @@ fn Kernel.quietly(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if !all { for m in said { if !is_named(m, names ?? []) { k.say(m) } } }
     .Some(value?)
 }
-/// `Check(x, y, names)`: `y` if one of these messages was said while `x` was worked out, or any at all. Beside what is said there is `$RecursionLimit::reclim` for what needs itself without an end, but only if that is asked for,
-/// and `$IterationLimit::itlim` for what changes without an end.
+/// `Check(x, y, names)`: `y` if one of these messages was said while `x` was worked out, or any at all. Beside what is said there is `$RecursionLimit::reclim` for what needs itself without an end, but only if that is asked for, and `$IterationLimit::itlim` for what changes without an end.
 fn Kernel.checked_for_messages(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let names: Vec<str> = []
     for a in k.args(t)[2..] { names.append_move(k.message_names(a) ?? []) }

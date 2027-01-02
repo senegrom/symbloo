@@ -1,0 +1,20 @@
+/// The functions of intervals and of values with an error that are built in, see `eval/built_in.blood`. What `Sin`, `Plus` and all others make of these stands in `reckon.blood`.
+namespace symbloo
+
+fn Kernel.of_intervals(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        INTERVAL | INTERVAL_DATA => k.ordered_interval(t)?
+        // The one that covers an interval
+        CENTERED_INTERVAL if n == 1 => if k.is_interval(k.arg(t, 0)) && k.whole_reach(k.arg(t, 0))? is .Some(p) { k.centered([p])? } else { .None }
+        TO_INTERVAL_DATA if n == 1 || n == 2 => k.interval_where(k.arg(t, 0), if n == 2 { k.arg(t, 1) } else { Term.of(NOTHING) })?
+        INTERVAL_UNION | INTERVAL_INTERSECTION if n > 0 => k.interval_set(t)?
+        INTERVAL_COMPLEMENT if n == 2 => k.interval_set(t)?
+        INTERVAL_MEMBER_Q if n == 2 => .Some(truth(k.is_interval_member(k.arg(t, 0), k.arg(t, 1))?))
+
+        AROUND if n == 1 || n == 2 => k.value_around(t)?
+        MEAN_AROUND if n == 1 => k.mean_around(k.arg(t, 0))?
+        AROUND_REPLACE if n == 2 || n == 3 => k.around_replaced(t)?
+        VECTOR_AROUND if n == 2 => k.vector_around(t)
+        _ => .None
+    }
+}

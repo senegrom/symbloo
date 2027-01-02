@@ -52,10 +52,10 @@ fn Kernel.follow(mut k: Kernel, t: Term, f: Facts) -> Option<Term> fails { Given
             for a in k.args(t) { if k.reach_of(a, f)? is .Some(r) { if r.is_below(false) { return .Some(ZERO) }; if r.is_above(step) { continue } }; left.push(a) }
             if left.len() == k.len(t) { .None } else { .Some(if left.is_empty() { ONE } else { k.make(k.what(t), left) }) }
         }
-        DIRAC_DELTA | DISCRETE_DELTA => { for a in k.args(t) { if k.is_not_zero_by(a, f)? && (k.what(t) != DIRAC_DELTA || k.reach_of(a, f)? is .Some(_)) { return .Some(ZERO) } }; .None }
-        UNITIZE if one => if k.is_not_zero_by(x, f)? { .Some(ONE) } else { .None }
-        // 1 for what is not smaller than the second argument
-        UNITIZE if k.len(t) == 2 => if k.decided_by(GREATER_EQUAL, k.with_known(k.make(ABS, [x]), f)?, k.arg(t, 1), f)? is .Some(yes) { .Some(if yes { ONE } else { ZERO }) } else { .None }
+        DIRAC_DELTA | DISCRETE_DELTA | UNITIZE => {
+            for a in k.args(t) { if k.is_not_zero_by(a, f)? && (k.what(t) != DIRAC_DELTA || k.reach_of(a, f)? is .Some(_)) { return .Some(if k.what(t) == UNITIZE && one { ONE } else { ZERO }) } }
+            .None
+        }
         KRONECKER_DELTA => {
             let args = k.args(t)
             for i in 0..args.len() { for j in 0..i { if k.is_not_zero_by(k.difference(args[i], args[j])?, f)? { return .Some(ZERO) } } }
@@ -306,7 +306,7 @@ fn Kernel.follow_minus_one(mut k: Kernel, e: Term, f: Facts) -> Option<Term> fai
     let d = k.linear_form(rest)?
     if d.of.len() == 1 && k.is_power(d.of[0].0) && k.arg(d.of[0].0, 0) == MINUS_ONE && k.is_whole_by(k.arg(d.of[0].0, 1), f)? == .Some(true) {
         // e is s/2+c for an s of 1 or -1, so s-1 is 0 or -2, and the power is s^(..)*(-1)^(c+1/2).
-        let (c, half) = (d.plus.mul(Fraction.small(2)).add(Fraction.small(1, 2)), d.of[0].1 == Fraction.small(1, 4))
+        let (c, half) = (d.plus.mul(Fraction.small(2)).add(Fraction.small(1, 2)), d.of[0].1.abs() == Fraction.small(1, 4))
         if half && c.is_whole() { return .Some(k.make(TIMES, [d.of[0].0, k.make(POWER, [MINUS_ONE, k.fraction(c)])])) }
     }
     if whole == ZERO || k.is_number(whole) && !(k.linear_form(e)?.plus.abs() >= Fraction.small(2)) { .None } else { .Some(k.make(POWER, [MINUS_ONE, k.expanded(k.make(TIMES, [TWO, rest]))?])) }

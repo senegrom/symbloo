@@ -48,8 +48,7 @@ fn Kernel.in_memory(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     .Some(value?)
 }
 
-/// `CheckAbort(x, y)`: `y` if `Abort()` has ended `x`, or if something in it got too long, but not for a `MemoryConstrained` around it. With `PropagateAborts -> True` the abort goes on after `y`, and with `False` the end of the
-/// time in a `TimeConstrained` around it is caught, too, and no limit any more.
+/// `CheckAbort(x, y)`: `y` if `Abort()` has ended `x`, or if something in it got too long, but not for a `MemoryConstrained` around it. With `PropagateAborts -> True` the abort goes on after `y`, and with `False` the end of the time in a `TimeConstrained` around it is caught, too, and no limit any more.
 fn Kernel.caught_abort(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (on, late) = (false, false)
     if k.len(t) == 3 {

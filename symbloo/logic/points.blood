@@ -56,24 +56,13 @@ fn halve_line(move c: Vec<Whole>, low: Whole, exp: i64, p: Poly, side: i64, mut 
     halve_line(move second, middle, exp - 1, p, side, mut found, limits)?
 }
 
-/// The sign of a polynomial in one letter at a number with some `bits` binary digits behind the point: with somewhat more digits than these, and only if that says nothing with all that its value has.
-fn sign_of_row(row: Vec<Whole>, x: Real, bits: i64) -> i64 {
-    let (at, digits) = (Span.exact(x.clone()), bits + std.num.max(x.size(), 0))
-    for w in [digits + 100, 4 * digits + 400] {
-        if w > digits * row.len().to_i64() { break }
-        let y = Span.exact(Real.small(0))
-        for i in 1..=row.len() { y = y.mul(at, w).add(Span.exact(Real.of(row[row.len() - i].clone())), w) }
-        if y.sign() is .Some(s) { return s }
-    }
-    let y = Real.small(0)
-    for i in 1..=row.len() { y = y.mul(x, EXACT_BITS).add(Real.of(row[row.len() - i].clone()), EXACT_BITS) }
-    y.sign()
-}
+/// The sign of a polynomial in one letter at a number with finitely many binary digits.
+fn sign_of_row(row: Vec<Whole>, x: Real) -> i64 { let y = Real.small(0); for i in 1..=row.len() { y = y.mul(x, EXACT_BITS).add(Real.of(row[row.len() - i].clone()), EXACT_BITS) }; y.sign() }
 /// As near as so many binary digits behind the point.
 fn Coordinate.come_near(mut x: Coordinate, bits: i64, limits: Limits) fails { GivenUp } {
     if x.exact is .Some(_) || x.bits >= bits { return }
     let row = x.poly.whole_row()
-    let below = sign_of_row(row, x.near.sub(Real.small(1, -x.bits), EXACT_BITS), x.bits)
+    let below = sign_of_row(row, x.near.sub(Real.small(1, -x.bits), EXACT_BITS))
     while x.bits < bits && x.exact is .None {
         limits.check()?
         // A step of Newton gives twice as many digits, if the sign changes where it says.
@@ -84,10 +73,10 @@ fn Coordinate.come_near(mut x: Coordinate, bits: i64, limits: Limits) fails { Gi
             if !slope.is_zero() {
                 let (at, off) = (Real.of(x.near.sub(y.div(slope, w), w).places(want + 2), -want - 2), Real.small(1, -want))
                 let inside = at.sub(x.near, EXACT_BITS).abs() < Real.small(1, -x.bits)
-                if inside && sign_of_row(row, at.sub(off, EXACT_BITS), want) == below && sign_of_row(row, at.add(off, EXACT_BITS), want) == -below { x.near = at; x.bits = want; continue }
+                if inside && sign_of_row(row, at.sub(off, EXACT_BITS)) == below && sign_of_row(row, at.add(off, EXACT_BITS)) == -below { x.near = at; x.bits = want; continue }
             }
         }
-        let sign = sign_of_row(row, x.near, x.bits)
+        let sign = sign_of_row(row, x.near)
         if sign == 0 { x.exact = .Some(x.near.to_fraction()); return }
         x.bits += 1
         x.near = x.near.add(Real.small(if sign == below { 1 } else { -1 }, -x.bits), EXACT_BITS)

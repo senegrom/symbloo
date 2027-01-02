@@ -86,6 +86,7 @@ fn Kernel.numeric(mut k: Kernel, t: Term, wanted: f64 = -1.0) -> Term fails { Gi
         return k.sparse(Sparse { usual, values: [k.numeric(v, p)? for v in s.values], sizes: s.sizes, places: s.places })
     }
     if !k.is_applied(t) || k.what(t) == DIRECTED_INFINITY { return t }
+    if k.is_interval(t) && k.interval_in_decimals(t, p)? is .Some(u) { return u }
     if k.is_association(t) { let all = [k.numeric(a, p)? for a in k.entries(t)]; return k.with_entries(t, all) }
     if p > 0.0 && (k.what(t) == INTEGRATE || k.what(t) == SUM) && k.by_many_digits(k.make(if k.what(t) == SUM { N_SUM } else { N_INTEGRATE }, k.args(t)), p)? is .Some(v) { return v }
     let (args, marks) = (k.args(t), k.marks(k.head(t)))

@@ -61,6 +61,8 @@ ArcSinh Listable NumericFunction
 ArcTan Listable NumericFunction
 ArcTanh Listable NumericFunction
 Arg Listable NumericFunction
+Around
+AroundReplace
 Array HoldAll
 ArrayDepth
 ArrayPad
@@ -135,6 +137,7 @@ CatalanNumber Listable NumericFunction
 Catch HoldFirst
 Catenate
 Ceiling Listable NumericFunction
+CenteredInterval
 CForm HoldAll
 Character
 CharacterCounts
@@ -483,6 +486,11 @@ InterpolationOrder
 IntersectingQ
 Intersection Flat OneIdentity
 Interval
+IntervalComplement
+IntervalData
+IntervalIntersection
+IntervalMemberQ Listable
+IntervalUnion
 Inverse
 InverseErf Listable NumericFunction
 InverseErfc NumericFunction
@@ -592,6 +600,7 @@ MaximalBy
 MaxIterations
 MaxRoots
 Mean
+MeanAround
 Median
 MemberQ
 MemoryConstrained HoldFirst
@@ -1053,6 +1062,7 @@ ToCharacterCode
 ToExpression Listable
 ToFileName
 Together Listable
+ToIntervalData
 TokenWords
 Tolerance
 ToLowerCase Listable
@@ -1117,6 +1127,7 @@ VandermondeMatrix
 Variables
 Variance
 VectorAngle
+VectorAround
 VectorQ
 Verbatim
 VerifySolutions

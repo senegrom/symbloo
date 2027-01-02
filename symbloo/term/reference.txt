@@ -545,7 +545,7 @@ read	-3.14	-3.14`
 read	-4.898587196589413*^-16*I	Times(-4.898587196589413`*^-16, Complex(0,1))
 read	-5	-5
 read	-5!	Times(-1, Factorial(5))
-read	-Around(2,{0.1,0.3})	Times(-1, around(2, List(0.1`, 0.3`)))
+read	-Around(2,{0.1,0.3})	Times(-1, Around(2, List(0.1`, 0.3`)))
 read	-Cos(x)	Times(-1, Cos(x))
 read	-I	Complex(0,-1)
 read	-I*(1.0)	Times(Complex(0,-1), 1.0`)
@@ -722,6 +722,7 @@ read	12	12
 read	12! == !2*^-3@#2!	Equal(Factorial(12), Not(Factorial(Times(2, Power(1000, -1))[Slot(2)])))
 read	12'-(* c *)f?(2^^101/;#x)	Plus(Times(-1, PatternTest(f, Condition(5, Slot("x")))), Derivative(1)[12])
 read	12*2^x*3^y	Times(12, Power(2, x), Power(3, y))
+read	16^^1.8	Times(1, 0.8`)
 read	16^^FF /#@@ #1+__	Plus(Times(255, Power(Apply(Slot(1), Slot(1)), -1)), BlankSequence())
 read	16^^FF <#ab^ {#==Sin[a1b2]}	Less(255, Power(Slot("ab"), List(Equal(Slot(1), Sin(a1b2)))))
 read	16^^FF/I! >=(* c *)!# *=""	TimesBy(GreaterEqual(Times(255, Power(Factorial(Complex(0,1)), -1)), Not(Slot(1))), "")
@@ -896,12 +897,12 @@ read	Arg(1.0-I)	Arg(Plus(Complex(0,-1), 1.0`))
 read	Arg(2.1 I)	Arg(Times(2.1`, Complex(0,1)))
 read	Arg(3.0+5*I)	Arg(Plus(3.0`, Times(5, Complex(0,1))))
 read	Arg(3.0-5*I)	Arg(Plus(3.0`, Times(-5, Complex(0,1))))
-read	Around(2,0.1) + 3	Plus(around(2, 0.1`), 3)
-read	Around(2,{0.1,0.3})^2	Power(around(2, List(0.1`, 0.3`)), 2)
-read	Around(5,2)["Value"]	around(5, 2)["Value"]
-read	Around(5,2)[3]	around(5, 2)[3]
-read	Around({2.5})	around(List(2.5`))
-read	AroundReplace(s*r, {s -> Around(2,0.1), r -> Around(3,0.2)}, 2)	aroundreplace(Times(s, r), List(Rule(s, around(2, 0.1`)), Rule(r, around(3, 0.2`))), 2)
+read	Around(2,0.1) + 3	Plus(Around(2, 0.1`), 3)
+read	Around(2,{0.1,0.3})^2	Power(Around(2, List(0.1`, 0.3`)), 2)
+read	Around(5,2)["Value"]	Around(5, 2)["Value"]
+read	Around(5,2)[3]	Around(5, 2)[3]
+read	Around({2.5})	Around(List(2.5`))
+read	AroundReplace(s*r, {s -> Around(2,0.1), r -> Around(3,0.2)}, 2)	AroundReplace(Times(s, r), List(Rule(s, Around(2, 0.1`)), Rule(r, Around(3, 0.2`))), 2)
 read	Array(Cos(#/4)&, 12, 4)	Array(Function(Cos(Times(Rational(1,4), Slot(1)))), 12, 4)
 read	Array(Cos(#1/4)&,12)	Array(Function(Cos(Times(Rational(1,4), Slot(1)))), 12)
 read	Array(If(#1 == #2, x, #1*#2) &, {5, 5}) // MatrixForm	MatrixForm(Array(Function(If(Equal(Slot(1), Slot(2)), x, Times(Slot(1), Slot(2)))), List(5, 5)))
@@ -2058,7 +2059,7 @@ read	LaplaceTransform(5*t, t, s)	LaplaceTransform(Times(5, t), t, s)
 read	LaplaceTransform(Ceiling(2*t),t,s)	LaplaceTransform(Ceiling(Times(2, t)), t, s)
 read	LaplaceTransform(g(2*t),t,s)	LaplaceTransform(g(Times(2, t)), t, s)
 read	LaplaceTransform(t*UnitStep(t - 1), t, s)	LaplaceTransform(Times(t, UnitStep(Plus(-1, t))), t, s)
-read	LeafCount(Nest(Exp(#)-#&, CenteredInterval(1/3,1/7), 6))<30	Less(LeafCount(Nest(Function(Plus(Power(E, Slot(1)), Times(-1, Slot(1)))), centeredinterval(Rational(1,3), Rational(1,7)), 6)), 30)
+read	LeafCount(Nest(Exp(#)-#&, CenteredInterval(1/3,1/7), 6))<30	Less(LeafCount(Nest(Function(Plus(Power(E, Slot(1)), Times(-1, Slot(1)))), CenteredInterval(Rational(1,3), Rational(1,7)), 6)), 30)
 read	LeafCount({u, v(w)}, Heads -> False)	LeafCount(List(u, v(w)), Rule(Heads, False))
 read	LeapYearQ(x)	leapyearq(x)
 read	LegendreP(7/2,1,1.0-2.0^(-50))<0	Less(LegendreP(Rational(7,2), 1, Plus(1.0`, Times(-1, Power(2.0`, -50)))), 0)
@@ -2222,7 +2223,7 @@ read	Max[10^400,Pi^1000]	Max(Power(10, 400), Power(Pi, 1000))
 read	Mean(WakebyDistribution(2, 3, 1, 2, 0))	Mean(wakebydistribution(2, 3, 1, 2, 0))
 read	Mean({1.5*10^308,1.7*10^308})	Mean(List(Times(1.5`, Power(10, 308)), Times(1.7`, Power(10, 308))))
 read	Mean({a, b})	Mean(List(a, b))
-read	MeanAround({Around(1,0.1)})	meanaround(List(around(1, 0.1`)))
+read	MeanAround({Around(1,0.1)})	MeanAround(List(Around(1, 0.1`)))
 read	Median(HyperexponentialDistribution({1/4,3/4},{2,3}))	Median(hyperexponentialdistribution(List(Rational(1,4), Rational(3,4)), List(2, 3)))
 read	MemberQ(_List)[{{}}]	MemberQ(Blank(List))[List(List())]
 read	MemberQ(x^_)[{x^2, y^2, x^3}]	MemberQ(Power(x, Blank()))[List(Power(x, 2), Power(y, 2), Power(x, 3))]
@@ -3143,7 +3144,7 @@ read	UnitDimensions("People"/"Hectares")	unitdimensions(Times(Power("Hectares", 
 read	UpSet({m -> 1}, 8)	UpSet(List(Rule(m, 1)), 8)
 read	Variables({s&&t,w})	Variables(List(And(s, t), w))
 read	Variance(KDistribution(nu, w))	Variance(kdistribution(nu, w))
-read	VectorAround({1,2},0.1)	vectoraround(List(1, 2), 0.1`)
+read	VectorAround({1,2},0.1)	VectorAround(List(1, 2), 0.1`)
 read	WeakStationarity(ARIMAProcess({0.1}, 2, {}, 1))	weakstationarity(arimaprocess(List(0.1`), 2, List(), 1))
 read	WeierstrassZeta(u,{2,3})	weierstrasszeta(u, List(2, 3))
 read	WienerProcess() @ t	wienerprocess()[t]
@@ -6808,6 +6809,7 @@ read	{7.*^-450, Precision(7.*^-450), 7.*^-450 == 0}	List(0.0`, Precision(0.0`), 
 read	{7^450<=Pi^1000,Pi^1000>=7^450,7^450>=Pi^1000,Pi^1000<=7^450}	List(LessEqual(Power(7, 450), Power(Pi, 1000)), GreaterEqual(Power(Pi, 1000), Power(7, 450)), GreaterEqual(Power(7, 450), Power(Pi, 1000)), LessEqual(Power(Pi, 1000), Power(7, 450)))
 read	{7^450<Pi^1000,Pi^1000>7^450,7^450>Pi^1000,Pi^1000<7^450}	List(Less(Power(7, 450), Power(Pi, 1000)), Greater(Power(Pi, 1000), Power(7, 450)), Greater(Power(7, 450), Power(Pi, 1000)), Less(Power(Pi, 1000), Power(7, 450)))
 read	{8.^5, 11.^7, 13.^9}	List(Power(8.0`, 5), Power(11.0`, 7), Power(13.0`, 9))
+read	{8^^7.4, 2^^101.01, -16^^a.c, 36^^z.i}	List(Times(7, 0.4`), Times(5, 0.01`), Times(-1, Dot(10, c)), Dot(35, i))
 read	{BesselK(5/2, 3), BesselK(5/2, Sqrt(2)), BesselK(5/2, 3.0)}	List(BesselK(Rational(5,2), 3), BesselK(Rational(5,2), Power(2, Rational(1,2))), BesselK(Rational(5,2), 3.0`))
 read	{BioMolecule(m["MMCIFString"])===m,BioMolecule(c["MMCIFString"])===c,m===c}	List(SameQ(biomolecule(m("MMCIFString")), m), SameQ(biomolecule(c("MMCIFString")), c), SameQ(m, c))
 read	{Block(Sequence({a}), a=1;a)}	List(Block(Sequence(List(a)), CompoundExpression(Set(a, 1), a)))
@@ -8778,8 +8780,8 @@ write	apartsquarefree(Power(Plus(-4, Power(x, 2)), -1))	apartsquarefree(1/(-4+x^
 write	appellf3(1, 2, Rational(1,2), Rational(1,3), 3, 0.4`, -0.5`)	appellf3(1,2,1/2,1/3,3,0.4,-0.5)
 write	appellf3(a1, a2, b1, b2, c, 0, y)	appellf3(a1,a2,b1,b2,c,0,y)
 write	arccosdegrees(Times(-1, x))	arccosdegrees(-x)
-write	around(2, Rational(1,10))	around(2,1/10)
-write	aroundreplace(Times(r, s), List(Rule(s, around(2, 0.1`)), Rule(r, around(3, 0.2`))))	aroundreplace(r*s,{s->around(2,0.1),r->around(3,0.2)})
+write	Around(2, Rational(1,10))	Around(2,1/10)
+write	AroundReplace(Times(r, s), List(Rule(s, Around(2, 0.1`)), Rule(r, Around(3, 0.2`))))	AroundReplace(r*s,{s->Around(2,0.1),r->Around(3,0.2)})
 write	arrayexpand(Dot(Plus(s, t), w))	arrayexpand((s+t).w)
 write	arrayexpand(Dot(s, Plus(t, u)))	arrayexpand(s.(t+u))
 write	arrayfilter(Max, List(List(1, 7, 2), List(5, 3, 9)), 1)	arrayfilter(Max,{{1,7,2},{5,3,9}},1)
@@ -8813,7 +8815,7 @@ write	cellularautomaton(List(14, List(2, 1), List(1, 1)))[List(List(List(1)), 0)
 write	cellularautomaton(List(Function(Total(Slot(1))), List(), List(List(0, 1), List(1, 0))), List(List(1, 2), List(3, 4)), 1)	cellularautomaton({Total(#1)&,{},{{0,1},{1,0}}},{{1,2},{3,4}},1)
 write	cellularautomaton(List(Function(Total(Slot(1))), List(), Rational(1,2)), List(List(1), 0), 3)	cellularautomaton({Total(#1)&,{},1/2},{{1},0},3)
 write	cellularautomaton(List(Function(f(Slot(1))), List(), List(List(-1), List(0))), List(List(1), 0), 2)	cellularautomaton({f(#1)&,{},{{-1},{0}}},{{1},0},2)
-write	centeredinterval(5, 1)	centeredinterval(5,1)
+write	CenteredInterval(5, 1)	CenteredInterval(5,1)
 write	centralfeature(data)	centralfeature(data)
 write	chap(All, Total)	chap(All,Total)
 write	chap(f, All)	chap(f,All)
@@ -11007,7 +11009,7 @@ order	Sin(Times(a, x))	Times(Rational(1,2), Sin(Times(a, x)))	-1
 order	Sin(Times(b, x))	Abs(f(a, Rational(3,2)))	-1
 order	Sin(Times(x, y))	Plus(0.001`, Times(-1, y))	-1
 order	Sin(a)	Complex(-1128.0`,-1248.0`)	-1
-order	Sin(around(1.56`, 0.01`))	List(0.0`, 0.0`, 1.0`)	-1
+order	Sin(Around(1.56`, 0.01`))	List(0.0`, 0.0`, 1.0`)	-1
 order	Sin(b)	List(n, 5, 8)	-1
 order	Sin(c)	DirectedInfinity()	-1
 order	Sin(f(2.5`*^7, a))	x(c, a, b)	1
@@ -11336,7 +11338,7 @@ order	ab	Complex(0,1)	-1
 order	ab	Rational(3,2)	-1
 order	ab	Sin	1
 order	absolutecorrelationfunction(arprocess(List(Rational(1,2)), 3), 2)	Pi	-1
-order	around(3, 0.2`)	Log(4)	1
+order	Around(3, 0.2`)	Log(4)	1
 order	asymptotic(Erf(x), Rule(x, DirectedInfinity(1)))	Plus(Complex(8,1), n)	-1
 order	audioq(sound(soundnote(2)))	3.9269908169872414`	-1
 order	b	List(m, k, m, k)	1
@@ -11398,7 +11400,7 @@ order	caputod(Power(x, 2), List(x, 2))	DirectedInfinity(Times(x, y))	-1
 order	caputod(Power(x, 2), List(x, Rational(1,2)))	3.5`	-1
 order	cardinalbsplinebasis(3, 0)	Power(cardinalbsplinebasis(3, 0), -1)	-1
 order	carlsonre(0, y)	a	-1
-order	centeredinterval(3, 1)	204	-1
+order	CenteredInterval(3, 1)	204	-1
 order	cf(5)	Rule(timezone, 1)	1
 order	circulararcthrough(List(List(1, 1), List(2, 2), List(3, 1)))	180	-1
 order	clusteringcomponents(List(100, 3, 101, 4, 200), 3)	Condition(Times(-1, 1), Greater(1, 3))	1
@@ -11711,7 +11713,7 @@ order	Tolerance	Binomial(a, b, c)	1
 order	torules(And(Equal(z, 1), Greater(w, 0)))	Plus(Rational(1,2), torules(And(Equal(z, 1), Greater(w, 0))))	1
 order	tree(r, List(u, tree(v, List(w))))	Power(tree(r, List(u, tree(v, List(w)))), -1)	-1
 order	UnateQ(Or(p, And(q, r)))	Times(Rational(1,2), UnateQ(Or(p, And(q, r))))	-1
-order	vectoraround(List(1.8`, 2.4`), List(List(0.09`, 0.02`), List(0.02`, 0.16`)))	y(0)	1
+order	VectorAround(List(1.8`, 2.4`), List(List(0.09`, 0.02`), List(0.02`, 0.16`)))	y(0)	1
 order	w	Times(Complex(0,1), c, n, Power(Plus(2.1398502691896257`, Power(n, 2)), -1), Plus(Times(-1, n), y))	1
 order	warpingcorrespondence(List(2, 5, 9), List(2, 2, 6, 9))	-1000000000	-1
 order	wronskian(List(Power(x, 2)), x)	Times(Rational(7,6), n, y)	-1

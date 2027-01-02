@@ -51,6 +51,8 @@ pub enum Number {
     long: bool = false
     /// Whether it is a number, a constant such as `Pi`, or a function of numbers of such ones, as `2+Sqrt(Pi)`.
     numeric: bool = false
+    /// Whether there is something in it that stands for more than one number, as `Interval` or `Around`.
+    wide: bool = false
 }
 
 /// What is known about a name: what it does with its arguments, see `names.blood`, and what it was defined as.
@@ -246,12 +248,12 @@ pub fn Kernel.apply(mut k: Kernel, head: Term, args: [Term]) -> Term {
 }
 priv fn Kernel.note_of(k: Kernel, head: Term, args: [Term]) -> Note {
     let h = k.notes[head.at.to_u64()]
-    let n = Note { names: h.names, size: h.size, depth: h.depth, pattern: h.pattern || is_for_patterns(head.at), long: h.long, numeric: head.at < KNOWN && k.marks(head) & IS_NUMERIC_FUNCTION != 0 && !args.is_empty() }
+    let n = Note { names: h.names, size: h.size, depth: h.depth, pattern: h.pattern || is_for_patterns(head.at), long: h.long, numeric: head.at < KNOWN && k.marks(head) & IS_NUMERIC_FUNCTION != 0 && !args.is_empty(), wide: h.wide || is_wide_name(head.at) }
     for a in args { n = n.beside(k.notes[a.at.to_u64()]) }
     if n.depth < std.u16.MAX { n.depth += 1 }
     n
 }
-priv fn Note.beside(n: Note, m: Note) -> Note { Note { names: n.names | m.names, size: n.size.saturating_add(m.size), depth: std.num.max(n.depth, m.depth), pattern: n.pattern || m.pattern, long: n.long || m.long, numeric: n.numeric && m.numeric } }
+priv fn Note.beside(n: Note, m: Note) -> Note { Note { names: n.names | m.names, size: n.size.saturating_add(m.size), depth: std.num.max(n.depth, m.depth), pattern: n.pattern || m.pattern, long: n.long || m.long, numeric: n.numeric && m.numeric, wide: n.wide || m.wide } }
 /// The call `t` with `x` behind its other arguments. Those stay where they are, with some room behind them, so a list that grows one by one takes no more memory than twice or three times its own.
 fn Kernel.longer(mut k: Kernel, t: Term, x: Term) -> Term {
     let .Apply { head, from, many } = k.nodes[t.at.to_u64()] else { return t }
@@ -272,7 +274,7 @@ fn Kernel.longer(mut k: Kernel, t: Term, x: Term) -> Term {
                 k.room.insert(last + many + 1, k.parts.len().to_u32())
             }
             let (n, m) = (k.notes[t.at.to_u64()], k.notes[x.at.to_u64()])
-            let note = n.beside(Note { names: m.names, size: m.size, depth: m.depth.saturating_add(1), pattern: m.pattern, long: m.long, numeric: m.numeric })
+            let note = n.beside(Note { names: m.names, size: m.size, depth: m.depth.saturating_add(1), pattern: m.pattern, long: m.long, numeric: m.numeric, wide: m.wide })
             return k.add(.Apply { head, from: begin, many: many + 1 }, note, hash, p)
         }
         if k.what_is_longer(u, t, x) { return u }
@@ -288,7 +290,7 @@ fn Kernel.seal(mut k: Kernel, name: u32, inside: Term) -> Term {
     let place = hash
     while true {
         let (found, p) = k.next(hash, place)
-        let .Some(t) = found else { let n = k.notes[inside.at.to_u64()]; return k.add(.Sealed { head: Term.of(name), inside }, Note { names: n.names, size: n.size, depth: n.depth, long: n.long }, hash, p) }
+        let .Some(t) = found else { let n = k.notes[inside.at.to_u64()]; return k.add(.Sealed { head: Term.of(name), inside }, Note { names: n.names, size: n.size, depth: n.depth, long: n.long, wide: n.wide }, hash, p) }
         if k.sealed_in(t, name) == .Some(inside) { return t }
         place = p + 1
     }

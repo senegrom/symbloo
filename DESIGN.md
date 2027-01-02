@@ -20,6 +20,7 @@
 | `texts` | texts: their pieces, patterns in them, alphabets, how alike two of them are, bytes and hashes, templates, and the forms of other programs | `lists` |
 | `logic` | logic and its forms, functions of truth values, whether something can be true; quantifiers over real letters and the cells in which conditions on polynomials hold | `lists` |
 | `assume` | what follows from assumptions; functions in pieces; `FunctionExpand`; where functions are defined, jump and repeat themselves. `forms`, `lists` and `calculus` ask it in turn | `lists`, `calculus` |
+| `intervals` | intervals with one or several pieces, and values with an error: what sums, products, functions and comparisons make of them | `functions`, `assume` |
 | `decimals` | the right digits of decimals in functions that know nothing of errors; integrals, sums and zeros with many digits; the digits of numbers and how they are shown; what is too large for a double | `lists`, `calculus` |
 
 `number`, `poly` and `digits` know nothing of expressions and are of use by themselves.
@@ -113,14 +114,11 @@ where it has none, as `ArcCos(x)` at 1, the change itself is taken. This holds t
 Beside such a number an exact one has as many digits as are needed, and beside a double only the double's digits count.
 
 Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with the simplest fractions that the numbers can be, in decimals with
-25 digits more than the best of them has, and then again with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. More than 12 parts of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken
-times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
+25 digits more than the best of them has, and then again with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. More than 24 parts of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken
+times the root of how many they are. Where the result gets another form then, as where something cancels for the simplest numbers only, all of it has no more right digits than the worst of the numbers. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted on the way have.
+A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
 
-In a result with letters a moved number can change what both sides of a fraction are multiplied with, and then its numbers say nothing. So where one of them jumps, every sum is written with its last number taken out (`with_leads`), and compared again. Where the result has another form altogether, as where something cancels for the
-simplest numbers only, its numbers have no more right digits than the worst of those given.
-
-Whether a matrix can be singular within the errors of its entries is told by an elimination that carries an error along for every entry, and goes on with the number that is known best (`rank_by_digits`). Then `Inverse` and `LinearSolve` say so instead of a result without one right digit. `MatrixRank` and `NullSpace` take no
-entry for better known than to the last digit of the largest one, as with doubles.
+Whether a matrix can be singular within the errors of its entries is told by an elimination that carries an error along for every entry, and goes on with the number that is known best (`rank_by_digits`). Then `Inverse` and `LinearSolve` say so instead of a result without one right digit.
 
 With `WorkingPrecision` an integral is a sum over places that crowd towards its ends, twice as many in each round, in pieces if the function has some; an endless sum is added up if its terms get small quickly, and else goes where Levin's transformation says with two different numbers of terms; and a zero that doubles have
 found is made better by Newton's method (`decimals/by_digits.blood`). `N` of an integral or a sum without a formula goes the same way.
@@ -362,8 +360,7 @@ into clauses with a variable of its own for every part. It is gone through in a 
 highest coefficients, give a whole number together, so one that is not 0 cannot be smaller than a bound that follows from the coefficients.
 
 **Cells** (`cells.blood`). For conditions on polynomials the line of the first letter is cut where something changes above it, over a point of each piece the line of the second one is cut, and so on. Where that is, is said by the first and the last coefficient of each irreducible polynomial, by its discriminant and by the resultants of any two. That so few are enough, and that nothing is lost where a polynomial is 0 on a whole
-line, for which a derivative stands in there, is the proof of McCallum, Parusinski and Paunescu for the method of Lazard. A letter that is asked for stops at the first piece that decides it, and where all comparisons are strict the cuts themselves need not be looked at.
-What the resultants cost is clear from their degrees before any of them is worked out, so what would take hours is given up at once, and `Reduce` goes on without the cells if they would take more than some seconds. A root of a number, as in `x^2+y^2<Sqrt(2)`, is one more letter of which only one value counts. Where nothing but numbers stands
+line, for which a derivative stands in there, is the proof of McCallum, Parusinski and Paunescu for the method of Lazard. A letter that is asked for stops at the first piece that decides it, and where all comparisons are strict the cuts themselves need not be looked at. A root of a number, as in `x^2+y^2<Sqrt(2)`, is one more letter of which only one value counts. Where nothing but numbers stands
 before the letters, as in a system of linear inequalities, no cells are needed: the places of one letter after the other are tried, each by itself, as below.
 
 **Conditions without quantifiers** (`virtual.blood`, `quantifiers.blood`). With free letters in it, and no power above the square of a letter that is asked for, one letter goes after the other: it is enough to try what is smaller than everything and the zeros of the polynomials, or the places right behind them, and what sign a polynomial has there is a condition on the coefficients again. Then the
@@ -376,7 +373,7 @@ has no value does not hold. For whole numbers (`whole.blood`) it is the method o
 All of it is in `assume`, and there is one reasoner for everybody who wants to know whether something is above 0, whole or real by what is known. It says only what follows: each rule is an inclusion of ranges or an identity of whole numbers, none is a guess from samples.
 
 **Facts** (`facts.blood`) are made of an assumption by `k.facts_in(a)`: for letters and for other expressions the real numbers that they can be (`Reach`, some ranges between fractions with or without their ends, `ranges.blood`), to which domain they belong, sums that are known to be
-above 0, sums that are known to be whole, and equalities. What is compared is real, and so are the letters in the sums, products and whole powers that it is made of, but not `z` in `Abs(z)<1`. A decimal there is the fraction that somebody means by it. If nothing can fulfil them, nothing follows.
+above 0, sums that are known to be whole, and equalities. A decimal there is the fraction that somebody means by it. If nothing can fulfil them, nothing follows.
 
 **The range of an expression** is `k.reach_of(t, facts)` (`reach.blood`): from the ranges of its parts by adding, multiplying and raising these, from what is known of the whole, and through functions that rise or fall. Ends that are no fractions, as those of `Pi*x`, are enclosed by fractions near them, outwards. Nothing comes
 back for what need not be real. Where that says too little, `sums.blood` asks for the least value of a sum under the sums that are known, which is a linear programme with fractions; products of two of these are more such sums, and a square that has been completed is another bound. So `x*y>1` follows from `x>1&&y>1`, and `x^2-2*x+2>0` from nothing but `x` being real.
@@ -395,6 +392,29 @@ The slope has to look at the ends of each case: there is one where both sides co
 But `FunctionContinuous` looks at each place by itself. The values of a function (`image.blood`) are found from the inside to the outside, `E^Sin(x)` as `E^x` from -1 to 1, and between its ends, its jumps and the zeros of its slope it goes straight from one limit to the next.
 
 The tests work out thousands of random expressions by random assumptions and compare both with numbers that fulfil these, and hold domains, slopes, areas and ranges of values against the values of the function.
+
+## Intervals, and values with an error
+
+All of it is in `intervals`, and an expression in which something of this kind stands has a mark, `Note.wide`. So whatever has none is worked out as fast as without this part.
+
+**An interval** is a call of `Interval` with lists of two, of `IntervalData` with lists of four, `{a,Less,LessEqual,b}`, or of `CenteredInterval` with a middle and a radius. All three are taken apart into the same parts, `IntervalPart`, whose ends are numbers or infinite and may belong to them or not, and everything is done with these. In the end `interval_of` puts
+them in order, makes one of those that meet, and writes them as they came (`ends.blood`).
+
+**An end** is worked out exactly if all numbers in it are exact. If one is a decimal, `outer_value` takes that for exactly the number that it is, finds the value with more digits and a bound for its error, and takes the next decimal beyond that: one below for a lower end, one above for an upper end. Sums and products of fractions are added and multiplied as fractions first, so
+there is only one rounding in each call. What stands beside an interval and was made of decimals before, as `1/3.0`, was rounded to the nearest one. That counts as well, so it becomes an interval of its own (`with_outer_decimals`).
+
+**A sum, a product or a power** of several parts is least and largest where all of them are at one of their ends, for it goes only up or only down in each of them. A corner belongs to the result if all ends there do, or one of them fixes the value alone, as 0 does in a product (`reckon.blood`). Every part of the one goes with every part of the other.
+
+**A function** is a few lines of `COURSES`: `"0..Infinity: Infinity..1"` says that `Coth` falls from infinity to 1 while its argument goes from 0 to infinity. An interval is cut where these ways begin and end, and on each way the values lie between those at both ends (`courses.blood`). So a new function is one line for each way, and where the ways leave a gap, or an end
+lies on none, it stays as it was typed. `Sin` and its relatives have a table of the four quarters of the circle, of which those are taken that the interval meets.
+
+**Relations** hold if they do for all numbers of both intervals, do not if they do for none, and stay open otherwise. Only `Positive` and its relatives follow Symja: an interval that touches 0 is not positive.
+
+Beside letters an interval is a letter like any other for polynomials, so `Expand` and `Integrate` know nothing of all this. Two of them that look the same are never taken together by `Plus` and `Times`, for they are different numbers. `Solve` and `Reduce` put letters in their places, and the intervals into the solutions (`with_letters_for_intervals`).
+
+**A value with an error**, `Around(x,d)`, goes through a function by its derivative, which is asked of `D`, and the errors of several values add as their squares do (`around.blood`). `AroundReplace` does the same for a letter, wherever it stands.
+
+**Waves** that go up and down without an end, as in `Limit(Sin(x)+Sin(x^2),x->Infinity)`, are put together by their angles. Those with multiples of the same angle are one function that repeats itself, and `FunctionRange` is asked for its values; polynomials of different degrees have nothing to do with each other, so their ranges add (`waves.blood`).
 
 ## Rules for the code
 

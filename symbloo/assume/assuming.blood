@@ -33,9 +33,8 @@ fn Kernel.calculated_by_assumptions(mut k: Kernel, t: Term) -> Option<Term> fail
     // Only far out a whole `n` stays whole.
     let (told, far) = (k.make(RULE, [Term.of(ASSUMPTIONS), k.joined_by(AND, outside)]), name == LIMIT && k.is_rule(args[1]) && !k.is_finite(k.arg(args[1], 1)))
     let f = k.facts_in(k.joined_by(AND, [a for a in k.args_of(all, AND) if outside.contains(a) || far && k.what(a) == ELEMENT]))?
-    // In a sum the letter that runs may have a value outside of it, so nothing is worked out there.
-    if name == INTEGRATE { args = [k.evaluate(a)? for a in args] }
-    if name != SUM && name != PRODUCT { args[0] = k.with_known(args[0], f)? }
+    // In a sum the letter that runs may have a value outside of it.
+    if name != SUM && name != PRODUCT { args[0] = k.with_known(k.evaluate(args[0])?, f)? }
     // An integral and a limit have ways of their own with what is assumed.
     match typed {
         .Some(i) => if name == SUM || name == PRODUCT || name == SERIES_COEFFICIENT { let _ = args.try_remove(i) } else if far { args[i] = told }
@@ -47,7 +46,7 @@ fn Kernel.calculated_by_assumptions(mut k: Kernel, t: Term) -> Option<Term> fail
     let call = k.make(name, args)
     let found = k.calculated_as_typed(call)?
     if (name == SUM || name == PRODUCT) && found is .Some(_) && !k.has_value_where(call, k.joined_by(AND, outside), own)? { return .None }
-    if found is .Some(z) && !k.has_part(z, Term.of(name)) { .Some(k.with_known(z, f)?) } else if typed is .None { k.calculated_as_typed(t)? } else if found is .None && name == INTEGRATE && call != t { .Some(call) } else { found }
+    if found is .Some(z) && !k.has_part(z, Term.of(name)) { .Some(k.with_known(z, f)?) } else if typed is .None { k.calculated_as_typed(t)? } else { found }
 }
 /// Whether a sum has a value for some numbers that fit to what is assumed, if it has no end: that of `q^n` is `q/(1-q)` for a `q` below 1, but there is none for a `q` above 2.
 fn Kernel.has_value_where(mut k: Kernel, t: Term, assumed: Term, own: [Term]) -> bool fails { GivenUp } {
@@ -126,9 +125,9 @@ fn Kernel.with_roots_apart(mut k: Kernel, t: Term, f: Facts) -> Term fails { Giv
         // Whole powers leave the root, if they are not below 0.
         let (out, inside): (Vec<Term>, Vec<Term>) = ([], [])
         for a in k.args_of(x, TIMES) {
-            let whole = k.small(k.base_and_exponent(a).1) is .Some(i) && i != 1 && q.mul(Fraction.small(i)).is_whole()
-            // `z^2` can be above 0 though nobody knows whether `z` is, and then the root stays.
-            if whole && k.reach_of(a, f)? is .Some(r) && r.is_above(true) && k.follow_power(a, e, f)? is .Some(v) { out.push(v) } else { inside.push(a) }
+            let (b, n) = k.base_and_exponent(a)
+            let whole = k.small(n) is .Some(i) && i != 1 && q.mul(Fraction.small(i)).is_whole()
+            if whole && k.reach_of(a, f)? is .Some(r) && r.is_above(true) { out.push(k.follow_power(a, e, f)? ?? k.make(POWER, [b, k.multiple(e, k.rational(n) ?? Fraction.small(1))])) } else { inside.push(a) }
         }
         if !out.is_empty() { out.push(k.make(POWER, [k.make(TIMES, inside), e])); let v = k.evaluate(k.make(TIMES, out))?; return if v == u { u } else { k.with_roots_apart(v, f)? } }
         if k.reach_of(x, f)? is .Some(r) { return if r.is_below(q.sign() > 0) { k.evaluate(k.make(TIMES, [k.make(POWER, [MINUS_ONE, e]), k.make(POWER, [k.negated(x)?, e])]))? } else { u } }

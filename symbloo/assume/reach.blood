@@ -154,9 +154,9 @@ fn Kernel.reach_of_rising(mut k: Kernel, name: u32, r: Reach) -> Option<Reach> f
 }
 /// The same for one that only falls.
 fn Kernel.reach_of_falling(mut k: Kernel, name: u32, r: Reach) -> Option<Reach> fails { GivenUp } {
-    // `Erfc(x)` is `1-Erf(x)`, and `ArcCos(x)` is `Pi/2-ArcSin(x)`, where Pi lies between two fractions.
+    // `Erfc(x)` is `1-Erf(x)`, and `ArcCos(x)` is `Pi/2-ArcSin(x)`.
     let .Some(s) = k.reach_of_rising(if name == ERFC { ERF } else { ARC_SIN }, r)? else { return .None }
-    .Some(if name == ERFC { Reach.at(Fraction.small(1)).add(s.neg()) } else { Reach.between(Fraction.small(103993, 66204), Fraction.small(355, 226)).add(s.neg()).both(Reach.above_zero(!r.is_within(Reach.below(Fraction.small(1), false)))) })
+    .Some(if name == ERFC { Reach.at(Fraction.small(1)).add(s.neg()) } else if r.is_within(Reach.below(Fraction.small(1), false)) { Reach.between(Fraction.small(355, 226), Fraction.small(355, 226)).add(s.neg()).both(Reach.above_zero(false)) } else { Reach.above_zero(true).both(Reach.below(Fraction.small(355, 113), true)) })
 }
 /// Whether all of it lies in the other one.
 fn Reach.is_within(r: Reach, other: Reach) -> bool { r.all.all({ a => other.all.any({ b => !(b.low is .Some(q) && !(a.low is .Some(p) && (p > q || p == q && (b.with_low || !a.with_low)))) && !(b.high is .Some(q) && !(a.high is .Some(p) && (p < q || p == q && (b.with_high || !a.with_high)))) }) }) }

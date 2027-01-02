@@ -149,9 +149,10 @@ fn Kernel.at_angle(mut k: Kernel, f: u32, q: Fraction) -> Option<Term> {
     if minus { .Some(k.make(TIMES, [MINUS_ONE, value?])) } else { value }
 }
 
-/// `Sinh(Infinity)`, `Sin(I*Infinity)` and so on. In the other directions these functions go up and down without an end.
+/// `Sinh(Infinity)`, `Sin(I*Infinity)` and so on. In the other directions these functions go up and down without an end, and `Sin(Infinity)` can be anything from -1 to 1.
 fn Kernel.of_infinite_angle(mut k: Kernel, f: u32, x: Term) -> Option<Term> {
     let (circular, direction) = (is_circular(f), if k.len(x) == 0 { ZERO } else { k.arg(x, 0) })
+    if (f == SIN || f == COS) && (direction == ONE || direction == MINUS_ONE) { return .Some(k.make(INTERVAL, [k.make(LIST, [MINUS_ONE, ONE])])) }
     let way = if !circular { direction } else if direction == I { ONE } else if direction == k.power_of_i(3) { MINUS_ONE } else { ZERO }
     if way != ONE && way != MINUS_ONE { return if way == ZERO || k.is_number(way) { .Some(Term.of(INDETERMINATE)) } else { .None } }
     let (g, n) = if circular { beyond_i(f)? } else { (f, 0i64) }

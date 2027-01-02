@@ -223,6 +223,7 @@ fn Kernel.prepare(mut k: Kernel, t: Term, threaded: bool) -> (Term, Term, bool) 
         if what == UNEVALUATED && k.len(args[i]) == 1 { if apart && !held && k.what(k.arg(args[i], 0)) == SEQUENCE { args[i] = k.arg(args[i], 0) } else { kept = true }; continue }
         if what == EVALUATE || marks & IS_LISTABLE != 0 && marks & IS_NUMERIC_FUNCTION != 0 || !held { args[i] = k.evaluate(args[i])? }
     }
+    if head == Term.of(TIMES) || head == Term.of(PLUS) { args = k.with_outer_decimals(t, args)? }
     if apart { args = k.without_sequences(args) }
     if args.any({ a => k.what(a) == SPLICE }) { args = k.spliced(head, args)? }
     let u = k.arrange(head, marks, args)?
@@ -239,7 +240,8 @@ fn Kernel.arrange(mut k: Kernel, head: Term, marks: u32, given: [Term]) -> Term 
         if args.contains(Term.of(INDETERMINATE)) { return Term.of(INDETERMINATE) }
         if k.with_conditions_outside(head, args) is .Some(u) { return u }
         // An exact number beside a decimal becomes one, but `x^2` keeps its 2, and `E^2.5` its `E`, of which a double has too few digits.
-        if args.any({ a => k.is_decimal(a) }) {
+        // Beside an interval it stays exact, for what is rounded there has to be rounded to the outer side.
+        if args.any({ a => k.is_decimal(a) }) && !args.any({ a => k.is_interval(a) }) {
             // Beside decimals that know their right digits with as many as the best of them has, or with one if none of them has any.
             let p = if args.any({ a => k.is_double(a) }) { -1.0 } else { std.f64.max(k.best_digits(args), 1.0) }
             for i in 0..args.len() {

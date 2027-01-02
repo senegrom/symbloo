@@ -7,7 +7,7 @@ fn whole_beside(name: u32, x: Fraction) -> Whole { match name { FLOOR => x.floor
 /// `Floor(x)` and its relatives, which is `t`.
 fn Kernel.rounded(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (f, x) = (k.what(t), k.arg(t, 0))
-    if k.what(x) == DIRECTED_INFINITY { return if f == FRACTIONAL_PART { .None } else { .Some(x) } }
+    if k.what(x) == DIRECTED_INFINITY { return if f == FRACTIONAL_PART { k.fraction_of_infinity(x) } else { .Some(x) } }
     if k.is_surely_whole(x) { return .Some(if f == FRACTIONAL_PART { ZERO } else { x }) }
     if f == FRACTIONAL_PART && (k.notes[x.at.to_u64()].numeric || k.is_number(x)) {
         let n = k.evaluate(k.make(INTEGER_PART, [x]))?
@@ -40,6 +40,13 @@ fn Kernel.rounded(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let y = k.without_minus(x)?
     .Some(k.make(TIMES, [MINUS_ONE, k.make(match f { FLOOR => CEILING, CEILING => FLOOR, _ => f }, [y])]))
 }
+/// What stands behind the point of something infinite can be anything: an interval from 0 to 1, or the same below 0 or times `I`.
+fn Kernel.fraction_of_infinity(mut k: Kernel, x: Term) -> Option<Term> {
+    let way = if k.len(x) == 1 { k.arg(x, 0) } else { ONE }
+    let (from, to, i) = if way == MINUS_ONE { (MINUS_ONE, ZERO, ONE) } else if way == ONE { (ZERO, ONE, ONE) } else if way == I || way == k.make(TIMES, [MINUS_ONE, I]) { (ZERO, ONE, way) } else { return .None }
+    let all = k.make(INTERVAL, [k.make(LIST, [from, to])])
+    .Some(if i == ONE { all } else { k.make(TIMES, [i, all]) })
+}
 /// Whether it is a whole number, whatever its letters stand for: `2*Floor(x)+1`. For a complex `x` it has two parts that are whole.
 fn Kernel.is_surely_whole(k: Kernel, t: Term) -> bool {
     if k.whole_number(t) is .Some(_) { return true }
@@ -62,6 +69,7 @@ fn Kernel.rounded_to(mut k: Kernel, t: Term) -> Option<Term> {
 fn Kernel.extreme(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (up, args) = (k.what(t) == MAX, k.spread(k.args(t), Term.of(LIST)))
     while args.any({ a => k.is_association(a) }) { let lists = [k.as_list(a) for a in args]; args = k.spread(lists, Term.of(LIST)) }
+    for i in 0..args.len() { if k.is_interval(args[i]) && k.extreme_of_interval(args[i], up)? is .Some(e) { args[i] = e } }
     let (least, best): (Term, Option<Term>) = (k.make(DIRECTED_INFINITY, [if up { MINUS_ONE } else { ONE }]), .None)
     let open: Vec<Term> = []
     for a in args {
@@ -159,23 +167,19 @@ fn Sure.first_fraction(s: Sure) -> (Fraction, bool) {
 fn Sure.simplest(s: Sure) -> Fraction { s.first_fraction().0 }
 /// The first one that is the same double, or no farther away than the last place, or if it may be `early` one that is near enough; and whether it is that.
 fn first_that_fits(value: Fraction, last_place: Fraction, early: bool, double: Option<f64>) -> (Fraction, bool) {
-    let ((h, m), (g, l), one) = ((Whole.of(1), Whole.of(0)), (Whole.of(0), Whole.of(1)), Fraction.small(1))
-    let (r, s, last) = (value.numerator().to_owned(), value.denominator().to_owned(), last_place.denominator().bits().to_i64() - last_place.numerator().bits().to_i64())
-    // The fractions h/m come nearer from both sides in turn, and the last one is the number itself. What is left over is s/r.
+    let ((h, m), (g, l), rest, one) = ((Whole.of(1), Whole.of(0)), (Whole.of(0), Whole.of(1)), value.clone(), Fraction.small(1))
+    // The fractions h/m come nearer from both sides in turn, and the last one is the number itself.
     while true {
-        let (n, left) = r.div_rem(s)
+        let n = rest.floor()
         let (above, below) = (n.mul(h).add(g), n.mul(m).add(l))
-        // It is as far away as `left/(s*m^2)`, or a little less. What is too far by its number of digits is not looked at, for a long number has thousands of these.
-        if double is .Some(_) || left.is_zero() || 2 * below.bits().to_i64() + s.bits().to_i64() - left.bits().to_i64() + 4 > last {
-            let q = Fraction.of(above, below)
-            // As near as `1/(10^4*m^2)` is only one of ten thousand by chance. The decimal itself is not known any better than to its last place.
-            let times = Fraction.whole(below.mul(below).mul(Whole.of(10_000)))
-            let is_near = !above.is_zero() && value.sub(q).abs().mul(times) < one && last_place.mul(times) < one
-            if early && is_near || (if double is .Some(x) { q.to_f64() == x } else { value.sub(q).abs() <= last_place }) { return (q, is_near) }
-        }
+        let q = Fraction.of(above, below)
+        // As near as `1/(10^4*m^2)` is only one of ten thousand by chance. The decimal itself is not known any better than to its last place.
+        let times = Fraction.whole(below.mul(below).mul(Whole.of(10_000)))
+        let is_near = !above.is_zero() && value.sub(q).abs().mul(times) < one && last_place.mul(times) < one
+        if early && is_near || (if double is .Some(x) { q.to_f64() == x } else { value.sub(q).abs() <= last_place }) { return (q, is_near) }
         g = std.mem.replace(mut h, move above)
         l = std.mem.replace(mut m, move below)
-        r = std.mem.replace(mut s, move left)
+        rest = rest.sub(Fraction.whole(n)).inverse()
     }
     (value.clone(), false)
 }

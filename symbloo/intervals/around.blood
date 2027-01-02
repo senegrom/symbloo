@@ -1,0 +1,203 @@
+/// Values with an error: `Around(2,0.1)` is 2 and may be off by 0.1, and `Around(2,{0.1,0.3})` by 0.1 downwards and by 0.3 upwards. In a sum the squares of the errors add, and a function makes an error as much larger as its slope says. That is right as long as the errors are small and have nothing to do with each other.
+/// Each `Around` is a measurement of its own, so `Around(2,0.1)-Around(2,0.1)` is off by 0.14. `AroundReplace(s-s,s->Around(2,0.1))` knows that it is the same one.
+// After AroundFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// By how much a value can be off downwards and upwards. Mostly nobody says both, and then they are the same.
+@derive(Copy) struct Margin { down: Term, up: Term, both: bool }
+
+/// `Around(x, d)`, which is `t`, in decimals; `Around(x, Scaled(s))`, which is off by the part `s` of `x`; and of one argument: the mean of a list, off by its standard deviation, or a number, which is exact.
+fn Kernel.value_around(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if k.len(t) == 1 {
+        if k.what(x) == LIST && k.len(x) == 1 && k.is_number(k.arg(x, 0)) { return .Some(k.arg(x, 0)) }
+        if k.is_flat_list(x) || k.is_distribution(x) { return .Some(k.make(AROUND, [k.make(MEAN, [x]), k.make(STANDARD_DEVIATION, [x])])) }
+        return if k.notes[x.at.to_u64()].numeric { .Some(x) } else { .None }
+    }
+    // What is infinite is not changed by an error.
+    if k.what(x) == DIRECTED_INFINITY || x == Term.of(INDETERMINATE) { return .Some(x) }
+    let d = k.arg(t, 1)
+    if k.what(d) == SCALED && k.len(d) == 1 {
+        let size = if k.side(x)? is .Some(_) { k.make(ABS, [x]) } else { x }
+        let all = [k.make(TIMES, [size, s]) for s in k.args_of(k.arg(d, 0), LIST)]
+        return .Some(k.make(AROUND, [x, if k.what(k.arg(d, 0)) == LIST { k.make(LIST, all) } else { all[0] }]))
+    }
+    let u = k.make(AROUND, [k.numeric(x)?, k.numeric(d)?])
+    if u == t { .None } else { .Some(u) }
+}
+fn Kernel.is_flat_list(k: Kernel, t: Term) -> bool { k.what(t) == LIST && k.len(t) > 0 && !k.parts_of(t).any({ a => k.what(a) == LIST }) }
+/// Whether it is a distribution, such as `NormalDistribution(0,1)`, as far as its name says.
+fn Kernel.is_distribution(k: Kernel, t: Term) -> bool { k.is_applied(t) && k.is_name(k.head(t)) && k.text_of(k.head(t)).lower().ends_with("distribution") }
+/// `Around(x, d)["Value"]` and `Around(x, d)["Uncertainty"]`
+fn Kernel.part_of_around(mut k: Kernel, t: Term) -> Option<Term> {
+    let h = k.head(t)
+    if k.len(h) != 2 || k.len(t) != 1 || !k.is_text(k.arg(t, 0)) { return .None }
+    match k.text_of(k.arg(t, 0)) { "Value" => .Some(k.arg(h, 0)), "Uncertainty" => .Some(k.arg(h, 1)), _ => .None }
+}
+
+/// The value of an `Around`, and how far it can be off. Nothing for one with another form.
+fn Kernel.value_and_margin(k: Kernel, t: Term) -> Option<(Term, Margin)> {
+    if k.what(t) != AROUND || k.len(t) != 2 { return .None }
+    let d = k.arg(t, 1)
+    if k.what(d) != LIST { return .Some((k.arg(t, 0), Margin { down: d, up: d, both: false })) }
+    if k.len(d) == 2 { .Some((k.arg(t, 0), Margin { down: k.arg(d, 0), up: k.arg(d, 1), both: true })) } else { .None }
+}
+/// `Around(x, d)` with the root of the sum of the squares of these margins.
+fn Kernel.around_with(mut k: Kernel, x: Term, margins: [Margin]) -> Term fails { GivenUp } {
+    let all: Vec<Term> = []
+    for up in [false, true] {
+        let squares = [k.make(POWER, [if up { m.up } else { m.down }, TWO]) for m in margins]
+        all.push(if margins.len == 1 { if up { margins[0].up } else { margins[0].down } } else { k.evaluate(k.make(POWER, [k.make(PLUS, squares), HALF]))? })
+    }
+    let value = k.evaluate(x)?
+    k.make(AROUND, [value, if margins.any({ m => m.both }) { k.make(LIST, all) } else { all[1] }])
+}
+/// The margin times a factor. Below 0 it turns round, but only if somebody asks for that, `turning`.
+fn Kernel.margin_times(mut k: Kernel, m: Margin, by: Term, turning: bool) -> Option<Margin> fails { GivenUp } {
+    let c = k.evaluate(by)?
+    let .Some(s) = k.side_of_end(c)? else { return .None }
+    let size = if s < 0 { k.negated(c)? } else { c }
+    let (down, up) = (k.evaluate(k.make(TIMES, [size, m.down]))?, k.evaluate(k.make(TIMES, [size, m.up]))?)
+    .Some(if s < 0 && turning { Margin { down: up, up: down, both: m.both } } else { Margin { down, up, both: m.both } })
+}
+/// A sum or a product of values with errors and numbers. In a product each error counts as often as the product of all others says.
+fn Kernel.around_of_several(mut k: Kernel, name: u32, wide: [Term], numbers: [Term]) -> Option<Term> fails { GivenUp } {
+    let (values, margins): (Vec<Term>, Vec<Margin>) = ([], [])
+    for w in wide { let .Some((x, m)) = k.value_and_margin(w) else { return .None }; if k.side(x)? != .Some(0) { return .None }; values.push(x); margins.push(m) }
+    if numbers.any({ n => k.what(n) == DIRECTED_INFINITY }) { return .None }
+    if name == TIMES {
+        for i in 0..margins.len() {
+            let others = numbers.to_vec()
+            for j in 0..values.len() { if j != i { others.push(values[j]) } }
+            let .Some(m) = k.margin_times(margins[i], k.make(TIMES, others), true)? else { return .None }
+            margins[i] = m
+        }
+    }
+    for n in numbers { values.push(n) }
+    .Some(k.around_with(k.make(name, values), margins)?)
+}
+/// A function, `t`, of values with errors, and of numbers beside them. The sides stay where they are even if the function falls, as in Mathematica: `1/Around(2,{0.1,0.3})` is `Around(0.5,{0.025,0.075})`.
+fn Kernel.with_around(mut k: Kernel, t: Term, at: u64) -> Option<Term> fails { GivenUp } {
+    if k.what(k.arg(t, at)) != AROUND || k.marks(k.head(t)) & IS_NUMERIC_FUNCTION == 0 || k.len(t) == 0 { return .None }
+    let (args, margins, rules): (Vec<Term>, Vec<Margin>, Vec<(Term, Term)>) = (k.args(t), [], [])
+    for i in 0..args.len() {
+        if k.value_and_margin(args[i]) is .Some((x, m)) {
+            if k.side(x)? != .Some(0) { return .None }
+            let letter = k.name("measured ${rules.len()}")
+            rules.push((letter, x))
+            margins.push(m)
+            args[i] = letter
+        }
+        else if k.side(args[i])? != .Some(0) { return .None }
+    }
+    // What is measured is real.
+    if k.what(t) == RE || k.what(t) == CONJUGATE { return .Some(k.arg(t, 0)) }
+    if k.what(t) == IM { return .Some(ZERO) }
+    let .Some((value, all)) = k.by_slopes(k.apply(k.head(t), args), rules, margins)? else { return .None }
+    .Some(k.around_with(value, all)?)
+}
+/// `t` with values in the place of its letters, and what the slopes there make of the margins, which belong to the first of these letters. Nothing if it has no slope, or if something is not a real number.
+fn Kernel.by_slopes(mut k: Kernel, t: Term, rules: [(Term, Term)], margins: [Margin]) -> Option<(Term, Vec<Margin>)> fails { GivenUp } {
+    let value = k.evaluate(k.fill(t, rules))?
+    if k.side(value)? != .Some(0) { return .None }
+    let all: Vec<Margin> = []
+    for i in 0..margins.len {
+        let .Some(slope) = k.measured_slope(t, rules[i].0, rules, 1)? else { return .None }
+        let .Some(m) = k.margin_times(margins[i], slope, false)? else { return .None }
+        all.push(m)
+    }
+    .Some((value, all))
+}
+/// The derivative of `t` by a letter, or the second one, with values in the place of all letters. Nothing if that is no real number.
+fn Kernel.measured_slope(mut k: Kernel, t: Term, x: Term, rules: [(Term, Term)], order: i64) -> Option<Term> fails { GivenUp } {
+    // The size of something real goes up or down.
+    let real = if k.what(t) == ABS && k.arg(t, 0) == x { k.make(POWER, [k.make(POWER, [x, TWO]), HALF]) } else { t }
+    let d = k.evaluate(k.make(DERIVE, [real, k.make(LIST, [x, k.whole(order)])]))?
+    if k.has_part(d, Term.of(DERIVE)) || k.has_part(d, Term.of(DERIVATIVE)) { return .None }
+    let v = k.evaluate(k.fill(d, rules))?
+    if k.side(v)? == .Some(0) { .Some(v) } else { .None }
+}
+/// `AroundReplace(f, {s -> Around(x, d), ..})`, which is `t`: `f` with these values, where each letter is one and the same wherever it stands. With a third argument of 2 the second derivative counts, too, which also moves the value.
+fn Kernel.around_replaced(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (f, rules, margins, others): (Term, Vec<(Term, Term)>, Vec<Margin>, Vec<(Term, Term)>) = (k.arg(t, 0), [], [], [])
+    let (given, order) = (k.args_of(k.arg(t, 1), LIST), if k.len(t) == 3 { k.small(k.arg(t, 2)) ?? 0 } else { 1 })
+    if given.is_empty() || order < 1 || order > 2 || !given.all({ r => k.is_rule(r) && k.len(r) == 2 }) { return .None }
+    for r in given {
+        let (x, v) = (k.arg(r, 0), k.arg(r, 1))
+        if k.value_and_margin(v) is .Some((value, m)) { rules.push((x, value)); margins.push(m) } else { others.push((x, v)) }
+    }
+    rules.append_move(others)
+    if margins.is_empty() { let value = k.evaluate(k.fill(f, rules))?; return if k.notes[value.at.to_u64()].numeric && order == 1 { .Some(value) } else { .None } }
+    let .Some((value, all)) = k.by_slopes(f, rules, margins)? else { return .None }
+    if order == 1 { return .Some(k.around_with(value, all)?) }
+    // How two errors work together in the second order nobody has said.
+    if margins.len() > 1 || margins[0].both { return .None }
+    let .Some(bend) = k.measured_slope(f, rules[0].0, rules, 2)? else { return .None }
+    let square = k.make(POWER, [margins[0].up, TWO])
+    let .Some(more) = k.margin_times(Margin { down: square, up: square, both: false }, k.make(TIMES, [bend, k.make(POWER, [TWO, k.fraction(Fraction.small(-1, 2))])]), false)? else { return .None }
+    all.push(more)
+    .Some(k.around_with(k.make(PLUS, [value, k.make(TIMES, [HALF, bend, square])]), all)?)
+}
+
+/// `MeanAround(list)`: the mean and how far that can be off, which gets less the more numbers there are. Of values with errors each counts as much as it is sure, and of vectors it is a `VectorAround`.
+fn Kernel.mean_around(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    let n = k.len(x).to_i64()
+    if !k.is_flat_list(x) { return k.mean_of_vectors(x)? }
+    let sure = [a for a in k.args(x) if k.value_and_margin(a) is .Some((_, m)) && !m.both]
+    if sure.len().to_i64() == n {
+        let (weights, parts): (Vec<Term>, Vec<Term>) = ([], [])
+        for a in sure { let w = k.make(POWER, [k.arg(a, 1), k.whole(-2)]); weights.push(w); parts.push(k.make(TIMES, [w, k.arg(a, 0)])) }
+        let all = k.evaluate(k.make(PLUS, weights))?
+        if !(k.side_of_end(all)? is .Some(s) && s > 0) || k.what(all) == DIRECTED_INFINITY { return .None }
+        return .Some(k.make(AROUND, [k.over(k.make(PLUS, parts), all), k.make(POWER, [all, k.fraction(Fraction.small(-1, 2))])]))
+    }
+    if k.parts_of(x).any({ a => k.what(a) == AROUND }) { return .None }
+    if n == 1 { return .Some(k.arg(x, 0)) }
+    .Some(k.make(AROUND, [k.make(MEAN, [x]), k.make(TIMES, [k.make(STANDARD_DEVIATION, [x]), k.make(POWER, [k.whole(n), k.fraction(Fraction.small(-1, 2))])])]))
+}
+/// The mean of at least two vectors with the covariances of that mean: how two of its entries go together in the vectors, divided by how many vectors there are.
+fn Kernel.mean_of_vectors(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(columns), n) = (k.columns_of(x), k.len(x).to_i64()) else { return .None }
+    if n < 2 || columns.is_empty() { return .None }
+    let (means, rows): (Vec<Term>, Vec<Term>) = ([], [])
+    for c in columns { means.push(k.evaluate(k.make(MEAN, [c]))?) }
+    for i in 0..columns.len() {
+        let row: Vec<Term> = []
+        for j in 0..columns.len() {
+            let products: Vec<Term> = []
+            for m in 0..n.to_u64() { k.count_step()?; products.push(k.make(TIMES, [k.difference(k.arg(columns[i], m), means[i])?, k.difference(k.arg(columns[j], m), means[j])?])) }
+            row.push(k.make(TIMES, [k.fraction(Fraction.small(1, n * (n - 1))), k.make(PLUS, products)]))
+        }
+        rows.push(k.make(LIST, row))
+    }
+    .Some(k.make(VECTOR_AROUND, [k.make(LIST, means), k.make(LIST, rows)]))
+}
+
+/// `VectorAround(x, d)`, which is `t`, where `d` has a list of errors, or the covariances of the entries of `x`. Errors with the correlations between them, `{{d1,d2},r}` or `{{d1,..},matrix}`, become covariances.
+fn Kernel.vector_around(mut k: Kernel, t: Term) -> Option<Term> {
+    let d = k.arg(t, 1)
+    if !k.is_flat_list(k.arg(t, 0)) || k.what(d) != LIST || k.len(d) != 2 || !k.is_flat_list(k.arg(d, 0)) { return .None }
+    let (errors, with, rows) = (k.args(k.arg(d, 0)), k.arg(d, 1), Vec.new<Term>())
+    if k.what(with) == LIST { if k.len(with) != errors.len() || !k.parts_of(with).all({ r => k.what(r) == LIST && k.len(r) == errors.len() }) { return .None } } else if errors.len() != 2 { return .None }
+    for i in 0..errors.len() {
+        let row: Vec<Term> = []
+        for j in 0..errors.len() { row.push(k.make(TIMES, [errors[i], errors[j], if k.what(with) == LIST { k.arg(k.arg(with, i), j) } else if i == j { ONE } else { with }])) }
+        rows.push(k.make(LIST, row))
+    }
+    .Some(k.make(VECTOR_AROUND, [k.arg(t, 0), k.make(LIST, rows)]))
+}
+/// A sum of vectors with errors of the same kind, or one of them times numbers.
+fn Kernel.vector_of_several(mut k: Kernel, name: u32, wide: [Term], numbers: [Term]) -> Option<Term> fails { GivenUp } {
+    for w in wide { if k.what(w) != VECTOR_AROUND || k.len(w) != 2 || k.what(k.arg(w, 0)) != LIST || k.what(k.arg(w, 1)) != LIST || k.len(k.arg(w, 1)) != k.len(k.arg(w, 0)) { return .None } }
+    let (size, flat) = (k.len(k.arg(wide[0], 0)), k.is_flat_list(k.arg(wide[0], 1)))
+    if name == TIMES {
+        if wide.len != 1 { return .None }
+        let c = k.evaluate(k.make(TIMES, numbers))?
+        let d = k.make(TIMES, [if flat { k.make(ABS, [c]) } else { k.make(POWER, [c, TWO]) }, k.arg(wide[0], 1)])
+        return if k.side(c)? == .Some(0) { .Some(k.make(VECTOR_AROUND, [k.make(TIMES, [c, k.arg(wide[0], 0)]), d])) } else { .None }
+    }
+    if !numbers.is_empty() || !wide.all({ w => k.len(k.arg(w, 0)) == size && k.is_flat_list(k.arg(w, 1)) == flat }) { return .None }
+    let (values, errors) = ([k.arg(w, 0) for w in wide], [if flat { k.make(POWER, [k.arg(w, 1), TWO]) } else { k.arg(w, 1) } for w in wide])
+    let sum = k.make(PLUS, errors)
+    .Some(k.make(VECTOR_AROUND, [k.make(PLUS, values), if flat { k.make(POWER, [sum, HALF]) } else { sum }]))
+}

@@ -53,7 +53,7 @@ fn Kernel.limit_of_several(mut k: Kernel, y: Term, letters: [Term], place: [Term
     if letters.len != place.len || letters.len < 2 || !letters.all({ x => k.is_variable(x) }) { return .None }
     let all: Vec<(Term, Term)> = [(letters[i], place[i]) for i in 0..letters.len]
     let v = k.evaluate(k.fill(y, all))?
-    let jumps = [SIGN, UNIT_STEP, HEAVISIDE_THETA, FLOOR, CEILING, ROUND, INTEGER_PART, FRACTIONAL_PART, MOD, QUOTIENT, PIECEWISE, IF, WHICH, BOOLE, KRONECKER_DELTA, DISCRETE_DELTA, ARG].any({ n => k.has_part(y, Term.of(n)) })
+    let jumps = [SIGN, UNIT_STEP, HEAVISIDE_THETA, FLOOR, CEILING, ROUND, INTEGER_PART, FRACTIONAL_PART, MOD, QUOTIENT, PIECEWISE, IF, WHICH, BOOLE, KRONECKER_DELTA, DISCRETE_DELTA, ARG].any({ n => k.has_part(y, Term.of(n)) }) || k.notes[v.at.to_u64()].wide
     if k.is_finite(v) && !jumps && k.is_calm_near(y, all, v)? { return .Some(v) }
     let (h, found): (Term, Vec<Term>) = (k.name(TINY), [])
     for way in 0..6i64 {

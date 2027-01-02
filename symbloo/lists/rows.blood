@@ -138,6 +138,8 @@ fn Kernel.inverse(mut k: Kernel, m: Term) -> Option<Term> fails { GivenUp } {
 /// `RowReduce(m)`, `MatrixRank(m)` and `NullSpace(m)`
 fn Kernel.by_rows(mut k: Kernel, t: Term, m: Term) -> Option<Term> fails { GivenUp } {
     let .Some(rows) = k.rows_in(m) else { return .None }
+    // Which numbers of an interval they are decides what comes out.
+    if k.notes[m.at.to_u64()].wide { return .None }
     let columns = rows[0].len()
     if k.what(t) == MATRIX_RANK && k.notes[m.at.to_u64()].long && k.rank_by_digits(m, 1, true)? is .Some(rank) { return .Some(rank) }
     let .Some(r) = k.reduced_rows(rows, columns, k.what(t) != ROW_REDUCE)? else { return .None }

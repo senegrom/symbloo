@@ -64,7 +64,7 @@ fn Sure.digits(s: Sure) -> (str, i64) {
 /// `3.14159265358979323846264338328`, without a point if it is a whole number. Beyond as many places as it has digits it has a power of ten and all its digits: `1.5000*10^-40`.
 fn Sure.to_text(s: Sure) -> str {
     if s.p == std.f64.INFINITY { return "${s.x.floor()}" }
-    if s.x.is_zero() { return "0.0*10^${(-s.p - 1.0e-6).ceil().to_i64()}" }
+    if s.x.is_zero() { return "0.0*10^${(-s.p).ceil().to_i64()}" }
     let (digits, power) = s.digits()
     let (sign, most) = (if s.x.sign() < 0 { "-" } else { "" }, s.digits_shown())
     if power + 1 < -most || power + 1 > most { let more = "${digits[1..]}${"0".repeat((most - digits.len().to_i64()).to_u64())}"; return "$sign${digits[0..1]}.${if more.is_empty() { "0" } else { more }}*10^$power" }

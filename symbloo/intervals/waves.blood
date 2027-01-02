@@ -1,0 +1,58 @@
+/// Sums of waves that go up and down without an end, as `Sin(x)+Sin(x^2)`: they have no limit, but all numbers of an interval come again and again.
+namespace symbloo
+
+/// `Limit(f, x->Infinity)`, which is `t`, for a sum with waves in it. Waves whose angles are multiples of the same one make one function that repeats itself, and the owner of `FunctionRange` knows its values. Two such functions whose angles are polynomials of different degrees have nothing to do with each other: each value of the one meets each value
+/// of the other again and again, as H. Weyl has shown. So the interval is the sum of theirs. One of them alone has no limit, `Indeterminate`, as in Symja.
+fn Kernel.limit_of_waves(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (y, rule) = (k.arg(t, 0), k.arg(t, 1))
+    if k.len(t) != 2 || !k.is_rule(rule) || k.what(y) != PLUS { return .None }
+    let (x, end) = (k.arg(rule, 0), k.arg(rule, 1))
+    if !k.is_variable(x) || k.what(end) != DIRECTED_INFINITY || k.side(end)? is .None { return .None }
+    // What belongs together, by the degree of its angles, and one angle of each.
+    let (groups, parts): (Vec<(u64, Term, Vec<Term>)>, Vec<Term>) = ([], [])
+    for a in k.args(y) {
+        if !k.has_part(a, x) { parts.push(a); continue }
+        let angles: Vec<Term> = []
+        if !k.add_angles(a, x, mut angles) || angles.is_empty() {
+            // Something that has a limit, such as `1/x`.
+            let .Some(l) = k.limit_to(a, x, end, 0)? else { return .None }
+            if !k.is_finite(l) || k.notes[l.at.to_u64()].wide { return .None }
+            parts.push(l)
+            continue
+        }
+        let (u, turn, own) = (a, k.name("turn "), 0u64)
+        for b in angles {
+            let .Some((degree, moving)) = k.moving_part(b, x)? else { return .None }
+            if own != 0 && own != degree { return .None }
+            own = degree
+            let base = if groups.find_index({ g => g.0 == degree }) is .Some(i) { groups[i].1 } else { groups.push((degree, moving, [])); moving }
+            // So many times the first angle of its group, moved by a number.
+            let many = k.evaluate(k.make(CANCEL, [k.over(moving, base)]))?
+            if k.rational(many) is .None { return .None }
+            u = k.fill(u, [(b, k.make(PLUS, [k.make(TIMES, [many, turn]), k.evaluate(k.make(EXPAND, [k.difference(b, moving)?]))?]))])
+        }
+        for i in 0..groups.len() { if groups[i].0 == own { groups[i].2.push(u) } }
+    }
+    for (_, _, terms) in groups {
+        let everywhere = ValueSpan { low: .None, with_low: false, high: .None, with_high: false }
+        let .Some(spans) = k.values_within(k.evaluate(k.make(PLUS, terms))?, k.name("turn "), [everywhere])? else { return .None }
+        if spans.len() != 1 || spans[0].low is .None || spans[0].high is .None || spans[0].low == spans[0].high { return .None }
+        parts.push(k.interval_with(INTERVAL, [IntervalPart { low: spans[0].low ?? ZERO, high: spans[0].high ?? ZERO }]))
+    }
+    if groups.is_empty() { return .None }
+    let all = k.evaluate(k.make(PLUS, parts))?
+    if !k.is_interval(all) { .None } else if groups.len() > 1 { .Some(all) } else { .Some(Term.of(INDETERMINATE)) }
+}
+/// Collects the angles of all sines and cosines with `x` in them. False if `x` stands somewhere else.
+fn Kernel.add_angles(k: Kernel, t: Term, x: Term, mut all: Vec<Term>) -> bool {
+    if !k.has_part(t, x) { return true }
+    if (k.what(t) == SIN || k.what(t) == COS) && k.len(t) == 1 { if !all.contains(k.arg(t, 0)) { all.push(k.arg(t, 0)) }; return true }
+    k.len(t) > 0 && k.parts_of(t).all({ a => k.add_angles(a, x, mut all) })
+}
+/// The degree of a polynomial in `x`, and what of it has `x` in it. Nothing for anything else, or if it has other letters.
+fn Kernel.moving_part(mut k: Kernel, t: Term, x: Term) -> Option<(u64, Term)> fails { GivenUp } {
+    let still = k.evaluate(k.fill(t, [(x, ZERO)]))?
+    let .Some(degree) = k.small(k.evaluate(k.make(EXPONENT, [t, x]))?) else { return .None }
+    if degree < 1 || !k.notes[k.fill(t, [(x, ONE)]).at.to_u64()].numeric || k.evaluate(k.make(POLYNOMIAL_Q, [t, x]))? != Term.of(TRUE) { return .None }
+    .Some((degree.to_u64(), k.evaluate(k.make(EXPAND, [k.difference(t, still)?]))?))
+}

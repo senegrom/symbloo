@@ -39,8 +39,8 @@ fn Kernel.list_function_of_bytes(mut k: Kernel, t: Term) -> Option<Term> fails {
     if match name { TAKE | DROP | REST | MOST | JOIN | REVERSE | PART => true, _ => false } && k.bytes_in_list(value) is .Some(bytes) { return .Some(k.byte_array(bytes)?) }
     .Some(value)
 }
-/// Whether one of the arguments is a `ByteArray`, or a `NumericArray(list, kind)` that holds bytes or that `Normal` opens.
-fn Kernel.has_bytes(k: Kernel, t: Term) -> bool { k.parts_of(t).any({ a => k.what(a) == BYTE_ARRAY || k.what(a) == NUMERIC_ARRAY && (k.what(t) == NORMAL || k.bytes_of(a) is .Some(_)) }) }
+/// Whether one of the arguments is a `ByteArray`, or a `NumericArray(list, kind)`.
+fn Kernel.has_bytes(k: Kernel, t: Term) -> bool { k.parts_of(t).any({ a => k.what(a) == BYTE_ARRAY || k.what(a) == NUMERIC_ARRAY }) }
 
 /// How characters are written as bytes: in UTF-8, or each of them as one byte, for which there is a table of 256 characters.
 enum Writing { Utf8, OneByte { letters: Vec<u32> } }

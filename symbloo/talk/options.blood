@@ -55,8 +55,7 @@ fn Kernel.set_options(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
     k.define_around(i, left, all, false)
     .Some(all)
 }
-/// `OptionValue(f, {b -> 2}, a)`: what the option `a` is set to in the rules, or else in `Options(f)`, where `f` can also be rules or a list of names. A rule that has an `OptionsPattern` on its left side writes `OptionValue(a)`
-/// in this way.
+/// `OptionValue(f, {b -> 2}, a)`: what the option `a` is set to in the rules, or else in `Options(f)`, where `f` can also be rules or a list of names. A rule that has an `OptionsPattern` on its left side writes `OptionValue(a)` in this way.
 fn Kernel.option_value(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let args = k.args(t)
     if args.len() < 2 || args.len() == 4 { return .None }

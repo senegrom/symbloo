@@ -15,14 +15,9 @@ fn Kernel.end_trace(mut k: Kernel, done: bool) {
     let (last, list) = (k.work.trace.len() - 1, k.make(LIST, steps))
     k.work.trace[last].push(list)
 }
-/// A form that it has, if that or its head is what is asked for. To see that is no step.
+/// A form that it has, if that or its head is what is asked for.
 fn Kernel.note_form(mut k: Kernel, t: Term) fails { GivenUp } {
-    if k.work.trace_form is .Some(p) {
-        let trace = std.mem.take(mut k.work.trace)
-        let fits = try { k.matches(p, t)? || k.matches(p, k.head(t))? }
-        k.work.trace = move trace
-        if !fits? { return }
-    }
+    if k.work.trace_form is .Some(p) && !k.matches(p, t)? && !k.matches(p, k.head(t))? { return }
     let (last, held) = (k.work.trace.len() - 1, k.make(HOLD_FORM, [t]))
     k.work.trace[last].push(held)
 }

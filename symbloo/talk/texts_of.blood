@@ -35,8 +35,7 @@ fn Kernel.statements(mut k: Kernel, text: str) -> Option<Vec<str>> fails { Given
     }
     if part.is_empty() { .Some(all) } else { .None }
 }
-/// `ToExpression(text, form, f)`: what the text means, or `f` around it, which is not worked out if `f` holds it. Several lines are worked out one after the other, or are the arguments of `f`. In the `TraditionalForm` `f(x)(y)`
-/// would be a call, which it is not here, so that is not read.
+/// `ToExpression(text, form, f)`: what the text means, or `f` around it, which is not worked out if `f` holds it. Several lines are worked out one after the other, or are the arguments of `f`. In the `TraditionalForm` `f(x)(y)` would be a call, which it is not here, so that is not read.
 fn Kernel.to_expression(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, n) = (k.arg(t, 0), k.len(t))
     if !k.is_text(x) {
@@ -75,9 +74,8 @@ fn Writer.shortened(w: Writer, t: Term) -> Option<Written> {
 fn Writer.short(w: Writer, x: Term, lines: f64) -> str {
     let (k, width) = (w.k, std.f64.max(lines * 80.0, 1.0).to_u64())
     // A large expression is not written as a whole to see that.
-    let small = k.len(x) == 0 || k.notes[x.at.to_u64()].size.to_u64() <= 4 * width
-    let whole = if small { w.written(x).text } else { "" }
-    if small && whole.char_count() <= width { return whole }
+    let whole = if k.len(x) == 0 || k.notes[x.at.to_u64()].size.to_u64() <= 4 * width { w.written(x).text } else { "" }
+    if !whole.is_empty() && whole.char_count() <= width { return whole }
     let room = std.num.max(width * 4 / 5, 1)
     if k.len(x) == 0 {
         let (letters, keep) = ([c for c in whole.chars()], std.num.max(room, 10) - 7)
@@ -91,9 +89,7 @@ fn Writer.short(w: Writer, x: Term, lines: f64) -> str {
     // How long it is without any part, and then with each one that there is room for, and a letter between it and the next.
     let used = 4 + "${args.len()}".len() + (if k.what(x) == PLUS { 0 } else if k.what(x) == LIST { 2 } else { w.written(k.head(x)).text.char_count() + 2 })
     while front + back < args.len() - 1 {
-        let part = args[if (front + back) % 3 != 2 { front } else { args.len() - 1 - back }]
-        if k.notes[part.at.to_u64()].size.to_u64() > 4 * room { break }
-        let next = w.written(part).text.char_count() + 1
+        let next = w.written(args[if (front + back) % 3 != 2 { front } else { args.len() - 1 - back }]).text.char_count() + 1
         if used + next > room { break }
         used += next
         if (front + back) % 3 != 2 { front += 1 } else { back += 1 }

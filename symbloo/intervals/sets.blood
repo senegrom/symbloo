@@ -1,0 +1,210 @@
+/// Intervals as sets of numbers: what they have in common, what lies in them, how two of them stand to each other, and which ones a condition describes.
+// After IntervalFunctions.java, IntervalSym.java, IntervalDataSym.java, CenteredIntervalSym.java and BooleanFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `IntervalUnion`, `IntervalIntersection` and `IntervalComplement`, which is `t`. If one of the intervals says which of its ends belong to it, so does the result.
+fn Kernel.interval_set(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, head, all) = (k.what(t), INTERVAL, Vec.new<Vec<IntervalPart>>())
+    for a in k.args(t) {
+        if !k.is_interval(a) || !k.has_numbers_at_ends(a)? { return .None }
+        if k.what(a) == INTERVAL_DATA { head = INTERVAL_DATA }
+        let .Some(parts) = k.parts_in_order(a)? else { return .None }
+        all.push(parts)
+    }
+    if name == INTERVAL_COMPLEMENT && head != INTERVAL_DATA { return .None }
+    let now = all[0].clone()
+    for next in all[1..] {
+        if name == INTERVAL_UNION { now.append_move(next.clone()); continue }
+        let .Some(some) = k.common_parts(now, if name == INTERVAL_COMPLEMENT { k.parts_beside(next) } else { next.clone() })? else { return .None }
+        now = some
+    }
+    k.interval_of(head, now)?
+}
+/// What lies in a part of the one and in a part of the other.
+fn Kernel.common_parts(mut k: Kernel, one: [IntervalPart], other: [IntervalPart]) -> Option<Vec<IntervalPart>> fails { GivenUp } {
+    let all: Vec<IntervalPart> = []
+    for p in one { for q in other {
+        k.count_step()?
+        let (.Some(low), .Some(high)) = (k.order_of_ends(p.low, q.low)?, k.order_of_ends(p.high, q.high)?) else { return .None }
+        let r = p
+        if low is .Less || low is .Equal && !q.with_low { r.low = q.low; r.with_low = q.with_low }
+        if high is .Greater || high is .Equal && !q.with_high { r.high = q.high; r.with_high = q.with_high }
+        let .Some(o) = k.order_of_ends(r.low, r.high)? else { return .None }
+        if o is .Less || o is .Equal && r.with_low && r.with_high { all.push(r) }
+    } }
+    .Some(all)
+}
+/// The numbers that lie in none of these parts, which are in order.
+fn Kernel.parts_beside(mut k: Kernel, parts: [IntervalPart]) -> Vec<IntervalPart> {
+    let (all, low, with_low) = (Vec.new<IntervalPart>(), k.make(DIRECTED_INFINITY, [MINUS_ONE]), false)
+    for p in parts { all.push(IntervalPart { low, high: p.low, with_low, with_high: !p.with_low }); low = p.high; with_low = !p.with_high }
+    all.push(IntervalPart { low, high: k.make(DIRECTED_INFINITY, [ONE]), with_low, with_high: false })
+    all
+}
+
+/// `IntervalMemberQ(x, y)`: whether the number `y`, or every number of the interval `y`, lies in the interval `x`. What is not known does not.
+fn Kernel.is_interval_member(mut k: Kernel, x: Term, y: Term) -> bool fails { GivenUp } {
+    if k.what(x) == CENTERED_INTERVAL || k.what(y) == CENTERED_INTERVAL {
+        // A rectangle of complex numbers.
+        let (.Some((a, b)), .Some((c, d))) = (k.rectangle_of(x)?, k.rectangle_of(y)?) else { return false }
+        return k.has_part_in([a], c)? && k.has_part_in([b], d)?
+    }
+    if !k.is_interval(x) || !k.has_numbers_at_ends(x)? { return false }
+    let .Some(all) = k.parts_in_order(x)? else { return false }
+    if !k.is_interval(y) { return k.side(y)? is .Some(_) && k.has_part_in(all, IntervalPart { low: y, high: y })? }
+    let (.Some(some), true) = (k.parts_in_order(y)?, k.has_numbers_at_ends(y)?) else { return false }
+    for q in some { if !k.has_part_in(all, q)? { return false } }
+    !some.is_empty()
+}
+/// Whether one of these parts has all of `q`. An exact number and a double are compared as doubles: 0.7 lies between `7/10` and 1.
+fn Kernel.has_part_in(mut k: Kernel, parts: [IntervalPart], q: IntervalPart) -> bool fails { GivenUp } {
+    for p in parts {
+        let (.Some(low), .Some(high)) = (k.order_beside(p.low, q.low)?, k.order_beside(q.high, p.high)?) else { continue }
+        if (low is .Less || low is .Equal && (p.with_low || !q.with_low)) && (high is .Less || high is .Equal && (p.with_high || !q.with_high)) { return true }
+    }
+    false
+}
+/// The order of a number and an end: as doubles if one of them is a double, and if only some digits of one are known by what these say.
+fn Kernel.order_beside(mut k: Kernel, a: Term, b: Term) -> Option<Ordering> fails { GivenUp } {
+    if k.what(a) == DIRECTED_INFINITY || k.what(b) == DIRECTED_INFINITY || k.is_double(a) == k.is_double(b) && !k.is_long(a) && !k.is_long(b) { return k.order_of_ends(a, b)? }
+    if k.is_long(a) || k.is_long(b) { return if k.order_of(a, b)? is .Some(o) { .Some(o) } else { k.order_of_ends(a, b)? } }
+    let (.Some(x), .Some(y)) = (k.decimal(a)?, k.decimal(b)?) else { return .None }
+    k.order_of_ends(x, y)?
+}
+
+/// Whether `a` stands in this relation to `b`, where one of them is an interval: whether that is so for all numbers of both, or for none of them. For some of them only it stays open.
+fn Kernel.is_related_to_interval(mut k: Kernel, name: u32, a: Term, b: Term) -> Option<bool> fails { GivenUp } {
+    if name == GREATER || name == GREATER_EQUAL { return k.is_related_to_interval(mirrored(name), b, a)? }
+    let (.Some(x), .Some(y)) = (k.whole_reach(a)?, k.whole_reach(b)?) else { return .None }
+    // `a < b` is so for all of them if the largest of `a` lies below the least of `b`, and for none if the least of `a` does not lie below the largest of `b`.
+    let (.Some(gap), .Some(over)) = (k.order_beside(x.high, y.low)?, k.order_beside(x.low, y.high)?) else { return .None }
+    let (one_open, other_open) = (!x.with_high || !y.with_low, !x.with_low || !y.with_high)
+    match name {
+        LESS => if gap is .Less || gap is .Equal && one_open { .Some(true) } else if !(over is .Less) { .Some(false) } else { .None }
+        LESS_EQUAL => if !(gap is .Greater) { .Some(true) } else if over is .Greater || over is .Equal && other_open { .Some(false) } else { .None }
+        // The same number on both sides, or none in common
+        _ => if gap is .Less || over is .Greater || gap is .Equal && one_open || over is .Equal && other_open { .Some(false) } else if gap is .Equal && over is .Equal { .Some(true) } else { .None }
+    }
+}
+/// From the least number of an interval to the largest one, and the same for a single number. Nothing if there are none or if they are not known.
+fn Kernel.whole_reach(mut k: Kernel, t: Term) -> Option<IntervalPart> fails { GivenUp } {
+    if !k.is_interval(t) { return if k.side(t)? is .Some(_) { .Some(IntervalPart { low: t, high: t }) } else { .None } }
+    let .Some(parts) = k.parts_in_order(t)? else { return .None }
+    if parts.is_empty() { return .None }
+    let (first, last) = (parts[0], parts[parts.len() - 1])
+    .Some(IntervalPart { high: last.high, with_high: last.with_high, ..first })
+}
+/// The largest or the least number of an interval, for `Max` and `Min`; that of none at all is the infinity on the other side.
+fn Kernel.extreme_of_interval(mut k: Kernel, t: Term, up: bool) -> Option<Term> fails { GivenUp } {
+    if k.len(t) == 0 { return .Some(k.make(DIRECTED_INFINITY, [if up { MINUS_ONE } else { ONE }])) }
+    if k.whole_reach(t)? is .Some(p) { .Some(if up { p.high } else { p.low }) } else { .None }
+}
+/// The largest of some numbers, one from each of these. `Max` of intervals is something else, the largest number that lies in any of them: here it can also be less, down to the largest of their lower ends.
+fn Kernel.largest_of_each(mut k: Kernel, given: [Term]) -> Term fails { GivenUp } {
+    let all = [k.evaluate(a)? for a in given]
+    let most = k.make(MAX, all)
+    if all.any({ a => k.is_interval(a) }) { k.make(INTERVAL, [k.make(LIST, [k.make(MAX, [k.make(MIN, [a]) for a in all]), most])]) } else { most }
+}
+
+/// `Positive(x)` and its relatives for an interval, which is an argument of `t`. An interval that only touches 0 is not positive, and one on both sides of it stays open, as in Symja. Of several parts all have to say the same.
+fn Kernel.sign_of_all(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, x, yes, no) = (k.what(t), k.arg(t, 0), true, true)
+    let .Some(parts) = k.parts_in_order(x)? else { return .None }
+    if parts.is_empty() { return .Some(Term.of(FALSE)) }
+    for p in parts {
+        let (.Some(a), .Some(b)) = (k.side_of_end(p.low)?, k.side_of_end(p.high)?) else { return .None }
+        let (below, above) = (a < 0, b > 0)
+        let zero = (below || a == 0 && p.with_low) && (above || b == 0 && p.with_high)
+        let (holds, fails_for_all) = match name { POSITIVE => (!below && !zero, !(below && above)), NEGATIVE => (!above && !zero, !(below && above)), NON_NEGATIVE => (!below, !zero && !above), _ => (!above, !zero && !below) }
+        yes = yes && holds
+        no = no && !holds && fails_for_all
+        if !holds && !fails_for_all { return .None }
+    }
+    if yes { .Some(Term.of(TRUE)) } else if no { .Some(Term.of(FALSE)) } else { .None }
+}
+/// `Clip(x, {a, b}, {u, v})` for an interval of which all lies on one side of the bounds, or between them.
+fn Kernel.clipped_to(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, bounds, ends) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2))
+    if k.what(bounds) != LIST || k.len(bounds) != 2 || k.what(ends) != LIST || k.len(ends) != 2 { return .None }
+    let (below, above) = (k.is_related_to_interval(LESS, x, k.arg(bounds, 0))?, k.is_related_to_interval(LESS, k.arg(bounds, 1), x)?)
+    if below == .Some(true) { .Some(k.arg(ends, 0)) } else if above == .Some(true) { .Some(k.arg(ends, 1)) } else if below == .Some(false) && above == .Some(false) { .Some(x) } else { .None }
+}
+
+/// `ToIntervalData(condition, x)`: the real numbers `x` for which it holds, and for `Reals` alone all of them. Bounds with letters can only be taken over as they stand.
+fn Kernel.interval_where(mut k: Kernel, when: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let (least, most) = (k.make(DIRECTED_INFINITY, [MINUS_ONE]), k.make(DIRECTED_INFINITY, [ONE]))
+    let p = IntervalPart { low: least, high: most, with_low: false, with_high: false }
+    if when == Term.of(REALS) { return .Some(k.interval_with(INTERVAL_DATA, [p])) }
+    if k.spans_where(when, x)? is .Some(spans) { return k.interval_of(INTERVAL_DATA, [IntervalPart { low: s.low ?? least, high: s.high ?? most, with_low: s.with_low, with_high: s.with_high } for s in spans])? }
+    let bounds = k.comparisons(when)
+    for (a, how, b) in bounds {
+        // Each of them with `x` before it.
+        let (c, name) = if a == x { (b, how) } else if b == x { (a, mirrored(how)) } else { return .None }
+        if k.has_part(c, x) || k.notes[c.at.to_u64()].numeric && bounds.len() == 1 { return .None }
+        match name {
+            LESS | LESS_EQUAL if p.high == most => { p.high = c; p.with_high = name == LESS_EQUAL }
+            GREATER | GREATER_EQUAL if p.low == least => { p.low = c; p.with_low = name == GREATER_EQUAL }
+            EQUAL if bounds.len() == 1 => return .Some(k.interval_with(INTERVAL_DATA, [IntervalPart { low: c, high: c }]))
+            UNEQUAL if bounds.len() == 1 => return .Some(k.interval_with(INTERVAL_DATA, [IntervalPart { high: c, ..p }, IntervalPart { low: c, ..p }]))
+            _ => return .None
+        }
+    }
+    if bounds.is_empty() { .None } else { .Some(k.interval_with(INTERVAL_DATA, [p])) }
+}
+
+/// From where to where `CenteredInterval(c, r)` goes. Nothing if it is not real.
+fn Kernel.part_around_center(mut k: Kernel, t: Term) -> Option<IntervalPart> fails { GivenUp } {
+    if k.len(t) != 2 || k.side(k.arg(t, 0))? != .Some(0) || k.side(k.arg(t, 1))? != .Some(0) { return .None }
+    let size = k.evaluate(k.make(ABS, [k.arg(t, 1)]))?
+    let (.Some(low), .Some(high)) = (k.outer_value(k.make(PLUS, [k.arg(t, 0), k.evaluate(k.make(TIMES, [MINUS_ONE, size]))?]), false)?, k.outer_value(k.make(PLUS, [k.arg(t, 0), size]), true)?) else { return .None }
+    .Some(IntervalPart { low, high })
+}
+/// The `CenteredInterval` that covers all of these parts: with exact numbers if the ends are fractions, and else with decimals, for it would grow with everything that is done to it. Nothing if it has no end.
+fn Kernel.centered(mut k: Kernel, parts: [IntervalPart]) -> Option<Term> fails { GivenUp } {
+    if parts.is_empty() { return .None }
+    let (a, b) = (parts[0].low, parts[parts.len() - 1].high)
+    if k.what(a) == DIRECTED_INFINITY || k.what(b) == DIRECTED_INFINITY { return .None }
+    if k.rational(a) is .Some(p) && k.rational(b) is .Some(q) { let half = Fraction.small(1, 2); let (c, r) = (k.fraction(p.add(q).mul(half)), k.fraction(q.sub(p).mul(half))); return .Some(k.make(CENTERED_INTERVAL, [c, r])) }
+    let digits = if k.is_double(a) || k.is_double(b) || !k.is_long(a) && !k.is_long(b) { 0.0 } else { k.best_digits([a, b]) }
+    let (.Some(low), .Some(high)) = (k.decimal_end(k.exactly(a) ?? a, digits, false)?, k.decimal_end(k.exactly(b) ?? b, digits, true)?) else { return .None }
+    let (.Some(p), .Some(q)) = (k.rational(k.exactly(low) ?? low), k.rational(k.exactly(high) ?? high)) else { return .None }
+    // The middle can be any number near it, and then the radius reaches to the end that is farther away.
+    let middle = k.fraction(p.add(q).mul(Fraction.small(1, 2)))
+    let .Some(c) = k.decimal_end(middle, digits, true)? else { return .None }
+    let .Some(m) = k.rational(k.exactly(c) ?? c) else { return .None }
+    let (left, right) = (m.sub(p), q.sub(m))
+    let .Some(r) = k.decimal_end(k.fraction(if left > right { left } else { right }), digits, true)? else { return .None }
+    .Some(k.make(CENTERED_INTERVAL, [c, r]))
+}
+/// The rectangle that a number, a real interval or a `CenteredInterval` covers in the plane of complex numbers: from where to where its real part goes, and its imaginary one.
+fn Kernel.rectangle_of(mut k: Kernel, t: Term) -> Option<(IntervalPart, IntervalPart)> fails { GivenUp } {
+    let zero = IntervalPart { low: ZERO, high: ZERO }
+    if k.is_interval(t) && k.whole_reach(t)? is .Some(p) { return .Some((p, zero)) }
+    let (c, r) = if k.what(t) == CENTERED_INTERVAL && k.len(t) == 2 { (k.arg(t, 0), k.arg(t, 1)) } else { (t, ZERO) }
+    if !k.notes[c.at.to_u64()].numeric || !k.notes[r.at.to_u64()].numeric { return .None }
+    let sides: Vec<IntervalPart> = []
+    for f in [RE, IM] { let .Some(p) = k.part_around_center(k.make(CENTERED_INTERVAL, [k.evaluate(k.make(f, [c]))?, k.evaluate(k.make(f, [r]))?]))? else { return .None }; sides.push(p) }
+    .Some((sides[0], sides[1]))
+}
+/// Whether two values are the same, of which one is or has an interval or a value with an error. Two of the same kind are if they have the same ends, or the same value and the same error, and two intervals are not if they have no number in common.
+fn Kernel.are_equal_wide(mut k: Kernel, a: Term, b: Term) -> Option<bool> fails { GivenUp } {
+    if k.what(a) == k.what(b) && k.len(a) == k.len(b) && (k.what(a) == AROUND || k.what(a) == VECTOR_AROUND) { return if k.is_equal(k.make(LIST, k.args(a)), k.make(LIST, k.args(b)))? == .Some(true) { .Some(true) } else { .None } }
+    if !k.is_interval(a) && !k.is_interval(b) { return .None }
+    let so = k.is_related_to_interval(EQUAL, a, b)?
+    if so is .None && k.what(a) == k.what(b) && k.len(a) == k.len(b) && k.have_same_ends(a, b)? { .Some(true) } else { so }
+}
+fn Kernel.have_same_ends(mut k: Kernel, a: Term, b: Term) -> bool fails { GivenUp } {
+    let (.Some(one), .Some(other)) = (k.parts_of_interval(a)?, k.parts_of_interval(b)?) else { return false }
+    for i in 0..one.len() {
+        let (p, q) = (one[i], other[i])
+        if p.with_low != q.with_low || p.with_high != q.with_high || !(k.order_beside(p.low, q.low)? is .Some(.Equal)) || !(k.order_beside(p.high, q.high)? is .Some(.Equal)) { return false }
+    }
+    true
+}
+/// `Between(x, y)`, which is `t`, with an `Interval` for each `CenteredInterval`.
+fn Kernel.between_centered(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let args = k.args(t)
+    for i in 0..args.len() { if k.what(args[i]) == CENTERED_INTERVAL && k.part_around_center(args[i])? is .Some(p) { args[i] = k.interval_with(INTERVAL, [p]) } }
+    let u = k.make(BETWEEN, args)
+    if u == t { .None } else { .Some(u) }
+}

@@ -47,7 +47,7 @@ test "where much cancels, or a power is high, more digits never contradict fewer
 test "these functions have the value that mpmath has, where they had another one, or none" {
     let k = Kernel.new()
     for (t, value) in [("Factorial2(0.5-12*I)", "0.000544929+I*0.000618959"), ("Fibonacci(2.5,-100000.0*I)", "2.23607*10^-18+I*2.23607*10^-18"), ("Fibonacci(2.5,-1.0*10^20*I)", "7.07107*10^-71+I*7.07107*10^-71"), ("LucasL(2.5,-1.0*10^20*I)", "-7.07107*10^-51+I*7.07107*10^-51")
-        ("N(ProductLog(-1,-1/E-I/10^92))", "-3.08884-I*7.46149"), ("N(ProductLog(1,-1/E-I/10^92))", "-1.0+I*1.64872*10^-46"), ("HarmonicNumber(1.0*10^-31*I,3)", "6.22157*10^-62+I*3.24697*10^-31"), ("N(BesselI(0,1000+I),20)", "1.3440675029145669320*10^432+I*2.0909602638432719393*10^432")
+        ("N(ProductLog(-1,-1/E-I/10^92))", "-3.08884-I*7.46149"), ("N(ProductLog(1,-1/E-I/10^92))", "-1.0+I*1.64872*10^-46"), ("HarmonicNumber(1.0*10^-31*I,3)", "6.22157*10^-62+I*3.24697*10^-31"), ("N(BesselI(0,1000+I),20)", "1.344067502914566932*10^432+I*2.0909602638432719393*10^432")
         ("EllipticPi(0.25,2.0)", "1.40964-I*1.60769"), ("EllipticPi(2.0,3.0)", "-0.439554-I*0.564853"), ("N(Zeta(40+10^5*I)-1,20)", "0.0000000000001704652359736853387+I*0.00000000000089337689784216794531")] { assert "$t ${k.value_of(t)}" == "$t $value" }
 }
 test "where a function jumps and nobody knows on which side an argument lies there is no value" {

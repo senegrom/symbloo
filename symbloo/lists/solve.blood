@@ -50,7 +50,7 @@ fn Kernel.solutions_of(mut k: Kernel, given: Term, unknowns: [Term], wanted: Wan
         for i in 0..rows.len() + 1 {
             let parts = [k.make(EQUAL, [k.evaluate(k.fill(y, [(t, if i < rows.len() { rows[i].0 } else { rest })]))?, ZERO]) for y in e.zeros]
             for c in before { parts.push(c) }
-            if i < rows.len() { parts.push(rows[i].1); before.push(k.contrary(rows[i].1)?) }
+            if i < rows.len() { parts.push(rows[i].1); before.push(k.evaluate(k.make(NOT, [rows[i].1]))?) }
             let .Some(some) = k.solutions_of(k.make(LIST, parts), unknowns, wanted)? else { return .None }
             for s in move some { all.push(move s) }
         }

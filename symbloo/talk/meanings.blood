@@ -2,8 +2,7 @@
 // After PatternMatching.java, AttributeFunctions.java and PredicateQ.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
 namespace symbloo
 
-/// The definitions of the name at the place `i` of one kind, in the order in which they are tried: `x` itself for `OwnValues`, `f(x)` for `DownValues`, `f(x)(y)` for `SubValues`, `g(f)` for `UpValues`, and `N(f)` for `NValues`.
-/// What is not a rule of another name for `Default` is one of `DefaultValues`.
+/// The definitions of the name at the place `i` of one kind, in the order in which they are tried: `x` itself for `OwnValues`, `f(x)` for `DownValues`, `f(x)(y)` for `SubValues`, `g(f)` for `UpValues`, and `N(f)` for `NValues`. What is not a rule of another name for `Default` is one of `DefaultValues`.
 fn Kernel.meanings(mut k: Kernel, kind: u32, i: u64) -> Vec<(Term, Term)> {
     let m = k.names[if kind == DEFAULT_VALUES { DEFAULT.to_u64() } else { i }].meaning
     let (all, calls): (Vec<(Term, Term)>, Vec<(Term, Term)>) = ([], m.calls.entries())
@@ -14,9 +13,7 @@ fn Kernel.meanings(mut k: Kernel, kind: u32, i: u64) -> Vec<(Term, Term)> {
             for r in calls { all.push(r) }
             for r in m.rules { all.push(r) }
             if m.value is .Some(v) && kind == OWN_VALUES { all.push((k.name_at(i), v)) }
-            all.retain({ r => let u = k.inside(r.0)
-                match kind { OWN_VALUES => k.is_name(u), DOWN_VALUES => k.is_applied(u) && k.is_name(k.head(u)), SUB_VALUES => k.is_applied(k.head(u)), _ => k.len(u) > 0 && k.first_name(k.arg(u, 0)) == .Some(i) }
-            })
+            all.retain({ r => let u = k.inside(r.0); match kind { OWN_VALUES => k.is_name(u), DOWN_VALUES => k.is_applied(u) && k.is_name(k.head(u)), SUB_VALUES => k.is_applied(k.head(u)), _ => k.len(u) > 0 && k.first_name(k.arg(u, 0)) == .Some(i) } })
         }
     }
     all
@@ -196,22 +193,19 @@ fn Kernel.change_protection(mut k: Kernel, t: Term) -> Term {
     let (all, protect) = (Vec.new<Term>(), k.what(t) == PROTECT)
     for i in k.names_meant(k.args(t)) {
         let known = i < KNOWN.to_u64()
-        if k.is_locked(i) { continue }
         if (if known { k.names[i].marks & IS_OPEN == 0 } else { k.names[i].marks & IS_PROTECTED != 0 }) == protect { continue }
         k.names[i].marks ^= if known { IS_OPEN } else { IS_PROTECTED }
         all.push(k.text(k.names[i].text.clone()))
     }
     k.make(LIST, all)
 }
-/// `Clear(x, y)` takes the definitions away, `ClearAll` and `Remove` also the marks, messages and options.
+/// `Clear(x, y)` takes the definitions away, `ClearAll` and `Remove` the marks, too.
 fn Kernel.clear(mut k: Kernel, t: Term) -> Term {
     for a in k.args(t) {
         if !k.is_text(a) && !k.is_name(a) { k.say("${k.text_of(k.head(t))}::ssym: ${k.shown(a)} is no name.") }
         for i in k.names_meant([a]) {
-            // What somebody can choose, such as `$MaxExtraPrecision`, always stands for something.
-            if k.is_protected(i) || is_setting(i.to_u32()) && i != THE_ASSUMPTIONS.to_u64() || k.is_locked(i) && k.what(t) != CLEAR { if !k.is_text(a) { k.say("${k.text_of(k.head(t))}::wrsym: ${k.names[i].text} is protected.") }; continue }
-            let about = if k.what(t) == CLEAR { k.names[i].meaning.around.clone() } else { [] }
-            k.names[i].meaning = Meaning { around: [r for r in about if k.what(r.0) == MESSAGE_NAME || k.what(r.0) == OPTIONS] }
+            if k.is_protected(i) { if !k.is_text(a) { k.say("${k.text_of(k.head(t))}::wrsym: ${k.names[i].text} is protected.") }; continue }
+            k.names[i].meaning = Meaning {}
             if k.what(t) != CLEAR { k.names[i].marks &= IS_OPEN | IS_EXTENDED }
             k.begin_round(i)
         }
@@ -230,14 +224,11 @@ fn Kernel.unique(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 }
 fn Kernel.unique_names(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
     if k.what(x) == LIST {
-        // The same name twice goes on from the number of the first one.
-        let (number, last, all) = (k.work.locals, Map.new<Term, i64>(), Vec.new<Term>())
+        let (number, all) = (k.work.locals, Vec.new<Term>())
         for a in k.args(x) {
-            k.count_step()?
             let before = k.work.locals
-            k.work.locals = last.get_cloned(a) ?? number
+            k.work.locals = number
             let .Some(n) = k.unique_names(a)? else { return .None }
-            last.insert(a, k.work.locals)
             k.work.locals = std.num.max(before, k.work.locals)
             all.push(n)
         }
