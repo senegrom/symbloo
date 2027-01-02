@@ -1,0 +1,52 @@
+/// Answers sessions: a line is an input, a tab and what is expected; an empty line begins anew. Prints each line at once, so that a crash shows where it was: what came of it, the input, the answer, what was expected, and the milliseconds.
+///     same      the same text
+///     equal     what is expected is worked out to the same expression
+///     value     another form, but the same value, proven or with many digits
+///     kept      it stays as it was typed
+///     OTHER     another value, or nothing that can be compared
+///     unread, given up
+///     run IN [MILLISECONDS FOR A LINE]
+namespace run
+
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let args = std.os.args()
+    let ms = if args.len() > 1 { std.num.parse_u64(args[1])? } else { 1000 }
+    let k = symbloo.Kernel.new()
+    for line in std.text.split(std.sys.Fs.read_text(args[0])?, "\n") {
+        if line.is_empty() { k = symbloo.Kernel.new(); std.sys.Stdio.write_out("\n")?; continue }
+        let parts = [part.clone() for part in std.text.split(line, "\t")]
+        let start = std.perf.now_ns()
+        let (kind, text) = answer(mut k, parts[0], parts[1], ms)
+        std.sys.Stdio.write_out("$kind\t${parts[0]}\t${text.replace("\n", "\\n")}\t${parts[1]}\t${(std.perf.now_ns() - start) / 1_000_000}\n")?
+    }
+}
+
+fn answer(mut k: symbloo.Kernel, text: str, wanted: str, ms: u64) -> (str, str) {
+    let t = k.read(text) catch { e => return ("unread", e.why.clone()) }
+    k.set_limits(symbloo.Limits.of_ms(ms))
+    let u = k.evaluate(t) catch { e => return ("given up", e.why.clone()) }
+    let _ = k.take_messages()
+    let got = k.write(u)
+    if got == wanted { return ("same", got) }
+    k.set_limits(symbloo.Limits.of_ms(ms))
+    let v = k.read(wanted) catch { _ => return (if u == t { "kept" } else { "OTHER" }, got) }
+    let w = k.evaluate(v) catch { _ => return (if u == t { "kept" } else { "OTHER" }, got) }
+    let _ = k.take_messages()
+    if w == u { return ("equal", got) }
+    let alike = agree(mut k, u, w) catch { _ => false }
+    let _ = k.take_messages()
+    (if alike { "value" } else if u == t || got == text { "kept" } else { "OTHER" }, got)
+}
+
+/// Whether two values are the same but for their form; lists and rules part by part.
+fn agree(mut k: symbloo.Kernel, u: symbloo.Term, v: symbloo.Term) -> bool fails { symbloo.GivenUp } {
+    if u == v { return true }
+    let (a, b) = (k.args(u), k.args(v))
+    if k.what(u) == k.what(v) && a.len() == b.len() && !a.is_empty() && match k.what(u) { symbloo.LIST | symbloo.RULE | symbloo.EQUAL | symbloo.CONDITIONAL_EXPRESSION => true, _ => false } {
+        for i in 0..a.len() { if !agree(mut k, a[i], b[i])? { return false } }
+        return true
+    }
+    if [k.what(u), k.what(v)].any({ h => h == symbloo.LIST || h == symbloo.RULE || h == symbloo.EQUAL || h == symbloo.CONDITIONAL_EXPRESSION || h == symbloo.DIRECTED_INFINITY }) { return false }
+    let gap = k.make(symbloo.PLUS, [u, k.make(symbloo.TIMES, [k.read("-1") catch { _ => return false }, v])])
+    match k.is_zero(gap)? { .No => false, _ => true }
+}

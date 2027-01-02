@@ -1,0 +1,319 @@
+/// Hypergeometric functions with any numbers of parameters, for real and complex numbers, everywhere in the plane. What they give is as in `digits/series.blood`: some `w` digits, and the power of 2 by which they may be off.
+// Which formula is good where after mpmath/functions/hypergeometric.py, Copyright (c) 2005-2026 Fredrik Johansson and mpmath contributors, BSD-3-Clause, see NOTICE.md
+namespace symbloo
+
+/// The sum of (a)_n .. / ((b)_n ..) z^n / n! with the numbers a `above` and b `below`, or what it goes on to where its terms do not get small. Along the numbers above 1 it has the value of the side below.
+/// With more than one number more above than below the terms never get small, and it is the function that they come from far to the left of 0. Nothing where it is infinite.
+fn Complex.hyper(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    if z.is_zero() || above.any({ a => a.is_zero() }) { return Complex.small(1).with_all(w) }
+    // The same number above and below cancels. But a whole one that is not above 0 ends the series, or makes it infinite.
+    for i in 0..above.len { for j in 0..below.len { if above[i] == below[j] && !above[i].is_pole_of_gamma() { return z.hyper([above[k].clone() for k in 0..above.len if k != i], [below[k].clone() for k in 0..below.len if k != j], w, until) } } }
+    if above.any({ a => a.ends_series() }) { return if above.len > below.len + 1 { z.sum_of_all_terms(above, below, w, until) } else { z.series(above, below, w, until) } }
+    if below.any({ b => b.is_pole_of_gamma() }) { return .None }
+    match (above.len, below.len) {
+        (0, 0) => z.exp(w)?.with_all(w)
+        (1, 0) => { let rest = Complex.small(1).sub(z, EXACT_BITS); if rest.is_zero() { .None } else { rest.pow(above[0].neg(), w)?.with_all(w) } }
+        (0, 1) => z.hyper_of_waves(below[0], w, until)
+        (1, 1) => z.kummer(above[0], below[0], w, until)
+        (2, 1) => z.gauss(above[0], above[1], below[0], w, until)
+        (p, q) => if p <= q { z.hyper_everywhere(above, below, w, until) } else if p == q + 1 { z.hyper_with_circle(above, below, w, until) } else { z.hyper_without_sum(above, below, w, until) }
+    }
+}
+/// 0F1 (b; z), which is made of the Bessel function of the order b - 1 for 2 sqrt z far from 0.
+fn Complex.hyper_of_waves(z: Complex, b: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (order, p, left) = (b.sub(Complex.small(1), EXACT_BITS), w + 16, z.im.is_zero() && z.re.sign() < 0)
+    // What the root is off by counts in the angle of a wave.
+    let half = (if left { z.neg() } else { z.clone() }).sqrt(p + std.num.max(z.size(), 0))
+    if order.is_wave(half.shift(1), w) { return b.gamma(p)?.mul(half.pow(order.neg(), p)?, p).times(order.bessel(half.shift(1), !left, p, until)?, p) }
+    z.hyper_everywhere([], [b.clone()], w, until)
+}
+/// Where the series has a sum for every `z`: its terms get about as large as e^(k |z|^(1/k)) with k = q + 1 - p before they cancel, and the sum as e^(k re z^(1/k)).
+fn Complex.hyper_everywhere(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let k = (below.len + 1 - above.len).to_f64()
+    let lost = k * z.to_size().pow(1.0 / k) * (1.0 - std.f64.max((z.to_angle() / k).cos(), 0.0)) * 1.4427
+    if !(lost < 100_000.0) { return .None }
+    z.series(above, below, w + lost.to_i64(), until)
+}
+/// The angle of this number and the logarithm of its size, as doubles.
+fn Complex.to_angle(z: Complex) -> f64 { let y = z.shift(-z.size()); y.im.to_f64().atan2(y.re.to_f64()) }
+fn Complex.to_log(z: Complex) -> f64 { z.ln_of_abs(53).to_f64() }
+
+/// With one number more above than below the series has a sum inside of the circle |z| = 1. Which way takes the fewest terms: the series, those in 1 / z, the first terms and what the rest comes to, or steps from place to place, which are needed beside 1.
+fn Complex.hyper_with_circle(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (long, angle, digits) = (z.to_log(), z.to_angle(), w.to_f64() + 24.0)
+    let apart = (long * long + angle * angle).sqrt() - long
+    if z == Complex.small(1) { return z.hyper_by_rest(above, below, w, until) }
+    let (inside, outside, beside) = (if long < 0.0 { -0.7 * digits / long } else { std.f64.INFINITY }, if long > 0.0 { 0.7 * digits / long * above.len.to_f64() } else { std.f64.INFINITY }, if apart > 0.0 { 1.5 * digits / apart } else { std.f64.INFINITY })
+    // Numbers above that are whole numbers apart need each series twice and with more digits. And outside of the circle the first terms are so large that more digits are needed, and more of the rest, each of whose terms needs all those before it.
+    if outside < std.f64.INFINITY && order_of(above) > 1 { outside *= 2.0 * (order_of(above) + 1).to_f64() }
+    if beside < std.f64.INFINITY { let more = 1.0 + 1.44 * long.max(0.0) * beside / digits; beside = (beside + 0.01 * digits * digits * more * more) * more }
+    let best = inside.min(outside).min(beside)
+    if best > 20_000.0 { z.hyper_by_steps(above, below, w, until) } else if best == inside { z.series(above, below, w, until) } else if best == beside { z.hyper_by_rest(above, below, w, until) } else { z.hyper_from_far(above, below, w, until) }
+}
+/// With still more numbers above: the terms get small for a while if `z` is near to 0, and elsewhere it is made of the series in 1 / z.
+fn Complex.hyper_without_sum(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    // Along the numbers above 0 it jumps.
+    if z.im.is_zero() && z.re.sign() > 0 { return .None }
+    if z.terms_before_they_grow(above, below, w, until) is .Some(y) { return .Some(y) }
+    z.hyper_from_far(above, below, w, until)
+}
+/// The sum of the terms of such a series up to where they are small enough, if they get so small before they grow again. What is left out is about as large as the last of them.
+fn Complex.terms_before_they_grow(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (sum, term, most, n, p) = (Complex.small(1), Complex.small(1), 1i64, 0i64, w + 16)
+    let (largest, small) = (largest_of(above).max(largest_of(below)), 0u64)
+    while n < LONGEST_SERIES {
+        let before = term.size()
+        term = term.mul(z, p)
+        for a in above { term = term.mul(a.add(Complex.small(n), p), p) }
+        if term.is_zero() { return .Some((sum, most + binary_length(n) + 4 - p)) }
+        for b in below { term = term.over(b.add(Complex.small(n), p), p) }
+        n += 1
+        term = term.over(Complex.small(n), p)
+        sum = sum.add(term, p)
+        most = std.num.max(most, std.num.max(term.size(), sum.size()))
+        small = if term.size() < most - w - 4 { small + 1 } else { 0 }
+        if small > 1 { return .Some((sum, std.num.max(before, most + binary_length(n) - p) + 4)) }
+        if term.size() > before && n.to_f64() > largest || n % 16 == 0 && is_late(until) { return .None }
+    }
+    .None
+}
+/// The same for a series that ends, however large its terms are.
+fn Complex.sum_of_all_terms(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (sum, term, most, n, p) = (Complex.small(1), Complex.small(1), 1i64, 0i64, w + 16)
+    while n <= LONGEST_SERIES {
+        term = term.mul(z, p)
+        for a in above { term = term.mul(a.add(Complex.small(n), p), p) }
+        if term.is_zero() { return .Some((sum, most + 2 * binary_length(n) + 4 - p)) }
+        for b in below { let c = b.add(Complex.small(n), p); if c.is_zero() { return .None }; term = term.over(c, p) }
+        n += 1
+        term = term.over(Complex.small(n), p)
+        sum = sum.add(term, p)
+        most = std.num.max(most, std.num.max(term.size(), sum.size()))
+        if n % 16 == 0 && is_late(until) { return .None }
+    }
+    .None
+}
+/// How many of these are whole numbers apart from each other at most.
+fn order_of(all: [Complex]) -> i64 { let order = 1i64; for a in all { let same = 0i64; for b in all { if a.sub(b, EXACT_BITS).is_whole() { same += 1 } }; order = std.num.max(order, same) }; order }
+fn largest_of(all: [Complex]) -> f64 { let y = 0.0f64; for z in all { y = y.max(z.to_size()) }; y }
+
+/// A part of a sum: powers, gamma functions above and below the line, and a hypergeometric series.
+struct HyperPart { powers: Vec<(Complex, Complex)>, up: Vec<Complex>, down: Vec<Complex>, above: Vec<Complex>, below: Vec<Complex>, z: Complex, minus: bool = false }
+/// Whether a gamma function, a term of the series or its sum at 1 is infinite. A series divided by the gamma function of a number below is not.
+fn HyperPart.is_infinite(x: HyperPart) -> bool {
+    if x.up.any({ a => a.is_pole_of_gamma() }) || x.below.any({ b => b.is_pole_of_gamma() && !x.down.contains(b) }) { return true }
+    if x.above.len() != x.below.len() + 1 || x.z != Complex.small(1) { return false }
+    let s = Complex.small(0)
+    for b in x.below { s = s.add(b, EXACT_BITS) }
+    for a in x.above { s = s.sub(a, EXACT_BITS) }
+    s.re.sign() <= 0
+}
+fn HyperPart.value(x: HyperPart, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (up, down, divided) = (x.up.clone(), x.down.clone(), x.below.any({ b => b.is_pole_of_gamma() }))
+    if divided { for b in x.below {
+        let at = down.len()
+        for i in 0..down.len() { if down[i] == b { at = i } }
+        if at == down.len() { up.push(b.clone()) } else { down = [down[i].clone() for i in 0..down.len() if i != at] }
+    } }
+    let front = quotient_of_gammas(up, down, w)?
+    if front.is_zero() { return front.with_all(w) }
+    for (base, exponent) in x.powers { front = front.mul(base.pow(exponent, w)?, w) }
+    (if x.minus { front.neg() } else { front }).times(if divided { x.z.hyper_regularized(x.above, x.below, w, until)? } else { x.z.hyper(x.above, x.below, w, until)? }, w)
+}
+fn sum_of_these(parts: [HyperPart], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (sum, off) = (Complex.small(0), -2 * EXACT_BITS)
+    for x in parts {
+        let (y, last) = x.value(w, until)?
+        // One that is exactly 0 does not say how far off the others are.
+        if y.is_zero() { off = std.num.max(off, last); continue }
+        sum = sum.add(y, w)
+        off = std.num.max(off, std.num.max(last, std.num.max(y.last_place(w), sum.last_place(w))))
+    }
+    .Some((sum, off + 2))
+}
+/// The sum of the parts that `parts` gives for a number by which some of their parameters are moved. Where several of them are infinite and only their sum is not they are moved a little, and how far that puts it off is seen from another one, twice as far away.
+/// Up to `order` of these can be infinite at once.
+fn sum_of_parts(order: i64, w: i64, until: u64, parts: Complex -> Vec<HyperPart>) -> Option<(Complex, i64)> {
+    let still = parts(Complex.small(0))
+    if !still.any({ x => x.is_infinite() }) { return sum_of_these(still, w + 16, until) }
+    let (step, p) = (Complex.small(1, -w), (order + 1) * w + 48)
+    let ((y, off), (other, _)) = (sum_of_these(parts(step), p, until)?, sum_of_these(parts(step.shift(1)), p, until)?)
+    .Some((y, std.num.max(off, other.sub(y, w).size() + 2)))
+}
+/// By the series in 1 / z, one for each number a above: (-z)^-a times gamma functions of what the numbers are apart, and those with 1 + a - b above and 1 + a - a' below.
+fn Complex.hyper_from_far(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, turned, order) = (Complex.small(1), z.neg(), order_of(above))
+    let p = (order + 1) * w + 64
+    let inverse = one.over(if (above.len + below.len) % 2 == 1 { z.clone() } else { turned.clone() }, p)
+    sum_of_parts(order, w, until) { h =>
+        let a = [above[i].add(h.mul(Complex.small(i.to_i64()), EXACT_BITS), EXACT_BITS) for i in 0..above.len]
+        let all: Vec<HyperPart> = []
+        for i in 0..a.len() {
+            let (up, down, top, bottom): (Vec<Complex>, Vec<Complex>, Vec<Complex>, Vec<Complex>) = ([b.clone() for b in below], [b.sub(a[i], EXACT_BITS) for b in below], [a[i].clone()], [])
+            for b in below { top.push(one.add(a[i], EXACT_BITS).sub(b, EXACT_BITS)) }
+            for j in 0..a.len() { if j != i { up.push(a[j].sub(a[i], EXACT_BITS)); down.push(a[j].clone()); bottom.push(one.add(a[i], EXACT_BITS).sub(a[j], EXACT_BITS)) } }
+            all.push(HyperPart { powers: [(turned.clone(), a[i].neg())], up, down, above: top, below: bottom, z: inverse.clone() })
+        }
+        all
+    }
+}
+
+/// On and near the circle |z| = 1, where the terms t_n get small slowly or not at all: the first N of them, and what all others come to. That is t_N R (N) with R (N) = 1 + t_(N+1) / t_N R (N + 1), so that R has a series in 1 / N, whose coefficients follow from each other.
+/// For `z` outside of the circle it is what the function goes on to. At 1 itself R begins with N / s, where s is how much more the numbers below are than those above, and if that is not above 0 the sum is infinite.
+fn Complex.hyper_by_rest(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, long, angle, largest) = (Complex.small(1), z.to_log(), z.to_angle(), largest_of(above).max(largest_of(below)))
+    let (at_one, far) = (z == one, (long * long + angle * angle).sqrt())
+    let apart = if at_one { 6.28 } else { far - long }
+    let many = (1.4 * (w.to_f64() + 24.0) + 2.0 * largest) / apart + 3.0 * largest + 4.0
+    let s = Complex.small(0)
+    for b in below { s = s.add(b, EXACT_BITS) }
+    for a in above { s = s.sub(a, EXACT_BITS) }
+    if !(many < LONGEST_SERIES.to_f64()) || at_one && s.re.sign() <= 0 { return .None }
+    let (n, sum, term, most) = (many.to_i64(), Complex.small(0), one.clone(), 1i64)
+    let p = w + 32 + (long.max(0.0) * many * 1.4427).to_i64() + 2 * binary_length(n)
+    for i in 0..n {
+        sum = sum.add(term, p)
+        term = term.mul(z, p)
+        for a in above { term = term.mul(a.add(Complex.small(i), p), p) }
+        for b in below { term = term.over(b.add(Complex.small(i), p), p) }
+        term = term.over(Complex.small(i + 1), p)
+        most = std.num.max(most, std.num.max(term.size(), sum.size()))
+        if i % 16 == 0 && is_late(until) { return .None }
+    }
+    // So many terms are enough: the k-th is about k! / (N |ln z|)^k.
+    let (reach, k) = (many * (if at_one { 6.28 } else { far }), 1.0f64)
+    while k < 0.8 * reach && k * (1.0 + (reach / k).ln()) < 0.7 * (w.to_f64() + 24.0 + term.size().to_f64()) + 2.0 * largest.ln().max(0.0) { k += 1.0 }
+    let (last, unit) = (k.to_u64() + 4, one.over(Complex.small(n), p))
+    // The quotient of two terms as a series in 1 / N, each power with its own 1 / N^m. At 1 it is that times 1 + 1 / N.
+    let row = [if m == 0 { z.clone() } else { Complex.small(0) } for m in 0..last + 2]
+    for a in above { let c = a.mul(unit, p); for i in 0..last + 1 { let m = last + 1 - i; row[m] = row[m].add(c.mul(row[m - 1], p), p) } }
+    for b in below { divide_series(mut row, b.mul(unit, p), p) }
+    if !at_one { divide_series(mut row, unit, p) }
+    let (coming, rest, size) = ([if m == 0 { one.clone() } else { Complex.small(0) } for m in 0..=last], Complex.small(0), [0i64, 0])
+    let first = one.over(if at_one { s.clone() } else { one.sub(z, EXACT_BITS) }, p)
+    for j in 0..=last {
+        let c = if !at_one { coming[j].mul(first, p) } else if j == 0 { first.clone() } else { coming[j].over(s.add(Complex.small(j.to_i64()), p).mul(unit, p), p) }
+        rest = rest.add(c, p)
+        size = [size[1], c.size()]
+        // At 1 the first one that is left decides about the one after it.
+        let ahead = if at_one { 1u64 } else { 0 }
+        for m in j + 1..=last { coming[m] = coming[m].add(c.mul(row[m - j + ahead], p), p) }
+        divide_series(mut row, unit, p)
+        if is_late(until) { return .None }
+    }
+    if at_one { rest = rest.mul(Complex.small(n), p) }
+    let tail = term.mul(rest, p)
+    let off = std.num.max(most, tail.size()) + 2 * binary_length(n) + 4 - p
+    .Some((sum.add(tail, p), std.num.max(off, term.size() + std.num.max(size[0], size[1]) + 3 + (if at_one { binary_length(n) } else { 0 }))))
+}
+/// A series in x divided by 1 + c x.
+fn divide_series(mut row: Vec<Complex>, c: Complex, p: i64) { for m in 1..row.len() { row[m] = row[m].sub(c.mul(row[m - 1], p), p) } }
+
+/// Beside 1 by steps: the function and its slopes at one place say what they are at the next one, for they follow from its differential equation A (z d/dz) y = z B (z d/dz) y with A (x) = x (x + b - 1) .. and B (x) = (x + a) .. . How good that is comes out by doing it again with more digits and shorter steps.
+fn Complex.hyper_by_steps(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, half) = (Complex.small(1), Complex.small(1, -1))
+    let rest = one.sub(z, EXACT_BITS)
+    if rest.is_zero() { return .None }
+    // Above 1 the distance has the angle pi, as from the side below. There the way leads around 1.
+    let (angle, far) = (rest.to_angle(), 3 * std.num.max(-rest.size(), 0))
+    let way: Vec<Complex> = if angle.abs() > 1.6 { [Complex { re: Real.small(1), im: Real.small(if angle > 0.0 { -1 } else { 1 }, -1) }, z.clone()] } else { [z.clone()] }
+    both_ways(w) { p, part =>
+        let q = p + far
+        let rows: Vec<Vec<Complex>> = [product_as_slopes([b.sub(one, EXACT_BITS) for b in below], true, q), [c.neg() for c in product_as_slopes(above, false, q)]]
+        // At 1/2 the slopes come from series.
+        let (slopes, factor): (Vec<Complex>, Complex) = ([], one.clone())
+        for n in 0..above.len.to_i64() {
+            let (y, _) = half.series([a.add(Complex.small(n), EXACT_BITS) for a in above], [b.add(Complex.small(n), EXACT_BITS) for b in below], q, until)?
+            slopes.push(factor.mul(y, q))
+            for a in above { factor = factor.mul(a.add(Complex.small(n), q), q) }
+            for b in below { factor = factor.over(b.add(Complex.small(n), q), q) }
+            factor = factor.over(Complex.small(n + 1), q)
+        }
+        half.slopes_along(way, [Complex.small(0), one.clone()], rows, slopes, part, q, until)
+    }
+}
+/// Something that goes by such steps, with their length as a part of the way to the nearest place where the equation has no solution, and how far it is off at most.
+fn both_ways(w: i64, f: (i64, f64) -> Option<Complex>) -> Option<(Complex, i64)> {
+    let (rough, y) = (f(w + 40, 0.5)?, f(w + 104, 0.4)?)
+    .Some((y.clone(), std.num.max(rough.sub(y, w + 40).size(), y.last_place(w)) + 3))
+}
+/// The function at the end of the way, from its first coefficients of Taylor here. The equation is that the sum of z^k Q_k (z d/dz) y is 0, where `rows` has the coefficients of z^j d^j/dz^j in each Q_k, and there is nothing known at the places `singular`.
+fn Complex.slopes_along(from: Complex, way: [Complex], singular: [Complex], rows: Vec<Vec<Complex>>, known: Vec<Complex>, part: f64, p: i64, until: u64) -> Option<Complex> {
+    let (here, slopes, steps) = (from.clone(), known.clone(), 0i64)
+    for to in way { while true {
+        let rest = to.sub(here, EXACT_BITS)
+        if rest.is_zero() { break }
+        let near = std.f64.INFINITY
+        for s in singular { near = near.min(here.sub(s, EXACT_BITS).to_log()) }
+        let share = (near - rest.to_log()).exp() * part
+        let step = if share >= 1.0 { rest } else { rest.mul(Complex.real(Real.of_f64(share)?), 53) }
+        slopes = here.slopes_at(step, rows, slopes, p, until)?
+        here = here.add(step, EXACT_BITS)
+        steps += 1
+        if steps > 2000 { return .None }
+    } }
+    .Some(slopes[0].clone())
+}
+/// The coefficients of z^j d^j/dz^j in the product of z d/dz + c for these c, and with `first` in that times z d/dz. By one more factor, (z d/dz + c) z^j d^j/dz^j = (c + j) z^j d^j/dz^j + z^(j+1) d^(j+1)/dz^(j+1).
+fn product_as_slopes(all: [Complex], first: bool, p: i64) -> Vec<Complex> {
+    let (sum, factors): (Vec<Complex>, Vec<Complex>) = ([Complex.small(1)], [c.clone() for c in all])
+    if first { factors.push(Complex.small(0)) }
+    for c in factors {
+        let next: Vec<Complex> = [Complex.small(0) for _ in 0..=sum.len()]
+        for j in 0..sum.len() { next[j] = next[j].add(sum[j].mul(c.add(Complex.small(j.to_i64()), EXACT_BITS), p), p); next[j + 1] = next[j + 1].add(sum[j], p) }
+        sum = next
+    }
+    sum
+}
+/// The first coefficients of Taylor at this place plus `step`, from those here.
+fn Complex.slopes_at(z: Complex, step: Complex, rows: Vec<Vec<Complex>>, known: [Complex], p: i64, until: u64) -> Option<Vec<Complex>> {
+    let (order, y) = (known.len, Vec.new<Complex>())
+    // With c_n step^n in the place of c_n all powers of the step are in the coefficients of the equation.
+    let (power, back) = (Complex.small(1), Complex.small(1).over(step, p))
+    for c in known { y.push(c.mul(power, p)); power = power.mul(step, p) }
+    let (terms, lead): (Vec<(u64, u64, Complex)>, Complex) = ([], Complex.small(0))
+    for j in 0..=order { for i in 0..j + rows.len() {
+        let c = Complex.small(0)
+        for k in 0..rows.len() { if i <= j + k && j < rows[k].len() { c = c.add(rows[k][j].mul(z.power_times(j + k - i, j + k, i, p), p), p) } }
+        // times step^(i - j)
+        for _ in i..j { c = c.mul(back, p) }
+        for _ in j..i { c = c.mul(step, p) }
+        if j == order && i == 0 { lead = c } else if !c.is_zero() { terms.push((j, i, c)) }
+    } }
+    if lead.is_zero() { return .None }
+    let (most, m, small) = (1i64, 0u64, 0u64)
+    for c in y { most = std.num.max(most, c.size()) }
+    while small < 4 {
+        // The coefficient of step^m in the equation
+        let sum = Complex.small(0)
+        for (j, i, c) in terms { if i <= m { sum = sum.add(c.mul(y[m - i + j], p).times_rising(m - i + 1, j, p), p) } }
+        let next = sum.neg().over(lead.times_rising(m + 1, order, p), p)
+        most = std.num.max(most, next.size())
+        small = if next.size() < most - p { small + 1 } else { 0 }
+        y.push(next)
+        m += 1
+        if m > 20 * p.to_u64() || m % 16 == 0 && is_late(until) { return .None }
+    }
+    // The sum of binomial (n, i) c_n step^(n - i)
+    let all: Vec<Complex> = []
+    for i in 0..order {
+        let (sum, n) = (Complex.small(0), y.len())
+        while n > i { n -= 1; sum = sum.add(y[n].times_rising(n - i + 1, i, p), p) }
+        for c in 0..i { sum = sum.mul(back, p).over(Complex.small(c.to_i64() + 1), p) }
+        all.push(sum)
+    }
+    .Some(all)
+}
+/// This number times n (n + 1) .. (n + many - 1)
+fn Complex.times_rising(z: Complex, n: u64, many: u64, p: i64) -> Complex {
+    let product = 1i64
+    for i in 0..many { product *= (n + i).to_i64() }
+    if many == 0 { z.clone() } else { z.mul(Complex.small(product), p) }
+}
+/// binomial (n, i) z^e
+fn Complex.power_times(z: Complex, e: u64, n: u64, i: u64, p: i64) -> Complex {
+    let y = Complex.small(1)
+    for _ in 0..e { y = y.mul(z, p) }
+    for c in 0..i { y = y.mul(Complex.small((n - c).to_i64()), p).over(Complex.small(c.to_i64() + 1), p) }
+    y
+}

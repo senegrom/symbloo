@@ -1,0 +1,44 @@
+/// The derivatives of hypergeometric functions and their relatives, as they are typed, for `calculus/derive.blood`.
+// After the tables DRules.m and DerivativeRules.m in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The function, how many arguments it has, by which of them, counted from 0, and what that is, where the arguments are `#1`, `#2` and so on.
+const SLOPES_OF_HYPER: [(u32, u64, u64, str); 66] = [
+    (AIRY_AI, 1, 0, "AiryAiPrime(#)"), (AIRY_AI_PRIME, 1, 0, "#*AiryAi(#)"), (AIRY_BI, 1, 0, "AiryBiPrime(#)"), (AIRY_BI_PRIME, 1, 0, "#*AiryBi(#)"), (FRESNEL_F, 1, 0, "-Pi*#*FresnelG(#)"), (FRESNEL_G, 1, 0, "Pi*#*FresnelF(#)-1")
+    (HYPERGEOMETRIC0_F1_REGULARIZED, 2, 1, "Hypergeometric0F1Regularized(1+#1,#2)"), (HYPERGEOMETRIC1_F1_REGULARIZED, 3, 2, "#1*Hypergeometric1F1Regularized(1+#1,1+#2,#3)"), (HYPERGEOMETRIC2_F1_REGULARIZED, 4, 3, "#1*#2*Hypergeometric2F1Regularized(1+#1,1+#2,1+#3,#4)")
+    (HYPERGEOMETRIC_PFQ, 3, 2, "Times@@#1*HypergeometricPFQ(1+#1,1+#2,#3)/Times@@#2"), (HYPERGEOMETRIC_PFQ_REGULARIZED, 3, 2, "Times@@#1*HypergeometricPFQRegularized(1+#1,1+#2,#3)"), (HYPERGEOMETRIC_U, 3, 2, "-#1*HypergeometricU(1+#1,1+#2,#3)")
+    (WHITTAKER_M, 3, 2, "(1/2-#1/#3)*WhittakerM(#1,#2,#3)+(1/2+#1+#2)*WhittakerM(1+#1,#2,#3)/#3"), (WHITTAKER_W, 3, 2, "(1/2-#1/#3)*WhittakerW(#1,#2,#3)-WhittakerW(1+#1,#2,#3)/#3"), (PARABOLIC_CYLINDER_D, 2, 1, "#2*ParabolicCylinderD(#1,#2)/2-ParabolicCylinderD(1+#1,#2)")
+    (APPELL_F1, 6, 4, "#1*#2*AppellF1(1+#1,1+#2,#3,1+#4,#5,#6)/#4"), (APPELL_F1, 6, 5, "#1*#3*AppellF1(1+#1,#2,1+#3,1+#4,#5,#6)/#4"), (APPELL_F2, 7, 5, "#1*#2*AppellF2(1+#1,1+#2,#3,1+#4,#5,#6,#7)/#4"), (APPELL_F2, 7, 6, "#1*#3*AppellF2(1+#1,#2,1+#3,#4,1+#5,#6,#7)/#5")
+    (APPELL_F3, 7, 5, "#1*#3*AppellF3(1+#1,#2,1+#3,#4,1+#5,#6,#7)/#5"), (APPELL_F3, 7, 6, "#2*#4*AppellF3(#1,1+#2,#3,1+#4,1+#5,#6,#7)/#5"), (APPELL_F4, 6, 4, "#1*#2*AppellF4(1+#1,1+#2,1+#3,#4,#5,#6)/#3"), (APPELL_F4, 6, 5, "#1*#2*AppellF4(1+#1,1+#2,#3,1+#4,#5,#6)/#4")
+    (HANKEL_H1, 2, 1, "(HankelH1(-1+#1,#2)-HankelH1(1+#1,#2))/2"), (HANKEL_H2, 2, 1, "(HankelH2(-1+#1,#2)-HankelH2(1+#1,#2))/2"), (SPHERICAL_BESSEL_J, 2, 1, "SphericalBesselJ(-1+#1,#2)-(1+#1)*SphericalBesselJ(#1,#2)/#2"), (SPHERICAL_BESSEL_Y, 2, 1, "SphericalBesselY(-1+#1,#2)-(1+#1)*SphericalBesselY(#1,#2)/#2")
+    (SPHERICAL_HANKEL_H1, 2, 1, "SphericalHankelH1(-1+#1,#2)-(1+#1)*SphericalHankelH1(#1,#2)/#2"), (SPHERICAL_HANKEL_H2, 2, 1, "SphericalHankelH2(-1+#1,#2)-(1+#1)*SphericalHankelH2(#1,#2)/#2")
+    (STRUVE_H, 2, 1, "(#2^#1/(2^#1*Sqrt(Pi)*Gamma(3/2+#1))+StruveH(-1+#1,#2)-StruveH(1+#1,#2))/2"), (STRUVE_L, 2, 1, "(#2^#1/(2^#1*Sqrt(Pi)*Gamma(3/2+#1))+StruveL(-1+#1,#2)+StruveL(1+#1,#2))/2"), (ANGER_J, 2, 1, "AngerJ(-1+#1,#2)/2-AngerJ(1+#1,#2)/2"), (WEBER_E, 2, 1, "WeberE(-1+#1,#2)/2-WeberE(1+#1,#2)/2")
+    (KELVIN_BER, 1, 0, "(2*KelvinBei(1,#)+2*KelvinBer(1,#))/(2*Sqrt(2))"), (KELVIN_BEI, 1, 0, "(2*KelvinBei(1,#)-2*KelvinBer(1,#))/(2*Sqrt(2))"), (KELVIN_KER, 1, 0, "(2*KelvinKei(1,#)+2*KelvinKer(1,#))/(2*Sqrt(2))"), (KELVIN_KEI, 1, 0, "(2*KelvinKei(1,#)-2*KelvinKer(1,#))/(2*Sqrt(2))")
+    (KELVIN_BER, 2, 1, "(-KelvinBei(-1+#1,#2)+KelvinBei(1+#1,#2)-KelvinBer(-1+#1,#2)+KelvinBer(1+#1,#2))/(2*Sqrt(2))"), (KELVIN_BEI, 2, 1, "(-KelvinBei(-1+#1,#2)+KelvinBei(1+#1,#2)+KelvinBer(-1+#1,#2)-KelvinBer(1+#1,#2))/(2*Sqrt(2))")
+    (KELVIN_KER, 2, 1, "(-KelvinKei(-1+#1,#2)+KelvinKei(1+#1,#2)-KelvinKer(-1+#1,#2)+KelvinKer(1+#1,#2))/(2*Sqrt(2))"), (KELVIN_KEI, 2, 1, "(-KelvinKei(-1+#1,#2)+KelvinKei(1+#1,#2)+KelvinKer(-1+#1,#2)-KelvinKer(1+#1,#2))/(2*Sqrt(2))")
+    (LERCH_PHI, 3, 0, "(LerchPhi(#1,-1+#2,#3)-#3*LerchPhi(#1,#2,#3))/#1"), (LERCH_PHI, 3, 2, "-#2*LerchPhi(#1,1+#2,#3)"), (HURWITZ_LERCH_PHI, 3, 0, "(HurwitzLerchPhi(#1,-1+#2,#3)-#3*HurwitzLerchPhi(#1,#2,#3))/#1"), (HURWITZ_LERCH_PHI, 3, 2, "-#2*HurwitzLerchPhi(#1,1+#2,#3)")
+    (MITTAG_LEFFLER_E, 2, 1, "MittagLefflerE(#1,#1,#2)/#1"), (MITTAG_LEFFLER_E, 3, 2, "(MittagLefflerE(#1,-1+#2,#3)-(-1+#2)*MittagLefflerE(#1,#2,#3))/(#1*#3)")
+    (GAMMA_REGULARIZED, 2, 1, "-1/(E^#2*#2^(1-#1)*Gamma(#1))"), (GAMMA_REGULARIZED, 3, 1, "-1/(E^#2*#2^(1-#1)*Gamma(#1))"), (GAMMA_REGULARIZED, 3, 2, "1/(E^#3*#3^(1-#1)*Gamma(#1))"), (INVERSE_GAMMA_REGULARIZED, 2, 1, "-E^InverseGammaRegularized(#1,#2)*Gamma(#1)*InverseGammaRegularized(#1,#2)^(1-#1)")
+    (BETA_REGULARIZED, 3, 0, "1/((1-#1)^(1-#3)*#1^(1-#2)*Beta(#2,#3))"), (BETA_REGULARIZED, 4, 0, "-1/((1-#1)^(1-#4)*#1^(1-#3)*Beta(#3,#4))"), (BETA_REGULARIZED, 4, 1, "1/((1-#2)^(1-#4)*#2^(1-#3)*Beta(#3,#4))"), (INVERSE_BETA_REGULARIZED, 3, 0, "Beta(#2,#3)*(1-InverseBetaRegularized(#1,#2,#3))^(1-#3)*InverseBetaRegularized(#1,#2,#3)^(1-#2)")
+    (OWEN_T, 2, 0, "-Erf(#1*#2/Sqrt(2))/(2*E^(#1^2/2)*Sqrt(2*Pi))"), (OWEN_T, 2, 1, "E^(-(1+#2^2)*#1^2/2)/(2*(1+#2^2)*Pi)"), (MARCUM_Q, 3, 1, "#2*(MarcumQ(1+#1,#2,#3)-MarcumQ(#1,#2,#3))"), (MARCUM_Q, 3, 2, "-#3^#1*BesselI(-1+#1,#2*#3)/(#2^(-1+#1)*E^((#2^2+#3^2)/2))")
+    (FACTORIAL_POWER, 2, 0, "FactorialPower(#1,#2)*(PolyGamma(0,1+#1)-PolyGamma(0,1-#2+#1))"), (FACTORIAL_POWER, 2, 1, "FactorialPower(#1,#2)*PolyGamma(0,1-#2+#1)"), (FACTORIAL_POWER, 3, 0, "FactorialPower(#1,#2,#3)*(PolyGamma(0,1+#1/#3)-PolyGamma(0,1-#2+#1/#3))/#3")
+    (MATHIEU_C, 3, 2, "MathieuCPrime(#1,#2,#3)"), (MATHIEU_C_PRIME, 3, 2, "(-#1+2*#2*Cos(2*#3))*MathieuC(#1,#2,#3)"), (MATHIEU_S, 3, 2, "MathieuSPrime(#1,#2,#3)"), (MATHIEU_S_PRIME, 3, 2, "(-#1+2*#2*Cos(2*#3))*MathieuS(#1,#2,#3)")
+]
+/// The derivatives of an order `n` that is a letter, for a function of `#`.
+const SLOPES_OF_HYPER_ORDER: [(str, str); 7] = [("Hypergeometric0F1(a_,x_)", "Hypergeometric0F1(a+n,#)/Pochhammer(a,n)"), ("Hypergeometric1F1(a_,b_,x_)", "Hypergeometric1F1(a+n,b+n,#)*Pochhammer(a,n)/Pochhammer(b,n)"), ("Hypergeometric2F1(a_,b_,c_,x_)", "Hypergeometric2F1(a+n,b+n,c+n,#)*Pochhammer(a,n)*Pochhammer(b,n)/Pochhammer(c,n)")
+    ("Hypergeometric0F1Regularized(a_,x_)", "Hypergeometric0F1Regularized(a+n,#)"), ("Hypergeometric1F1Regularized(a_,b_,x_)", "Hypergeometric1F1Regularized(a+n,b+n,#)*Pochhammer(a,n)"), ("Hypergeometric2F1Regularized(a_,b_,c_,x_)", "Hypergeometric2F1Regularized(a+n,b+n,c+n,#)*Pochhammer(a,n)*Pochhammer(b,n)"), ("HypergeometricU(a_,b_,x_)", "(-1)^n*HypergeometricU(a+n,b+n,#)*Pochhammer(a,n)")]
+/// What the table does not say right for some numbers: a product with a whole number of factors is one, and of the sum of Lerch the terms with a + n below 0, which count by their size, have the other sign when they are multiplied by a + n.
+fn Kernel.slope_of_numbers(mut k: Kernel, f: Term, args: [Term], i: u64) -> Option<Term> fails { GivenUp } {
+    if i > 0 || args.len < 2 { return .None }
+    if f == Term.of(FACTORIAL_POWER) { return k.falling_slope(args)? }
+    if f != Term.of(LERCH_PHI) || args.len != 3 { return .None }
+    let .Some(a) = k.rational(k.exactly(args[2]) ?? ZERO) else { return .None }
+    if a.sign() >= 0 || a < Fraction.small(-1000) { return .None }
+    .Some(k.expanded_by("(LerchPhi(z,s-1,a)-a*LerchPhi(z,s,a))/z-2*Sum(z^(j-1)*((a+j)^2)^((1-s)/2),{j,0,Ceiling(-a)-1})", [("z", args[0]), ("s", args[1]), ("a", args[2])])?)
+}
+/// What the derivative of a built-in function with so many arguments by the one at this place is, as it is typed.
+fn slope_known(name: u32, many: u64, i: u64) -> Option<str> {
+    for s in SLOPES { if s.0 == name && s.1 == many && s.2 == i { return .Some(s.3.clone()) } }
+    for s in SLOPES_OF_HYPER { if s.0 == name && s.1 == many && s.2 == i { return .Some(s.3.clone()) } }
+    .None
+}

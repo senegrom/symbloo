@@ -72,8 +72,8 @@ fn Kernel.whole_part_of(mut k: Kernel, name: u32, t: Term) -> Option<Whole> fail
 fn Kernel.numeric(mut k: Kernel, t: Term, wanted: f64 = -1.0) -> Term fails { GivenUp } {
     let p = if wanted < 0.0 && k.work.many_digits > 0.0 { k.work.many_digits } else { wanted }
     if k.notes[t.at.to_u64()].numeric {
-        if p >= 0.0 { return k.with_digits(t, p)? ?? (k.out_of_range(t, false)? ?? t) }
-        let .Some(first) = k.value_with(t, 64)? else { return k.decimal(t)? ?? (k.out_of_range(t, true)? ?? t) }
+        if p >= 0.0 { return k.with_digits(t, p)? ?? (k.out_of_range(t, false)? ?? k.without_value(t, p)?) }
+        let .Some(first) = k.value_with(t, 64)? else { return k.decimal(t)? ?? (k.out_of_range(t, true)? ?? k.without_value(t, p)?) }
         let n = (if first.is_clear() { first } else { k.value_with(t, MORE_DIGITS)? ?? first }).doubles()
         let (re, im) = n.to_f64s()
         return if re.is_finite() && im.is_finite() { k.number(move n) } else { k.with_digits(t, DIGITS_OF_A_DOUBLE)? ?? t }

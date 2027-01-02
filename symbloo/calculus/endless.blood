@@ -156,20 +156,6 @@ fn Kernel.sum_that_grows(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Ter
     let way = if k.is_finite(l) { k.sign(l)? } else { k.side(l)? }
     if way is .Some(s) && s != 0 { .Some(k.make(DIRECTED_INFINITY, [k.whole(s)])) } else { .None }
 }
-/// `PolyLog(s, z)`, the sum of `z^x/x^s`, where it is something simpler.
-fn Kernel.poly_log(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (s, z) = (k.arg(t, 0), k.arg(t, 1))
-    if z == ZERO { return .Some(ZERO) }
-    if s == ONE { return .Some(k.make(TIMES, [MINUS_ONE, k.make(LOG, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, z])])])])) }
-    if s == ZERO { return .Some(k.make(TIMES, [z, k.make(POWER, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, z])]), MINUS_ONE])])) }
-    let .Some(n) = k.small(s) else { return .None }
-    if n < 0 { return .None }
-    if z == ONE { return .Some(k.make(ZETA, [s])) }
-    if z == MINUS_ONE { return .Some(k.make(TIMES, [k.sum_term([k.make(POWER, [TWO, k.whole(1 - n)]), MINUS_ONE])?, k.make(ZETA, [s])])) }
-    if n != 2 { return .None }
-    let text = if z == HALF { "Pi^2/12-Log(2)^2/2" } else if z == I { "I*Catalan-Pi^2/48" } else if k.conjugated(z) == I { "-I*Catalan-Pi^2/48" } else { return .None }
-    .Some(k.read(text) ?? ZERO)
-}
 /// The sum of the terms from `a` on, by the quotient of two neighbours: `u/(x+1)` belongs to the exponential function, `u` to the geometric series, and so on. For one that nobody knows it may begin up to `early` terms before that.
 fn Kernel.sum_by_quotient(mut k: Kernel, t: Term, x: Term, a: Term, early: i64 = 6) -> Option<Term> fails { GivenUp } {
     let (outside, inside) = k.without_letter(t, x)

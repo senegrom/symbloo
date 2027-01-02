@@ -12,7 +12,6 @@ fn Kernel.of_calculus(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Gi
         NORMAL if n == 1 => .Some(k.normal(k.arg(t, 0))?)
         BIG_O if n == 1 => k.order_term(k.arg(t, 0))
         SERIES_DATA if n == 6 => k.series_at(t)?
-        POLY_LOG if n == 2 => k.poly_log(t)?
         _ => .None
     }
 }

@@ -1,0 +1,1793 @@
+FreeQ(DSolve(y''(x) == (2*Csc(x)^2 - 1)*y(x), y(x), x), Hypergeometric2F1)	True
+
+Derivative(0,1)[PolyLog][n,z]	PolyLog(-1+n,z)/z
+D(LerchPhi(z,s,a),z)	(LerchPhi(z,-1+s,a)-a*LerchPhi(z,s,a))/z
+D(Hypergeometric2F1(a,b,c,x),{x,1.5})	D(Hypergeometric2F1(a,b,c,x),{x,1.5})
+Derivative(0,0,0,-1)[Hypergeometric2F1][a,b,c,x]	Derivative(0,0,0,-1)[Hypergeometric2F1][a,b,c,x]
+
+D(SphericalBesselJ(n,x),x)	SphericalBesselJ(-1+n,x)+(-(1+n)*SphericalBesselJ(n,x))/x
+D(SphericalBesselY(n,x),x)	SphericalBesselY(-1+n,x)+(-(1+n)*SphericalBesselY(n,x))/x
+D(SphericalHankelH1(n,x),x)	SphericalHankelH1(-1+n,x)+(-(1+n)*SphericalHankelH1(n,x))/x
+D(SphericalHankelH2(n,x),x)	SphericalHankelH2(-1+n,x)+(-(1+n)*SphericalHankelH2(n,x))/x
+D(SphericalBesselJ(2,x),x)	SphericalBesselJ(1,x)+(-3*SphericalBesselJ(2,x))/x
+D(SphericalBesselJ(n,x^2),x)	2*x*(SphericalBesselJ(-1+n,x^2)+(-(1+n)*SphericalBesselJ(n,x^2))/x^2)
+D(KelvinKer(x),x)	(2*KelvinKei(1,x)+2*KelvinKer(1,x))/(2*Sqrt(2))
+D(KelvinKei(x),x)	(2*KelvinKei(1,x)-2*KelvinKer(1,x))/(2*Sqrt(2))
+D(ParabolicCylinderD(n,x),x)	1/2*x*ParabolicCylinderD(n,x)-ParabolicCylinderD(1+n,x)
+D(Hypergeometric0F1Regularized(a,x),x)	Hypergeometric0F1Regularized(1+a,x)
+D(Hypergeometric1F1Regularized(a,b,x),x)	a*Hypergeometric1F1Regularized(1+a,1+b,x)
+D(Hypergeometric0F1Regularized(a,x),{x,n})	Hypergeometric0F1Regularized(a+n,x)
+D(Hypergeometric1F1Regularized(a,b,x),{x,n})	Hypergeometric1F1Regularized(a+n,b+n,x)*Pochhammer(a,n)
+D(Hypergeometric1F1Regularized(a,b,x),{x,3})	a*(1+a)*(2+a)*Hypergeometric1F1Regularized(3+a,3+b,x)
+N(D(SphericalBesselJ(2,x),x) /. x->1.3)	0.134334
+N(D(ParabolicCylinderD(-7/10,x),x) /. x->1.3)	-0.447404
+N(D(Hypergeometric0F1Regularized(2/5,x),x) /. x->1.1)	2.23886
+N(D(Hypergeometric1F1Regularized(3/10,-8/5,x),x) /. x->1.1)	1.63178
+
+KelvinKer(0,0)	Infinity
+
+NumericQ(HypergeometricPFQ({1,2}, {3}, 1/2))	True
+
+FactorialPower(y,-1)	1/(1+y)
+FactorialPower(y,0.0)	1.0
+FactorialPower(y,-2)	FactorialPower(y,-2)
+FactorialPower(5,-3)	1/336
+
+FactorialPower(y,-1,1)	1/(1+y)
+
+AngerJ(-42,z)	BesselJ(42,z)
+AngerJ(-43,z)	-BesselJ(43,z)
+AngerJ(-44,z)	BesselJ(44,z)
+AngerJ(-45,z)	-BesselJ(45,z)
+AngerJ(-1,z)	-BesselJ(1,z)
+AngerJ(42,z)	BesselJ(42,z)
+AngerJ(43,z)	BesselJ(43,z)
+AngerJ(1,z)	BesselJ(1,z)
+AngerJ(0,z)	BesselJ(0,z)
+AngerJ(n,0)	Sinc(n*Pi)
+
+AiryAi(115.0)	0.0
+AiryAiPrime(108.5)	0.0
+
+AiryAi((-1.5)+(-2.0)*I)	3.09744+I*0.276007
+
+N(BesselJZero(0, 1), 30)	2.40482555769577276862163187933
+N(BesselJZero(1/3, 3), 30)	9.17050666946388776809000306822
+
+N(BesselYZero(1, 20), 30)	62.0404111476706934737128239441
+
+HankelH1(-1.0 ,-1009)	-0.00587966+I*0.0244207
+HankelH1(1317624576693539401,I*1/2)	HankelH1(1317624576693539401,I*1/2)
+HankelH1(#2,#2)	HankelH1(#2,#2)
+
+SphericalHankelH1(a,b)	SphericalHankelH1(a,b)
+SphericalHankelH1(3, 1.5)	0.0283246+I*(-3.78927)
+SphericalHankelH1(2, -5.0)	0.134731+I*(-0.164995)
+SphericalHankelH1(-0.5, 1.0)	0.959033+I*0.110614
+SphericalHankelH1(2 + I, 5.0 + I)	0.192197+I*0.15964
+
+SphericalHankelH2(3, 1.5)	0.0283246+I*3.78927
+SphericalHankelH2(2, -5.0)	0.134731+I*0.164995
+SphericalHankelH2(-0.5, 1.0)	0.959033+I*(-0.110614)
+SphericalHankelH2(1 + I, 5.0 + I)	-0.084523+I*(-0.120937)
+
+SphericalBesselJ(n, 0)	SphericalBesselJ(n,0)
+SphericalBesselJ(I, 0)	Indeterminate
+SphericalBesselJ(-2, 0)	ComplexInfinity
+SphericalBesselJ(-1/2, 0)	ComplexInfinity
+SphericalBesselJ(0, 0)	1
+SphericalBesselJ(2, 0)	0
+SphericalBesselJ(5/2, 0)	0
+SphericalBesselJ(2.5,-5)	I*0.204488
+
+SphericalBesselY(2.5,-5)	-0.408975+I*0.0819826
+
+N(WeberE(1/2, 1500), 30)	-0.0024839280776082072151195633224
+N(AngerJ(1/3, 20000), 30)	0.00437284415899558236281306697278
+N(WeberE(7, 300), 30)	0.0305453742504866305011167633672
+WeberE(3, 2)	WeberE(3,2)
+
+N(SphericalBesselJ(3, 1/2), 30)	0.00117403544386755730896725931152
+N(SphericalBesselY(0, 12), 30)	-0.0703211632277076753878296077645
+
+WeberE(a,IntervalData({x,-1,1,1},{3,LessEqual,LessEqual,3}))	WeberE(a,IntervalData({x,-1,1,1},{3,LessEqual,LessEqual,3}))
+WeberE(3, a + b+c+d)	(2/3+2/15*(a+b+c+d)^2)/Pi-StruveH(3,a+b+c+d)
+WeberE(a, 0)	1/2*a*Pi*Sinc(1/2*a*Pi)^2
+WeberE(1, 0)	2/Pi
+WeberE(1, z)	2/Pi-StruveH(1,z)
+N(WeberE(1/2, 3), 30)	-0.570621336461999334625833563463
+N(WeberE(-5/2, 80), 30)	-0.0928464996233765580501613827004
+N(WeberE(1/3, 2+I), 30)	-0.796058029521489025606148219799+I*(-0.28886729029848945228554292277)
+
+TimeConstrained(LerchPhi(-5000.0, -1.5, 1.25), 2)	0.0000248291
+LerchPhi(-4.0, -0.5, 2.5)	0.26272
+LerchPhi(-6.0, -3, 0.5)	0.0247293
+N(LerchPhi(-6, -3, 1/2))	0.0247293
+LerchPhi(-2.0, -1.5, -0.3)	0.28475
+N(LerchPhi(-2, -3/2, -3/10), 20)	0.28474989073726592735
+LerchPhi(3.0*I, -0.5, 1.5)	0.0288834+I*0.273377
+N(LerchPhi(3*I, -1/2, 3/2), 20)	0.02888336312475114617+I*0.27337689560693103738
+Abs(LerchPhi(-2.0, -12.5, 0.75)/N(LerchPhi(-2, -25/2, 3/4), 30) - 1) < 10^-14	True
+
+Series(HypergeometricU(3/2, 4, x), {x, Infinity, 2})	(1/x)^(3/2)+O(1/x)^(5/2)
+
+Hypergeometric2F1Regularized(1/3, 0, 0, z)	0
+Hypergeometric2F1Regularized(1/3, 2, 2, z)	1/(1-z)^(1/3)
+Hypergeometric2F1Regularized(2, 1/3, 2, w)	1/(1-w)^(1/3)
+
+Abs(N(AppellF1(1/2, 1/2, 3/2, 3/2, 1003/1000, -1003/1000), 30) - (0.953620088340793290283699000523-I*0.0193118069676032246750038582725)) < 10^-25	True
+
+Limit(Hypergeometric2F1(-1/3, 1/2, 2/3, -x^3)/x, x -> Infinity)	(Gamma(2/3)*Gamma(5/6))/Sqrt(Pi)
+
+MittagLefflerE(a, 0)	1
+MittagLefflerE(1, z)	E^z
+MittagLefflerE(2, z)	Cosh(Sqrt(z))
+MittagLefflerE(1/2, z)	E^z^2*Erfc(-z)
+MittagLefflerE(3, z)	1/3*(E^z^(1/3)+(2*Cos(1/2*Sqrt(3)*z^(1/3)))/E^(z^(1/3)/2))
+MittagLefflerE(4, z)	1/4*(E^(-z^(1/4))+E^z^(1/4)+2*Cos(z^(1/4)))
+{N(MittagLefflerE(3, 2)), MittagLefflerE(3, 2.)}	{1.33891,1.33891}
+MittagLefflerE(1, 2, z)	(-1+E^z)/z
+MittagLefflerE(a, b, 0)	1/Gamma(b)
+MittagLefflerE(0.5, 0.7)	2.7387
+MittagLefflerE(2.5, -3.0)	0.170395
+MittagLefflerE(1.5, 0.5, 2.0)	4.16363
+MittagLefflerE(3, -40.0)	-3.61554
+
+N(MittagLefflerE(3/2, 1), 30)	1.93948726143374896654090184586
+N(AppellF4(1/2, 1, 2, 3, 1/10, 1/5), 25)	1.069706943330583917909136
+
+QGamma(5, 1/2)	315/64
+QGamma(3, q)	1+q
+QGamma(0, q)	ComplexInfinity
+QGamma(2.5, 0.3)	1.12395
+
+NevilleThetaS(0, m)	0
+NevilleThetaS(-z, m)	-NevilleThetaS(z,m)
+
+NevilleThetaC(z, 0)	Cos(z)
+
+NevilleThetaN(z, 1)	Cosh(z)
+
+InverseEllipticNomeQ(0)	0
+
+CarlsonRE(4, 4)	2
+CarlsonRE(0, y)	(2*Sqrt(y))/Pi
+CarlsonRE(1.0, 2.0)	1.21601
+CarlsonRE(1, 2)	CarlsonRE(1,2)
+
+AppellF2(a, b1, b2, c1, c2, x, 0)	Hypergeometric2F1(a,b1,c1,x)
+AppellF3(a1, a2, b1, b2, c, 0, y)	Hypergeometric2F1(a2,b2,c,y)
+AppellF4(a, b, c1, c2, 0, 0)	1
+AppellF2(1/2, 1, 2, 3, 4, 0.2, 0.3)	1.13465
+AppellF3(1, 2, 1/2, 1/3, 3, 0.4, -0.5)	0.984154
+AppellF4(1/2, 1, 2, 3, 0.1, 0.2)	1.06971
+AppellF2(1, 1, 1, 2, 2, 0.7, 0.6)	AppellF2(1.0,1.0,1.0,2.0,2.0,0.7,0.6)
+AppellF2(-2, 1, 1, 2, 2, 3.0, 4.0)	8.33333
+
+CoulombH1(0, 1.0, 2.0)	1.27578+I*0.661782
+CoulombH2(0, 1.0, 2.0)	1.27578+I*(-0.661782)
+CoulombH1(l, eta, rho)	CoulombH1(l,eta,rho)
+
+FresnelF(0)	1/2
+FresnelF(1.3)	0.229507
+FresnelF(x)	FresnelF(x)
+
+FresnelG(Infinity)	0
+FresnelG(1.3)	0.0352552
+
+CardinalBSplineBasis(3, 0)	2/3
+CardinalBSplineBasis(3, 1/2)	23/48
+CardinalBSplineBasis(2, 7)	0
+CardinalBSplineBasis(1, 0.25)	0.75
+CardinalBSplineBasis(3, x)	CardinalBSplineBasis(3,x)
+
+{MarcumQ(-1, 1.5, 0.75) + MarcumQ(2, 0.75, 1.5), MarcumQ(0, -2.0, 1.0, 3.0), MarcumQ(0, 2.0, 1.0) - MarcumQ(0, 2.0, 3.0), MarcumQ(-1/2, 1.0, 2.0)}	{1.0,0.617709,0.617709,MarcumQ(-0.5,1.0,2.0)}
+
+N(PolyLog(2,1/4),40)	0.2676526390827326069191838284878115758199
+N(PolyLog(2,-7/10),40)	-0.6051584023377052839744268875770931750819
+N(PolyLog(3,-1/2+I/4),40)	-0.4779454498775332125336783240303034569059+I*0.2239221594085281913324151578787446755767
+
+N(Catalan,250);N(Zeta(3),250);N(PolyLog(2,2/7),250);True	True
+
+{Sign(PolyLog(2,1/4)-267652639082/1000000000000),PolyLog(2,-7/10)<-59732/100000}	{1,True}
+
+HurwitzLerchPhi(-1, 3, b)	HurwitzZeta(3,b/2)/8-HurwitzZeta(3,1/2*(1+b))/8
+
+D(GammaRegularized(b, y), y)	-1/(E^y*y^(1-b)*Gamma(b))
+D(GammaRegularized(3, 0, 2*y), y)	(4*y^2)/E^(2*y)
+D(BetaRegularized(y, 2, 5), y)	2*(1+2*(1-y)+3*(1-y)^2+4*(1-y)^3+5*(1-y)^4)*y+(-2-6*(1-y)-12*(1-y)^2-20*(1-y)^3)*y^2
+D(BetaRegularized(y, p, q), y)	1/((1-y)^(1-q)*y^(1-p)*Beta(p,q))
+D(BetaRegularized(y, 1, p, q), y)	-1/((1-y)^(1-q)*y^(1-p)*Beta(p,q))
+
+Table(Module({v = OwenT @@ p, w = N(OwenT @@ SetPrecision(p, 30), 30)}, Abs(v - w) <= 10^-15*Abs(w)), {p, {{0.4, 0.7}, {2.2, 6.5}, {-0.9, 2.0}, {0.6, -11.0}, {7.5, 0.1}, {0.02, 250.0}, {9.0, 0.3}}})	{True,True,True,True,True,True,True}
+
+Hypergeometric2F1(2,3,-2.0,0.25)	ComplexInfinity
+Hypergeometric0F1(-3.0,2.0)	ComplexInfinity
+HypergeometricPFQ({1,2,5},{-2.0,3},0.25)	ComplexInfinity
+Hypergeometric2F1(-1,2,-2.0,0.5)	1.5
+
+HypergeometricPFQ({2,5},{},1)	ComplexInfinity
+
+{HypergeometricU(1, 1, 0), HypergeometricU(3, 1, 0), HypergeometricU(1, 2, z)}	{ComplexInfinity,Infinity,1/z}
+{HypergeometricU(a, 1, 0), HypergeometricU(-2, 1, 0), HypergeometricU(-3, b, 0)}	{HypergeometricU(a,1,0),2,-b*(1+b)*(2+b)}
+
+Hypergeometric2F1(1/2,1/2,3,1)	32/(9*Pi)
+Hypergeometric2F1(-1/2,3/2,3,1)	32/(15*Pi)
+Hypergeometric2F1(1/2,2,7/2,1)	15/8
+Hypergeometric2F1(3/2,2,5/2,1)	ComplexInfinity
+Hypergeometric2F1(1/2,1/2,4,0)	1
+Hypergeometric2F1(1/2,1,5/2,0)	1
+Hypergeometric2F1(1,3/2,2,1/4)	8*(-1+2/Sqrt(3))
+Hypergeometric2F1(1,3/2,-3/2,1/2)	46
+Hypergeometric2F1(1/2,1/2,3/2,x^2)	ArcSin(x)/x
+
+Hypergeometric2F1(1,b,2,1)	1/(1-b)
+Hypergeometric2F1(2,b,2,1)	0^(-b)
+Hypergeometric2F1(-1/2,3/2,1,1)	-Infinity
+Hypergeometric2F1(1/5,4/5,3/2,x)	5/3*Sin(3/5*ArcSin(Sqrt(x)))/Sqrt(x)
+
+BetaRegularized(0.25, 4, 3.0*10^9)	1.0
+BetaRegularized(0.75, 3.0*10^9, 4)	0.0
+InputForm(BetaRegularized(0.5, 7.0*10^8, 7.0*10^8))	0.5`
+N(BetaRegularized(3/1000, 4, 3000), 30)	0.979042272608131990571275802978
+N(BetaRegularized(1/2, 7*10^5+1/2, 7*10^5+1/2), 30)	0.5
+InputForm(N(BetaRegularized(1-10^-30, 2, 7/2), 50))	1`50
+N(BetaRegularized(10^-400, 5/2, 7/2), 50)	1.0864977448406721588489131579563647114885778482548*10^-999
+
+QPochhammer(0.25, 0.5, 3*10^5)	0.577576
+QPochhammer(0.25, 0.5)	0.577576
+{QPochhammer(0.3, 0.5, -3*10^5), QPochhammer(0.25, 0.5, -3*10^5)}	{0.0,ComplexInfinity}
+
+LerchPhi(z,s,5)	(-z-z^2/2^s-z^3/3^s-z^4/4^s+PolyLog(s,z))/z^5
+FunctionExpand(FactorialPower(x,4))	(-3+x)*(-2+x)*(-1+x)*x
+
+FunctionExpand(AngerJ(a,b))	(2*Cos(1/2*a*Pi)*HypergeometricPFQ({1},{1-a/2,1+a/2},-b^2/4)*Sin(1/2*a*Pi))/(a*Pi)+(-2*b*Cos(1/2*a*Pi)*HypergeometricPFQ({1},{3/2-a/2,3/2+a/2},-b^2/4)*Sin(1/2*a*Pi))/((-1+a)*(1+a)*Pi)
+FunctionExpand(AngerJ(a,b,c))	(Cos(1/2*a*Pi)*Gamma(1+b)*HypergeometricPFQ({1/2+b/2,1+b/2},{1/2,1-a/2+b/2,1+a/2+b/2},-c^2/4))/(Gamma(1-a/2+b/2)*Gamma(1+a/2+b/2))+(c*Gamma(2+b)*HypergeometricPFQ({1+b/2,3/2+b/2},{3/2,3/2-a/2+b/2,3/2+a/2+b/2},-c^2/4)*Sin(1/2*a*Pi))/(2*Gamma(3/2-a/2+b/2)*Gamma(3/2+a/2+b/2))
+FunctionExpand(SphericalBesselJ(2,z))	(-3*Cos(z))/z^2+((3-z^2)*Sin(z))/z^3
+FunctionExpand(SphericalBesselY(a,b))	(Sqrt(Pi/2)*BesselY(1/2*(1+2*a),b))/Sqrt(b)
+FunctionExpand(HankelH1(n,z))	BesselJ(n,z)+I*BesselY(n,z)
+FunctionExpand(HankelH2(n,z))	BesselJ(n,z)-I*BesselY(n,z)
+FunctionExpand(GammaRegularized(a,b))	Gamma(a,b)/Gamma(a)
+FunctionExpand(Hypergeometric2F1(a, b, b -2, z))	(1+(-2*(-2-a+b)*z)/(-2+b)+((-2-a+b)*(-1-a+b)*z^2)/((-2+b)*(-1+b)))/(1-z)^(2+a)
+FunctionExpand(DirichletEta(z))	(1-2^(1-z))*Zeta(z)
+
+FunctionExpand(FactorialPower(b,3))	(-2+b)*(-1+b)*b
+FunctionExpand(FactorialPower(b,3,-1))	b*(1+b)*(2+b)
+FunctionExpand(FactorialPower(a,b))	Gamma(1+a)/Gamma(1+a-b)
+FunctionExpand(FactorialPower(a,b,-1))	(a^b*Gamma(1-a))/((-a)^b*Gamma(1-a-b))
+FunctionExpand(FactorialPower(x, 3))	(-2+x)*(-1+x)*x
+FunctionExpand(FactorialPower(x, 4))	(-3+x)*(-2+x)*(-1+x)*x
+FunctionExpand(FactorialPower(x, 0))	1
+FunctionExpand(FactorialPower(x, 1))	x
+FunctionExpand(FactorialPower(5, 3))	60
+FunctionExpand(FactorialPower(y, 2, 3))	(-3+y)*y
+FunctionExpand(FactorialPower(a, 3, 2))	(-4+a)*(-2+a)*a
+FunctionExpand(FactorialPower(x, n))	Gamma(1+x)/Gamma(1-n+x)
+
+FunctionExpand(BetaRegularized(z, a, b))	(Beta(z,a,b)*Gamma(a+b))/(Gamma(a)*Gamma(b))
+FunctionExpand(BetaRegularized(z,a,b))	(Beta(z,a,b)*Gamma(a+b))/(Gamma(a)*Gamma(b))
+FunctionExpand(BetaRegularized(z0,z1,a,b))	((-Beta(z0,a,b)+Beta(z1,a,b))*Gamma(a+b))/(Gamma(a)*Gamma(b))
+
+MeijerG({{1, 2}, {}}, {{3}, {}}, 1) // FunctionExpand	2+3*E*ExpIntegralEi(-1)
+FunctionExpand(MeijerG({{},{a2}},{{b1},{}},z))	Piecewise({{z^b1/((1-z)^(1-a2+b1)*Gamma(a2-b1)),(z==1&&-Re(a2)+Re(b1)<-1)||Abs(z)<1},{0,Abs(z)>1}},Indeterminate)
+
+FunctionExpand(SphericalHankelH1(3,b))	((-I*15-15*b+I*6*b^2+b^3)*E^(I*b))/b^4
+FunctionExpand(SphericalHankelH1(a,b))	(Sqrt(Pi/2)*BesselJ(1/2*(1+2*a),b))/Sqrt(b)+(I*Sqrt(Pi/2)*BesselY(1/2*(1+2*a),b))/Sqrt(b)
+
+FunctionExpand(SphericalHankelH2(3,b))	(I*15-15*b-I*6*b^2+b^3)/(b^4*E^(I*b))
+FunctionExpand(SphericalHankelH2(a,b))	(Sqrt(Pi/2)*BesselJ(1/2*(1+2*a),b))/Sqrt(b)+(-I*Sqrt(Pi/2)*BesselY(1/2*(1+2*a),b))/Sqrt(b)
+
+FunctionExpand(PolyLog(2,(3-Sqrt(5))/2))	Pi^2/15-ArcCsch(2)^2
+FunctionExpand(PolyLog(2,(-1+Sqrt(5))/2))	Pi^2/10-ArcCsch(2)^2
+FunctionExpand(PolyLog(2,(1-Sqrt(5))/2))	-Pi^2/10+ArcCsch(2)^2+1/2*(Pi^2/15-ArcCsch(2)^2)
+FunctionExpand(PolyLog(2,(-1-Sqrt(5))/2))	-Pi^2/10-ArcCsch(2)^2
+FunctionExpand( PolyLog(2, E^( 4/5*Pi*I )) )	-11/150*Pi^2+I*1/25*(Sqrt(5/8-Sqrt(5)/8)*PolyGamma(1,1/5)-Sqrt(5/8+Sqrt(5)/8)*PolyGamma(1,2/5)+Sqrt(5/8+Sqrt(5)/8)*PolyGamma(1,3/5)-Sqrt(5/8-Sqrt(5)/8)*PolyGamma(1,4/5))
+FunctionExpand({PolyLog(5, I), PolyLog(3, E^(2*Pi*I/3)), PolyLog(5, -I) + PolyLog(5, I)})	{I*5/1536*Pi^5-15/512*Zeta(5),I*2/81*Pi^3-4/9*Zeta(3),-15/256*Zeta(5)}
+
+FunctionExpand(StruveH(a,I*b))	((I*b)^(1+a)*StruveL(a,b))/b^(1+a)
+FunctionExpand(StruveH(a,3/2*I))	((I*3/2)^(1+a)*StruveL(a,3/2))/(3/2)^(1+a)
+
+FunctionExpand(StruveL(a,I*b))	((I*b)^(1+a)*StruveH(a,b))/b^(1+a)
+
+BetaRegularized(z, 1, b)	1-(1-z)^b
+BetaRegularized(z, a, 1)	z^a
+BetaRegularized(1/4, 3/4, 2, 3)	11/16
+BetaRegularized(0,1,2,3)	1
+BetaRegularized(0.3, 0.7, 2, 3)	0.568
+BetaRegularized(z0,z1,a,b)	BetaRegularized(z0,z1,a,b)
+N(BetaRegularized(15/17, 5, 1), 50)	0.53482498589646703858205438998434349374620120195203
+BetaRegularized(0.211111111111111111, 5, 1)	0.000419329539873664244
+BetaRegularized(0,0,0)	Indeterminate
+BetaRegularized(2 , 2 , 3)	8
+BetaRegularized(2 , 7 , 17)	5512320
+BetaRegularized(2 , 7 , -17)	0
+BetaRegularized(1.0000001,1,1)	1.0
+BetaRegularized(-0.000000001,1,1)	-1.*10^-9
+BetaRegularized(0.9768451023103443, 337.0, 0.5)	0.0000712171
+BetaRegularized(0.99,ByteArray(1),1009)	BetaRegularized(0.99,ByteArray(1),1009)
+BetaRegularized({0.25,0.5,0.75},0.5,2147483647)	{1.0,1.0,1.0}
+BetaRegularized(2,-2147483648,17)	1
+BetaRegularized(0,1+I,b)	0
+BetaRegularized(0,-1+I,b)	ComplexInfinity
+BetaRegularized(z,a,-10)	0
+BetaRegularized(1,a,42)	1
+BetaRegularized({0.25, 0.5, 0.75}, 2.5, 0.5)	{0.0117248,0.0755868,0.25317}
+BetaRegularized(0.99 , 255.0 , 2.0)	0.273655
+
+Chop(N(Hypergeometric1F1(1, 3/2, -1/2)) - Hypergeometric1F1(1.0, 1.5, -0.5))	0
+
+AiryAi(1.79*^308)	0.0
+AiryAi(-1.79*^308)	-3.03042*10^-78
+
+{Gamma(b, w, w), Gamma(7/3, 4, 4), Gamma(-2, Pi, Pi), GammaRegularized(b, w, w)}	{0,0,0,0}
+
+D(GammaRegularized(1/2,0,x/2),x)	1/(E^(x/2)*Sqrt(2*Pi)*Sqrt(x))
+
+GammaRegularized(3,7)	65/(2*E^7)
+N(GammaRegularized(5, 3,{2,3,5,7}), 50)	{-0.1320837381325167769712644085376292315093399992816,0,0.37476995945855965484415039060643335707553920092208,0.64227163664170072066013711492328393408012799819307}
+N(GammaRegularized(2, 33/10), 50)	0.15859761982533202341609593038851663410395766708586
+GammaRegularized(1, 1.5)	0.22313
+GammaRegularized(2,  2.2)	0.35457
+GammaRegularized(2,  3.3)	0.158598
+GammaRegularized(2,  3.3, 3.4)	0.0117552
+GammaRegularized(1,x,y)	E^(-x)-1/E^y
+GammaRegularized(-42,x,y)	0
+GammaRegularized(1/2, z)	Erfc(Sqrt(z))
+GammaRegularized(-4, z)	0
+GammaRegularized(12, 0)	1
+GammaRegularized(-42, 0)	0
+GammaRegularized(1, x)	E^(-x)
+
+InverseBetaRegularized(10, 12.0, 0.5)	InverseBetaRegularized(10.0,12.0,0.5)
+InverseBetaRegularized(0.1, 12.0, 0.5)	0.891295
+InverseBetaRegularized(0.8, 1, 2)	0.552786
+Table(InverseBetaRegularized(s, 2, 3), {s, 0, 1,0.1})	{0.0,0.142559,0.212317,0.272384,0.329167,0.385728,0.4445,0.508405,0.582454,0.679539,1.0}
+InverseBetaRegularized(1.0, 2, 3)	1.0
+InverseBetaRegularized(1.0*10^-16, 2, 3)	4.08248*10^-9
+InverseBetaRegularized(0.001, 0.1, 0.1)	8.86928*10^-28
+N(InverseBetaRegularized(10^-12, 1/10, 1/10), 20)	8.8692806555502133423*10^-118
+N(InverseBetaRegularized(3/10, 1/1000, 1/1000), 20)	1.4142853421408959618*10^-222
+N(InverseBetaRegularized(1-10^-9, 2, 3), 20)	0.99936994021558308636
+N(InverseBetaRegularized(1-10^-40, 2, 2), 60)	0.999999999999999999994226497308103742354897401083869314332413
+N(InverseBetaRegularized(1/2, 2, 3), 20)	0.38572756813238954828
+N(InverseBetaRegularized(1/2, 1000, 1000), 20)	0.5
+InverseBetaRegularized(0.3, 0.6, 2, 3)	0.748375
+N(InverseBetaRegularized(1, -1/2, 3/2, 1), 20)	0.62996052494743658238
+N(InverseBetaRegularized(1/4, 1/2, 3/2, 2), 20)	0.61925995372896806701
+InverseBetaRegularized(0,42,b)	0
+InverseBetaRegularized(1,47.11,b)	1
+InverseBetaRegularized(z,0,a,b)	z
+InverseBetaRegularized(0,z,a,b)	InverseBetaRegularized(z,a,b)
+
+InverseGammaRegularized(1,11)	0
+InverseGammaRegularized(1,1/2)	Log(2)
+InverseGammaRegularized(1,2/3)	Log(3/2)
+InverseGammaRegularized(a, Infinity, z)	InverseGammaRegularized(a,-z)
+InverseGammaRegularized(42,0)	Infinity
+InverseGammaRegularized(10,1)	0
+InverseGammaRegularized(2, 0.5)	1.67835
+N(InverseGammaRegularized(2, 1/2), 20)	1.6783469900166606534
+InverseGammaRegularized(0.5, 0.9)	0.00789539
+N(InverseGammaRegularized(1/100, 10^-10), 20)	15.645562889940677986
+N(InverseGammaRegularized(2, 1-10^-12), 20)	0.0000014142142290401938366
+InverseGammaRegularized(2, 1.0`30*^-400)	927.868003842206103591316736158
+N(InverseGammaRegularized(1/2, 1-10^-30), 50)	7.8539816339744830961566084581987572104929234984378*10^-61
+GammaRegularized(2, InverseGammaRegularized(2, 0.001))	0.001
+InverseGammaRegularized(2, 0, 0.5)	1.67835
+N(InverseGammaRegularized(3/2, 0, 1/2), 20)	1.1829869421876691331
+N(InverseGammaRegularized(5, 3, 1/10), 20)	3.5537267447504255426
+InverseGammaRegularized(2, 0, {0.2,0.5,0.8})	{0.824388,1.67835,2.99431}
+
+Series(QPochhammer(t),{t,0,9})	1-t-t^2+t^5+t^7+O(t)^10
+Series(QPochhammer(t^2,t),{t,0,7})	1-t^2-t^3-t^4+t^7+O(t)^8
+Series(QPochhammer(3,t^3),{t,0,7})	-2+6*t^3+6*t^6+O(t)^8
+Series(1/QPochhammer(t),{t,0,8})	1+t+2*t^2+3*t^3+5*t^4+7*t^5+11*t^6+15*t^7+22*t^8+O(t)^9
+CoefficientList(QPochhammer(t)+O(t)^16, t)	{1,-1,-1,0,0,1,0,1,0,0,0,0,-1,0,0,-1}
+Series(QPochhammer(c,t),{t,0,2})	1-c+(-1+c)*c*t+(-1+c)*c*t^2+O(t)^3
+Series(QPochhammer(2/t,t),{t,0,2})	2/t-5-2*t+6*t^2+O(t)^3
+Series(QPochhammer(1/t,t),{t,0,3})	O(t)^4
+Series(1/QPochhammer(z/5,1/5),{z,0,3})	1+z/4+5/96*z^2+125/11904*z^3+O(z)^4
+Series(QPochhammer(z+z^2,1/2),{z,0,2})	1-2*z-2/3*z^2+O(z)^3
+SeriesCoefficient(1/QPochhammer(z/5,1/5),{z,0,3})	125/11904
+
+QPochhammer(0)	1
+QPochhammer(1)	0
+QPochhammer((1 + I)/2, (1 - I)/2, 10)	95264271/268435456-I*25488603/268435456
+FunctionExpand(QPochhammer(a, q, 7))	(1-a)*(1-a*q)*(1-a*q^2)*(1-a*q^3)*(1-a*q^4)*(1-a*q^5)*(1-a*q^6)
+FunctionExpand(QPochhammer(a, q, -7))	1/((1-a/q^7)*(1-a/q^6)*(1-a/q^5)*(1-a/q^4)*(1-a/q^3)*(1-a/q^2)*(1-a/q))
+FunctionExpand(QPochhammer(b, r, 2))	(1-b)*(1-b*r)
+FunctionExpand(QPochhammer(b, r, 0))	1
+FunctionExpand(QPochhammer(b, r, 250000))	QPochhammer(b,r,250000)
+FunctionExpand(QPochhammer(b, r, -250000))	QPochhammer(b,r,-250000)
+
+Abs(GammaRegularized(22.0, 0, 2.5)/N(GammaRegularized(22, 0, 5/2), 30) - 1) < 10^-13	True
+Abs(GammaRegularized(22, 0, 2.5)/N(GammaRegularized(22, 0, 5/2), 30) - 1) < 10^-13	True
+{GammaRegularized(3, 2, Infinity), GammaRegularized(a, z, Infinity)}	{5/E^2,GammaRegularized(a,z)}
+
+Abs(GammaRegularized(2.0*10^6, 2.0*10^6)-0.4999059684024809) < 10^-13	True
+Abs(GammaRegularized(30000.0, 30200.0)/N(GammaRegularized(30000, 30200), 25)-1) < 10^-12	True
+Abs(GammaRegularized(30000.0, 0, 29000.0)/(1-N(GammaRegularized(30000, 29000), 30))-1) < 10^-10	True
+GammaRegularized(1.0*10^200, 1.0*10^200)	0.5
+GammaRegularized(1.0*10^9, 1.1*10^9)	0.0
+GammaRegularized(1.0*10^9, 0.9*10^9)	1.0
+GammaRegularized(800, 750)	GammaRegularized(800,750)
+
+FactorialPower(4, -2, 3)	1/70
+FactorialPower(1/2, -2, 1/2)	2/3
+FactorialPower(-2, -4)	ComplexInfinity
+FactorialPower(-6, -3, 2)	ComplexInfinity
+FactorialPower(-5, -2)	1/12
+FactorialPower(9, 2^70, 3)	0
+FactorialPower(9, 2, 3)	54
+FactorialPower(7,-3,0)	1/343
+FactorialPower(z,-2,0)	1/z^2
+
+FunctionExpand(Hypergeometric2F1(-w/2+3/4, -w/2+5/4, w, -1/3))	(3^(3-2*w)*Gamma(4/3)*Gamma(w))/(2^(7/2-3*w)*Sqrt(Pi)*Gamma(-1/6+w))
+FunctionExpand(Hypergeometric2F1(-w/2+5/4, -w/2+3/4, w, -1/3))	(3^(3-2*w)*Gamma(4/3)*Gamma(w))/(2^(7/2-3*w)*Sqrt(Pi)*Gamma(-1/6+w))
+FunctionExpand(Hypergeometric2F1(w, 3*w-1, 2*w, E^(I*Pi/3)))	(((I*4/3)/Sqrt(3))^w*(-I*1/2+Sqrt(3)/2)*Sqrt(Pi)*Gamma(1/2+w))/(Gamma(2/3)*Gamma(1/3+w))
+FunctionExpand(Hypergeometric2F1(w, 3*w-1, 2*w, E^(-I*Pi/3)))	(((-I*4/3)/Sqrt(3))^w*(I*1/2+Sqrt(3)/2)*Sqrt(Pi)*Gamma(1/2+w))/(Gamma(2/3)*Gamma(1/3+w))
+FunctionExpand(Hypergeometric2F1(w, 3*w-1, 2*w, 1/2+I*Sqrt(3)/2))	(((I*4/3)/Sqrt(3))^w*(-I*1/2+Sqrt(3)/2)*Sqrt(Pi)*Gamma(1/2+w))/(Gamma(2/3)*Gamma(1/3+w))
+FunctionExpand(Hypergeometric2F1(3*w-5/6, 3*w-1/3, 3*w, 1/9))	Hypergeometric2F1(-5/6+3*w,-1/3+3*w,3*w,1/9)
+N(Hypergeometric2F1(3*w-5/6, 3*w-1/3, 3*w, 1/9) /. w->7/10, 30)	1.13337074752342493608396588474
+
+FunctionExpand(Hypergeometric2F1(w, -w+1/2, 3*w, 1/2))	(Csc(Pi/8)*Gamma(1/3+w)*Gamma(2/3+w))/(2^(1/2+5*w)*3^(1/2-3*w)*Gamma(3/8+w)*Gamma(5/8+w))
+FunctionExpand(Hypergeometric2F1(w+1/3, -w+7/6, 3*w, 1/2))	(2^(5/6-5*w)*Gamma(2/3+w)*Gamma(w)*Sec(Pi/8))/(3^(1/2-3*w)*Gamma(5/24+w)*Gamma(11/24+w))
+FunctionExpand(Hypergeometric2F1(4*w-3, -4*w+7, 2*w, 1/2))	(2*3^(7/2-3*w)*Cos(Pi*w)*Gamma(-3/2+w)*Gamma(1/2+w))/(Gamma(-2/3+w)*Gamma(-1/3+w))
+FunctionExpand(Hypergeometric2F1(6*w+2, -2*w, 2*w, 1/2))	(-2^(3+2*w)*(1/4+w)*w*Gamma(w)^2*Sin(Pi*w))/(3^(1+3*w)*(1/6+w)*Gamma(1/6+w)*Gamma(5/6+w))
+
+FunctionExpand(Hypergeometric2F1(a, 1-a, c, 1/2))	(2^(1-c)*Sqrt(Pi)*Gamma(c))/(Gamma(1/2*(1-a+c))*Gamma(1/2*(a+c)))
+FunctionExpand(Hypergeometric2F1(1/3, 2/3, 5/2, 1/2))	3/8*Pi/(Sqrt(2)*Gamma(17/12)*Gamma(19/12))
+Chop(N(Hypergeometric2F1(1/3, 2/3, 5/2, 1/2)-FunctionExpand(Hypergeometric2F1(1/3, 2/3, 5/2, 1/2)), 30), 10^-25)	0
+
+FunctionExpand(Hypergeometric2F1(w, 3*w, 2*w, 1/9))	Hypergeometric2F1(w,3*w,2*w,1/9)
+FunctionExpand(Hypergeometric2F1(w, -w+1/2, 3*w, 1/3))	Hypergeometric2F1(1/2-w,w,3*w,1/3)
+
+Hypergeometric0F1(a, x) //FunctionExpand	x^(1/2*(1-a))*BesselI(-1+a,2*Sqrt(x))*Gamma(a)
+N(Hypergeometric0F1(1, -2), 50)	-0.19654809527046820004079337208793223132588978731089
+Hypergeometric0F1(1, -2.00000000000000000000000000000)	-0.196548095270468200040793372088
+Hypergeometric0F1(b, 0)	1
+Hypergeometric0F1(b, Infinity)	ComplexInfinity
+Hypergeometric0F1(1/2, z)	Cosh(2*Sqrt(z))
+Hypergeometric0F1(1/2, -a)	Cos(2*Sqrt(a))
+Hypergeometric0F1(3/2, z)	Sinh(2*Sqrt(z))/(2*Sqrt(z))
+Hypergeometric0F1(3/2, -a)	Sin(2*Sqrt(a))/(2*Sqrt(a))
+Hypergeometric0F1({1, 2, 3}, 1.5)	{3.16559,1.96279,1.60374}
+Hypergeometric0F1(1,-2.0)	-0.196548
+
+Hypergeometric0F1Regularized(b, 0)	1/Gamma(b)
+N(Hypergeometric0F1Regularized(0, -48), 50)	-0.75356407978144308380327864211537660841009027837078
+
+Hypergeometric1F1(a, 1, x) //FunctionExpand	LaguerreL(-a,x)
+Hypergeometric1F1(1/2, 1, x)	E^(x/2)*BesselI(0,x/2)
+Hypergeometric1F1(3,b,z)	1/2*(-1+b)*(2*(3-b)+2*z+E^z*z^(3-b)*((-2+b)/(E^z*z^(3-b))-1/(E^z*z^(2-b)))+(2-b)*(3-b)*E^z*z^(1-b)*(Gamma(-1+b)-Gamma(-1+b,z))+2*(3-b)*E^z*z^(2-b)*(Gamma(-1+b)-Gamma(-1+b,z))+E^z*z^(3-b)*(Gamma(-1+b)-Gamma(-1+b,z)))
+Hypergeometric1F1(a,a+1,z)	(a*(Gamma(a,0)-Gamma(a,-z)))/(-z)^a
+Hypergeometric1F1(1,a+1,z)	(a*E^z*(Gamma(a)-Gamma(a,z)))/z^a
+Hypergeometric1F1(a-1, a, z)	(-1+a)*(-z)^(1-a)*(Gamma(-1+a,0)-Gamma(-1+a,-z))
+Hypergeometric1F1(a, a - 1, z)	(E^z*(-1+a+z))/(-1+a)
+Hypergeometric1F1({0,0,0},a,{{0,0},{0,0},0})	{{1,1},{1,1},1}
+N(Hypergeometric1F1(10, 1/3, -1), 50)	1.0856469662771144181060999200053894821341819655655
+Hypergeometric1F1(10, 1/3, -1.000000000000000000000000000000000000)	1.085646966277114418106099920005389482
+Hypergeometric1F1(-2,-1-a,-a)	1+(2*a)/(-1-a)+a/(1+a)
+Hypergeometric1F1(-3,b,z)	1+(-3*z)/b+(3*z^2)/(b*(1+b))-z^3/(b*(1+b)*(2+b))
+Hypergeometric1F1(-2,b,z)	1+(-2*z)/b+z^2/(b*(1+b))
+Hypergeometric1F1(2 + I, {2,3,4}, 0.5)	{1.61833+I*0.379258,1.391+I*0.228543,1.28402+I*0.161061}
+Hypergeometric1F1(1,b,z)	(-1+b)*E^z*z^(1-b)*(Gamma(-1+b)-Gamma(-1+b,z))
+Hypergeometric1F1(2,b,z)	(-1+b)*(1+(2-b)*E^z*z^(1-b)*(Gamma(-1+b)-Gamma(-1+b,z))+E^z*z^(2-b)*(Gamma(-1+b)-Gamma(-1+b,z)))
+Hypergeometric1F1(-2,-1,0)	1
+Hypergeometric1F1(-2,-1,z)	ComplexInfinity
+Hypergeometric1F1(-2,-7,z)	1+2/7*z+z^2/42
+Hypergeometric1F1(-2,0,z)	ComplexInfinity
+Hypergeometric1F1(a,a,z)	E^z
+Hypergeometric1F1(0,1,z)	1
+Hypergeometric1F1(a,1,z)  // FunctionExpand	LaguerreL(-a,z)
+Hypergeometric1F1(3,1,z)	E^z*(1+2*z+z^2/2)
+Hypergeometric1F1(-1,b,z)	1-z/b
+Hypergeometric1F1(-1,2,3.0)	-0.5
+Hypergeometric1F1(1,2,3.0)	6.36185
+
+N(Hypergeometric1F1Regularized(2,-4,2), 50)	1891.5983613262464581709894299072020001741607860613
+N(Hypergeometric1F1Regularized(1, 0, 1), 30)	2.71828182845904523536028747135
+Hypergeometric1F1Regularized(a, b, 0)	1/Gamma(b)
+Hypergeometric1F1Regularized(a, a, z)	E^z/Gamma(a)
+Check(Hypergeometric1F1Regularized(1.5, 2.0+I, 1.0*10^40), failed, Hypergeometric1F1::error)	Hypergeometric1F1Regularized(1.5,2.0+I*1.0,1.*10^40)
+
+Hypergeometric2F1(1, b, 2, z)	-(-1+(1-z)^b+z)/((-1+b)*(1-z)^b*z)
+Hypergeometric2F1(1, 1, 5, z)	(4*z*((1-z)^4/z^4+(-1+z)^3/(2*z^3)+(1-z)^2/(3*z^2)+(-(-1+z)^5*Log(1-z))/z^5))/(1-z)^2
+Hypergeometric2F1(1,1,2,z)	-Log(1-z)/z
+Hypergeometric2F1(1,1,3/2,z)	ArcSin(Sqrt(z))/(Sqrt(1-z)*Sqrt(z))
+Hypergeometric2F1(1,1,9/2,z)	(7*(-1+z)^3*(z/(-1+z)+z^2/(3*(1-z)^2)+z^3/(5*(-1+z)^3)+(Sqrt(z)*ArcSin(Sqrt(z)))/Sqrt(1-z)))/z^4
+Hypergeometric2F1(1/2,1/2,3/2,x^10)	ArcSin(x^5)/x^5
+Hypergeometric2F1( 2, -3, 4, x)	1/10*(10-15*x+9*x^2-2*x^3)
+Hypergeometric2F1(-2, 3, 4, x)	1/10*(10-15*x+6*x^2)
+Hypergeometric2F1(2, 3, 4, x)	Hypergeometric2F1(2,3,4,x)
+Hypergeometric2F1(1,1/2,3/2,m*z^k)	ArcTanh(Sqrt(m)*z^(k/2))/(Sqrt(m)*z^(k/2))
+Hypergeometric2F1(a,b,1/2*a+1/2*b+1/2, 1/2)	(Sqrt(Pi)*Gamma(1/2+a/2+b/2))/(Gamma(1/2+a/2)*Gamma(1/2+b/2))
+Hypergeometric2F1(1,a,a+1,-1)	1/2*a*(PolyGamma(0,1/2+a/2)-PolyGamma(0,a/2))
+Hypergeometric2F1(a,b,a-b+1, -1)	(Sqrt(Pi)*Gamma(1+a-b))/(2^a*Gamma(1/2+a/2)*Gamma(1+a/2-b))
+Hypergeometric2F1(a+1,b,a,z)	(-a+a*z-b*z)/(a*(1-z)^b*(-1+z))
+Hypergeometric2F1(a,1-a,1/2,z)	Cos((-1+2*(1-a))*ArcSin(Sqrt(z)))/Sqrt(1-z)
+Hypergeometric2F1(1-a,a,1/2,z)	Cos((-1+2*(1-a))*ArcSin(Sqrt(z)))/Sqrt(1-z)
+Hypergeometric2F1(a,-a,1/2,z)	Cos(2*a*ArcSin(Sqrt(z)))
+Hypergeometric2F1(1/2,1,3/2,a*z^n)	ArcTanh(Sqrt(a)*z^(n/2))/(Sqrt(a)*z^(n/2))
+Hypergeometric2F1(1/2,1,3/2,a+b*z^n)	ArcTanh(Sqrt(a+b*z^n))/Sqrt(a+b*z^n)
+Hypergeometric2F1(1/2,1,3/2,3)	ArcTanh(Sqrt(3))/Sqrt(3)
+Hypergeometric2F1(1/2,1,3/2,t^2)	ArcTanh(t)/t
+Hypergeometric2F1(a, a + 1/2, 2*a, z)	(1+Sqrt(1-z))^(1-2*a)/(2^(1-2*a)*Sqrt(1-z))
+Hypergeometric2F1(1,3/2,5/2,a*z^n)	(3*(-a*z^n+Sqrt(a)*z^(n/2)*ArcTanh(Sqrt(a)*z^(n/2))))/(a^2*z^(2*n))
+Hypergeometric2F1(0.5,0.333,0.666,1)	ComplexInfinity
+D( Hypergeometric2F1(a,b,c,x), {x,-4})	D(Hypergeometric2F1(a,b,c,x),{x,-4})
+N(Hypergeometric2F1(1/2, 1/3, 2, 1), 50)	1.1595952669639283657699920515700208819451652634398
+Hypergeometric2F1(1/2, 1/3, 2, 1.000000000000000000000000000000000)	1.159595266963928365769992051570021
+Hypergeometric2F1(1, 0.5, 1.5, -0.9999999999999976)	0.785398
+Hypergeometric2F1(n,n,2*n+1,1)	Gamma(1+2*n)/Gamma(1+n)^2
+Hypergeometric2F1(2/3,3/7,10, 1)	(362880*Gamma(187/21))/(Gamma(28/3)*Gamma(67/7))
+Hypergeometric2F1(-1,b,c,1)	(-b+c)/c
+Hypergeometric2F1(-2,b,c,1)	(-b+b^2+c-2*b*c+c^2)/(c*(1+c))
+Hypergeometric2F1(3,0,-1,x)	1
+Hypergeometric2F1(a,3/2,1/2,x)	(1-x+2*a*x)/(1-x)^(1+a)
+Hypergeometric2F1(3,1,-1,x)	ComplexInfinity
+Hypergeometric2F1(1/2,I,-10,x)	ComplexInfinity
+D( Hypergeometric2F1(a,b,c,x), {x,-4})	D(Hypergeometric2F1(a,b,c,x),{x,-4})
+D( Hypergeometric2F1(a,b,c,x), {x,n})	(Hypergeometric2F1(a+n,b+n,c+n,x)*Pochhammer(a,n)*Pochhammer(b,n))/Pochhammer(c,n)
+D( Hypergeometric2F1(a,b,c,x), {x,4})	(a*(1+a)*(2+a)*(3+a)*b*(1+b)*(2+b)*(3+b)*Hypergeometric2F1(4+a,4+b,4+c,x))/(c*(1+c)*(2+c)*(3+c))
+D( Hypergeometric2F1(a,b,c,x), x)	(a*b*Hypergeometric2F1(1+a,1+b,1+c,x))/c
+Hypergeometric2F1(2,1-I,2-I,I*E^(I*x))	Hypergeometric2F1(1-I,2,2-I,I*E^(I*x))
+Hypergeometric2F1(3/2, 2, 5/2, z^n)	3/2*(-z^(n/2)+ArcTanh(z^(n/2))-z^n*ArcTanh(z^(n/2)))/(z^(3/2*n)*(-1+z^n))
+Hypergeometric2F1(3/2, 2, 5/2, -z)	(-I*3/2*(I*Sqrt(z)-I*ArcTan(Sqrt(z))-I*z*ArcTan(Sqrt(z))))/((-1-z)*z^(3/2))
+Hypergeometric2F1(3/2, 2, 5/2, z)	3/2*(-Sqrt(z)+ArcTanh(Sqrt(z))-z*ArcTanh(Sqrt(z)))/((-1+z)*z^(3/2))
+Hypergeometric2F1(-9, -10, 2, 1)	16796
+Hypergeometric2F1(0.5,0.333,1,1.5708)	1.12923+I*(-0.568083)
+Hypergeometric2F1(a, b, a, z)	(1-z)^(-b)
+Hypergeometric2F1(a, b, b-1, z)	Hypergeometric2F1(a,b,-1+b,z)
+Hypergeometric2F1(a, b, b, z)	(1-z)^(-a)
+Hypergeometric2F1(-5, b, c, 1)	(-24*b+50*b^2-35*b^3+10*b^4-b^5+24*c-100*b*c+105*b^2*c-40*b^3*c+5*b^4*c+50*c^2-105*b*c^2+60*b^2*c^2-10*b^3*c^2+35*c^3-40*b*c^3+10*b^2*c^3+10*c^4-5*b*c^4+c^5)/(c*(1+c)*(2+c)*(3+c)*(4+c))
+Hypergeometric2F1(-n, b, c, 1)	Hypergeometric2F1(b,-n,c,1)
+Hypergeometric2F1(2 + I, -I, 3/4, 0.5-0.5*I)	-0.972167+I*(-0.181659)
+Hypergeometric2F1(-3, -4, 2, 1)==CatalanNumber(4)	True
+Hypergeometric2F1(1,2,3/2,x^2/9)	1/(2*(1-x^2/9))+3/2*ArcSin(x/3)/(x*(1-x^2/9)^(3/2))
+Hypergeometric2F1(-2,b,c,1)	(-b+b^2+c-2*b*c+c^2)/(c*(1+c))
+Hypergeometric2F1(0.5,0.333,0.666,0.5)	1.18566
+
+Hypergeometric2F1Regularized(I, -I, .5 + I, 5)	-0.91139+I*(-1.76606)
+Hypergeometric2F1Regularized(-1, -1, 0, .5)	0.5
+N(Hypergeometric2F1Regularized(1/3, 1, 3, -7), 50)	0.35510204081632653061224489795918367346938775510204
+N(Hypergeometric2F1Regularized(1/3, 1, 0, -7), 25)	-0.1458333333333333333333333
+Hypergeometric2F1Regularized(1, 1/3, -1, -0.3000000025555555555522220000)	0.02168663523033729159245653405
+Hypergeometric2F1Regularized(7, 2, -0.3, .5)	17490.25
+Hypergeometric2F1Regularized(a,b,b,x)	1/((1-x)^a*Gamma(b))
+Hypergeometric2F1Regularized(a,b,c,0)	1/Gamma(c)
+
+N(Hypergeometric1F1(-3/2, 1/2, 2))	-2.66015
+N(Hypergeometric1F1(-1/2, 1/2, 2))	-2.06876
+N(Hypergeometric1F1(2, 1/2, -2))	-0.360012
+N(Hypergeometric1F1(-3/2, 5/2, 3))	-0.360031
+N(Hypergeometric1F1(1/3, 4/3, 2))	1.99314
+Hypergeometric1F1(-1/2, 1/2, z)	Hypergeometric1F1(-1/2,1/2,z)
+Hypergeometric1F1(-3/2, 1/2, x^2)	Hypergeometric1F1(-3/2,1/2,x^2)
+Hypergeometric1F1(2, 1/2, z)	Hypergeometric1F1(2,1/2,z)
+FunctionExpand(Hypergeometric1F1(2, 1/2, z))	1/2*(-1+3/2*E^z*Sqrt(z)*(2*Sqrt(Pi)+Gamma(-1/2,z))+E^z*z^(3/2)*(2*Sqrt(Pi)+Gamma(-1/2,z)))
+Hypergeometric1F1(a, a+1, z)	(a*(Gamma(a,0)-Gamma(a,-z)))/(-z)^a
+Hypergeometric1F1(2, b, z)	(-1+b)*(1+(2-b)*E^z*z^(1-b)*(Gamma(-1+b)-Gamma(-1+b,z))+E^z*z^(2-b)*(Gamma(-1+b)-Gamma(-1+b,z)))
+HypergeometricPFQ({6},{1},2)	719/15*E^2
+Hypergeometric1F1(-1.5, 0.5, 2.0)	-2.66015
+
+HypergeometricPFQ({6},{1},2)	719/15*E^2
+N(HypergeometricPFQ({6},{1},2))	354.1821
+HypergeometricPFQ({},{},z)	E^z
+HypergeometricPFQ({0},{c1,c2},z)	1
+HypergeometricPFQ({c1,c2},{c1,c2},z)	E^z
+HypergeometricPFQ({2},{1},2)	3*E^2
+HypergeometricPFQ({2},{b},z)	(-1+b)*(1+(2-b)*E^z*z^(1-b)*(Gamma(-1+b)-Gamma(-1+b,z))+E^z*z^(2-b)*(Gamma(-1+b)-Gamma(-1+b,z)))
+HypergeometricPFQ({0},{0},z)	1
+HypergeometricPFQ({-1},{-1},z)	1+z
+HypergeometricPFQ({a,-2,b,-5,-10}, {c}, z)	1+(-100*a*b*z)/c+(1800*a*(1+a)*b*(1+b)*z^2)/(c*(1+c))
+HypergeometricPFQ({-2, -5}, {b}, z)	1+(10*z)/b+(20*z^2)/(b*(1+b))
+HypergeometricPFQ({a1, -5}, {b}, z)	1+(-5*a1*z)/b+(10*a1*(1+a1)*z^2)/(b*(1+b))+(-10*a1*(1+a1)*(2+a1)*z^3)/(b*(1+b)*(2+b))+(5*a1*(1+a1)*(2+a1)*(3+a1)*z^4)/(b*(1+b)*(2+b)*(3+b))+(-a1*(1+a1)*(2+a1)*(3+a1)*(4+a1)*z^5)/(b*(1+b)*(2+b)*(3+b)*(4+b))
+HypergeometricPFQ({-2, a}, {b}, z)	1+(-2*a*z)/b+(a*(1+a)*z^2)/(b*(1+b))
+HypergeometricPFQ({c1,c2},{c1,c2}, z)	E^z
+N( HypergeometricPFQ({4},{},1) )	ComplexInfinity
+HypergeometricPFQ({}, {}, z)	E^z
+HypergeometricPFQ(ConstantArray(1,1), ConstantArray(2,0), z)	1/(1-z)
+HypergeometricPFQ(ConstantArray(1,2), ConstantArray(2,1), z)	-Log(1-z)/z
+HypergeometricPFQ(ConstantArray(1,3), ConstantArray(2,2), z)	PolyLog(2,z)/z
+HypergeometricPFQ({1,1,1,1,1,1}, {2,2,2,2,2}, z)	PolyLog(5,z)/z
+HypergeometricPFQ(ConstantArray(1,42), ConstantArray(2,41), z)	PolyLog(41,z)/z
+HypergeometricPFQ({1, 1}, {1/2, 1}, z)	1+E^z*Sqrt(Pi)*Sqrt(z)*Erf(Sqrt(z))
+HypergeometricPFQ({1, 1}, {1/2, 1}, z)	1+E^z*Sqrt(Pi)*Sqrt(z)*Erf(Sqrt(z))
+HypergeometricPFQ({0,a1,a2,a3,a4},{b1,b2,b3},z)	1
+HypergeometricPFQ({1, 1, 1}, {3/2, 3/2, 3/2}, 10.0)	530.1919
+HypergeometricPFQ({1, 1}, {3, 3, 3}, 2.)	1.07893
+HypergeometricPFQ({I, I, I}, {2, 2 , 2}, -1.0*I)	0.870032+I*(-0.00484538)
+HypergeometricPFQ({1, 2, 3, 4}, {5, 6, 7}, {0.1, 0.3, 0.5})	{1.01164,1.03627,1.06296}
+HypergeometricPFQ({1/2, b}, {3/2, b + 1}, z)	(b*(Sqrt(Pi)*Sqrt(1/z)*Erfi(Sqrt(z))+(-Gamma(b)+Gamma(b,-z))/(-z)^b))/(-1+2*b)
+HypergeometricPFQ({a,b}, {c,d}, 0)	1
+HypergeometricPFQ({a, b}, {c, b}, z)	HypergeometricPFQ({a},{c},z)
+
+N(HypergeometricPFQ({1/3,5/2,1},{7/3,3/2},9/10), 30)	1.6067084326554210678161799904
+N(HypergeometricPFQ({1/3,5/2,1},{7/3,3/2},3), 30)	0.656053184392183117384955234113+I*(-0.7171222010810242390276692076)
+HypergeometricPFQ({-3,1/3},{},-7)	11584/27
+HypergeometricPFQ({-2,a},{b},z)	1+(-2*a*z)/b+(a*(1+a)*z^2)/(b*(1+b))
+HypergeometricPFQ({-4,5/2,1},{-2,3/2},1/2)	ComplexInfinity
+
+HypergeometricPFQ({1,1},{},1.0)	ComplexInfinity
+HypergeometricPFQ({1.5,0.5},{},0.05)	ComplexInfinity
+N(HypergeometricPFQ({2/3,5/4},{},-100), 25)	0.07095851870980052763312791
+N(HypergeometricPFQ({2/3,5/4},{},100), 25)	ComplexInfinity
+HypergeometricPFQ({1,1},{},{-1.0,-2.0})	{0.596347,0.461455}
+HypergeometricPFQ({-6,-6},{},2.0)	291793.0
+HypergeometricPFQ({a,b},{},z)	HypergeometricPFQ({a,b},{},z)
+FunctionExpand(HypergeometricPFQ({a,b},{},z))	(-1/z)^a*HypergeometricU(a,1+a-b,-1/z)
+N(HypergeometricPFQ({1,3},{},-1/2), 30)	0.445314467552890338788646630715
+HypergeometricPFQ({1,300000},{},-0.5)	HypergeometricPFQ({1,300000},{},-0.5)
+
+HypergeometricPFQ({1/3,1/4},{},1.0)	ComplexInfinity
+N(HypergeometricPFQ({1/3,1/4},{},1+I/10^40), 30)	1.07475057895023330705091449601+I*0.089788160557531206285836771891
+N(HypergeometricPFQ({1/3,1/4},{},1-I/10^40), 30)	1.07475057895023330705091449601+I*(-0.089788160557531206285836771891)
+N(HypergeometricU(1/3,13/12,-1+I/10^40), 30)	0.615134117477014624297378854811+I*(-0.88586722382416940330012161867)
+N(HypergeometricU(1/3,13/12,-1-I/10^40), 30)	0.615134117477014624297378854811+I*0.88586722382416940330012161867
+
+HypergeometricPFQ({-3.5,-2},{},2.0)	50.0
+HypergeometricPFQ({-3.5,-2.0},{},2.0)	50.0
+HypergeometricPFQ({-7/2,-2},{},2)	50
+HypergeometricPFQ({-7/2,-2},{},x)	1+7*x+35/4*x^2
+HypergeometricPFQ({-3.5,-2,-5},{1/3},2.0)	1366.0
+HypergeometricPFQ({-3.5,0},{},2.0)	1.0
+HypergeometricPFQ({a,0},{},z)	1
+
+N(HypergeometricPFQ({1,1,1},{},-1/2), 30)	0.768630512765971984289898395736
+N(HypergeometricPFQ({1,2,3},{4},-2), 30)	0.332947850633487127145254747856
+HypergeometricPFQ({1,1,1},{},0.5)	ComplexInfinity
+HypergeometricPFQ({1,2,3},{-1},-2.0)	ComplexInfinity
+HypergeometricPFQ({1,1,a},{},-0.5)	HypergeometricPFQ({1,1,a},{},-0.5)
+HypergeometricPFQ({1,1,1},{},-1/2)	HypergeometricPFQ({1,1,1},{},-1/2)
+
+HypergeometricPFQ({1,1,1},{2,2,2},-3.0)	0.741263
+N(HypergeometricPFQ({1,1,1},{2,2,2},-3),30)	0.741262601218041034045588563879
+N(HypergeometricPFQ({1,1,1,1},{2,2,2,2},-3),30)	0.854650998256107980666813679965
+HypergeometricPFQ({1,1,1},{2,2,2},-200.0)	0.0904171
+N(HypergeometricPFQ({1,1,1},{2,2,2},-1000),30)	0.028834862048815511462593732774
+HypergeometricPFQ({1,1,1},{2,2,2},2.0+3.0*I)	1.01312+I*0.557074
+HypergeometricPFQ({1,1,1},{2,2,2},-3)	HypergeometricPFQ({1,1,1},{2,2,2},-3)
+N(HypergeometricPFQ({1,1,1},{2,2,2},-10001))	HypergeometricPFQ({1.0,1.0,1.0},{2.0,2.0,2.0},-10001.0)
+
+Abs(HypergeometricU(2.25, 0.75, 31.5)/N(HypergeometricU(9/4, 3/4, 63/2), 30) - 1) < 10^-13	True
+Abs(HypergeometricU(1.75, 3.0, 0.35)/N(HypergeometricU(7/4, 3, 7/20), 30) - 1) < 10^-13	True
+Abs(HypergeometricU(3.5, 1.25, 6.5)/N(HypergeometricU(7/2, 5/4, 13/2), 30) - 1) < 10^-13	True
+Abs(HypergeometricU(-1.25, 2.5, 7.5)/N(HypergeometricU(-5/4, 5/2, 15/2), 30) - 1) < 10^-13	True
+Abs(NIntegrate(E^(-u)*u^13*(1+u/80)^(-9), {u,0,Infinity})*80^(-14)/Gamma(14)/HypergeometricU(14.0, 6.0, 80.0) - 1) < 10^-12	True
+
+WhittakerM(3, -1, 2)	ComplexInfinity
+WhittakerM(3., -1., 2.)	ComplexInfinity
+WhittakerM(7/2, -3/2, 2)	ComplexInfinity
+WhittakerM(k, -1/2, z)	ComplexInfinity
+Abs(WhittakerM(0., -1.5, 2.5)/(E^(-1.25)*2.5^(-1)*(1+2.5/2)) - 1) < 10^-14	True
+Hypergeometric1F1(-1., -2., 4.)	3.0
+WhittakerM(3., -0.75, 0.)	ComplexInfinity
+WhittakerM(3., 1.25, 0.)	0.0
+Abs(WhittakerM(7.5, 2.25, 3.75)/N(WhittakerM(15/2, 9/4, 15/4), 30) - 1) < 10^-13	True
+Abs(Hypergeometric1F1(-4.75, 5.5, 3.25)/N(Hypergeometric1F1(-19/4, 11/2, 13/4), 30) - 1) < 10^-13	True
+
+Abs(Hypergeometric0F1(0.5, -(N(Pi/2)-0.00001)^2/4)/Sin(0.00001) - 1) < 10^-10	True
+Abs(Hypergeometric0F1(2.75, -9.5)/N(Hypergeometric0F1(11/4, -19/2), 30) - 1) < 10^-13	True
+Abs(Hypergeometric1F1(-6.5+0.25*I, 1.75+0.5*I, 5.25+1.5*I)/N(Hypergeometric1F1(-13/2+I/4, 7/4+I/2, 21/4+3/2*I), 30) - 1) < 10^-13	True
+Abs(Hypergeometric1F1(1.0, 1.0+5*10^-11, 30.0)/N(Hypergeometric1F1(1, 1+5*10^-11, 30), 30) - 1) < 10^-13	True
+
+Head(HypergeometricU(2.5, 6.0, 3.5))	Real
+Head(WhittakerW(1.5, 2.5, 3.5))	Real
+Head(HypergeometricU(2.5, 6.0, -3.5))	Complex
+Head(HypergeometricU(2.0, 2.0, 1.5))	Real
+N(HypergeometricU(2+I, 5/2, 30), 30)	-0.0010456817502248065366618251352+I*0.00036804083849996681048033138458
+HypergeometricU({3,1},{2,4},{7,8})	{HypergeometricU(3,2,7),41/256}
+HypergeometricU(0,b,z)	1
+HypergeometricU(-5,b,z)	-24*b-50*b^2-35*b^3-10*b^4-b^5+120*z+250*b*z+175*b^2*z+50*b^3*z+5*b^4*z-240*z^2-260*b*z^2-90*b^2*z^2-10*b^3*z^2+120*z^3+70*b*z^3+10*b^2*z^3-20*z^4-5*b*z^4+z^5
+HypergeometricU(3,b,z)	(-3+b-z+1/2*(2-b+z)+1/2*E^z*z^(1-b)*(6-5*b+b^2+6*z-2*b*z+z^2)*Gamma(-1+b,z))/((2-b)*(3-b))
+N(HypergeometricU({3,1},{2,4},{7,8}))	{0.00154364,0.160156}
+HypergeometricU(3.0, 1.0, 0.0)	Infinity
+HypergeometricU(3, 2, 1.0)	0.105479
+N(HypergeometricU(3, 2, 1),50)	0.10547895651520888848838225094608093588873320977118
+D(HypergeometricU(a,b,x), x)	-a*HypergeometricU(1+a,1+b,x)
+HypergeometricU(2, b, z)	(-1+E^z*z^(1-b)*(2-b+z)*Gamma(-1+b,z))/(2-b)
+HypergeometricU(a, a+3, z)	(1+(a*(1+a))/z^2+(2*a)/z)/z^a
+HypergeometricU(3, 2.5, 1.0)	0.173724
+HypergeometricU(3, 2.5, 0.0)	ComplexInfinity
+Table( HypergeometricU(3, 2.5, x), {x,-2.0,2,0.25})	{0.19001+I*(-0.148415),0.27603+I*(-0.141362),0.39355+I*(-0.107638),0.553199+I*(-0.0227102),0.76904+I*0.163012,1.05965+I*0.56395,1.44956+I*1.52035,1.97105+I*4.83136,ComplexInfinity,2.45436,0.688641,0.312167,0.173724,0.1086,0.0732253,0.0520871,0.0385635}
+Table( HypergeometricU(3, 1.0, x), {x,-2.0,2,0.25})	{0.0852414+I*0.212584,0.0312283+I*0.264433,-0.0527303+I*0.306681,-0.171748+I*0.323467,-0.325706+I*0.288932,-0.500123+I*0.162311,-0.642219+I*(-0.119092),-0.575265+I*(-0.649898),Infinity,0.214115,0.105593,0.0644474,0.0436079,0.0314298,0.0236577,0.0183874,0.0146502}
+
+MeijerG({{}, {a,a,a,a,a}}, {{a-1,a-1,a-1,a-1,a-1 }, {}}, z)	Piecewise({{Log(z)^4/(24*z^(1-a)),Abs(z)<=1}},0)
+MeijerG({{}, {a,a,a,a,a}}, {{a-1,a-1,a-1,a-1,a-1 }, {}}, z)	Piecewise({{Log(z)^4/(24*z^(1-a)),Abs(z)<=1}},0)
+MeijerG({{}, {}}, {{a, a + 1/5, a + 2/5, a + 3/5, a + 4/5}, {}}, z)	(4*Pi^2*z^a)/(Sqrt(5)*E^(5*z^(1/5)))
+MeijerG({{}, {}}, {{b1, b1 + 1/4, b1 + 1/2, b1+ 3/4}, {}}, z)	(Sqrt(2)*Pi^(3/2)*z^b1)/E^(4*z^(1/4))
+MeijerG({{}, {}}, {{b}, {}}, z)	z^b/E^z
+MeijerG({{a1}, { a2 , a3 }}, {{b1, b2}, {}}, z)	(Gamma(1-a1+b1)*Gamma(1-a1+b2)*HypergeometricPFQRegularized({1-a1+b1,1-a1+b2},{1-a1+a2,1-a1+a3},-1/z))/z^(1-a1)
+MeijerG({{a}, {c}}, {{b, d}, {}}, z)	(Gamma(1-a+b)*Gamma(1-a+d)*Hypergeometric2F1Regularized(1-a+b,1-a+d,1-a+c,-1/z))/z^(1-a)
+MeijerG({{a1}, {}}, {{b1, b2}, {}}, z)	z^b1*Gamma(1-a1+b1)*Gamma(1-a1+b2)*HypergeometricU(1-a1+b1,1+b1-b2,z)
+Abs(N(MeijerG({{1/2}, {}}, {{0, 1/2, 1/2}, {}}, 1), 20) - N(MeijerG({{0, 0, 1/2}, {}}, {{0}, {}}, 1), 20)) < 10^-15	True
+MeijerG({{1, 1}, {}}, {{1}, {0}}, z)	Log(1+z)
+MeijerG({{}, {a2}}, {{b1}, {b2}}, z)	(z^b1*Hypergeometric1F1Regularized(1-a2+b1,1+b1-b2,z))/Gamma(a2-b1)
+MeijerG({{a1}, {}}, {{b1}, {b2}}, z)	z^b1*Gamma(1-a1+b1)*Hypergeometric1F1Regularized(1-a1+b1,1+b1-b2,-z)
+MeijerG({{a1}, {a2}}, {{b1}, {}}, z)	(Gamma(1-a1+b1)*Hypergeometric1F1Regularized(1-a1+b1,1-a1+a2,-1/z))/z^(1-a1)
+MeijerG({{a1}, {a2}}, {{}, {b2}}, z)	Hypergeometric1F1Regularized(1-a1+b2,1-a1+a2,1/z)/(z^(1-a1)*Gamma(a1-b2))
+MeijerG({{}, {}}, {{b1}, {-b1}}, z)	BesselJ(2*b1,2*Sqrt(z))
+MeijerG({{a1}, {a2}}, {{}, {}}, z)	BesselJ(-a1+a2,2/Sqrt(z))/z^(1-a1-(-a1+a2)/2)
+MeijerG({{a}, {}}, {{}, {b}}, 2)	2^b/Gamma(a-b)
+MeijerG({{a}, {}}, {{}, {}}, z)	1/(E^(1/z)*z^(1-a))
+MeijerG({{}, {}}, {{}, {}}, z)	MeijerG({{},{}},{{},{}},z)
+
+HypergeometricPFQ({1/2,1/2},{3/2,3/2},z)	HypergeometricPFQ({1/2,1/2},{3/2,3/2},z)
+HypergeometricPFQ({1/2,1},{3/2,2},z)	(1-E^z)/z+Sqrt(Pi)*Sqrt(1/z)*Erfi(Sqrt(z))
+N(HypergeometricPFQ({1/2,1/2},{3/2,3/2},-3/10))	0.968379
+
+HypergeometricU(4, 3, x)	(-1+E^x*x^2*(3+x)*Gamma(-2,x))/(3*x^2)
+N(HypergeometricU(4, 3, 2/3))	0.182552
+
+Hypergeometric2F1(4,4,2,z)	(3+6*z+z^2)/(3*(1-z)^6)
+Hypergeometric2F1(6,3,2,z)	(1+2*z)/(1-z)^7
+Hypergeometric2F1(6,3,2,1/2)	256
+HypergeometricPFQ({4,4},{2},z)	(3+6*z+z^2)/(3*(1-z)^6)
+
+Hypergeometric2F1(-2,3,-2,z)	1+3*z+6*z^2
+Hypergeometric2F1(3,-2,-4,z)	1/2*(2+3*z+2*z^2)
+Hypergeometric2F1(-4,3,-2,z)	ComplexInfinity
+Hypergeometric2F1(2,2,-3,z)	ComplexInfinity
+Hypergeometric2F1(2,3,0,z)	ComplexInfinity
+Hypergeometric2F1(1,1,0,z)	ComplexInfinity
+
+Hypergeometric2F1(1,2,5,z)	(-2*(6*z-9*z^2+2*z^3+(6-12*z+6*z^2)*Log(1-z)))/z^4
+Hypergeometric2F1(1,4,6,1/3)	-5*(-263+648*Log(3/2))
+Hypergeometric2F1(4,1,6,-2)	5/8*(4-3*Log(3))
+N(Hypergeometric2F1(1,3,7,-3/2)) - Hypergeometric2F1(1,3,7,-1.5) // Abs // Chop	0
+
+Hypergeometric2F1(3,2,5,1)	Infinity
+Hypergeometric2F1(1,1,2,1)	Infinity
+Hypergeometric2F1(3,4,6,1)	ComplexInfinity
+Hypergeometric2F1(2,3,7,1)	5
+
+Hypergeometric1F1(3,-2,z)	ComplexInfinity
+Hypergeometric1F1(E,-1,z)	ComplexInfinity
+Hypergeometric1F1(-3,-2,z)	ComplexInfinity
+Hypergeometric1F1(b,0,z)	Hypergeometric1F1(b,0,z)
+Hypergeometric1F1(-2,-4,z)	1+z/2+z^2/12
+Hypergeometric1F1(-2.0,-4.0,3.0)	3.25
+Hypergeometric1F1(-2.0,-4.0,z)	1.0+0.5*z+0.0833333*z^2
+Hypergeometric1F1(c,0,0)	Indeterminate
+Hypergeometric1F1(c,-3,0)	1
+
+Hypergeometric2F1(1/3,2/3,1,1)	Infinity
+Hypergeometric2F1(3/4,1/4,1,1)	Infinity
+Hypergeometric2F1(1/2,1/2,1,1)	Infinity
+
+Chop(N(Hypergeometric2F1(1,3,6,4))-Hypergeometric2F1(1,3,6,4.0))	0
+Chop(N(Hypergeometric2F1(1,2,7,1/4))-Hypergeometric2F1(1,2,7,0.25))	0
+
+Hypergeometric2F1(1.5,-3,2.5,0.6)-0.3108571428571428	1.11022*10^-16
+Hypergeometric2F1(-3,1.5,2.5,0.6)-0.3108571428571428	1.11022*10^-16
+RealDigits(Hypergeometric2F1(5,-2,3,0.9))	{{2,5,0,0,0,0,0,0,0,0,0,0,0,0,0,3},-1}
+Hypergeometric2F1(5,-2,3,9/10)	1/40
+Hypergeometric2F1(-3,2,-2,0.3)	Hypergeometric2F1(-3.0,2.0,-2.0,0.3)
+
+Hypergeometric1F1(1,2,E)	(-1+E^E)/E
+Hypergeometric1F1(1,3,Sqrt(3))	2/3*(-1-Sqrt(3)+E^Sqrt(3))
+Hypergeometric1F1(2,4,Pi/2)	(24*(4-4*E^(Pi/2)+Pi+E^(Pi/2)*Pi))/Pi^3
+HypergeometricPFQ({1},{3},Pi)	(2*(-1+E^Pi-Pi))/Pi^2
+
+Hypergeometric2F1(-2, s, t, z)	(t+t^2-2*s*z-2*s*t*z+s*z^2+s^2*z^2)/(t*(1+t))
+Hypergeometric2F1(s, -1, t, z)	(t-s*z)/t
+Hypergeometric2F1(-5/2, -1, 3, z)	1/6*(6+5*z)
+Hypergeometric2F1(-7/3, -2, 2, -3)	-4/3
+Hypergeometric2F1(-4, -1, t, z)	(t+4*z)/t
+Hypergeometric2F1(-2, s, -5, z)	1/20*(20+8*s*z+s*z^2+s^2*z^2)
+Hypergeometric2F1(-2, 0.5, -5, z)	1+0.2*z+0.0375*z^2
+Hypergeometric2F1(-2, s, -1, z)	ComplexInfinity
+Hypergeometric2F1(-520, s, -540, z) // Head	Hypergeometric2F1
+Hypergeometric2F1(-2.0, s, -5, z) // Head	Hypergeometric2F1
+LeafCount(Hypergeometric2F1(-40, s, t, z)) < 10000	True
+PolynomialQ(Hypergeometric2F1(-520, 2, 3, z), z)	True
+
+{MachineNumberQ(Hypergeometric2F1(-650, 1.25, 2.75, 2.0)), MachineNumberQ(Hypergeometric2F1(-650, 1.25, 2.75, 2.0 + I))}	{True,True}
+Abs(Hypergeometric2F1(-650, 1.25, 2.75, 2.0)/0.0002696166040016865 - 1) < 10^-13	True
+Abs(Hypergeometric2F1(-650, 1.25, 2.75, 2.0 + I)/(-1.702576067347038*10^93 + 3.250393401524474*10^93*I) - 1) < 10^-13	True
+Abs(Hypergeometric2F1(-120, 1.25, 2.75, 0.5 + 0.5*I)/(0.003879820762085136 - 0.00574187314673511*I) - 1) < 10^-13	True
+Abs(Hypergeometric2F1(-60, 1.25 + 0.5*I, 2.75, 2.0 + I)/(2593765.505111534 - 763881.9085333223*I) - 1) < 10^-13	True
+N(Hypergeometric2F1(-650, 5/4, 11/4, 2 + I), 30)	-1.70257606734703812986696236069*10^93+I*3.25039340152447422719913682630*10^93
+
+N(Hypergeometric2F1(-600, 1/3, 2/7, 3/11), 50)	-0.026669414064427397211231195080759949808319939530479
+Abs(N(Hypergeometric2F1(-600, 1/3, 2/7, 3/11), 100) + 0.0266694140644273972112311950807599498083199395304794661326777318530297298952663503450211057914806298344704951540) < 10^-99	True
+
+Abs(Hypergeometric2F1(4.375, 5.5, 6.25, 1 - 2.0^-23)/(1.729153816991483*10^25) - 1) < 2*10^-16	True
+Abs(Im(Hypergeometric2F1(3.25, 2.25, 3.5, 1 + 2.0^-20)) + 1.588520841340609) < 10^-14	True
+Abs(Hypergeometric2F1(2.5, 1.5, 3.0 + 0.5*I, 0.9999999)/(6443982.871486346 - 1.169647574574659*10^7*I) - 1) < 10^-15	True
+Abs(Hypergeometric2F1(1.2, 1.3, 1.5, 0.7) - 3.459448466439501) < 10^-13	True
+Abs(Hypergeometric2F1(1.2, 1.3, 1.5, 1 - 2.0^-23) - 9021775.369453424) < 10^-7	True
+
+Hypergeometric0F1Regularized(-3, z)	z^4*Hypergeometric0F1Regularized(5,z)
+Hypergeometric0F1Regularized(0, z)	z*Hypergeometric0F1Regularized(2,z)
+Hypergeometric1F1Regularized(3, -2, z)	10*E^z*z^3*(1+z/2+z^2/20)
+Hypergeometric1F1Regularized(a, -1, z)	a*(1+a)*z^2*Hypergeometric1F1Regularized(2+a,3,z)
+FunctionExpand(Hypergeometric1F1Regularized(a, -1, z))	1/2*a*(1+a)*z^2*Hypergeometric1F1(2+a,3,z)
+Hypergeometric2F1Regularized(a, b, -2, z)	a*(1+a)*(2+a)*b*(1+b)*(2+b)*z^3*Hypergeometric2F1Regularized(3+a,3+b,4,z)
+FunctionExpand(Hypergeometric2F1Regularized(a, b, -1, z))	1/2*a*(1+a)*b*(1+b)*z^2*Hypergeometric2F1(2+a,2+b,3,z)
+Chop(N(Hypergeometric2F1Regularized(3/2, 5/4, -1, 1/3)) - Hypergeometric2F1Regularized(1.5, 1.25, -1, N(1/3)))	0
+HypergeometricPFQRegularized({a, b}, {-1, c}, z)	a*(1+a)*b*(1+b)*z^2*HypergeometricPFQRegularized({2+a,2+b},{3,2+c},z)
+HypergeometricPFQRegularized({a}, {-2, -1}, z)	a*(1+a)*(2+a)*z^3*HypergeometricPFQRegularized({3+a},{4,2},z)
+Chop(N(HypergeometricPFQRegularized({3/2, 1}, {-1, 5/2}, 1/4)) - HypergeometricPFQRegularized({1.5, 1.0}, {-1, 2.5}, 0.25))	0
+Hypergeometric1F1Regularized(-1, -2, z)	0
+Hypergeometric1F1Regularized(1/2, 0, z)	1/2*z*Hypergeometric1F1Regularized(3/2,2,z)
+Chop(N(Hypergeometric1F1Regularized(3, -2, 2)) - Hypergeometric1F1Regularized(3, -2, 2.0))	0
+
+Hypergeometric1F1(6, 4, z)	E^z*(1+z/2+z^2/20)
+Hypergeometric1F1(7/2, 1/2, z)	E^z*(1+6*z+4*z^2+8/15*z^3)
+Hypergeometric1F1(5, 3, Sqrt(3))	(5/4+2/Sqrt(3))*E^Sqrt(3)
+Hypergeometric1F1(t + 3, t, z)	Hypergeometric1F1(3+t,t,z)
+FunctionExpand(Hypergeometric1F1(t + 3, t, z))	(E^z*(2*t+3*t^2+t^3+6*z+9*t*z+3*t^2*z+6*z^2+3*t*z^2+z^3))/(t*(1+t)*(2+t))
+Chop(FunctionExpand(Hypergeometric1F1(t + 3, t, z)) - Hypergeometric1F1(3.75, 0.75, -1.25) /. {t -> 0.75, z -> -1.25})	0
+Hypergeometric1F1(6, 4, 2)	11/5*E^2
+Chop(N(Hypergeometric1F1(7/2, 1/2, 3/2)) - Hypergeometric1F1(3.5, 0.5, 1.5))	0
+
+Series(FactorialPower(x^3,3), {x,0,9})	2*x^3-3*x^6+x^9+O(x)^10
+Series(FactorialPower(x,3,2), {x,0,3})	8*x-6*x^2+x^3+O(x)^4
+Series(FactorialPower(x,-2), {x,0,2})	1/2-3/4*x+7/8*x^2+O(x)^3
+
+D(FactorialPower(x,n), x)	FactorialPower(x,n)*(PolyGamma(0,1+x)-PolyGamma(0,1-n+x))
+D(FactorialPower(x,n), n)	FactorialPower(x,n)*PolyGamma(0,1-n+x)
+D(FactorialPower(x,4), x) /. {{x->0},{x->1},{x->3},{x->5}}	{-6,2,6,154}
+Expand(D(FactorialPower(x,3,h), x))	2*h^2-6*h*x+3*x^2
+D(FactorialPower(x,n,h), x)	(FactorialPower(x,n,h)*(PolyGamma(0,1+x/h)-PolyGamma(0,1-n+x/h)))/h
+Expand(D(FactorialPower(x,3), {x,2}))	-6+6*x
+Derivative(0,2)[FactorialPower][4,7]	Derivative(0,2)[FactorialPower][4,7]
+
+Limit(FactorialPower(4,n)/(n-5), n->5)	-24
+Series(FactorialPower(4,n), {n,6,1})	24*(-6+n)+O(-6+n)^2
+
+SeriesCoefficient(FactorialPower(x,4), {x,3,1})	6
+SeriesCoefficient(FactorialPower(x,5), {x,0,1})	24
+SeriesCoefficient(FactorialPower(4,n), {n,5,1})	-24
+
+Limit(FactorialPower(x,4)/x, x->0)	-6
+Limit((x+2)*FactorialPower(x,-3), x->-2)	-1
+
+Limit(FactorialPower(x,3,x)/x^2, x->Infinity)	0
+Limit(FactorialPower(x,3,3*x)/x^3, x->Infinity)	10
+Limit(FactorialPower(x,5,h)/x^5, x->Infinity)	1
+
+Limit(FactorialPower(x,4), x->a)	FactorialPower(a,4)
+Limit(FactorialPower(a,n)/(n-a-1), n->a+1)	-Gamma(1+a)
+
+Derivative(1,0,0)[FactorialPower][3/2,7/2,1]	Derivative(1,0,0)[FactorialPower][3/2,7/2,1]
+Derivative(2,0,0)[FactorialPower][4,40,1]	Derivative(2,0,0)[FactorialPower][4,40,1]
+
+QBinomial(5, 2, 2)	155
+QBinomial(5, 2, q)	QBinomial(5,2,q)
+QBinomial(6, 3, -1)	0
+{QBinomial(4, 0, q), QBinomial(4, 5, q), QBinomial(n, 2, q)}	{1,QBinomial(4,5,q),QBinomial(n,2,q)}
+FunctionExpand(QBinomial(n, k, q))	(QPochhammer(q^(1+k),q)*QPochhammer(q^(1-k+n),q))/(QPochhammer(q,q)*QPochhammer(q^(1+n),q))
+
+QFactorial(4, q)	QFactorial(4,q)
+FunctionExpand(QFactorial(n, q))	QPochhammer(q,q)/((1-q)^n*QPochhammer(q^(1+n),q))
+N(QFactorial(5/2, 1/3))	1.59425
+{QFactorial(4, 3), QFactorial(4, 1), QFactorial(0, q)}	{2080,24,1}
+
+FunctionExpand(QFactorial(4, q))	(1+q)^2*(1+q^2)*(1+q+q^2)
+FunctionExpand({QFactorial(1, q), QFactorial(2, x+1)})	{1,2+x}
+FunctionExpand(QBinomial(5, 2, q))	(1+q^2)*(1+q+q^2+q^3+q^4)
+FunctionExpand({QBinomial(4, 5, q), QBinomial(4, 4, q), QBinomial(3, 1, q)})	{0,1,1+q+q^2}
+Expand(FunctionExpand(QBinomial(6, 3, q))) /. q->2	1395
+FunctionExpand({QFactorial(-2, q), QBinomial(-3, 2, q), QBinomial(n, -1, q)})	{ComplexInfinity,Indeterminate,0}
+FunctionExpand({QFactorial(-3, y^2), QBinomial(4, 10^20, q)})	{ComplexInfinity,0}
+
+FunctionExpand(QFactorial(40, E^(I*x))) /. x->0	815915283247897734345611269596115894272000000000
+FunctionExpand(QBinomial(60, 30, x+y)) /. {x->1, y->0}	118264581564861424
+
+N(Pi*AiryAi(1/2))	0.727887
+
+Integrate(PolyLog(2,x/(1+x)), x)	-Log(1/(1+x))^2/2+x*PolyLog(2,x/(1+x))
+Integrate(PolyLog(2,x), x)	-x+(-1+x)*Log(1-x)+x*PolyLog(2,x)
+FreeQ(Integrate(PolyLog(2,Sin(x)), x), Integrate)	False
+FreeQ(Integrate(PolyLog(2,1/(1+x^3)), x), Integrate)	False
+FreeQ(Integrate(PolyLog(2,x^3/(1+x)), x), Integrate)	False
+
+Sum(k^20/3^k, {k,0,Infinity}) == PolyLog(-20,1/3)	True
+
+Series(QFactorial(4,q), {q,0,3})	1+3*q+5*q^2+6*q^3+O(q)^4
+Series(QGamma(4,q), {q,1,1})	6+9*(-1+q)+O(-1+q)^2
+SeriesCoefficient(QFactorial(5,q)/QFactorial(2,q), {q,0,3})	9
+
+FunctionExpand({QBinomial(-2,0,q), QBinomial(n,0,q)})	{1,1}
+
+KelvinBer(0)	1
+KelvinBer(3,0)	0
+KelvinBer(0,z)	KelvinBer(0,z)
+KelvinBer(n,z)	KelvinBer(n,z)
+KelvinBer(1.0)	0.984382
+KelvinBer(0,2.0)	0.751734
+KelvinBer(2,3.5)	1.44234
+KelvinBer(0.5,1.5)	0.0216918
+KelvinBer(1,2.5)	-1.3731
+N(KelvinBer(2), 30)	0.751734182713808228550998901231
+KelvinBer({1.0,2.0})	{0.984382,0.751734}
+
+KelvinBei(0)	0
+KelvinBei(0,z)	KelvinBei(0,z)
+KelvinBei(1.0)	0.249566
+KelvinBei(0,2.0)	0.972292
+KelvinBei(2,3.5)	-0.948359
+KelvinBei(0.5,1.5)	1.00419
+KelvinBei(1,2.5)	0.0386684
+N(KelvinBei(2), 30)	0.972291627306661206104032220226
+
+KelvinBer(0.5, -1.5)	I*0.0216918
+KelvinBer(0, 1.0 + 2.0*I)	1.1058+I*0.377274
+KelvinBei(0, 1.0 + 2.0*I)	-0.800765+I*0.980691
+
+HypergeometricU(-3,2,0)	-24
+HypergeometricU(-2,3,z)	12-8*z+z^2
+HypergeometricU(-1,2,0.0)	-2.0
+StruveL(-3/2,0.0)	0.0
+HypergeometricU(-50,3,21.5)	7.23221*10^67
+
+N(BesselJZero(50,1))	57.1169
+Chop(BesselJ(50, N(BesselJZero(50,1))), 10^-10)	0
+TimeConstrained(N(BesselJZero(300,25)),10)	442.7963
+
+PolyLog(2,-3*I*Infinity)	-Infinity
+PolyLog(3,I*Infinity)	-Infinity
+
+Limit(D(Hypergeometric1F1(1,5/2,x),x),x->0)	2/5
+
+PolyLog(-1, 4, w)	(-w*Log(1-w)^3)/(6*(1-w))
+PolyLog(-3, 2, w)	(3*w^2)/(1-w)^2+(3*w^3)/(1-w)^3+(-w*Log(1-w))/(1-w)+(-3*w^2*Log(1-w))/(1-w)^2+(-2*w^3*Log(1-w))/(1-w)^3
+
+LerchPhi(w, 3, -1)	1+w*PolyLog(3,w)
+LerchPhi(3, 2, -1, IncludeSingularTerm -> True)	ComplexInfinity
+LerchPhi(3, -2, -1, IncludeSingularTerm -> True) == LerchPhi(3, -2, -1)	True
+
+Series(QBinomial(5,2,q),{q,0,3})	1+q+2*q^2+2*q^3+O(q)^4
+Series(QBinomial(4,2,q),{q,1,2})	6+12*(-1+q)+11*(1-q)^2+O(-1+q)^3
+QBinomial(-4,2,1)	10
+
+Series(HypergeometricPFQ({1/3,2/3},{1},x),{x,0,2})	1+2/9*x+10/81*x^2+O(x)^3
+Series(HypergeometricPFQ({a,b},{c},x),{x,0,1})	1+(a*b*x)/c+O(x)^2
+SeriesCoefficient(HypergeometricPFQ({1/3,2/3},{1},27*x/((1+x)*(1-2*x)^2)),{x,0,12})	11936122643406126
+Series(HypergeometricPFQ({1/3,2/3},{1},27*x^2/((1+x)*(1-2*x)^2)),{x,0,4})	1+6*x^2+18*x^3+144*x^4+O(x)^5
+
+Chop(N((Normal(Series(PolyLog(3,x),{x,1,5}))-PolyLog(3,x))/.x->101/100),10^-9)	0
+
+SeriesCoefficient(PolyLog(2,x),{x,1/2,2})	2*(1-Log(2))
+
+AppellF1(a, b1, b2, c, 0, 0)	1
+AppellF1(a, b1, b2, c, z1, 0)	Hypergeometric2F1(a,b1,c,z1)
+AppellF1(a, b1, b2, c, 0, z2)	Hypergeometric2F1(a,b2,c,z2)
+AppellF1(a, b1, b2, c, z1, 1)	Hypergeometric2F1(a,b1,-b2+c,z1)*Hypergeometric2F1(a,b2,c,1)
+AppellF1(a, b1, b2, c, 1, z2)	Hypergeometric2F1(a,b1,c,1)*Hypergeometric2F1(a,b2,-b1+c,z2)
+AppellF1(a, b1, b2, c, z1, z1)	Hypergeometric2F1(a,b1+b2,c,z1)
+AppellF1(a, b1, b1, c, z1, -z1)	HypergeometricPFQ({1/2+a/2,a/2,b1},{1/2+c/2,c/2},z1^2)
+AppellF1(a, b1, b2, b1+b2, z1, z2)	Hypergeometric2F1(a,b1,b1+b2,(z1-z2)/(1-z2))/(1-z2)^a
+AppellF1(1, 2, 3, 5, 1/3, 1/4)	24*(-407+3456*Log(9/8))
+N(AppellF1(1, 2, 3, 5, 1/3, 1/4))	1.39611
+
+N(AppellF1(1/2, -3/2, -3/2, 3/2, 3/10, 1/5))	0.784652
+N(AppellF1(1, 2, 3, 4, 1/10, 1/5), 30)	1.24826732560011266612992493939
+N(AppellF1(1/3, 1/2, 1/2, 4/3, -2, 1/7), 30)	0.867437951174926371870080714149
+N(AppellF1(7/10, 13/10, 2/5, 29/10, -7/2, -1/2))	0.543901
+N(AppellF1(7/10, 13/10, 2/5, 29/10, 19/20, 97/100))	2.30566
+N(AppellF1(-2, 13/10, 2/5, 29/10, 1/2, 1/4))	0.563439
+N(AppellF1(7/10, 13/10, 2/5, 29/10, 1/5+3/10*I, -2/5*I))	1.05285+I*0.0706497
+AppellF1(0.7, 1.3, 0.4, 2.9, -3.5, -0.5)	0.543901
+N(AppellF1(-2, 13/10, 2/5, 29/10, 5, 7))	6.83996
+N(AppellF1(7/10, -3, 2/5, 29/10, 6, 1/4))	-4.8776
+N(AppellF1(7/10, 13/10, 2/5, 29/10, 1, 1/5))	2.06022
+N(AppellF1(7/10, 13/10, 2/5, 29/10, 3/2, 3))	AppellF1(0.7,1.3,0.4,2.9,1.5,3.0)
+N(AppellF1(7/10, 13/10, 2/5, 29/10, 3/2, 1/5))	AppellF1(0.7,1.3,0.4,2.9,1.5,0.2)
+
+Chop(N(AppellF1(4/3, 9/10, 0, 7/3, 5/2, -3/10)-Hypergeometric2F1(4/3, 9/10, 7/3, 5/2)))	0
+N(AppellF1(4/3, 9/10, 0, 7/3, 5/2, -3/10))	-0.2698+I*(-1.312)
+N(AppellF1(4/3, -1/2, 1, 7/3, 5/2, -3/10))	0.170833+I*0.482292
+N(AppellF1(4/3, -1/2, 1, 7/3, 33/2, -32))	0.00818731+I*0.149701
+N(AppellF1(1/2, 7/10, -1/3, 2, 7/2, -12))	1.01202+I*(-1.34545)
+Chop(N(AppellF1(1/2, 7/10, 1/3, 2, 1, 3))-AppellF1(1/2, 7/10, 1/3, 2, 1.0, 3.0))	0
+
+N(AppellF1(7/10, 13/10, 2/5, 29/10, 3/2+I/2, 1/5))	1.19653+I*0.918893
+N(AppellF1(4/3, -1/2, 1, 7/3, 5/2, -3/10), 30)	0.170833282150742359857280974226+I*0.482292271990929201700662301447
+
+DirichletBeta(-1)	0
+DirichletBeta(0)	1/2
+DirichletBeta(1)	Pi/4
+DirichletBeta(1.3-I)	0.898582+I*(-0.135951)
+Table(DirichletBeta(x), {x, -4, 4}) // N	{2.5,0.0,-0.5,0.0,0.5,0.785398,0.915966,0.968946,0.988945}
+
+DirichletEta(1)	Log(2)
+DirichletEta(1.0)	0.693147
+Table(DirichletEta(x), {x, -4, 4}) // N	{0.0,-0.125,0.0,0.25,0.5,0.693147,0.822467,0.901543,0.947033}
+
+Table(DirichletLambda(x), {x, -4, 4})	{0,-7/120,0,1/12,0,ComplexInfinity,Pi^2/8,7/8*Zeta(3),Pi^4/96}
+DirichletLambda(I)	((-1+2^I)*Zeta(I))/2^I
+DirichletLambda(z)	((-1+2^z)*Zeta(z))/2^z
+DirichletLambda /@ {2, 4}	{Pi^2/8,Pi^4/96}
+
+{FactorialPower(4, -3), FactorialPower(3/2, -2), FactorialPower(1.5, -1)}	{1/210,4/35,0.4}
+FactorialPower(x, 1/2)	Gamma(1+x)/Gamma(1/2+x)
+FactorialPower(10, 1/2)	262144/(46189*Sqrt(Pi))
+N(FactorialPower(1/3, 1/2), 30)	0.791096538061684182536018792996
+FactorialPower(a,10) // FunctionExpand	(-9+a)*(-8+a)*(-7+a)*(-6+a)*(-5+a)*(-4+a)*(-3+a)*(-2+a)*(-1+a)*a
+FactorialPower(3,3)	6
+FactorialPower(4,3)	24
+FactorialPower(1,3)	0
+FactorialPower(2,3)	0
+FactorialPower(v,4) // FunctionExpand	(-3+v)*(-2+v)*(-1+v)*v
+N(FactorialPower(1/3, 7, 3), 50)	131965.39551897576588934613625971650663008687700046
+FactorialPower(-5, 3, 0.5)	-165.0
+FactorialPower(x,n,0)	x^n
+FactorialPower(2-I, 2)	1-I*3
+FactorialPower(2, 0.9)	1.91116
+FactorialPower(1,3)	0
+FactorialPower(19,1317624576693539401)	0
+FactorialPower(-1,1317624576693539401,1+Sqrt(2))	FactorialPower(-1,1317624576693539401,1+Sqrt(2))
+FactorialPower(E^(I*1/3*Pi),1317624576693539401)	FactorialPower(1/2+I*1/2*Sqrt(3),1317624576693539401)
+FactorialPower(3, 2)	6
+FactorialPower(2, 3)	0
+FactorialPower(2, 2)	2
+FactorialPower(1, 2)	0
+FactorialPower(0, 2)	0
+FactorialPower(9, 1)	9
+FactorialPower(1, 1)	1
+FactorialPower(100, 0)	1
+FactorialPower(100, 3)	970200
+FactorialPower(-1, 2)	2
+FactorialPower(-1, 3)	-6
+FactorialPower(-2, 2)	6
+FactorialPower(-3, 2)	12
+FactorialPower(100, 3)	970200
+FactorialPower(-100, 3)	-1030200
+FactorialPower(0.5, 1)	0.5
+FactorialPower(0.5, 2)	-0.25
+FactorialPower(0.1, 3)	0.171
+FactorialPower(8, 2, 2)	48
+FactorialPower(1, 2, 2)	-1
+FactorialPower(-0.5, 3, 2)	-5.625
+FactorialPower(0.5, 2, 3)	-1.25
+FactorialPower(10, 3, 5)	0
+FactorialPower(0.5, 3, 0.5)	0.0
+FactorialPower(0.5, 3, 0.1)	0.06
+FactorialPower(-5, 3, 0.5)	-165.0
+FactorialPower(2-I, 1)	2-I
+FactorialPower(1-5I, 0)	1
+FactorialPower(2-I, 2)	1-I*3
+FactorialPower(2-I, 2, 2)	-1-I*2
+FactorialPower(2-I, 2, 0)	3-I*4
+FactorialPower(2-I, 2, -1)	5-I*5
+FactorialPower(1+I, 3, -2)	6+I*22
+FactorialPower(5+6I, 2, -1.5)	-3.5+I*69.0
+
+{Hypergeometric1F1(1, 2, 1/2), Hypergeometric1F1(2, 3, 1/2)}	{2*(-1+Sqrt(E)),4*(2-Sqrt(E))}
+{Hypergeometric1F1(1, 2, x), Hypergeometric1F1(2, 3, x)}	{(-1+E^x)/x,(2*(1-E^x+E^x*x))/x^2}
+Chop(N(Hypergeometric1F1(3, 7, -2)) - Hypergeometric1F1(3, 7, -2.), 10^-10)	0
+
+MemberQ(Attributes(AiryBiZero), ReadProtected)	True
+
+{PolyLog(2, 2, z), PolyLog(0, 3, z), PolyLog(3, 1, z)}	{PolyLog(2,2,z),-Log(1-z)^3/6,PolyLog(4,z)}
+PolyLog(1, 2, z)	1/2*Log(1-z)^2*Log(z)+Log(1-z)*PolyLog(2,1-z)-PolyLog(3,1-z)+Zeta(3)
+
+HurwitzLerchPhi(0.25, 1.5, 0)	ComplexInfinity
+HurwitzLerchPhi(0.25, 1.5, -2)	ComplexInfinity
+
+D(KelvinKer(k, t), t)	(-KelvinKei(-1+k,t)+KelvinKei(1+k,t)-KelvinKer(-1+k,t)+KelvinKer(1+k,t))/(2*Sqrt(2))
+D(KelvinBei(k, t), t)	(-KelvinBei(-1+k,t)+KelvinBei(1+k,t)+KelvinBer(-1+k,t)-KelvinBer(1+k,t))/(2*Sqrt(2))
+D(WeberE(k, t^2), t)	2*t*(WeberE(-1+k,t^2)/2-WeberE(1+k,t^2)/2)
+D(AngerJ(k, 3*t), t)	3*(AngerJ(-1+k,3*t)/2-AngerJ(1+k,3*t)/2)
+Chop(N(D(KelvinBer(3, t), t) /. t -> 2.1) - (KelvinBer(3, 2.1 + 10^-7) - KelvinBer(3, 2.1 - 10^-7))/(2*10^-7), 10^-6)	0
+{KelvinKer(3, 0), KelvinKer(2.0, 0.0), KelvinKer(-3, 0)}	{ComplexInfinity,ComplexInfinity,ComplexInfinity}
+
+FunctionExpand(MeijerG({{1/2, 1/2}, {}}, {{0, 0}, {}}, 1))	Pi^2
+FunctionExpand(MeijerG({{1/3, 2/3}, {}}, {{0, 0}, {}}, y))	4/3*Pi^2*Hypergeometric2F1(1/3,2/3,1,1-y)
+Chop(N(MeijerG({{1/5, 1/2}, {}}, {{0, 2}, {}}, 3/7), 20) - N(FunctionExpand(MeijerG({{1/5, 1/2}, {}}, {{0, 2}, {}}, 3/7)), 20), 10^-15)	0
+
+FunctionExpand(HypergeometricPFQ({(3 + 3*k)/3, 1}, {1 + k, 2}, y))	(-1+E^y)/y
+D(HypergeometricPFQRegularized({p}, {q, r}, t), t)	p*HypergeometricPFQRegularized({1+p},{1+q,1+r},t)
+
+{DirichletBeta(2), DirichletBeta(3), DirichletBeta(5), DirichletBeta(7)}	{Catalan,Pi^3/32,5/1536*Pi^5,61/184320*Pi^7}
+Chop(N(DirichletBeta(5)) - N(DirichletBeta(5.0)))	0
+
+OwenT(1.*^10, 0.5)	0.0
+Abs(OwenT(30., 0.5)/2.4533569635740932*^-198-1) < 10^-12	True
+OwenT(x, 1)	1/8*Erfc(x/Sqrt(2))*Erfc(-x/Sqrt(2))
+OwenT(0, a)	ArcTan(a)/(2*Pi)
+OwenT(0, 0)	0
+OwenT(-x, a)	OwenT(x,a)
+OwenT(x, -a)	-OwenT(x,a)
+OwenT(x, Infinity)	Erfc(Abs(x)/Sqrt(2))/4
+D(OwenT(x, a), x)	-Erf((a*x)/Sqrt(2))/(2*E^(x^2/2)*Sqrt(2*Pi))
+D(OwenT(x, a), a)	E^(1/2*(-1-a^2)*x^2)/(2*(1+a^2)*Pi)
+
+MarcumQ(1, 2, 3)	MarcumQ(1,2,3)
+MarcumQ(2, a, 0)	1
+MarcumQ(m, 0, b)	GammaRegularized(m,b^2/2)
+MarcumQ(m, a, Infinity)	0
+MarcumQ(m, -a, b)	MarcumQ(m,a,b)
+MarcumQ(m, a, b, b)	0
+MarcumQ(m, 0, b0, b1)	GammaRegularized(m,b0^2/2,b1^2/2)
+MarcumQ(m, a, b0, Infinity)	MarcumQ(m,a,b0)
+MarcumQ(m, a, Infinity, b1)	-MarcumQ(m,a,b1)
+MarcumQ(-1, 2.0, 3.0)	0.0517967
+MarcumQ(-1/2, 2.0, 3.0)	MarcumQ(-0.5,2.0,3.0)
+MarcumQ(1, 2.0, -3.0)	MarcumQ(1.0,2.0,-3.0)
+MarcumQ(1, 2)	MarcumQ(1,2)
+MarcumQ(-1, 0, 3.0)	0.0
+MarcumQ(-1/2, 0, 3.0)	MarcumQ(-0.5,0.0,3.0)
+MarcumQ(0, 0, b)	MarcumQ(0,0,b)
+MarcumQ(-1, 0, b0, b1)	MarcumQ(-1,0,b0,b1)
+MarcumQ(1, 2.0, 3.0, 3.0)	0.0
+N(MarcumQ(1, 2, 3, 3), 30)	0
+Abs(MarcumQ(1, 1.0, 30.0)/1.810571377840675*^-184-1) < 10^-12	True
+MarcumQ(1, 1.0, 3000.0)	0.0
+MarcumQ(1, 1.0, 3000.0, 4000.0)	0.0
+MarcumQ(1, 1.0*^15, 3.0)	MarcumQ(1.0,1.*10^15,3.0)
+MarcumQ(1, 4.0*^5, 4.0*^5)	MarcumQ(1.0,400000.0,400000.0)
+
+HurwitzLerchPhi(z,-1,a)	(a+z-a*z)/(1-z)^2
+HurwitzLerchPhi(1/2,-2,1/3)	68/9
+HurwitzLerchPhi(-1,1,1)	Log(2)
+HurwitzLerchPhi(-1,-1,1)	1/4
+HurwitzLerchPhi(2,1,1)	-I*1/2*Pi
+Table(HurwitzLerchPhi(z , 1, 1), {z, -1, 2})	{Log(2),1,Infinity,-I*1/2*Pi}
+
+PolyLog(2, 0.75+0.625*I)	0.66494+I*0.923474
+PolyLog(2, -1.5+2.25*I)	-1.44321+I*1.25548
+
+LerchPhi(0.625, 2.5, 1.75)	0.319388
+LerchPhi(0.25+0.5*I, 1.5, 0.75)	1.58437+I*0.256178
+
+N(LerchPhi(1/3, 1+I, 1/3), 30)	1.63985130245799577685177644936+I*2.55084859971497585588049916326
+N(LerchPhi(-7/10, 1/2, 5/2), 30)	0.400127966812917911680030496822
+LerchPhi(49., 0, 2)	-0.0208333
+LerchPhi(-1,1,0)	-Log(2)
+LerchPhi(-1,2,1/2)	4*Catalan
+LerchPhi(1,2,1)	Pi^2/6
+LerchPhi(2,1,0)	-I*Pi
+LerchPhi(1/2-1/2*I, 2, 1)	(1+I)*PolyLog(2,1/2-I*1/2)
+LerchPhi(1/2-1/2*I, 2, 1) // FunctionExpand	(1+I)*(-I*Catalan+Pi^2/48-(I*1/4*Pi-Log(2)/2)^2/2)
+LerchPhi(0,1,0)	0
+LerchPhi(1,1,a)	LerchPhi(1,1,a)
+LerchPhi(1,1,-42/3+7*I)	Infinity
+LerchPhi(-1,s,1)	(1-2^(1-s))*Zeta(s)
+LerchPhi(z,1,1)	-Log(1-z)/z
+LerchPhi(z,s,0)	PolyLog(s,z)
+LerchPhi(z,s,1)	PolyLog(s,z)/z
+LerchPhi(0,1,a)	1/Sqrt(a^2)
+LerchPhi(0,s,a)	(a^2)^(-s/2)
+LerchPhi(-1,s,a)	Zeta(s,a/2)/2^s-Zeta(s,1/2*(1+a))/2^s
+LerchPhi(z,0,a)	1/(1-z)
+LerchPhi(z,s,-2)	2^(-s)+z+z^2*PolyLog(s,z)
+LerchPhi(-1,1,0)	-Log(2)
+
+NumericQ(HypergeometricPFQ({1/3,2},{5,6},1/4))	True
+NumericQ(HypergeometricPFQ({1/3,b},{5,6},1/4))	False
+NumericQ(MeijerG({{1/2},{}},{{1/3},{}},3))	True
+
+{PolyLog(1, 4, 1), FunctionExpand(PolyLog(3, -1/2 + I*Sqrt(3)/2))}	{Zeta(5),I*2/81*Pi^3-4/9*Zeta(3)}
+{PolyLog(2, 2, 3.), PolyLog(2, 2, 0.5), PolyLog(1, 1/3, 0.4), PolyLog(3/2, 2, 0.6)}	{-0.480511+I*(-2.30254),0.0407582,2.52242,0.0969451}
+PolyLog(1, 1/2, 3.)	PolyLog(1.0,0.5,3.0)
+N(PolyLog(I, 9/10), 30)	-1.82496188900691975277774580827+I*(-5.00716822828917998985213970371)
+PolyLog(-4,z)	(z+11*z^2+11*z^3+z^4)/(1-z)^5
+PolyLog(0,f(x))	f(x)/(1-f(x))
+PolyLog(-7.0, I)	136.0
+PolyLog(1, 3, z)	Pi^4/90-1/6*Log(1-z)^3*Log(z)-1/2*Log(1-z)^2*PolyLog(2,1-z)+Log(1-z)*PolyLog(3,1-z)-PolyLog(4,1-z)
+PolyLog(1, 4, z)	1/24*Log(1-z)^4*Log(z)+1/6*Log(1-z)^3*PolyLog(2,1-z)-1/2*Log(1-z)^2*PolyLog(3,1-z)+Log(1-z)*PolyLog(4,1-z)-PolyLog(5,1-z)+Zeta(5)
+PolyLog(-42,Infinity)	Indeterminate
+PolyLog(0,Infinity)	Indeterminate
+PolyLog(2,Infinity)	-Infinity
+PolyLog(42,-Infinity)	-Infinity
+PolyLog(2,Sin(7)) + PolyLog(2,1-Sin(7))	Pi^2/6-Log(1-Sin(7))*Log(Sin(7))
+PolyLog(2,E^(4*I*Pi))	Pi^2/6
+PolyLog(2,E^(42*I*Pi))	Pi^2/6
+PolyLog(2,E^(41*I*Pi))	-Pi^2/12
+PolyLog(2147483647,1)	Zeta(2147483647)
+PolyLog(n,1,z)	PolyLog(1+n,z)
+PolyLog(0, 1, z)	-Log(1-z)
+PolyLog(-2147483648,2.718281828459045)	PolyLog(-2.14748*10^9,2.71828)
+PolyLog(2,0)	0
+PolyLog(2,-1)	-Pi^2/12
+PolyLog(2,1)	Pi^2/6
+PolyLog(2,1/2)	Pi^2/12-Log(2)^2/2
+PolyLog(2,2)	Pi^2/4-I*Pi*Log(2)
+PolyLog(2,I)	I*Catalan-Pi^2/48
+PolyLog(2,-I)	-I*Catalan-Pi^2/48
+PolyLog(2,1-I)	-I*Catalan+Pi^2/16-I*1/4*Pi*Log(2)
+PolyLog(2,1+I)	I*Catalan+Pi^2/16+I*1/4*Pi*Log(2)
+PolyLog(3,1)	Zeta(3)
+PolyLog(f(x),-1)	(-1+2^(1-f(x)))*Zeta(f(x))
+PolyLog(1,f(x))	-Log(1-f(x))
+PolyLog(-1,f(x))	f(x)/(1-f(x))^2
+PolyLog(-2,f(x))	(f(x)+f(x)^2)/(1-f(x))^3
+PolyLog(-3,f(x))	(f(x)+4*f(x)^2+f(x)^3)/(1-f(x))^4
+Table(PolyLog(n, 1), {n, 1, 4})	{Infinity,Pi^2/6,Zeta(3),Pi^4/90}
+Table(PolyLog(n, z),  {n, -2, 1})	{(z+z^2)/(1-z)^3,z/(1-z)^2,z/(1-z),-Log(1-z)}
+PolyLog(n,-1)	(-1+2^(1-n))*Zeta(n)
+
+{Hypergeometric1F1(1, 2, 800.), Exp(800.) + 1., MachineNumberQ(Exp(800.))}	{3.407968215140708*10^344,2.726374572112567*10^347,False}
+
+StieltjesGamma(8,Indeterminate)	Indeterminate
+StieltjesGamma(0)	EulerGamma
+StieltjesGamma(0,a)	-PolyGamma(0,a)
+
+{StruveH(-1/2, 0), StruveL(-1/2, 0)}	{0,0}
+{StruveH(1/2, 0), StruveL(1/2, 0)}	{0,0}
+{StruveH(-7/2, 0), StruveL(-7/2, 0)}	{0,0}
+{StruveH(3/4+2*I, 0), StruveL(-4/5, 0)}	{0,0}
+{StruveH(-5/3, 0), StruveL(-3, 0)}	{ComplexInfinity,ComplexInfinity}
+StruveH(-1+3*I, 0)	Indeterminate
+{StruveH(m, 0), StruveL(m, 0)}	{StruveH(m,0),StruveL(m,0)}
+StruveH(-1, 0)	StruveH(-1,0)
+StruveL(-1/2, y)	(Sqrt(2/Pi)*Sinh(y))/Sqrt(y)
+
+StruveH(5/2, z)	(24*Sqrt(2*Pi)+4*Sqrt(2*Pi)*z^2+Sqrt(2*Pi)*z^4-24*Sqrt(2*Pi)*Cos(z)+8*Sqrt(2*Pi)*z^2*Cos(z)-24*Sqrt(2*Pi)*z*Sin(z))/(8*Pi*z^(5/2))
+StruveH(-7/2, z)	(15*Sqrt(2/Pi)*z*Cos(z)-Sqrt(2/Pi)*z^3*Cos(z)-15*Sqrt(2/Pi)*Sin(z)+6*Sqrt(2/Pi)*z^2*Sin(z))/z^(7/2)
+StruveH(7/3 + I, 4.5 - I)	2.35765+I*(-1.40054)
+N(StruveH(7/3 + I, 9/2 - I), 50)	2.3576526265546755882575947268972720296062949915942+I*(-1.4005407254750530599636103672161816629212605715751)
+N(StruveH(0, 4), 50)	0.13501457342248639716189589761708946345874580477676
+StruveH(0, 50.0)	-0.0853377
+StruveH(0, 30.0)	-0.0960984
+StruveH(0, 5.2)	-0.212448
+StruveH(0, 4.0)	0.135015
+StruveH(1,{0.5, 1.0, 1.5})	{0.0521737,0.198457,0.410288}
+StruveH(1.5, 3.5)	1.13192
+StruveH(I,0)	0
+StruveH(-1+I,0)	Indeterminate
+StruveH(-2+I,0)	ComplexInfinity
+StruveH(1/2,x)	(Sqrt(2/Pi)*(1-Cos(x)))/Sqrt(x)
+StruveH(-1/2,x)	(Sqrt(2/Pi)*Sin(x))/Sqrt(x)
+StruveH(a,-x)	(-(-x)^a*StruveH(a,x))/x^a
+Table(StruveH(0,x), {x, 0., 30})	{0.0,0.568657,0.790859,0.574306,0.135015,-0.185217,-0.184555,0.063383,0.301988,0.319876,0.118744,-0.111421,-0.172534,-0.0295133,0.172443,0.247724,0.135449,-0.0553148,-0.152291,-0.076104,0.0943937,0.20045,0.148766,-0.00835414,-0.126354,-0.101825,0.0364942,0.158762,0.154544,0.0314077,-0.0960984}
+
+StruveL(3/2, z)	(2-z^2-2*Cosh(z)+2*z*Sinh(z))/(Sqrt(2*Pi)*z^(3/2))
+StruveL(-3/2, z)	(Sqrt(2/Pi)*z*Cosh(z)-Sqrt(2/Pi)*Sinh(z))/z^(3/2)
+StruveL(-5/2, z)	(-3*Sqrt(2/Pi)*z*Cosh(z)+3*Sqrt(2/Pi)*Sinh(z)+Sqrt(2/Pi)*z^2*Sinh(z))/z^(5/2)
+N(StruveL(7/3 + I, 9/2 - I), 50)	-0.9772947884978261254704373226170215088968176586578+I*(-10.825882606764095233380115074057577420814740810574)
+StruveL(7/3 + I, 4.5 - I)	-0.977295+I*(-10.82588)
+N(StruveL(0, 4), 50)	11.131050203248583430971000405203573790363219235996
+StruveL(0, 5.0)	27.10592
+StruveL(0, 2.5)	3.01121
+StruveL(1.5, 3.5)	4.41126
+StruveL(0, 4.0)	11.13105
+StruveL(1,{0.5, 1.0, 1.5})	{0.0539422,0.226764,0.553857}
+StruveL(I,0)	0
+StruveL(-1+I,0)	Indeterminate
+StruveL(-2+I,0)	ComplexInfinity
+StruveL(1/2,x)	(Sqrt(2/Pi)*(-1+Cosh(x)))/Sqrt(x)
+StruveL(-1/2,x)	(Sqrt(2/Pi)*Sinh(x))/Sqrt(x)
+StruveL(a,-x)	(-(-x)^a*StruveL(a,x))/x^a
+StruveL(1/2, ComplexInfinity)	Indeterminate
+Table(StruveL(0,x), {x, 0, 5,0.25})	{0.0,0.160263,0.327241,0.507986,0.710243,0.942845,1.21616,1.54264,1.93743,2.41923,3.01121,3.7423,4.64869,5.77582,7.18085,8.9357,11.13105,13.88131,17.33089,21.66224,27.10592}
+
+N(WhittakerM(2, 1/3, 1/7), 100)	0.1656497719066782903103648280719871043760680518713012567635165215951597907345740933330557755894455857
+WhittakerM(2, 1.33333333333333333333, 1)	0.57620273893565695901
+D(WhittakerM(a,b,x), x)	(1/2-a/x)*WhittakerM(a,b,x)+((1/2+a+b)*WhittakerM(1+a,b,x))/x
+WhittakerM(k, -1/2, 0)	ComplexInfinity
+WhittakerM(k, -1/3, 0)	0
+WhittakerM(k,  -2/3, 0)	ComplexInfinity
+WhittakerM(1, 1, 0)	0
+WhittakerM(0, 1, 0)	0
+WhittakerM(0, 0, 0)	0
+WhittakerM(2, 3, 1.7)	4.07202
+Table( WhittakerM(3, 2.5, x), {x,-2.0,2,0.25})	{-21.74625,-12.85647,-7.14488,-3.64892,-1.64872,-0.613825,-0.160503,-0.0177054,0.0,0.013789,0.0973501,0.28995,0.606531,1.04543,1.59424,2.23412,2.94304}
+
+D(WhittakerW(a,b,x), x)	(1/2-a/x)*WhittakerW(a,b,x)-WhittakerW(1+a,b,x)/x
+WhittakerW(0, 0, 0)	0
+WhittakerW(k, -1/2, 0)	1/Gamma(1-k)
+WhittakerW(3, 1/2, 0)	0
+WhittakerW(1/2, 2, 0)	ComplexInfinity
+WhittakerW(4, -5/2, 0)	0
+WhittakerW(1, 5/2, 0)	ComplexInfinity
+WhittakerW(k, 2, 0)	WhittakerW(k,2,0)
+WhittakerW(k, m, 0)	WhittakerW(k,m,0)
+N(WhittakerW(3/5, 1/3, 1/7), 100)	0.3970969447006262740475282170027027703019024268551490675205428794618470776851561601237869467558528364
+WhittakerW(2, 1.2222222222222222222, 1)	-0.2422894111164979908
+
+LerchPhi(-4.5, 2.5, 1.5)	0.188869
+LerchPhi(-20.0, 0.75, -1.25)	22.47409
+LerchPhi(-2.0+1.0*I, 1.5, 0.75)	1.05734+I*0.125252
+
+SetPrecision(PolyLog(3,-0.4), 20)	-0.38203710293930998043
+SetPrecision(PolyLog(4,0.45), 20)	0.46397949403631344456
+
+Map(Round(10^30*Hypergeometric0F1(N(#[[1]]),N(#[[2]])))&, {{9/4,-701335501724021/2^41}, {9/4,-5177813478898345/2^38}, {3/2,-3125302502557517/2^39}})	{9191702597676,-1677908940471,-11742293669705}
+
+Round(10^56*Hypergeometric0F1(1.5,N(-5599448196468665*2^214)))	42806938222944
+
+Abs(Hypergeometric0F1(50.,-100.)-N(Hypergeometric0F1(50,-100),20)) < 10^(-14)	True
+First(AbsoluteTiming(Do(Hypergeometric0F1(80.5,-1000.-k/10), {k,300}))) < 2	True
+
+Max(Table(Abs(N(f(23/3),30)/N(f(23/3),50)-1), {f,{Erfc,AiryAi,Sech}})) < 10^(-29)	True
+
+MathieuC(2, 1, {0.5,1.5})	{1.15872,0.0359219}
+
+N(MathieuCharacteristicA(5000, 3), 40) - 5000^2	0.00000018000000720000109800028368
+N(MathieuCharacteristicExponent(10001, 3), 30)	100.004997625118551306667413672
+
+Abs(N(Abs(MathieuC(1, 1, 0)), 30) - Abs(0.699681757352035596773672784116`30-0.691293647679510875705256828838`30*I)) < 10^-27	True
+Abs(N(Abs(MathieuS(1, 1, 1)), 30) - Abs(0.786209298246173613264693440297`30+0.795749107907935480559946880978`30*I)) < 10^-27	True
+Abs(Abs(MathieuC(5, 3, 0.)) - Abs(1.0434574462979649-0.4078274953689056*I)) < 10^-11	True
+Abs(Abs(MathieuC(4, 1/100000, 0.)) - Abs(0.2357026532393785+0.5270471551016456*I)) < 10^-11	True
+
+Chop(MathieuC(2.0,1.0,0.7)*MathieuSPrime(2.0,1.0,0.7)-MathieuCPrime(2.0,1.0,0.7)*MathieuS(2.0,1.0,0.7)-MathieuC(2.0,1.0,0.0)*MathieuSPrime(2.0,1.0,0.0))	0
+Chop((MathieuC(3.0,2.0,0.9+1.0*^-5)-MathieuC(3.0,2.0,0.9-1.0*^-5))/2.0*^-5-MathieuCPrime(3.0,2.0,0.9), 1.0*^-8)	0
+Chop((MathieuSPrime(3.0,2.0,0.9+1.0*^-5)-MathieuSPrime(3.0,2.0,0.9-1.0*^-5))/2.0*^-5+(3.0-2*2.0*Cos(2*0.9))*MathieuS(3.0,2.0,0.9), 1.0*^-8)	0
+
+MathieuC(a,0,z)	Cos(Sqrt(a)*z)
+MathieuS(a,0,z)	Sin(Sqrt(a)*z)
+MathieuCPrime(a,0,z)	-Sqrt(a)*Sin(Sqrt(a)*z)
+MathieuSPrime(a,0,z)	Sqrt(a)*Cos(Sqrt(a)*z)
+{MathieuC(a,q,-z),MathieuS(a,q,-z),MathieuCPrime(a,q,-z),MathieuSPrime(a,q,-z)}	{MathieuC(a,q,z),-MathieuS(a,q,z),-MathieuCPrime(a,q,z),MathieuSPrime(a,q,z)}
+{MathieuC(a,q,0),MathieuS(a,q,0),MathieuCPrime(a,q,0),MathieuSPrime(a,q,0)}	{MathieuC(a,q,0),0,0,MathieuSPrime(a,q,0)}
+
+D(MathieuC(a,q,z),z)	MathieuCPrime(a,q,z)
+D(MathieuS(a,q,z),z)	MathieuSPrime(a,q,z)
+D(MathieuC(a,q,z),{z,2})	(-a+2*q*Cos(2*z))*MathieuC(a,q,z)
+D(MathieuS(a,q,z),{z,2})	(-a+2*q*Cos(2*z))*MathieuS(a,q,z)
+Series(MathieuC(3,2,z),{z,0,4})	MathieuC(3,2,0)+1/2*MathieuC(3,2,0)*z^2-5/8*MathieuC(3,2,0)*z^4+O(z)^5
+
+MathieuCharacteristicA({0,1,2}, 1.0)	{-0.455139,1.85911,4.3713}
+MathieuCharacteristicA(r, 0)	r^2
+MathieuCharacteristicA(-r, q)	MathieuCharacteristicA(r,q)
+
+MathieuCharacteristicB({1,2}, 1.0)	{-0.110249,3.91702}
+MathieuCharacteristicB(r, 0)	r^2
+MathieuCharacteristicB(-r, q)	MathieuCharacteristicB(r,q)
+
+MathieuCharacteristicExponent(a, 0)	Sqrt(a)
+Chop(MathieuCharacteristicExponent(N(MathieuCharacteristicB(3, 5), 40), 5) - 3, 10^-15)	0
+
+Chop(MathieuCharacteristicA(MathieuCharacteristicExponent(2.0, 1.0+I), 1.0+I)-2.0, 1.0*^-10)	0
+Chop(MathieuCharacteristicA(MathieuCharacteristicExponent(2.0+I, 1.0), 1.0)-(2.0+I), 1.0*^-10)	0
+
+QFactorial(-3,q)	ComplexInfinity
+MittagLefflerE(0,3,z)	1/(2*(1-z))
+
+AppellF1(0, b, c, d, x, y)	1
+AppellF2(a, 0, c, d, e, x, y)	Hypergeometric2F1(a,c,e,y)
+
+HypergeometricPFQ({I,-I,1.0},{1+I,1-I},0.5)	1.31806
+Head(HypergeometricPFQ({I,1+I,1.0},{1+I/2,1-I},0.5))	Complex
+
+Hypergeometric2F1(-2,3,3/2,x)	1/5*(5-20*x+16*x^2)
+Hypergeometric2F1(4,-3,3/2,x)	1/7*(7-56*x+112*x^2-64*x^3)
+Hypergeometric2F1(-2,3,3/2,1/3)	1/45
+Hypergeometric2F1(1/3,2/3,3/2,x)	(3*Sin(ArcSin(Sqrt(x))/3))/Sqrt(x)
+
+Abs(N(PolyLog(2,5),120)-N(Pi^2/3-Log(5)^2/2-PolyLog(2,1/5)-I*Pi*Log(5),120))<10^-115	True
+N(PolyLog(2,3),20)	2.3201804233130983964+I*(-3.4513922952232026614)
+Precision(N(PolyLog(2,3),20))	20
+
+Abs(Im(N(PolyLog(5,6),50))+N(Pi*Log(6)^4/24,50))<10^-45	True
+Abs(Im(N(PolyLog(8,9/5),40))+N(Pi*Log(9/5)^7/5040,40))<10^-38	True
+
+InputForm(N(PolyLog(4,1+10^-20),80))	1.0823232337111381915280242655727638456287704773920258391981872712755821652241933`80.1505+I*(-5.2359877559829887307`19.8352*^-61)
+InputForm(Im(N(PolyLog(5/2,1+10^-20),60)))	-2.36327180120735470304649877261`30.3964*^-30
+Abs(Im(PolyLog(4,1.00000001))/(-Pi*Log(1.00000001)^3/6)-1)<10^-6	True
+Head(PolyLog(-3,4.0))	Real
+
+Abs(N(PolyLog(3,-1+5/4*I),30)-PolyLog(3,-1.0+1.25*I))<10^-14	True
+
+Abs(N(PolyLog(3,-10^50),30)+N(Log(10^50)^3/6+Pi^2*Log(10^50)/6,30))<10^-20	True
+Abs(N(PolyLog(30,3/2),40)-PolyLog(30,1.5))<10^-14	True
+
+ClebschGordan({j, m}, {j1, m1}, {j2, m2})	(-1)^(j-j1+m2)*Sqrt(1+2*j2)*ThreeJSymbol({j,m},{j1,m1},{j2,-m2})
+ClebschGordan({3/2, -3/2}, {3/2, 3/2}, {1, 0})	3/(2*Sqrt(5))
+ClebschGordan({2, 1}, {2, 4}, {4, 2})	0
+ClebschGordan({5, 0}, {4, 0}, {1, 0})	Sqrt(5/33)
+ClebschGordan({1/2, -1/2}, {1/2, -1/2}, {1, -1})	1
+ClebschGordan({1/2, -1/2}, {1, 0}, {1/2, -1/2})	-1/Sqrt(3)
+With({j1 = 3, j2 = 2},   Table(Sum(     If(Abs(m1 + m2) > j || Abs(m1 + m2) > ji, 0,       ClebschGordan({j1, m1}, {j2, m2}, {j,          m1 + m2}) ClebschGordan({j1, m1}, {j2, m2}, {ji,          m1 + m2})), {m1, -j1, j1}, {m2, -j2, j2}), {j, Abs(j1 - j2),      j1 + j2}, {ji, Abs(j1 - j2), j1 + j2})) // MatrixForm	{{3,0,0,0,0}, {0,5,0,0,0}, {0,0,7,0,0}, {0,0,0,9,0}, {0,0,0,0,11}}
+ClebschGordan({1/2, 1/2}, {1/2, -1/2}, {1/2, 0})	0
+ClebschGordan({1/2, 1/2}, {1, 0}, {1, 1/2})	0
+ClebschGordan({1, m}, {1, 0}, {2, 1})	Piecewise({{1/Sqrt(2),m==1}},0)
+ClebschGordan({1, 1}, {1, m}, {2, 1})	Piecewise({{1/Sqrt(2),m==0}},0)
+ClebschGordan({1, 1}, {1, 0}, {2, m})	Piecewise({{1/Sqrt(2),m==1}},0)
+ClebschGordan({3/2`40, -3/2}, {3/2, 3/2}, {1, 0})	0.6708203932499369089227521006193828706322
+
+SixJSymbol({1, 2, 3}, {1, 2, 3})	1/105
+SixJSymbol({1/2, 1/2, 1}, {5/2, 7/2, 3})	-1/Sqrt(21)
+SixJSymbol({1, 2, 3}, {2, 1, 2})	1/(5*Sqrt(21))
+SixJSymbol({1, 2, 1}, {4,5,Pi})	0
+SixJSymbol({1, 2, 1}, {4,5,12})	0
+SixJSymbol({1, 1, 2}, {5,7,6})	1/Sqrt(65)
+SixJSymbol({1, 2, 1}, {2,3,2})	1/(5*Sqrt(21))
+SixJSymbol({1, 2, 3}, {2, 1, 2})	1/(5*Sqrt(21))
+SixJSymbol({1, 2, 3}, {1,2,2})	1/15
+SixJSymbol({1/2, 1/2, 1}, {1, 1, 1})	0
+SixJSymbol({1/2, 1, 1}, {1, 1, 1})	0
+SixJSymbol({1/2, 1/2, 1/2}, {1, 1, 3/2})	0
+SixJSymbol({0, 1/2, 1/2}, {1/2, 1/2, 1/2})	0
+SixJSymbol({8, 8, 8}, {8, 8, 8})	-12219/965770
+SixJSymbol({20, 20, 20}, {20, 20, 20})	-33188637458619/6598917336119836
+SixJSymbol({1`30, 2, 3}, {1, 2, 3})	0.00952380952380952380952380952381
+
+ThreeJSymbol({1, m}, {1, 0}, {1, 5})	0
+ThreeJSymbol({1, m}, {1, 0}, {2, 1})	Piecewise({{-1/Sqrt(10),m==-1}},0)
+ThreeJSymbol({1, m}, {1, 1}, {2, 1})	0
+ThreeJSymbol({1, m}, {1, 0}, {1, 1})	Piecewise({{1/Sqrt(6),m==-1}},0)
+ThreeJSymbol({5, 0}, {4, m}, {1, 0})	Piecewise({{-Sqrt(5/11)/3,m==0}},0)
+ThreeJSymbol({2, 1}, {2, 4}, {4, 2})	0
+ThreeJSymbol({3/2, -3/2}, {3/2, 3/2}, {1, 0})	Sqrt(3/5)/2
+ThreeJSymbol({1/2, -1/2}, {1/2, -1/2}, {1, 1})	-1/Sqrt(3)
+ThreeJSymbol({2, 0}, {6, 0}, {4, 0})	Sqrt(5/143)
+ThreeJSymbol({5, 0}, {4, 0}, {1, 0})	-Sqrt(5/11)/3
+ThreeJSymbol({6, 0}, {4, 0}, {2, 0})	Sqrt(5/143)
+ThreeJSymbol({2, 1}, {2, 2}, {4, -3})	-1/(3*Sqrt(2))
+{j1, j2} = {3, 2}; Table(Sum(   If(Abs(m1 + m2) > j || Abs(m1 + m2) > ji, 0,     Sqrt((2 j + 1) (2 ji + 1))*ThreeJSymbol({j1, m1}, {j2,        m2}, {j, -(m1 + m2)})*ThreeJSymbol({j1, m1}, {j2,        m2}, {ji, -(m1 + m2)})), {m1, -j1, j1}, {m2, -j2, j2}), {j,    Abs(j1 - j2), j1 + j2}, {ji, Abs(j1 - j2), j1 + j2})	{{3,0,0,0,0},{0,5,0,0,0},{0,0,7,0,0},{0,0,0,9,0},{0,0,0,0,11}}
+ThreeJSymbol({1/2, 1/2}, {1, 0}, {1, -1/2})	0
+ThreeJSymbol({1/2, 1/2}, {5/2, -1/2}, {5/2, 0})	0
+ThreeJSymbol({1/2, 0}, {1/2, 0}, {1, 0})	0
+ThreeJSymbol({1, 1/2}, {1, -1/2}, {1, 0})	0
+ThreeJSymbol({1, 0}, {1, 1}, {2, m})	Piecewise({{-1/Sqrt(10),m==-1}},0)
+ThreeJSymbol({2`30, 0}, {6, 0}, {4, 0})	0.186989398001691435561930024532
+
+WignerD({1/2, 1/2, -1/2}, 0,b,0)	Sin(b/2)
+WignerD({1/2, -1/2, 1/2}, 0,b,0)	-Sin(b/2)
+WignerD({1/2, 1/2, -1/2}, b)	Sin(b/2)
+WignerD({1/2, -1/2, 1/2}, b)	-Sin(b/2)
+WignerD({3/2,-3/2,-3/2}, ps,th,ph)	Cos(th/2)^3/E^(I*3/2*ph+I*3/2*ps)
+WignerD({1, 1/2, 1/2}, ps,th,ph)	WignerD({1,1/2,1/2},ps,th,ph)
+WignerD({1,0,1}, ps,th,ph)	-Sqrt(2)*E^(I*ph)*Cos(th/2)*Sin(th/2)
+Table(WignerD({1/2, m1, m2}, ps, th, ph), {m1,-1/2,1/2}, {m2,-1/2,1/2})	{{Cos(th/2)/E^(I*1/2*ph+I*1/2*ps),-E^(I*1/2*ph-I*1/2*ps)*Sin(th/2)},{Sin(th/2)/E^(I*1/2*ph-I*1/2*ps),E^(I*1/2*ph+I*1/2*ps)*Cos(th/2)}}
+WignerD({1, 0, 1}, 20.2*Degree, 30*Degree, 11.0*Degree)	-0.347058+I*(-0.0674612)
+WignerD({1/2,-1/2,-1/2}, ps,th,ph)	Cos(th/2)/E^(I*1/2*ph+I*1/2*ps)
+WignerD({1/2, 1/2, -1/2}, b, c)	Sin(b/2)/E^(I*1/2*c)
+WignerD({2, 2, 2}, a, b, c)	E^(I*2*a+I*2*c)*Cos(b/2)^4
+WignerD({0, 0, 0}, a, b, c)	1
+WignerD({1/2, 3/2, 1/2}, b)	WignerD({1/2,3/2,1/2},b)
+WignerD({1`30, 0, 1}, 0.5)	-0.339005049421044863954942262049
+
+FunctionDomain(PolyLog(2,x), x)	x<=1
+
+InverseBetaRegularized(1/6,1/2,1/2)	(1-Sqrt(3))^2/8
+InverseBetaRegularized(1/2,4,4)	1/2
+InverseBetaRegularized(2/7,2,1)	Sqrt(2/7)
+InverseBetaRegularized(1/2,1/2,3,3)	1
+N(InverseBetaRegularized(1/5,2,3))-InverseBetaRegularized(0.2,2,3)//Chop	0
+InverseGammaRegularized(1,Exp(-3))	3
+
+N(InverseBetaRegularized(3/5,1/1000,4),20)	2.2664139096021388774*10^-223
+N(InverseBetaRegularized(10^-18,1/2,2*10^6),20)	3.9269913078611243511*10^-43
+N(InverseGammaRegularized(200000,2/5),20)	200112.98822144061597
+N(InverseGammaRegularized(1/100,10^-25),20)	49.090826121577534645
+N(GammaRegularized(3/2,InverseGammaRegularized(3/2,1/10^4))*10^4,30)	1
+N(BetaRegularized(10^-36,1/2,10^6),20)	0.0000000000000011283790260481255024
+BetaRegularized(1/2,3,900)	BetaRegularized(1/2,3,900)
+GammaRegularized(60.0,0.002)	1.0
+
+Head(BetaRegularized(1/3,2,300))	Rational
+
+N(InverseBetaRegularized(1-10^(-36),2,4),40)-N(InverseBetaRegularized(1-10^(-36),2,4),70)<10^(-39)	True
+
+{StruveH(-2,x),FunctionExpand(StruveH(-2,x)),FunctionExpand(StruveL(-2,x))}	{StruveH(-2,x),-2/(Pi*x)-2/3*x/Pi+StruveH(2,x),-2/(Pi*x)+2/3*x/Pi+StruveL(2,x)}
+N({StruveH(-2,7/10),StruveL(-2,7/10)},18)	{-1.04378005589633701,-0.746011437684495758}
+
+Integrate(Log(x)*PolyLog(2,x^(2*x))/x, x)	Integrate((Log(x)*PolyLog(2,x^(2*x)))/x,x)
+
+PolyLog(1,-1)	-Log(2)
+LerchPhi(-1,1,3)	-1/2+Log(2)
+{LerchPhi(-1,1,7/2), LerchPhi(-1,1,-3/2)}	{26/15-Pi/2,-4/3+Pi/2}
+LerchPhi(-1,1,5/3)	3/2-Pi/Sqrt(3)+Log(2)
+{Hypergeometric2F1(1/2, 3/2, 2, 1.0), Hypergeometric0F1(2, 1.0*10^280)}	{Infinity,Overflow()}
+
+Limit(AiryBi(n)/E^(2*n), n->Infinity)	Infinity
+Limit(AiryAi(n)*E^(3*n), n->Infinity)	0
+Limit(AiryBiPrime(n)/(AiryBi(n)*Sqrt(n)), n->Infinity)	1
+Limit(Log(AiryAi(n))/n^(3/2), n->Infinity)	-2/3
+Hypergeometric0F1(1.*^300, 1.*^20)	1.0
+Limit(AiryAi(n)/AiryAi(n+1), n->Infinity)	Infinity
+
+HypergeometricPFQ({1,8},{},1/2)	ComplexInfinity
+HypergeometricPFQ({1,2,7},{3},2)	ComplexInfinity
+HypergeometricPFQ({1,-3},{},7/3)	-446/9
+
+FactorialPower(5,1/2)	256/(63*Sqrt(Pi))
+FactorialPower(7.0,2)	42.0
+
+N(Hypergeometric2F1(1,3/2,-5/2,1/3))-Hypergeometric2F1(1.0,1.5,-2.5,1/3)//Chop	0
+N(Hypergeometric2F1(1,3/2,-3/2,1/3))-Hypergeometric2F1(1.0,1.5,-1.5,1/3)//Chop	0
+Hypergeometric2F1(1,3/2,2,z)	(2*(-1+1/Sqrt(1-z)))/z
+
+HypergeometricPFQ({a,b,c},{c,d},z)	HypergeometricPFQ({a,b},{d},z)
+HypergeometricPFQ({1,1,1},{3/2,2},z)	ArcSin(Sqrt(z))^2/z
+
+Hypergeometric2F1(1,3/2,2,0)	1
+N(Hypergeometric2F1(1,3/2,2,1/4))-Hypergeometric2F1(1.0,1.5,2.0,0.25)//Chop	0
+
+HypergeometricPFQ({},{1/3,2/3},-8)>6	True
+Sign(HypergeometricPFQ({},{1/3,2/3},-8))	1
+
+SeriesCoefficient(HypergeometricPFQ({a, b}, {c}, x), {x, 0, 3})	(a*(1+a)*(2+a)*b*(1+b)*(2+b))/(6*c*(1+c)*(2+c))
+
+Series(WhittakerM(3,1/2,x), {x,0,4})	x-3/2*x^2+19/24*x^3-11/48*x^4+O(x)^5
+Series(WhittakerM(2,1,x), {x,0,3})	x^(3/2)-2/3*x^(5/2)+O(x)^(7/2)
+SeriesCoefficient(WhittakerM(3,1/2,x), {x,0,2})	-3/2
+Series(WhittakerM(1/5,1/2,x), {x,Infinity,3})	Series(WhittakerM(1/5,1/2,x),{x,Infinity,3})
+Series(WhittakerM(k,m,x), {x,0,2})	Series(WhittakerM(k,m,x),{x,0,2})
+
+Series(WhittakerW(3,3/2,x), {x,0,5})	-4*x^2+3*x^3-x^4+5/24*x^5+O(x)^6
+Series(WhittakerW(5/2,0,x), {x,0,3})	2*Sqrt(x)-5*x^(3/2)+13/4*x^(5/2)+O(x)^(7/2)
+Series(WhittakerW(2,1/2,3*x), {x,0,3})	-6*x+18*x^2-81/4*x^3+O(x)^4
+SeriesCoefficient(WhittakerW(3,3/2,x), {x,0,4})	-1
+Series(WhittakerW(1/5,1/2,x), {x,0,3})	Series(WhittakerW(1/5,1/2,x),{x,0,3})
+Series(WhittakerW(k,1/3,x), {x,Infinity,2})	Series(WhittakerW(k,1/3,x),{x,Infinity,2})
+Series(WhittakerW(301/2,1/3,x), {x,Infinity,2})	Series(WhittakerW(301/2,1/3,x),{x,Infinity,2})
+
+Table(SeriesCoefficient(QPochhammer(x, x)^2, {x,0,n}), {n,0,10})	{1,-2,-1,2,1,2,-2,0,-2,-2,1}
+
+Series(Sum(x^(k+7)/QPochhammer(3*x,x,k), {k,-3,12}), {x,0,2})	-18*x+6*x^2+O(x)^3
+Series(Sum(x^(k+2)/QPochhammer(2*x,x,k-3), {k,0,14}), {x,0,3})	-4/x+2+2*x+x^2-x^3+O(x)^4
+
+Precision(N(GammaRegularized(4,2,3), 40))	40
+Precision(N(LerchPhi(-1,3,7/2), 25))	25
+
+Simplify(D(x^3*HypergeometricPFQ({1/4,3/5},{8/5},x^5),x))	(3*x^2)/(1-x^5)^(1/4)
+
+D(Hypergeometric2F1(p,q,q+1,w),w)	(p*q*Hypergeometric2F1(1+p,1+q,2+q,w))/(1+q)
+D(Hypergeometric2F1(1/5,3/4,7/4,w),w)/.w->0	3/35
+Series(Hypergeometric2F1(1/5,3/4,7/4,w),{w,0,2})	1+3/35*w+9/275*w^2+O(w)^3
+
+PossibleZeroQ(AppellF1(2/3, 1/5, 1/2, 7/4, u, v) - AppellF1(2/3, 1/2, 1/5, 7/4, v, u))	True
+PossibleZeroQ(AppellF1(2/3, 1/5, 1/2, 7/4, u, v) - AppellF1(2/3, 1/5, 1/2, 7/4, v, u))	False
+PossibleZeroQ(AppellF1(2/3, 1/5, 1/2, 7/4, u, v) - AppellF1(2/3, 1/2, 1/5, 7/4, v, u) + 1/10^6)	False
+PossibleZeroQ(AppellF1(p, q1, q2, r, u, v) - AppellF1(p, q2, q1, r, v, u))	True
+PossibleZeroQ(AppellF1(p, q, 0, r, u, v) - Hypergeometric2F1(p, q, r, u))	True
+PossibleZeroQ(AppellF1(p, q, 0, r, u, v) - Hypergeometric2F1(p, q, r, v))	False
+PossibleZeroQ(AppellF1(2/3, 1/5, 1/2, 7/4, u^2, 1-u) - AppellF1(2/3, 1/2, 1/5, 7/4, 1-u, u^2))	True
+PossibleZeroQ(AppellF1(2/3, 1/5, 1/2, 7/4, u^2, 1-u) - AppellF1(2/3, 1/2, 1/5, 7/4, 1-u, u^3))	False
+PossibleZeroQ(AppellF1(2/3, 1/5, 1/2, 7/4, 1/3, 1/6) - AppellF1(2/3, 1/2, 1/5, 7/4, 1/6, 1/3))	True
+PossibleZeroQ(AppellF1(p, q1, q2, r, u, v)*(Sqrt(w^2)-w))	False
+PossibleZeroQ(Hypergeometric2F1(p, q, r, u)*(Sqrt(w^2)-w))	False
+PossibleZeroQ(AppellF1(2/3, 1/5, 1/2, 7/4, u, v) - AppellF1(2/3, 1/2, 1/5, 7/4, v, u) + Sqrt(w^2) - w)	False
+PossibleZeroQ(Hypergeometric2F1(1/3, 1/2, 5/4, u)*(Sqrt((2-t)/(2+t))*(2+t) - Sqrt(4-t^2)))	False
+PossibleZeroQ(AppellF1(2/3, 1/5, 1/2, 7/4, u, v)*(Sin(t)^2 + Cos(t)^2 - 1))	True
+PossibleZeroQ(Hypergeometric2F1(1/3, 1/2, 5/4, u)*(Exp(2*Log(t)) - t^2))	True
+
+QGamma(z, 1)	Gamma(z)
+QFactorial(5, 1)	120
+QPochhammer(1, 0.3)	0.0
+QPochhammer(a, 0, 4)	1-a
+QPochhammer(a, 0, 7/2)	1-a
+QPochhammer(b, 0.0, 4)	1.0-b
+QPochhammer(b, 0.0)	1.0-b
+InverseEllipticNomeQ(1)	1
+InverseEllipticNomeQ(1.0)	1.0
+InverseEllipticNomeQ(1.5)	InverseEllipticNomeQ(1.5)
+
+MittagLefflerE(0.25, 3.0)	6.02439*10^35
+
+MittagLefflerE(0.2000000000000001, 2.0) < 3.94814800913402*^14	True
+
+MittagLefflerE(0.02, 3)	Overflow()
+MittagLefflerE(2.0, 1.0*^250)	Overflow()
+
+DirichletBeta(1.*^25)	1.0
+DirichletLambda(1.*^25)	1.0
+
+KelvinBer(0, 0.0)	1.0
+KelvinBei(3, 0.0)	0.0
+KelvinKei(0, 0.0)	-0.785398
+
+Hypergeometric1F1(1, 1/2, w)	1+E^w*Sqrt(Pi)*Sqrt(w)*Erf(Sqrt(w))
+Hypergeometric1F1(-2, c, w)	1+(-2*w)/c+w^2/(c*(1+c))
+Hypergeometric1F1(-4, -3, w)	ComplexInfinity
+HypergeometricU(1, c, w)	E^w*w^(1-c)*Gamma(-1+c,w)
+HypergeometricU(1/2, 1, w)	(E^(w/2)*BesselK(0,w/2))/Sqrt(Pi)
+HypergeometricU(1.0, 1, w)	HypergeometricU(1.0,1,w)
+
+{SphericalBesselJ(0, w), SphericalBesselJ(0, 0), SphericalBesselY(3, 0)}	{Sinc(w),1,ComplexInfinity}
+{WhittakerM(k, 1/4, 0), WhittakerM(k, -3, 0), WhittakerM(k, m, 0)}	{0,ComplexInfinity,WhittakerM(k,m,0)}
+{WhittakerW(k, 1/5, 0), WhittakerW(k, 3, 0)}	{0,WhittakerW(k,3,0)}
+
+N(HypergeometricPFQRegularized({1/3,5/2},{7/3,3/2},1/2),30)	1.07833787326788651697687492184
+HypergeometricPFQRegularized({1/3,5/2},{7/3,3/2},-7.0)	0.455633
+N(HypergeometricPFQRegularized({1/3,5/2},{-2,3/2},1/2),30)	0.121780282928057408668341402432
+HypergeometricPFQRegularized({1/3,5/2},{0,3/2},0.5)	0.503369
+N(HypergeometricPFQRegularized({1/3},{7/3},1+2*I),30)	0.840831459254398084938910210567+I*0.308546166067114330013468641224
+HypergeometricPFQRegularized({1/3,5/2},{-2,3/2},1/2)	245/48*HypergeometricPFQRegularized({10/3,11/2},{4,9/2},1/2)
+HypergeometricPFQRegularized({a,5/2},{-2,3/2},0.5)	HypergeometricPFQRegularized({a,5/2},{-2,3/2},0.5)
+
+QPochhammer(0.3,0.7)	0.33109
+N(QPochhammer(1/3,-7/10),30)	0.726644937151787578197510179986
+N(QPochhammer(5/2,1/4+I/3),30)	-0.17511192924819694355581519551+I*2.01116459517160317036600272186
+N(QPochhammer(9/10),30)	0.00000128606743427661762745959391398
+QPochhammer(0.5,1.5)	QPochhammer(0.5,1.5)
+QPochhammer(a,0.5)	QPochhammer(a,0.5)
+
+PolyLog(2,1.0*^-20)	1.*10^-20
+
+AiryAi(100.0)*10^291	2.63448
+AiryAi(300.0)	0.0
+
+ParabolicCylinderD(1/3,2.5)	0.288894
+N(ParabolicCylinderD(1/3,5/2),30)	0.288894041930229473108452533511
+ParabolicCylinderD(2,0.5+I)	-1.74685+I*1.69098
+ParabolicCylinderD(-2.5,-10.0)	4.30967*10^12
+N(ParabolicCylinderD(5,5/2),30)	-4.42149019771846969386794801191
+ParabolicCylinderD(1/3,0.0)	0.742649
+N(ParabolicCylinderD(2+I,-7/4),30)	2.88490870181488711282150877559+I*2.83379558438984271791541814865
+{ParabolicCylinderD(v,0),ParabolicCylinderD(v,z)}	{(2^(v/2)*Sqrt(Pi))/Gamma(1/2*(1-v)),ParabolicCylinderD(v,z)}
+
+ScorerGi(2.5)	0.138278
+N(ScorerGi(-7/4),30)	-0.475210340695153185649896205302
+N(ScorerGi(30),30)	0.0106111160731938282303635345798
+ScorerHi(0.5+I)	0.349305+I*0.3971
+N(ScorerHi(-30),30)	0.0106095441701062579222454430168
+ScorerHi(0.0)	0.409951
+N(ScorerGi(0),30)	0.204975542482000245050307456365
+{ScorerGi(0),ScorerHi(0),ScorerGi(x)}	{1/(3*3^(1/6)*Gamma(2/3)),2/(3*3^(1/6)*Gamma(2/3)),ScorerGi(x)}
+
+CoulombF(0,1/3,7.0)	-0.336986
+N(CoulombF(2,-2,7),30)	0.907006881603599837927793522678
+CoulombF(1,0.5,2.0+I)	0.611231+I*0.603936
+CoulombG(0,1/3,7.0)	0.968058
+N(CoulombG(1/2,-2,1/2),30)	0.234942048659657340825208834042
+{CoulombG(0,1.0,-2.0),CoulombF(l,eta,r)}	{CoulombG(0.0,1.0,-2.0),CoulombF(l,eta,r)}
+
+LerchPhi(3.0,2,1/3)	9.70953+I*(-2.39306)
+N(LerchPhi(3,2,5/2),30)	-0.113891935915635448735805613698+I*(-0.221406918969568486024779752568)
+LerchPhi(0.99,2,2.5)	0.458211
+N(LerchPhi(-1,2,5/2),30)	0.108306821153320504662858504174
+N(LerchPhi(I,1/2,1/3),30)	1.34384652177394509003106470814+I*0.554354269100931235476166782294
+N(LerchPhi(2+3*I,3/2,1/4+I/2),30)	0.00281339032938935784495729813+I*(-1.16663943708747741266579760602)
+LerchPhi(-5.0,2,1/3)	7.69879
+N(LerchPhi(101/100+I/100,2,5/2),30)	0.495662339953753939123780113004+I*0.049044087042587106810981813486
+
+HypergeometricPFQ({1/3,5/2,1},{7/3,5/2},1.0)	1.33333
+N(HypergeometricPFQ({1/3,5/2,1},{1/2+I,4},1),30)	0.841936943209098418743683938158+I*(-0.262646309904234199439104167075)
+N(HypergeometricPFQ({1/3,5/2,1,1/2},{7/3,3/2,2},1),30)	1.09711564923078738603669973702
+N(HypergeometricPFQ({1/3,5/2,1},{7/3,5/2},-1),30)	0.895063595372589475565609225867
+N(HypergeometricPFQ({1/3,5/2,1},{7/3,5/2},I),30)	0.955995213070746608862017780386+I*0.12072951692597884938506050758
+N(HypergeometricPFQ({1/3,5/2,1},{7/3,5/2},3/5+4/5*I),30)	1.03504203291249498485693278177+I*0.15781536229600760320232137272
+N(HypergeometricPFQ({1/3,5/2,1},{7/3,5/2},-201/200),30)	0.894667942269289989823739840327
+{Hypergeometric2F1(1/3,2/3,1,1),Hypergeometric2F1(1/3,2/3,1,1.0),Hypergeometric2F1(1/3,2/3,2,1)}	{Infinity,Infinity,1/(Gamma(4/3)*Gamma(5/3))}
+N(HypergeometricPFQ({1/3,5/2,1},{7/3,3/2},1),30)	HypergeometricPFQ({0.333333333333333333333333333333,1,2.5},{1.5,2.33333333333333333333333333333},1)
+
+HankelH1(3,2.0*^15)*10^8	0.514285+I*(-1.70839)
+SphericalBesselJ(2.5,1.0*^100)*10^101	9.2303
+SphericalBesselY(4,6.0*^18)*10^19	1.26187
+
+StruveH(0,1.0*^20)*10^11	-7.95068
+StruveH(1,5000.5)	0.638083
+StruveH(-3.5,2.0*^12)*10^7	-1.42613
+StruveH(0,400.0)	-0.00758198
+Abs(Log(StruveH(50,3.3*^7))-667.2330555710244)<1.0*^-10	True
+N(StruveH(0,10^5),30)	0.0018531323565881032979997017513
+N(StruveH(50,10^10),30)/10^411	2.33588320404346664194489282812
+N(StruveH(-7/2,10^8),30)	0.0000289939397023298463585730015568
+
+StruveH(1/2,x)	(Sqrt(2/Pi)*(1-Cos(x)))/Sqrt(x)
+N(StruveH(1/2,-5/4),20)	I*(-0.48861995401644344619)
+N(StruveL(-1/2,-5/4),20)	I*1.1432089853159882074
+
+LerchPhi(0.3,2.5,-1.5)	2.57981
+N(LerchPhi(3/10,5/2,-3/2),20)	2.5798050063195912038
+LerchPhi(-0.7,1.5,-3.25)	-2.11493
+HurwitzLerchPhi(0.3,2.5,-1.5)	0.519861+I*(-2.05994)
+N(HurwitzLerchPhi(3/10,5/2,-3/2),20)	0.5198613621706655751+I*(-2.0599436441489256287)
+{LerchPhi(0.3,2.5,1.5),HurwitzLerchPhi(0.3,2.5,1.5)}	{0.397944,0.397944}
+{LerchPhi(0.3,3,-1.5),HurwitzLerchPhi(0.3,3,-1.5)}	{3.42488,-1.96771}
+LerchPhi(0.3,2.5,-1.0*^7)	LerchPhi(0.3,2.5,-1.*10^7)
+HurwitzLerchPhi(z,s,a)	HurwitzLerchPhi(z,s,a)
+
+AiryAi(-1.0*^8)*10^3	-5.55413
+AiryBi(-1.0*^8)*10^4	-9.91283
+AiryAiPrime(-3.3*^7)	5.87282
+AiryBiPrime(-2.5*^11)	149.0169
+AiryAi(-1.0*^300)*10^76	-5.3324
+{AiryAi(-12.0),AiryBi(-12.0)}	{-0.0665552,-0.29572}
+N(AiryBi(-10^30),25)*10^8	-1.310977214539385278423173
+N(AiryBiPrime(-10^30),25)/10^7	-1.210139498073036743372933
+AiryAi(-1.0*^15+1.0*I)	AiryAi(-1.*10^15+I*1.0)
+
+HankelH1(7.0,9.75+23.0*I)*10^11	-2.49867+I*(-3.07254)
+HankelH2(2.5,14.25-31.5*I)*10^15	-2.79088+I*(-1.2642)
+HankelH1(0.0,-24.5+54.75*I)*10^25	0.704674+I*(-1.5645)
+HankelH1(2.5,3.0-2.0*I)	1.68286+I*(-1.15416)
+HankelH2(1.0,4.0+3.0*I)	-3.06564+I*(-6.15487)
+N(HankelH1(3,5+40*I),30)*10^19	2.10801721466958370781027332032+I*(-5.55130572413284137335772455856)
+
+N(StruveL(601/2,150),30)*10^45	3.99996771674840196452172461994
+StruveL(601/2,x)	StruveL(601/2,x)
+
+N(HankelH1(1/2,10^300),30)*10^150	-0.786515045040325195278672422206+I*0.13421570807024255503125334702
+N(StruveH(0,10^300),30)*10^150	-0.461245284535034255529414636057
+
+FactorialPower(N(7/2,20),3)	13.125
+FactorialPower(3.5,3)	13.125
+FactorialPower(N(7/2,20),5/2,1/3)	18.93225066337866769
+FactorialPower(3.5,2,0.5)	10.5
+QPochhammer(N(1/3,20),N(1/4,20),5)	0.59448798693747186857
+N(QPochhammer(1/3,1/4,5),20)	0.59448798693747186857
+QPochhammer(0.5,0.25,-2)	0.142857
+
+Max(Abs({StruveH(0.0,30.0)+0.096098421554162110012, StruveH(1/3,10.0)-0.34060073858721248729, StruveH(2.5,4.5)-1.3734323178701339789, StruveH(10.0,7.0)-0.046497175488662673604, StruveH(-0.4,60.0)+0.015080633438955709018})) < 10^-14	True
+Max(Abs({StruveL(0.0,5.0)/27.105917126558146553, StruveL(2.5,60.0)/(5.5925226694181572371*10^24), StruveL(-1.2,0.5)/0.56816520732123649544, StruveL(10.0,300.0)/(3.7877259258668686766*10^128)}-1)) < 10^-13	True
+Max(Abs({StruveH(-0.75,30.0)+0.12499292073056974632, StruveH(-3.7,10.0)-0.0018347151945681310826, StruveH(-10.3,30.0)+0.0076139960074709105531, StruveH(-1.2,0.5)-0.4298944397974863326, StruveH(-2.5,0.5)-0.0092364078193797244999})) < 10^-14	True
+Abs(StruveH(-20.6,7.0)/619639.28349723197988-1) < 10^-13	True
+NIntegrate(x^(-3/4)*StruveH(0, 2*x), {x,0,200})	1.42434
+
+AngerJ(1/3,1.0*^20)*10^11	-3.39528
+
+Hypergeometric0F1(1.5,-1.0*^30)*10^16	-4.45078
+Hypergeometric0F1(1.5,-1.0*^100)*10^51	4.99344
+Hypergeometric0F1(3.25,-2.5*^12)*10^18	-11.79392
+Hypergeometric0F1(-2.75,-4.0*^9)/10^15	2.27332
+{Hypergeometric0F1(1.5,-3000.0),Hypergeometric0F1(1.5,-2000.0)}	{0.0036491,0.0111324}
+
+HankelH1(-3, z)	-HankelH1(3,z)
+HankelH2(-4, z)	HankelH2(4,z)
+HankelH1(-3, 2)	-HankelH1(3,2)
+
+CarlsonRE(Infinity, 2)	Infinity
+
+Limit(HypergeometricPFQ({1/2},{1,3/2},-5*x),x->Infinity)	0
+Limit(x*HypergeometricPFQ({1/2},{1,3/2},-9*x^2),x->Infinity)	1/6
+Limit(x^(1/4)*HypergeometricPFQ({1/4},{3/4,2},-x),x->Infinity)	Gamma(3/4)/(Sqrt(Pi)*Gamma(7/4))
+Limit(x^(1/3)*HypergeometricPFQ({1/3,5/6},{4/3,2},-x),x->Infinity)	(Sqrt(Pi)*Gamma(4/3))/(Gamma(5/6)*Gamma(5/3))
+
+Limit(x*HypergeometricPFQ({1},{4/3,5/4},-x),x->Infinity)	Limit(x*HypergeometricPFQ({1},{5/4,4/3},-x),x->Infinity)
+
+HypergeometricPFQ({1},{3/2,7/3},-x)	(Sqrt(Pi)*Gamma(7/3)*StruveH(5/6,2*Sqrt(x)))/(2*x^(11/12))
+HypergeometricPFQ({1},{1/2,7/3},-x)	1+(-Sqrt(Pi)*Gamma(7/3)*StruveH(11/6,2*Sqrt(x)))/x^(5/12)
+HypergeometricPFQ({1},{3/2,7/2},-9*k^2)	5/144*(Pi*StruveH(2,6*k))/k^3
+HypergeometricPFQ({1},{3/2,7/3},x)	(Sqrt(Pi)*Gamma(7/3)*StruveL(5/6,2*Sqrt(x)))/(2*x^(11/12))
+Chop(N(HypergeometricPFQ({1},{3/2,7/3},-x)/.x->3)-HypergeometricPFQ({1},{3/2,7/3},-3.0),10^(-12))	0
+Limit(x*HypergeometricPFQ({1},{3/2,5/2},-x),x->Infinity)	3/4
+
+Table(StruveH(n,Infinity),{n,{-2,0,1/3,1,2,5}})	{0,0,0,2/Pi,Infinity,Infinity}
+Table(StruveH(n,-Infinity),{n,{-1,0,1,2,3}})	{0,0,2/Pi,-Infinity,Infinity}
+Limit(StruveH(1,x),x->Infinity)	2/Pi
+Limit(StruveH(3,x),x->-Infinity)	Infinity
+Limit(x*(1-StruveH(1,x)),x->Infinity)	Infinity
+
+Limit(HypergeometricPFQ({-3/2,-1},{1/2,1/3},-x),x->Infinity)	-Infinity
+Limit(HypergeometricPFQ({-3/2,-1},{1/2,1/3},-x)/x,x->Infinity)	-9
+Limit(HypergeometricPFQ({-5/2,-2},{1/2,1/3,1/4},-x)/x^2,x->Infinity)	36
+
+Series(StruveH(0, z), {z,0,5})	(2*z)/Pi-2/9*z^3/Pi+2/225*z^5/Pi+O(z)^6
+Series(StruveH(1, z), {z,0,6})	2/3*z^2/Pi-2/45*z^4/Pi+2/1575*z^6/Pi+O(z)^7
+Series(StruveH(1, z^2), {z,0,6})	2/3*z^4/Pi+O(z)^7
+N(Normal(Series(StruveH(1, z), {z,0,8})) /. z->1/10)	0.00212065
+N(StruveH(1, 1/10))	0.00212065
+
+Limit(StruveH(0, z)/z, z->0)	2/Pi
+Limit(StruveH(1, z)/z^2, z->0)	2/(3*Pi)
+
+N(D(Integrate(StruveH(1, 3*x), x), x) /. x->7/10)	0.693042
+N(StruveH(1, 21/10))	0.693042
+
+FactorialPower(7,-3)	1/720
+FactorialPower(7/2,-2)	4/99
+QPochhammer(1/2,1/3,3)	85/216
+QPochhammer(2,3,-2)	27/7
+QPochhammer(a,q,3)	(1-a)*(1-a*q)*(1-a*q^2)
+
+KelvinKer(1.0)	0.286706
+KelvinKei(1.0)	-0.494995
+KelvinKer(1, 2.5)	-0.117256
+KelvinKei(0.5, 1.5)	-0.278159
+Chop(KelvinKer(0.5, -1.5) - (-2.93529*I), 10^-5)	0
+Chop(KelvinKei(0.5, -1.5) - 0.346306*I, 10^-5)	0
+Chop(KelvinKer(0.5, -2.0+I) - (-1.383077-4.040214*I), 10^-5)	0
+Chop(KelvinKer(0, -1.5) - (0.0529349-2.89363*I), 10^-5)	0
+Chop(KelvinKei(0, -1.5) - (-0.331396-1.751622*I), 10^-4)	0
+Chop(KelvinKer(1, -1.5) - (0.417044-2.088735*I), 10^-4)	0
+Chop(KelvinKer(0, 1.0+2.0*I) - (-0.816276-0.146672*I), 10^-4)	0
+Chop(KelvinKer(0, -2.0+I) - (1.034178-3.424123*I), 10^-4)	0
+Chop(KelvinKei(2, -1.0-2.0*I) - (0.867678+0.703619*I), 10^-4)	0
+KelvinKer(n, z)	KelvinKer(n,z)
+
+AiryAiZero(1)	AiryAiZero(1)
+N(AiryAiZero(1))	-2.33811
+N(AiryBiZero(2))	-3.27109
+AiryAiZero(2.0)	-4.08795
+AiryAi(N(AiryAiZero(3), 30)) // Chop	0
+
+FunctionExpand(HankelH1())	HankelH1()
+FunctionExpand(HankelH2(n))	HankelH2(n)
+FunctionExpand(SphericalBesselJ())	SphericalBesselJ()
+FunctionExpand(SphericalBesselY(n))	SphericalBesselY(n)
+FunctionExpand(KelvinBer())	KelvinBer()
+FunctionExpand(WeberE(a))	WeberE(a)
+
+Table(HurwitzLerchPhi(1/2,-n,0),{n,1,5})	{2,6,26,150,1082}

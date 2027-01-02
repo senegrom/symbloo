@@ -39,6 +39,8 @@ fn Complex.gauss(z: Complex, a: Complex, b: Complex, c: Complex, w: i64, until: 
         let more = std.num.max(rest.size(), 0) + std.num.max(std.num.max(a.size(), b.size()), std.num.max(c.size(), 0)) + 2
         return rest.pow(a.neg(), p)?.times(z.neg().div(rest, p + more).gauss(a, below_b, c, p, until)?, p)
     }
+    // Around the two places at which z, 1 - z and 1 / z have the same size, as 1, all of these take too long.
+    if near.min(turned) > 0.9 && z.hyper_by_rest(both, [c.clone()], w, until) is .Some(y) { return .Some(y) }
     if size <= near { return z.series(both, [c.clone()], w, until) }
     let at_one = far <= near
     if !(if at_one { between } else { a.sub(b, EXACT_BITS) }).is_whole() { return z.gauss_of_two(a, b, c, at_one, p, until) }

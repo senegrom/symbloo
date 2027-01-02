@@ -1,0 +1,455 @@
+/// What becomes of hypergeometric functions by themselves, with exact numbers or letters: sums that end, those that end after Euler's or Kummer's transformation, logarithms and exponentials for whole numbers, and the rules of `known.blood`. What is not known stays.
+// After HypergeometricFunctions.java and SpecialFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// No sum that ends is written down with more terms.
+const LONGEST_ENDING: i64 = 500
+
+/// One of these functions whose arguments are no decimals.
+fn Kernel.hyper_exactly(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, n) = (k.what(t), k.len(t))
+    if n == 0 || k.what(k.arg(t, n - 1)) == DIRECTED_INFINITY && is_hypergeometric(name) { return .None }
+    if name == HYPERGEOMETRIC2_F1 && n == 4 { return k.gauss_exactly(t)? }
+    if name == HYPERGEOMETRIC1_F1 && n == 3 { return k.kummer_exactly(k.arg(t, 0), k.arg(t, 1), k.arg(t, 2))? }
+    if name == HYPERGEOMETRIC_PFQ && n == 3 { return k.pfq_exactly(t)? }
+    if name == HYPERGEOMETRIC2_F1_REGULARIZED && n == 4 && k.compare(k.arg(t, 0), k.arg(t, 1)) is .Greater && k.arg(t, 2) != k.arg(t, 0) { return .Some(k.make(name, [k.arg(t, 1), k.arg(t, 0), k.arg(t, 2), k.arg(t, 3)])) }
+    // Cosines and sines of 2 sqrt (-z) for a `z` with a minus, and no roots of squares
+    if (name == HYPERGEOMETRIC0_F1 || name == HYPERGEOMETRIC0_F1_REGULARIZED) && n == 2 && (k.arg(t, 0) == HALF || k.rational(k.arg(t, 0)) == .Some(Fraction.small(3, 2))) && k.arg(t, 1) != ZERO && k.what(k.arg(t, 1)) != DIRECTED_INFINITY { return .Some(k.wave_of_root(t)?) }
+    let rules = k.rules_of_hyper(name)?
+    if k.first_that_fits(rules, t, .Whole)? is .Some(u) { return .Some(u) }
+    match name {
+        // Divided by gamma functions, where the function itself has a closed form
+        HYPERGEOMETRIC1_F1_REGULARIZED | HYPERGEOMETRIC2_F1_REGULARIZED if k.rational(k.arg(t, n - 2)) is .Some(_) => {
+            let u = k.make(if name == HYPERGEOMETRIC1_F1_REGULARIZED { HYPERGEOMETRIC1_F1 } else { HYPERGEOMETRIC2_F1 }, k.args(t))
+            let v = k.evaluate(u)?
+            if [HYPERGEOMETRIC1_F1, HYPERGEOMETRIC2_F1, HYPERGEOMETRIC_PFQ].any({ f => k.has_part(v, Term.of(f)) }) { .None } else { .Some(k.make(TIMES, [v, k.make(POWER, [k.make(GAMMA, [k.arg(t, n - 2)]), MINUS_ONE])])) }
+        }
+        HYPERGEOMETRIC_PFQ_REGULARIZED if n == 3 => k.pfq_regularized_exactly(t)?
+        STRUVE_H | STRUVE_L if n == 2 => k.struve_exactly(name, k.arg(t, 0), k.arg(t, 1))?
+        FACTORIAL_POWER if n == 2 || n == 3 => k.falling_exactly(k.arg(t, 0), k.arg(t, 1), if n == 3 { k.arg(t, 2) } else { ONE })?
+        CARDINAL_B_SPLINE_BASIS if n == 2 => k.spline_exactly(k.arg(t, 0), k.arg(t, 1))
+        LERCH_PHI if n == 3 && k.arg(t, 0) == MINUS_ONE && k.arg(t, 1) == ONE => k.alternating_harmonic(k.arg(t, 2))?
+        // Even and odd ones, by the argument that counts
+        OWEN_T if n == 2 => if k.without_minus(k.arg(t, 0)) is .Some(h) { .Some(k.make(name, [h, k.arg(t, 1)])) } else if k.without_minus(k.arg(t, 1)) is .Some(a) { .Some(k.make(TIMES, [MINUS_ONE, k.make(name, [k.arg(t, 0), a])])) } else { .None }
+        MARCUM_Q if n > 2 => if k.without_minus(k.arg(t, 1)) is .Some(a) { let args = k.args(t); args[1] = a; .Some(k.make(name, args)) } else { .None }
+        NEVILLE_THETA_S | NEVILLE_THETA_C | NEVILLE_THETA_D | NEVILLE_THETA_N if n == 2 => if k.without_minus(k.arg(t, 0)) is .Some(z) { let u = k.make(name, [z, k.arg(t, 1)]); .Some(if name == NEVILLE_THETA_S { k.make(TIMES, [MINUS_ONE, u]) } else { u }) } else { .None }
+        MATHIEU_C | MATHIEU_S | MATHIEU_C_PRIME | MATHIEU_S_PRIME if n == 3 => if k.without_minus(k.arg(t, 2)) is .Some(z) { let u = k.make(name, [k.arg(t, 0), k.arg(t, 1), z]); .Some(if name == MATHIEU_S || name == MATHIEU_C_PRIME { k.make(TIMES, [MINUS_ONE, u]) } else { u }) } else { .None }
+        MATHIEU_CHARACTERISTIC_A | MATHIEU_CHARACTERISTIC_B if n == 2 => if k.without_minus(k.arg(t, 0)) is .Some(r) { .Some(k.make(name, [r, k.arg(t, 1)])) } else { .None }
+        _ => .None
+    }
+}
+/// Those that are not known at infinity.
+fn is_hypergeometric(name: u32) -> bool { match name { HYPERGEOMETRIC1_F1 | HYPERGEOMETRIC2_F1 | HYPERGEOMETRIC_PFQ | HYPERGEOMETRIC_U | HYPERGEOMETRIC1_F1_REGULARIZED | HYPERGEOMETRIC2_F1_REGULARIZED | HYPERGEOMETRIC_PFQ_REGULARIZED | APPELL_F1 | WHITTAKER_M | WHITTAKER_W => true, _ => false } }
+/// `b + n` for a whole `n`.
+fn Kernel.and_more(mut k: Kernel, t: Term, n: i64) -> Term fails { GivenUp } { k.evaluate(k.make(PLUS, [t, k.whole(n)]))? }
+/// The whole number `m` from 0 to `most` for which this is -m.
+fn Kernel.ends_at(k: Kernel, t: Term, most: i64) -> Option<i64> { if k.small(t) is .Some(n) && n <= 0 && n >= -most { .Some(-n) } else { .None } }
+fn Kernel.is_whole_below_1(k: Kernel, t: Term) -> bool { k.whole_number(t) is .Some(n) && n.sign() <= 0 }
+
+/// `Hypergeometric2F1(a, b, c, z)`.
+fn Kernel.gauss_exactly(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (a, b, c, z) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2), k.arg(t, 3))
+    if a == ZERO || b == ZERO || z == ZERO { return .Some(ONE) }
+    if k.compare(a, b) is .Greater { return .Some(k.make(HYPERGEOMETRIC2_F1, [b, a, c, z])) }
+    if z == ONE && k.gauss_at_1(a, b, c)? is .Some(u) { return .Some(u) }
+    let (ends_a, ends_b) = (k.ends_at(a, 1 << 40), k.ends_at(b, 1 << 40))
+    let last = if ends_a is .Some(m) && ends_b is .Some(n) { Option.Some(std.num.min(m, n)) } else if ends_a is .Some(_) { ends_a } else { ends_b }
+    if k.is_whole_below_1(c) {
+        // A decimal that is such a number ends it, too, but not exactly.
+        if [a, b].any({ x => k.is_decimal(x) && k.exactly(x) is .Some(y) && k.is_whole_below_1(y) }) { return .None }
+        // The sum has to end before a number below the line gets 0.
+        let before = last is .Some(m) && k.small(c) is .Some(n) && m <= -n
+        if before { return if (last ?? 0) <= LONGEST_ENDING { .Some(k.ending_sum([a, b], [c], z, last ?? 0)?) } else { .None } }
+        return if k.is_number(a) || k.is_number(b) { .Some(Term.of(COMPLEX_INFINITY)) } else { .None }
+    }
+    let rules = k.rules_of_hyper(HYPERGEOMETRIC2_F1)?
+    if k.first_that_fits(rules, t, .Whole)? is .Some(u) { return .Some(u) }
+    if last is .Some(m) { return if m <= LONGEST_ENDING || k.small(c) is .Some(_) && m < 10_000 { .Some(k.ending_sum([a, b], [c], z, m)?) } else { .None } }
+    if k.is_decimal(z) { return .None }
+    // By Euler it is (1 - z)^(c - a - b) 2F1 (c - a, c - b; c; z), which can end.
+    if k.rational(a) is .Some(p) && k.rational(b) is .Some(q) && k.rational(c) is .Some(r) {
+        let (u, v) = (r.sub(p), r.sub(q))
+        let m = LONGEST_ENDING + 1
+        for x in [u.clone(), v.clone()] { if x.is_whole() && x.sign() <= 0 && x.neg() < Fraction.small(m) { m = x.neg().numerator().to_i64() ?? m } }
+        if m <= LONGEST_ENDING {
+            let sum = k.ending_sum([k.fraction(u.clone()), k.fraction(v)], [c], z, m)?
+            return .Some(k.make(TIMES, [sum, k.make(POWER, [k.difference(ONE, z)?, k.fraction(u.sub(q))])]))
+        }
+    }
+    if a == ONE && k.small(b) is .Some(m) && k.small(c) is .Some(n) && m > 0 && n > m && n <= 100 { return k.gauss_by_logarithm(m, n, z)? }
+    // 2F1 (1, 1; m + 1/2; z) by the arc sine of sqrt z
+    if a == ONE && b == ONE && k.rational(c) is .Some(r) && r.denominator() == Whole.of(2) && r.sign() > 0 && r < Fraction.small(100) { return .Some(k.expanded_by("(2*m-1)*(-1+z)^(m-1)/z^m*(Sum((z/(-1+z))^k/(2*k-1),{k,1,m-1})+Sqrt(z)*ArcSin(Sqrt(z))/Sqrt(1-z))", [("m", k.fraction(r.sub(Fraction.small(1, 2)))), ("z", z)])?) }
+    .None
+}
+/// The sum at 1, by Gauss gamma c gamma (c - a - b) / (gamma (c - a) gamma (c - b)) if c - a - b is right of 0, and infinite otherwise if it does not end.
+fn Kernel.gauss_at_1(mut k: Kernel, a: Term, b: Term, c: Term) -> Option<Term> fails { GivenUp } {
+    if k.is_whole_below_1(c) { return .None }
+    for (x, y) in [(a, b), (b, a)] { if k.ends_at(x, LONGEST_ENDING) is .Some(m) { return .Some(k.expanded_by("Expand(Pochhammer(c-b,n))/Pochhammer(c,n)", [("b", y), ("c", c), ("n", k.whole(m))])?) } }
+    if k.ends_at(a, 1 << 62) is .Some(_) || k.ends_at(b, 1 << 62) is .Some(_) || a == c || b == c { return .None }
+    let rest = k.expanded(k.make(PLUS, [c, k.negated(a)?, k.negated(b)?]))?
+    let side = k.evaluate(k.make(RE, [rest]))?
+    let names = [("a", a), ("b", b), ("c", c), ("r", rest)]
+    if k.notes[side.at.to_u64()].numeric {
+        let .Some(sign) = k.sign_or_zero(side)? else { return .None }
+        if sign > 0 { return .Some(k.expanded_by("Gamma(c)*Gamma(r)/(Gamma(c-a)*Gamma(c-b))", names)?) }
+        if !k.is_number(a) || !k.is_number(b) || !k.is_number(c) { return .None }
+        // The terms fall like 1 / n times the quotient of these.
+        if sign == 0 && rest == ZERO { return .Some(k.expanded_by("DirectedInfinity(Sign(Gamma(c)/(Gamma(a)*Gamma(b))))", names)?) }
+        return .Some(Term.of(COMPLEX_INFINITY))
+    }
+    if a == ONE && c == TWO { .Some(k.expanded_by("1/(1-b)", names)?) } else { .None }
+}
+/// The sum of (a)_j .. / ((b)_j .. j!) z^j up to j = m. With numbers alone over their common denominator, and with letters over the factors of theirs, if that is not much longer than the sum.
+fn Kernel.ending_sum(mut k: Kernel, above: [Term], below: [Term], z: Term, m: i64) -> Term fails { GivenUp } {
+    let (up, down, rational): (Vec<Fraction>, Vec<Fraction>, bool) = ([], [], true)
+    for a in above { if k.rational(a) is .Some(q) { up.push(q) } else { rational = false } }
+    for b in below { if k.rational(b) is .Some(q) { down.push(q) } else { rational = false } }
+    if !rational {
+        let sum = k.sum_term(k.ending_terms(above, below, z, m)?)?
+        if m > 6 || k.notes[sum.at.to_u64()].size > 3000 || k.has_decimal(sum) { return sum }
+        let whole = k.evaluate(k.make(TOGETHER, [sum]))?
+        let under = k.evaluate(k.make(DENOMINATOR, [whole]))?
+        let y = if k.is_number(under) { whole } else { let (top, parts) = (k.evaluate(k.make(NUMERATOR, [whole]))?, k.factored(under)?); k.product_term([top, k.make(POWER, [parts, MINUS_ONE])])? }
+        return if k.notes[y.at.to_u64()].size > 3 * k.notes[sum.at.to_u64()].size { sum } else { y }
+    }
+    let (c, all, common) = (Fraction.small(1), [Fraction.small(1)].to_vec(), Whole.of(1))
+    for j in 0..m {
+        k.count_step()?
+        for a in up { c = c.mul(a.add(Fraction.small(j))) }
+        for b in down { c = c.div(b.add(Fraction.small(j))) }
+        c = c.div(Fraction.small(j + 1))
+        common = common.mul(c.denominator().div(common.gcd(c.denominator())))
+        k.check_length(.Fraction { x: c.clone() })?
+        all.push(c.clone())
+    }
+    if k.is_number(z) { return k.polynomial(all, z)? }
+    let unit = Fraction.whole(common)
+    let sum = k.polynomial([x.mul(unit) for x in all], z)?
+    k.product_term([k.fraction(unit.inverse()), sum])?
+}
+/// The terms of such a sum, each worked out from the one before.
+fn Kernel.ending_terms(mut k: Kernel, above: [Term], below: [Term], z: Term, m: i64) -> Vec<Term> fails { GivenUp } {
+    let (all, c): (Vec<Term>, Term) = ([ONE], ONE)
+    for j in 0..m {
+        let parts: Vec<Term> = [c, k.fraction(Fraction.small(1, j + 1))]
+        for a in above { parts.push(k.and_more(a, j)?) }
+        for b in below { parts.push(k.make(POWER, [k.and_more(b, j)?, MINUS_ONE])) }
+        c = k.product_term(parts)?
+        if c == ZERO { break }
+        all.push(k.product_term([c, k.make(POWER, [z, k.whole(j + 1)])])?)
+    }
+    all
+}
+/// `Hypergeometric2F1(1, b, c, z)` for whole numbers 0 < b < c, from the integral of p (t) / (1 - z t) with p (t) = t^(b - 1) (1 - t)^(c - b - 1): that is a polynomial and -p (1/z) ln (1 - z) / z.
+fn Kernel.gauss_by_logarithm(mut k: Kernel, b: i64, c: i64, z: Term) -> Option<Term> fails { GivenUp } {
+    let n = c.to_u64()
+    let (poly, log) = ([Fraction.small(0) for _ in 0..n], [Fraction.small(0) for _ in 0..n])
+    let choose = Fraction.small(1)
+    for j in b - 1..c - 1 {
+        // What stands before t^j in p
+        let i = j - b + 1
+        if i > 0 { choose = choose.mul(Fraction.small(i - (c - b), i)) }
+        let place = (c - 2 - j).to_u64()
+        log[place] = log[place].sub(choose)
+        for l in 0..j { let e = (c - 1 - j + l).to_u64(); poly[e] = poly[e].sub(choose.div(Fraction.small(l + 1))) }
+    }
+    let whole = Fraction.of(factorial(n - 1)?, factorial(b.to_u64() - 1)?.mul(factorial((c - b).to_u64() - 1)?))
+    if k.rational(z) is .Some(x) {
+        let (p, q) = (Fraction.small(0), Fraction.small(0))
+        for i in 1..=n { p = p.mul(x).add(poly[n - i]); q = q.mul(x).add(log[n - i]) }
+        let (scale, rest) = (whole.div(x.pow((c - 1).to_i32())), Fraction.small(1).sub(x))
+        p = p.mul(scale)
+        q = q.mul(scale)
+        // ln (2/3) is written as -ln (3/2).
+        if rest.sign() > 0 && rest < Fraction.small(1) { rest = rest.inverse(); q = q.neg() }
+        let common = shared_unit([p.clone(), q.clone()], q.sign())
+        return .Some(k.make(TIMES, [k.fraction(common.clone()), k.make(PLUS, [k.fraction(p.div(common)), k.make(TIMES, [k.fraction(q.div(common)), k.make(LOG, [k.fraction(rest)])])])]))
+    }
+    let (all, sign): (Vec<Fraction>, i64) = ([], 1)
+    for x in poly { all.push(x.mul(whole)) }
+    for x in log { all.push(x.mul(whole)); if !x.is_zero() { sign = x.sign() } }
+    let common = shared_unit(all, sign)
+    let (front, inner) = (k.polynomial([all[i].div(common) for i in 0..n], z)?, k.polynomial([all[n + i].div(common) for i in 0..n], z)?)
+    .Some(k.make(TIMES, [k.fraction(common), k.make(PLUS, [front, k.make(TIMES, [inner, k.make(LOG, [k.difference(ONE, z)?])])]), k.make(POWER, [z, k.whole(1 - c)])]))
+}
+/// The largest fraction of which all these are whole multiples, with this sign.
+fn shared_unit(all: [Fraction], sign: i64) -> Fraction {
+    let (up, down) = (Whole.of(0), Whole.of(1))
+    for x in all { if !x.is_zero() { up = up.gcd(x.numerator()); down = down.mul(x.denominator().div(down.gcd(x.denominator()))) } }
+    if up.is_zero() { return Fraction.small(1) }
+    let y = Fraction.of(up, down)
+    if sign < 0 { y.neg() } else { y }
+}
+
+/// Whether an exact value without letters, or a letter: for anything else the forms with exponentials get too long.
+fn Kernel.is_plain(k: Kernel, z: Term) -> bool { k.is_name(z) || k.rational(z) is .Some(_) || k.notes[z.at.to_u64()].numeric && !k.is_number(z) && !k.has_decimal(z) }
+/// `Hypergeometric1F1(a, b, z)`.
+fn Kernel.kummer_exactly(mut k: Kernel, a: Term, b: Term, z: Term) -> Option<Term> fails { GivenUp } {
+    let names = [("a", a), ("b", b), ("z", z)]
+    if a == ZERO { return .Some(ONE) }
+    if k.is_whole_below_1(b) {
+        if z == ZERO { return .Some(if b == ZERO { Term.of(INDETERMINATE) } else { ONE }) }
+        if k.whole_number(a) is .Some(m) && m.sign() < 0 && k.whole_number(b) is .Some(n) && m >= n { return if k.ends_at(a, LONGEST_ENDING) is .Some(j) { .Some(k.sum_term(k.ending_terms([a], [b], z, j)?)?) } else { .None } }
+        return if k.notes[a.at.to_u64()].numeric { .Some(Term.of(COMPLEX_INFINITY)) } else { .None }
+    }
+    if z == ZERO { return .Some(ONE) }
+    if a == b { return .Some(k.make(POWER, [Term.of(EULER), z])) }
+    // For decimals that are whole numbers the same with decimals before the powers
+    if (k.is_decimal(a) || k.is_decimal(b)) && !k.is_number(z) && k.exactly(a) is .Some(c) && k.ends_at(c, LONGEST_ENDING) is .Some(_) && k.exactly(b) is .Some(d) && k.kummer_exactly(c, d, z)? is .Some(u) { return .Some(k.numeric(k.evaluate(u)?)?) }
+    if k.ends_at(a, LONGEST_ENDING) is .Some(m) { return .Some(if k.is_number(z) && k.is_number(b) { k.ending_sum([a], [b], z, m)? } else { k.sum_term(k.ending_terms([a], [b], z, m)?)? }) }
+    if k.ends_at(a, 1 << 62) is .Some(_) { return .None }
+    let numbers = k.is_number(a) && k.is_number(b)
+    if k.rational(a) is .Some(p) && k.rational(b) is .Some(q) && !k.is_decimal(z) {
+        if p == Fraction.small(1) && q == Fraction.small(1, 2) { return .Some(k.expanded_by("1+E^z*Sqrt(Pi)*Sqrt(z)*Erf(Sqrt(z))", names)?) }
+        if p == Fraction.small(1, 2) && q == Fraction.small(3, 2) { return .Some(if k.without_minus(z) is .Some(w) { k.expanded_by("Sqrt(Pi)*Erf(Sqrt(w))/(2*Sqrt(w))", [("w", w)])? } else { k.expanded_by("Sqrt(Pi)*Erfi(Sqrt(z))/(2*Sqrt(z))", names)? }) }
+        if p == Fraction.small(1, 2) && q == Fraction.small(1) { return .Some(k.expanded_by("E^(z/2)*BesselI(0,z/2)", names)?) }
+        // By Kummer it is e^z 1F1 (b - a; b; -z), which can end.
+        let more = p.sub(q)
+        if more.is_whole() && more.sign() > 0 && more <= Fraction.small(40) && k.is_plain(z) { return .Some(k.make(TIMES, [k.make(POWER, [Term.of(EULER), z]), k.sum_term(k.ending_terms([k.fraction(more.neg())], [b], k.negated(z)?, more.numerator().to_i64()?)?)?])) }
+        // For whole numbers 0 < a < b a polynomial in z and e^z over a power of z
+        if k.small(a) is .Some(m) && k.small(b) is .Some(n) && m > 0 && n > m && n <= 40 && k.is_plain(z) {
+            let all = k.evaluate(k.make(TOGETHER, [k.kummer_by_exponential(m, n, z)?]))?
+            let parts = k.factored(all)?
+            return .Some(if k.notes[parts.at.to_u64()].size <= k.notes[all.at.to_u64()].size { parts } else { all })
+        }
+    }
+    if numbers { return if a == TWO || k.and_more(b, 1)? != a { .None } else { .Some(k.expanded_by("E^z*(-1+a+z)/(-1+a)", names)?) } }
+    if k.and_more(a, 1)? == b { return .Some(k.expanded_by("a*(Gamma(a,0)-Gamma(a,-z))/(-z)^a", names)?) }
+    if k.and_more(b, 1)? == a { return .Some(k.expanded_by("E^z*(-1+a+z)/(-1+a)", names)?) }
+    if a == ONE { return .Some(k.expanded_by("(-1+b)*E^z*z^(1-b)*(Gamma(-1+b)-Gamma(-1+b,z))", names)?) }
+    if a == TWO { return .Some(k.expanded_by("(-1+b)*(1+(2-b)*E^z*z^(1-b)*(Gamma(-1+b)-Gamma(-1+b,z))+E^z*z^(2-b)*(Gamma(-1+b)-Gamma(-1+b,z)))", names)?) }
+    if k.small(a) is .Some(n) && n > 2 && n <= 20 && k.is_name(z) { return .Some(k.expanded_by("(-1+b)/(a-1)!*D(z^(a-b)*E^z*(Gamma(-1+b)-Gamma(-1+b,z)),{z,a-1})", names)?) }
+    if k.small(k.difference(b, a)?) is .Some(n) && n > 0 && n <= 40 { return .Some(k.expanded_by("Sum(Binomial(n-1,k)*(Gamma(a+k)-Gamma(a+k,-z))/z^k,{k,0,n-1})/((-z)^a*Beta(a,n))", [("a", a), ("n", k.whole(n)), ("z", z)])?) }
+    .None
+}
+/// 1F1 (1; b; z) is (b - 1)! / z^(b - 1) (e^z - 1 - z - .. - z^(b - 2) / (b - 2)!), and from there upwards a 1F1 (a + 1) = (b - a) 1F1 (a - 1) + (2 a - b + z) 1F1 (a).
+fn Kernel.kummer_by_exponential(mut k: Kernel, a: i64, b: i64, z: Term) -> Term fails { GivenUp } {
+    let (before, now) = (ONE, k.expanded_by("(b-1)!/z^(b-1)*(E^z-Sum(z^k/k!,{k,0,b-2}))", [("b", k.whole(b)), ("z", z)])?)
+    for i in 1..a { let next = k.expanded_by("((b-i)*p+(2*i-b+z)*q)/i", [("b", k.whole(b)), ("i", k.whole(i)), ("z", z), ("p", before), ("q", now)])?; before = now; now = next }
+    now
+}
+
+/// `HypergeometricPFQ({a, ..}, {b, ..}, z)`, with its parameters in order.
+fn Kernel.pfq_exactly(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let z = k.arg(t, 2)
+    if k.what(z) == LIST { let all = [k.make(HYPERGEOMETRIC_PFQ, [k.arg(t, 0), k.arg(t, 1), x]) for x in k.args(z)]; return .Some(k.make(LIST, all)) }
+    if k.what(k.arg(t, 0)) != LIST || k.what(k.arg(t, 1)) != LIST { return .None }
+    let (above, below) = (k.args(k.arg(t, 0)), k.args(k.arg(t, 1)))
+    if z == ZERO || above.contains(ZERO) { return .Some(ONE) }
+    above.sort_by({ a, b => k.compare(a, b) })
+    below.sort_by({ a, b => k.compare(a, b) })
+    let (top, bottom) = (k.make(LIST, above), k.make(LIST, below))
+    if top != k.arg(t, 0) || bottom != k.arg(t, 1) { return .Some(k.make(HYPERGEOMETRIC_PFQ, [top, bottom, z])) }
+    // What stands above and below cancels, but for whole numbers that are not above 0.
+    for i in 0..above.len() { for j in 0..below.len() { if above[i] == below[j] && !k.is_whole_below_1(above[i]) && !k.is_decimal(above[i]) { let (top, bottom) = ([above[l] for l in 0..above.len() if l != i], [below[l] for l in 0..below.len() if l != j]); return .Some(k.make(HYPERGEOMETRIC_PFQ, [k.make(LIST, top), k.make(LIST, bottom), z])) } } }
+    let (p, q) = (above.len(), below.len())
+    // Where it ends it has to do so before a number below the line gets 0.
+    let (last, pole) = (-1i64, -1i64)
+    for a in above { if k.ends_at(a, 1 << 40) is .Some(m) && (last < 0 || m < last) { last = m } }
+    for b in below { if k.ends_at(b, 1 << 40) is .Some(m) && (pole < 0 || m < pole) { pole = m } }
+    if last >= 0 && (pole < 0 || last <= pole) { return if last <= LONGEST_ENDING { .Some(if k.is_number(z) { k.ending_sum(above, below, z, last)? } else { k.sum_term(k.ending_terms(above, below, z, last)?)? }) } else { .None } }
+    if pole >= 0 { return if above.all({ a => k.is_number(a) }) { .Some(Term.of(COMPLEX_INFINITY)) } else { .None } }
+    if p == 1 && q == 2 && above[0] == ONE && k.by_struve(below, z)? is .Some(u) { return .Some(u) }
+    if p == 0 && q == 2 && k.rational(below[0]) == .Some(Fraction.small(1, 3)) && k.rational(below[1]) == .Some(Fraction.small(2, 3)) {
+        // Every third term of the exponential function, and the same for each third root of z: for a `z` with a minus the real one.
+        let (w, minus) = if k.without_minus(z) is .Some(y) { (y, MINUS_ONE) } else { (z, ONE) }
+        return .Some(k.expanded_by("1/3*(E^(3*r)+2*E^(-3/2*r)*Cos(3/2*Sqrt(3)*r))", [("r", k.expanded_by("s*PowerExpand(w^(1/3))", [("s", minus), ("w", w)])?)])?)
+    }
+    let rules = k.rules_of_hyper(HYPERGEOMETRIC_PFQ)?
+    if k.first_that_fits(rules, t, .Whole)? is .Some(u) { return .Some(u) }
+    let other: Option<Term> = if p == 1 && q == 1 { k.kummer_exactly(above[0], below[0], z)? } else if p == 2 && q == 1 { let u = k.make(HYPERGEOMETRIC2_F1, [above[0], above[1], below[0], z]); k.gauss_exactly(u)? } else if p == 0 && q == 1 { let u = k.make(HYPERGEOMETRIC0_F1, [below[0], z]); k.hyper_exactly(u)? } else { Option.None }
+    if other is .Some(u) { return if k.what(u) == HYPERGEOMETRIC2_F1 { .None } else { .Some(u) } }
+    if p == q + 1 && q > 0 && above.all({ a => a == ONE }) && below.all({ b => b == TWO }) { return .Some(k.make(TIMES, [k.make(POLY_LOG, [k.whole(q.to_i64()), z]), k.make(POWER, [z, MINUS_ONE])])) }
+    // At 1 the terms fall like 1 / n^(1 + s), with s for how much more the numbers below are than those above.
+    if p == q + 1 && z == ONE && above.all({ a => k.rational(a) is .Some(_) }) && below.all({ b => k.rational(b) is .Some(_) }) {
+        let (s, plain) = (Fraction.small(0), true)
+        for b in below { let x = k.rational(b) ?? s; plain = plain && x.sign() > 0; s = s.add(x) }
+        for a in above { let x = k.rational(a) ?? s; plain = plain && x.sign() > 0; s = s.sub(x) }
+        if s.sign() <= 0 { return .Some(if plain { k.make(DIRECTED_INFINITY, [ONE]) } else { Term.of(COMPLEX_INFINITY) }) }
+    }
+    // A sum of terms above 0 that never get small
+    if p > q + 1 && k.rational(z) is .Some(x) && x.sign() > 0 && above.all({ a => k.rational(a) is .Some(y) && y.sign() > 0 }) && below.all({ b => k.rational(b) is .Some(y) && y.sign() > 0 }) { return .Some(Term.of(COMPLEX_INFINITY)) }
+    .None
+}
+/// 1F2 (1; 3/2, c; z) is sqrt pi / 2 z^(1/4 - c/2) gamma c L (c - 3/2, 2 sqrt z), and 1F2 (1; 1/2, c; z) is 1 + sqrt pi z^(3/4 - c/2) gamma c L (c - 1/2, 2 sqrt z). For a `z` with a minus it is the same with H, and 1 - .. .
+fn Kernel.by_struve(mut k: Kernel, below: [Term], z: Term) -> Option<Term> fails { GivenUp } {
+    if k.is_decimal(z) { return .None }
+    for i in 0..2u64 {
+        let .Some(q) = k.rational(below[i]) else { continue }
+        let (half, c) = (q == Fraction.small(1, 2), below[1 - i])
+        if !half && q != Fraction.small(3, 2) { continue }
+        let (w, minus) = if k.without_minus(z) is .Some(y) { (k.evaluate(y)?, true) } else { (z, false) }
+        let (root, head) = (k.root_of_square(w)?, Term.of(if minus { STRUVE_H } else { STRUVE_L }))
+        // z^(-n - 1) H (n, z) is the same for z and -z, so each root will do.
+        let names = [("r", root), ("c", c), ("f", head), ("s", if minus { MINUS_ONE } else { ONE })]
+        return .Some(k.expanded_by(if half { "1+s*Sqrt(Pi)*r^(3/2-c)*Gamma(c)*f(c-1/2,2*r)" } else { "Sqrt(Pi)/2*r^(1/2-c)*Gamma(c)*f(c-3/2,2*r)" }, names)?)
+    }
+    .None
+}
+/// A root of `z`, which need not be the principal one: `x/2` for `x^2/4`, and `Sqrt(x)` for `x`.
+fn Kernel.root_of_square(mut k: Kernel, z: Term) -> Term fails { GivenUp } {
+    let (out, rest): (Vec<Term>, Vec<Term>) = ([], [])
+    for a in k.args_of(z, TIMES) {
+        let (b, e) = k.base_and_exponent(a)
+        if k.small(e) is .Some(n) && n % 2 == 0 && !k.is_number(b) { out.push(k.make(POWER, [b, k.whole(n / 2)])) } else if k.rational(a) is .Some(q) && q.sign() > 0 { out.push(k.make(POWER, [a, HALF])) } else { rest.push(a) }
+    }
+    if !rest.is_empty() { out.push(k.make(POWER, [k.make(TIMES, rest), HALF])) }
+    k.product_term(out)?
+}
+/// 0F1 (1/2; z) is cosh (2 sqrt z), and 0F1 (3/2; z) sinh (2 sqrt z) / (2 sqrt z): for a `z` with a minus the functions of the circle. Divided by gamma functions they have a sqrt pi below the line.
+fn Kernel.wave_of_root(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    let (even, divided) = (k.arg(t, 0) == HALF, k.what(t) == HYPERGEOMETRIC0_F1_REGULARIZED)
+    let (w, minus) = if k.without_minus(k.arg(t, 1)) is .Some(y) { (k.evaluate(y)?, true) } else { (k.arg(t, 1), false) }
+    let (r, two) = (k.root_of_square(w)?, if divided { k.make(POWER, [Term.of(PI), HALF]) } else { TWO })
+    let f = k.make(if even { if minus { COS } else { COSH } } else if minus { SIN } else { SINH }, [k.product_term([TWO, r])?])
+    if even { if divided { k.make(TIMES, [f, k.make(POWER, [two, MINUS_ONE])]) } else { f } } else { k.make(TIMES, [f, k.make(POWER, [k.make(TIMES, [two, r]), MINUS_ONE])]) }
+}
+/// `HypergeometricPFQRegularized` where a number below is a whole number -m not above 0: the terms up to that of z^m are 0.
+fn Kernel.pfq_regularized_exactly(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(k.arg(t, 0)) != LIST || k.what(k.arg(t, 1)) != LIST { return .None }
+    let (above, below, z, at, most) = (k.args(k.arg(t, 0)), k.args(k.arg(t, 1)), k.arg(t, 2), 0u64, -1i64)
+    for j in 0..below.len() { if k.ends_at(below[j], 1000) is .Some(m) && m > most { most = m; at = j } }
+    if most < 0 { return .None }
+    let (shift, parts): (Term, Vec<Term>) = (k.whole(most + 1), [])
+    for a in above { parts.push(k.make(POCHHAMMER, [a, shift])) }
+    parts.push(k.make(POWER, [z, shift]))
+    let (top, bottom): (Vec<Term>, Vec<Term>) = ([k.and_more(a, most + 1)? for a in above], [k.whole(most + 2)])
+    for j in 0..below.len() { if j != at { bottom.push(k.and_more(below[j], most + 1)?) } }
+    parts.push(k.make(HYPERGEOMETRIC_PFQ_REGULARIZED, [k.make(LIST, top), k.make(LIST, bottom), z]))
+    .Some(k.make(TIMES, parts))
+}
+
+/// The functions of Struve at 0, for half orders, and for an argument with a minus.
+fn Kernel.struve_exactly(mut k: Kernel, name: u32, v: Term, z: Term) -> Option<Term> fails { GivenUp } {
+    let half = k.rational(v) is .Some(q) && q.denominator() == Whole.of(2)
+    if z == ZERO {
+        // z^(v + 1) decides, but for the orders -3/2, -5/2, .. , where the first terms are not there.
+        if half { return .Some(ZERO) }
+        if v == MINUS_ONE { return if name == STRUVE_L { .Some(k.expanded_by("2/Pi", [])?) } else { .None } }
+        let side = k.evaluate(k.make(RE, [v]))?
+        if !k.notes[side.at.to_u64()].numeric { return .None }
+        let .Some(sign) = k.sign_or_zero(k.and_more(side, 1)?)? else { return .None }
+        return .Some(if sign > 0 { ZERO } else if sign == 0 { Term.of(INDETERMINATE) } else { Term.of(COMPLEX_INFINITY) })
+    }
+    if half && k.rational(v) is .Some(q) && q.abs() < Fraction.small(21) && !k.is_decimal(z) && k.what(z) != DIRECTED_INFINITY {
+        let n = q.abs().floor().to_i64()?
+        let names = [("n", k.whole(n)), ("z", z)]
+        // Below 0 it is a Bessel function, and above 0 another one and a sum with an end.
+        return .Some(k.expanded_by(if q.sign() < 0 { if name == STRUVE_H { "Together((-1)^n*BesselJ(n+1/2,z))" } else { "Together(BesselI(n+1/2,z))" } } else if name == STRUVE_H { "Together(BesselY(n+1/2,z)+Sum((-1)^(k-n)*(z/2)^(2*k-n-1/2)/(k!*Gamma(k-n+1/2)),{k,0,n}))" } else { "Together(BesselI(-n-1/2,z)-Sum((z/2)^(2*k-n-1/2)/(k!*Gamma(k-n+1/2)),{k,0,n}))" }, names)?)
+    }
+    if k.what(z) != DIRECTED_INFINITY && k.without_minus(z) is .Some(y) { return .Some(k.expanded_by("-z^v*f(v,y)/y^v", [("z", z), ("y", y), ("v", v), ("f", Term.of(name))])?) }
+    .None
+}
+/// `FactorialPower(x, n, h)`, x (x - h) .. (x - (n - 1) h), for numbers and a whole `n`; below 0 it is 1 / ((x + h) .. (x - n h)).
+fn Kernel.falling_exactly(mut k: Kernel, x: Term, n: Term, h: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(many), .Some(a), .Some(b)) = (k.whole_number(n), k.number_of(x), k.number_of(h)) else { return .None }
+    // One of the factors can be 0, however many there are.
+    if k.rational(x) is .Some(p) && k.rational(h) is .Some(q) && !q.is_zero() {
+        let i = p.div(q)
+        if i.is_whole() && many.sign() > 0 && i.sign() >= 0 && i.numerator() < many { return .Some(ZERO) }
+        if i.is_whole() && many.sign() < 0 && i.sign() < 0 && i.numerator() >= many { return .Some(Term.of(COMPLEX_INFINITY)) }
+    }
+    let .Some(count) = many.to_i64() else { return .None }
+    if count.abs() > 100_000 { return .None }
+    let (step, now, y, decimal) = (b.to_exact(), a.to_exact(), Number.Whole { n: Whole.of(1) }, !a.is_exact() || !b.is_exact())
+    if count > 0 { step = step.mul(.Whole { n: Whole.of(-1) }) } else { now = now.add(step) }
+    for _ in 0..count.abs() { k.count_step()?; y = y.mul(now); k.check_length(y)?; now = now.add(step) }
+    let value = k.number(move y)
+    if count < 0 { value = k.evaluate(k.make(POWER, [value, MINUS_ONE]))? }
+    .Some(if decimal && k.number_of(value) is .Some(m) { let d = m.to_decimal(); k.number(move d) } else { value })
+}
+/// The same as a product for a whole `n` that is not too large, also with letters.
+fn Kernel.factors_falling(mut k: Kernel, args: [Term]) -> Option<Term> fails { GivenUp } {
+    if args.len < 2 || args.len > 3 { return .None }
+    let (.Some(n), h) = (k.small(args[1]), if args.len == 3 { args[2] } else { ONE }) else { return .None }
+    if n.abs() > 50 { return .None }
+    let all: Vec<Term> = []
+    for j in 0..n.abs() { all.push(k.sum_term([args[0], k.make(TIMES, [k.whole(if n > 0 { -j } else { j + 1 }), h])])?) }
+    .Some(if n > 0 { k.make(TIMES, all) } else { k.make(POWER, [k.make(TIMES, all), MINUS_ONE]) })
+}
+/// How much that changes with `x`: the sum of all products without one of the factors.
+fn Kernel.falling_slope(mut k: Kernel, args: [Term]) -> Option<Term> fails { GivenUp } {
+    let .Some(y) = k.factors_falling(args)? else { return .None }
+    let factors = k.args_of(if k.is_power(y) { k.arg(y, 0) } else { y }, TIMES)
+    let parts: Vec<Term> = []
+    for i in 0..factors.len() { if k.is_power(y) { parts.push(k.make(TIMES, [MINUS_ONE, y, k.make(POWER, [factors[i], MINUS_ONE])])) } else { parts.push(k.make(TIMES, [factors[j] for j in 0..factors.len() if j != i])) } }
+    .Some(k.make(PLUS, parts))
+}
+/// What `FunctionExpand` makes of `HypergeometricU(a, b, z)` for a half `b` and a whole or half `a`: powers of `z`, and others times e^z erfc (sqrt z).
+fn Kernel.tricomi_expanded(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(a), .Some(b)) = (k.rational(k.arg(t, 0)), k.rational(k.arg(t, 1))) else { return .None }
+    let .Some(m) = k.small(k.fraction(b.sub(Fraction.small(1, 2)))) else { return .None }
+    if m.abs() > 8 || a.abs() > Fraction.small(20) || !a.add(a.clone()).is_whole() { return .None }
+    let (p, q) = k.tricomi_of_halves(a, m, k.arg(t, 2))?
+    .Some(k.expanded_by("p+q*Sqrt(Pi)*E^z*Erfc(Sqrt(z))", [("p", p), ("q", q), ("z", k.arg(t, 2))])?)
+}
+/// The two parts of U (a, m + 1/2, z), without and with sqrt pi e^z erfc (sqrt z), from others with an `a` or `b` that is 1 more or less.
+fn Kernel.tricomi_of_halves(mut k: Kernel, a: Fraction, m: i64, z: Term) -> (Term, Term) fails { GivenUp } {
+    k.count_step()?
+    let (one, top) = (Fraction.small(1), k.fraction(a.clone()))
+    // z U (a, b + 1) = (b - a) U (a, b) + U (a - 1, b), and U (a, b - 1) = U (a, b) - a U (a + 1, b)
+    if m > 0 { let (x, y) = (k.tricomi_of_halves(a, m - 1, z)?, k.tricomi_of_halves(a.sub(one), m - 1, z)?); let c = k.fraction(Fraction.small(2 * m - 1, 2).sub(a)); return k.both_of(c, x, ONE, y, k.make(POWER, [z, MINUS_ONE]))? }
+    if m < 0 { let (x, y) = (k.tricomi_of_halves(a, m + 1, z)?, k.tricomi_of_halves(a.add(one), m + 1, z)?); return k.both_of(ONE, x, k.negated(top)?, y, ONE)? }
+    let root = k.make(POWER, [z, HALF])
+    // For b = 1/2 those of 0 and 1, and of -1/2 and 1/2, and then a (a + 1/2) U (a + 1) = -U (a - 1) - (1/2 - 2 a - z) U (a)
+    let whole = a.is_whole()
+    let (at, low, high): (Fraction, (Term, Term), (Term, Term)) = if whole { (one.clone(), (ONE, ZERO), (k.whole(2), k.make(TIMES, [k.whole(-2), root]))) } else { (Fraction.small(1, 2), (root, ZERO), (ZERO, ONE)) }
+    while at < a {
+        let c = k.sum_term([k.fraction(at.add(at.clone()).sub(Fraction.small(1, 2))), z])?
+        let next = k.both_of(c, high, MINUS_ONE, low, k.fraction(at.mul(at.add(Fraction.small(1, 2))).inverse()))?
+        low = high
+        high = next
+        at = at.add(one)
+    }
+    while at > a {
+        let below = at.sub(one)
+        let c = k.sum_term([k.fraction(below.add(below.clone()).sub(Fraction.small(1, 2))), z])?
+        let next = k.both_of(c, low, k.fraction(below.mul(below.add(Fraction.small(1, 2))).neg()), high, ONE)?
+        high = low
+        low = next
+        at = below
+    }
+    high
+}
+/// (c x + d y) times this, for the two parts of each.
+fn Kernel.both_of(mut k: Kernel, c: Term, x: (Term, Term), d: Term, y: (Term, Term), by: Term) -> (Term, Term) fails { GivenUp } {
+    let text = "Expand(b*(c*x+d*y))"
+    (k.expanded_by(text, [("b", by), ("c", c), ("d", d), ("x", x.0), ("y", y.0)])?, k.expanded_by(text, [("b", by), ("c", c), ("d", d), ("x", x.1), ("y", y.1)])?)
+}
+/// The bell of splines with `d` + 1 pieces around 0: the sum of (-1)^k binomial (d + 1, k) (x + (d + 1) / 2 - k)^d / d! as long as that power is of something above 0.
+fn Kernel.spline_exactly(mut k: Kernel, d: Term, x: Term) -> Option<Term> {
+    let (n, q) = (k.small(d)?, k.rational(k.exactly(x)?)?)
+    if n < 0 || n > 1000 { return .None }
+    let (half, sum, sign, choose) = (Fraction.small(n + 1, 2), Fraction.small(0), 1i64, Fraction.small(1))
+    if q.abs() > half { return .Some(ZERO) }
+    for i in 0..n + 2 {
+        let y = q.add(half).sub(Fraction.small(i))
+        if y.sign() > 0 { sum = sum.add(y.pow(n.to_i32()).mul(choose).mul(Fraction.small(sign))) }
+        choose = choose.mul(Fraction.small(n + 1 - i, i + 1))
+        sign = -sign
+    }
+    let value: Number = .Fraction { x: sum.div(Fraction.whole(factorial(n.to_u64())?)) }
+    .Some(k.number(if k.is_decimal(x) { value.to_decimal() } else { move value }))
+}
+/// `LerchPhi(-1, 1, a)`, 1/a - 1/(a + 1) + .. , which is half the difference of two digamma functions: by the theorem of Gauss for a fraction whose halves have small denominators. Left of 0 the terms count by their size.
+fn Kernel.alternating_harmonic(mut k: Kernel, a: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(q) = k.rational(a) else { return if k.least_sign(a)? == .Some(1) { .Some(k.expanded_by("1/2*(PolyGamma(0,1/2*(1+a))-PolyGamma(0,a/2))", [("a", a)])?) } else { .None } }
+    if q.is_whole() || q.abs() > Fraction.small(1000) { return .None }
+    let (first, b, sign) = (Fraction.small(0), q.clone(), 1i64)
+    while b.sign() < 0 { first = first.add(Fraction.small(sign).div(b.abs())); b = b.add(Fraction.small(1)); sign = -sign }
+    let (half, one) = (Fraction.small(1, 2), Fraction.small(1))
+    let (x, y) = (b.mul(half), b.add(one).mul(half))
+    // Down to what is behind the point
+    let (u, v, steps) = (x.sub(Fraction.whole(x.floor())), y.sub(Fraction.whole(y.floor())), Fraction.small(0))
+    let w = v.clone()
+    while w < y { steps = steps.add(w.inverse()); w = w.add(one) }
+    w = u.clone()
+    while w < x { steps = steps.sub(w.inverse()); w = w.add(one) }
+    let rest = if u.add(v) == one { k.expanded_by("Pi*Cot(Pi*u)", [("u", k.fraction(u))])? } else {
+        let d = u.denominator().mul(v.denominator().div(u.denominator().gcd(v.denominator()))).to_i64()?
+        let names = [("u", k.fraction(u.clone())), ("v", k.fraction(v.clone())), ("d", k.whole(d))]
+        if d > 6 { k.expanded_by("PolyGamma(0,v)-PolyGamma(0,u)", names)? } else { k.expanded_by("Expand(Together(-1/2*(Cot(Pi*v)-Cot(Pi*u)))*Pi+Sum(2*(Cos(2*n*Pi*v)-Cos(2*n*Pi*u))*Log(Sin(Pi*n/d)),{n,1,Floor((d-1)/2)}))", names)? }
+    }
+    let side = Fraction.small(sign).mul(half)
+    .Some(k.expanded_by("p+Expand(s*r)", [("p", k.fraction(first.add(side.mul(steps)))), ("s", k.fraction(side)), ("r", rest)])?)
+}

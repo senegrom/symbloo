@@ -29,6 +29,12 @@ ACsch Listable NumericFunction
 Activate
 AddSides HoldFirst
 AddTo HoldFirst
+AiryAi Listable NumericFunction
+AiryAiPrime Listable NumericFunction
+AiryAiZero Listable NumericFunction ReadProtected
+AiryBi Listable NumericFunction
+AiryBiPrime Listable NumericFunction
+AiryBiZero Listable NumericFunction ReadProtected
 Algebraics
 All
 AllMatch
@@ -40,9 +46,14 @@ AlphabeticOrder
 AlphabeticSort
 Alternatives
 And Flat HoldAll OneIdentity
+AngerJ Listable NumericFunction
 AnyMatch
 AnyTrue
 Apart Listable
+AppellF1 NumericFunction
+AppellF2 NumericFunction
+AppellF3 NumericFunction
+AppellF4 NumericFunction
 Append
 AppendTo HoldFirst
 Apply
@@ -95,9 +106,12 @@ BellB Listable
 BernoulliB Listable NumericFunction
 BesselI Listable NumericFunction
 BesselJ Listable NumericFunction
+BesselJZero Listable NumericFunction
 BesselK Listable NumericFunction
 BesselY Listable NumericFunction
+BesselYZero Listable NumericFunction
 Beta Listable NumericFunction
+BetaRegularized Listable NumericFunction
 Between
 BinaryDeserialize
 BinarySerialize
@@ -128,6 +142,8 @@ ByteCount
 C NHoldAll
 Cancel Listable
 Capitalize
+CardinalBSplineBasis Listable NumericFunction
+CarlsonRE Listable NumericFunction Orderless
 CartesianProduct
 Cases HoldAll
 Catalan Constant
@@ -154,6 +170,7 @@ Clear HoldAll
 ClearAll HoldAll
 ClearAttributes
 ClearSystemCache
+ClebschGordan
 Clip
 Close
 Coefficient Listable
@@ -200,6 +217,10 @@ CoshIntegral Listable NumericFunction
 CosIntegral Listable NumericFunction
 Cot Listable NumericFunction
 Coth Listable NumericFunction
+CoulombF Listable NumericFunction
+CoulombG Listable NumericFunction
+CoulombH1 Listable NumericFunction
+CoulombH2 Listable NumericFunction
 Count
 CountDistinct
 CountDistinctBy
@@ -249,6 +270,9 @@ DiracComb Listable NumericFunction
 DiracDelta Listable Orderless
 DirectedInfinity Listable
 Direction
+DirichletBeta Listable NumericFunction
+DirichletEta Listable NumericFunction
+DirichletLambda Listable NumericFunction
 Discard
 DiscreteDelta NumericFunction Orderless
 Discriminant Listable
@@ -332,6 +356,7 @@ Extract NHoldRest
 Factor Listable
 Factorial Listable NumericFunction
 Factorial2 Listable NumericFunction
+FactorialPower Listable NumericFunction
 FactorInteger Listable
 FactorList
 FactorSquareFree Listable
@@ -365,9 +390,12 @@ For HoldAll
 ForAll HoldAll
 Format
 FormatType
+FoxH NumericFunction
 FractionalPart Listable NHoldAll NumericFunction
 FreeQ
 FresnelC Listable NumericFunction
+FresnelF Listable NumericFunction
+FresnelG Listable NumericFunction
 FresnelS Listable NumericFunction
 FrobeniusSolve
 FromCharacterCode
@@ -389,6 +417,7 @@ FunctionPeriod
 FunctionRange
 FunctionSingularities
 Gamma Listable NumericFunction
+GammaRegularized Listable NumericFunction
 GapPenalty
 Gather
 GatherBy
@@ -414,6 +443,8 @@ GroebnerBasis
 GroupBy
 Groupings
 HammingDistance
+HankelH1 Listable NumericFunction
+HankelH2 Listable NumericFunction
 HarmonicNumber Listable NumericFunction
 Hash
 Haversine Listable NumericFunction
@@ -437,11 +468,17 @@ HoldPattern HoldAll
 HoldRest
 Horner
 HornerForm
+HurwitzLerchPhi Listable NumericFunction
 HurwitzZeta Listable NumericFunction
 Hypergeometric0F1 Listable NumericFunction
+Hypergeometric0F1Regularized Listable NumericFunction
 Hypergeometric1F1 Listable NumericFunction
+Hypergeometric1F1Regularized Listable NumericFunction
 Hypergeometric2F1 Listable NumericFunction
+Hypergeometric2F1Regularized Listable NumericFunction
 HypergeometricPFQ NumericFunction
+HypergeometricPFQRegularized NumericFunction
+HypergeometricU Listable NumericFunction
 Identity
 IdentityMatrix
 If HoldAll
@@ -453,6 +490,7 @@ ImportByteArray
 ImportString
 Inactivate HoldFirst
 Inactive
+IncludeSingularTerm
 Increment HoldFirst
 Indeterminate
 Indexed
@@ -484,10 +522,13 @@ IntersectingQ
 Intersection Flat OneIdentity
 Interval
 Inverse
+InverseBetaRegularized Listable NumericFunction
+InverseEllipticNomeQ Listable NumericFunction
 InverseErf Listable NumericFunction
 InverseErfc NumericFunction
 InverseFunction NHoldAll
 InverseFunctions
+InverseGammaRegularized Listable NumericFunction
 InverseHaversine Listable NumericFunction
 JacobiMatrix
 JacobiP Listable NumericFunction
@@ -495,6 +536,10 @@ JacobiSymbol Listable
 JavaForm
 Join Flat OneIdentity
 JoinAcross
+KelvinBei Listable NumericFunction
+KelvinBer Listable NumericFunction
+KelvinKei Listable NumericFunction
+KelvinKer Listable NumericFunction
 Key
 KeyCollisionFunction
 KeyComplement
@@ -532,6 +577,7 @@ LegendreP Listable NumericFunction
 LegendreQ Listable NumericFunction
 Length
 LengthWhile
+LerchPhi Listable NumericFunction
 Less
 LessEqual
 LessEqualThan
@@ -580,7 +626,15 @@ MapApply
 MapAt
 MapIndexed
 MapThread
+MarcumQ Listable NumericFunction
 MatchQ
+MathieuC Listable NumericFunction
+MathieuCharacteristicA Listable NumericFunction
+MathieuCharacteristicB Listable NumericFunction
+MathieuCharacteristicExponent Listable NumericFunction
+MathieuCPrime Listable NumericFunction
+MathieuS Listable NumericFunction
+MathieuSPrime Listable NumericFunction
 MathMLForm HoldAll
 MatrixForm
 MatrixPower
@@ -593,6 +647,7 @@ MaxIterations
 MaxRoots
 Mean
 Median
+MeijerG NumericFunction
 MemberQ
 MemoryConstrained HoldFirst
 Merge
@@ -613,6 +668,7 @@ Missing
 MissingBehavior
 MissingQ
 MissingString
+MittagLefflerE Listable NumericFunction
 Mod Listable NumericFunction
 Module HoldAll
 Modulus
@@ -640,6 +696,10 @@ Nest HoldAll
 NestList
 NestWhile
 NestWhileList
+NevilleThetaC Listable NumericFunction
+NevilleThetaD Listable NumericFunction
+NevilleThetaN Listable NumericFunction
+NevilleThetaS Listable NumericFunction
 NextPrime Listable
 NFourierTransform HoldFirst
 NIntegrate HoldFirst
@@ -718,12 +778,14 @@ OutputForm
 OutputStream
 Overflow
 Overlaps
+OwenT Listable NumericFunction
 OwnValues HoldAll
 Package
 PaddedForm
 PadLeft
 PadRight
 PalindromeQ
+ParabolicCylinderD Listable NumericFunction
 ParallelArray HoldAll
 ParallelCases
 ParallelDo HoldAll
@@ -799,6 +861,10 @@ PropagateAborts
 Protect HoldAll
 Protected
 PunctuationCharacter
+QBinomial Listable NumericFunction
+QFactorial Listable NumericFunction
+QGamma Listable NumericFunction
+QPochhammer Listable NumericFunction
 Query
 Quiet HoldAll
 Quotient Listable NumericFunction
@@ -882,6 +948,8 @@ Scaled
 Scan
 ScientificForm
 ScientificNotationThreshold
+ScorerGi Listable NumericFunction
+ScorerHi Listable NumericFunction
 Sec Listable NumericFunction
 Sech Listable NumericFunction
 Select
@@ -918,6 +986,7 @@ SingularValueDecomposition
 Sinh Listable NumericFunction
 SinhIntegral Listable NumericFunction
 SinIntegral Listable NumericFunction
+SixJSymbol
 Skeleton
 Skip
 Slot NHoldAll
@@ -931,6 +1000,10 @@ SortQueries
 Sow HoldAll
 Span
 SparseArray
+SphericalBesselJ Listable NumericFunction
+SphericalBesselY Listable NumericFunction
+SphericalHankelH1 Listable NumericFunction
+SphericalHankelH2 Listable NumericFunction
 SphericalHarmonicY Listable NumericFunction
 Splice
 Split
@@ -944,6 +1017,7 @@ StandardDeviation
 StandardForm
 StartOfLine
 StartOfString
+StieltjesGamma Listable NHoldFirst NumericFunction
 StirlingS1 Listable
 StirlingS2 Listable
 StreamPosition
@@ -986,6 +1060,8 @@ StringTemplate
 StringToByteArray
 StringToStream
 StringTrim
+StruveH Listable NumericFunction
+StruveL Listable NumericFunction
 Subdivide
 Subfactorial Listable NumericFunction
 Subscript NHoldRest
@@ -1042,6 +1118,7 @@ TextSentences
 TextString
 TextWords
 Thread
+ThreeJSymbol
 Through
 Throw HoldAll
 TimeConstrained HoldAll
@@ -1120,10 +1197,14 @@ VectorAngle
 VectorQ
 Verbatim
 VerifySolutions
+WeberE Listable NumericFunction
 Which HoldAll
 While HoldAll
 Whitespace
 WhitespaceCharacter
+WhittakerM Listable NumericFunction
+WhittakerW Listable NumericFunction
+WignerD
 With HoldAll
 Word
 WordBoundary

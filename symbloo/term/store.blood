@@ -248,6 +248,8 @@ priv fn Kernel.note_of(k: Kernel, head: Term, args: [Term]) -> Note {
     let h = k.notes[head.at.to_u64()]
     let n = Note { names: h.names, size: h.size, depth: h.depth, pattern: h.pattern || is_for_patterns(head.at), long: h.long, numeric: head.at < KNOWN && k.marks(head) & IS_NUMERIC_FUNCTION != 0 && !args.is_empty() }
     for a in args { n = n.beside(k.notes[a.at.to_u64()]) }
+    // Some functions of numbers have them in lists.
+    if has_rows(head.at) && !args.is_empty() { n.numeric = args.any({ a => !k.is_numeric_row(a) }) == false }
     if n.depth < std.u16.MAX { n.depth += 1 }
     n
 }

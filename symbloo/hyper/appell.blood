@@ -1,0 +1,176 @@
+/// The functions of Appell, hypergeometric series in two numbers, for real and complex ones. What they give is as in `digits/series.blood`.
+// The ways from one pair of arguments to another are those of mpmath/functions/hypergeometric.py, Copyright (c) 2005-2026 Fredrik Johansson and mpmath contributors, BSD-3-Clause, see NOTICE.md
+namespace symbloo
+
+/// The sum of (a)_(m + n) (b)_m (d)_n / ((c)_(m + n) m! n!) x^m y^n, or what it goes on to where |x| or |y| is not below 1: by one of five other pairs of arguments that lie inside, or by steps from there.
+fn appell_first(a: Complex, b: Complex, d: Complex, c: Complex, x: Complex, y: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 24)
+    if x.is_zero() || b.is_zero() { return y.hyper([a.clone(), d.clone()], [c.clone()], w, until) }
+    if y.is_zero() || d.is_zero() { return x.hyper([a.clone(), b.clone()], [c.clone()], w, until) }
+    if x == y { return x.hyper([a.clone(), b.add(d, EXACT_BITS)], [c.clone()], w, until) }
+    if a.ends_series() { return appell_inside(a, b, d, c, x, y, w, until) }
+    if c.is_pole_of_gamma() { return .None }
+    // One that ends the sum over its own power leaves a function of the other argument for each of these.
+    if b.ends_series() { return appell_by_rows([a.clone(), b.clone()], [c.clone()], x, w, until) { m => y.hyper([a.add(m, EXACT_BITS), d.clone()], [c.add(m, EXACT_BITS)], w + 16, until) } }
+    if d.ends_series() { return appell_first(a, d, b, c, y, x, w, until) }
+    let (from_x, from_y, both) = (one.sub(x, EXACT_BITS), one.sub(y, EXACT_BITS), b.add(d, EXACT_BITS))
+    if from_x.is_zero() || from_y.is_zero() {
+        // 2F1 (a, b; c - d; x) 2F1 (a, d; c; 1) for a `y` of 1
+        let (other, mine, its) = if from_y.is_zero() { (x.clone(), b.clone(), d.clone()) } else { (y.clone(), d.clone(), b.clone()) }
+        let (at_one, off) = one.hyper([a.clone(), its.clone()], [c.clone()], p, until)?
+        let (rest, last) = other.hyper([a.clone(), mine.clone()], [c.sub(its, EXACT_BITS)], p, until)?
+        return .Some((at_one.mul(rest, p), std.num.max(at_one.size() + last, rest.size() + off) + 2))
+    }
+    let (rest, left) = (c.sub(a, EXACT_BITS), c.sub(both, EXACT_BITS))
+    let (q, apart) = (p + 2 * std.num.max(std.num.max(x.size(), y.size()), 0) + 2 * std.num.max(std.num.max(a.size(), c.size()), 2) + 8, x.sub(y, EXACT_BITS))
+    // What stands for x and y in each of them
+    let ways: Vec<(Complex, Complex)> = [(x.clone(), y.clone()), (x.over(from_x, q).neg(), y.over(from_y, q).neg()), (x.over(from_x, q).neg(), apart.over(from_x, q).neg()), (apart.over(from_y, q), y.over(from_y, q).neg()), (x.clone(), apart.over(from_y, q)), (apart.over(from_x, q).neg(), y.clone())]
+    let sizes = [v.0.to_size().max(v.1.to_size()) for v in ways]
+    let best = 0u64
+    for i in 1..sizes.len() { if sizes[i] < 0.98 * sizes[best] { best = i } }
+    if sizes[best] < 0.97 {
+        let (u, v) = (ways[best].0.clone(), ways[best].1.clone())
+        let (front, inner) = match best {
+            0 => (one.clone(), appell_inside(a, b, d, c, u, v, q, until)?)
+            1 => (from_x.pow(b.neg(), q)?.mul(from_y.pow(d.neg(), q)?, q), appell_inside(rest, b, d, c, u, v, q, until)?)
+            2 => (from_x.pow(a.neg(), q)?, appell_inside(a, left, d, c, u, v, q, until)?)
+            3 => (from_y.pow(a.neg(), q)?, appell_inside(a, b, left, c, u, v, q, until)?)
+            4 => (from_x.pow(rest.sub(b, EXACT_BITS), q)?.mul(from_y.pow(d.neg(), q)?, q), appell_inside(rest, left, d, c, u, v, q, until)?)
+            _ => (from_x.pow(b.neg(), q)?.mul(from_y.pow(rest.sub(d, EXACT_BITS), q)?, q), appell_inside(rest, b, left, c, u, v, q, until)?)
+        }
+        return front.times(inner, p)
+    }
+    appell_by_steps(a, b, d, c, x, y, w, until)
+}
+/// Along the numbers (t x, t y) from a `t` where the sum is quick to 1: as a function of `t` it solves t d/dt (t d/dt + c - 1) (t d/dt + c - 2) y = t (t d/dt + a) (t d/dt + c - 1) (x (t d/dt + b) + y (t d/dt + d)) y - x y t^2 (t d/dt + a) (t d/dt + a + 1) (t d/dt + b + d) y.
+fn appell_by_steps(a: Complex, b: Complex, d: Complex, c: Complex, x: Complex, y: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, size) = (Complex.small(1), x.to_size().max(y.to_size()))
+    let from = Complex.real(Real.of_f64(0.4 / size)?)
+    // Where 1 - t x or 1 - t y is 0: for a number above 1, which has the value of the side below, the way passes below that place, as it does for one above the line from 0 to 1, and above those that are below it.
+    let (places, way): (Vec<Complex>, Vec<Complex>) = ([one.over(x, 2 * w + 200), one.over(y, 2 * w + 200)], [])
+    let beside = [s.clone() for s in places if s.re.sign() > 0 && s.re <= Real.small(1) && s.im.abs() < Real.small(1, -2)]
+    let (above, under) = ([s.clone() for s in beside if s.im.sign() >= 0], [s.clone() for s in beside if s.im.sign() < 0])
+    // Between one above and one below the line itself is the way.
+    if above.is_empty() || under.is_empty() {
+        beside.sort_by({ u, v => u.re.cmp(v.re) })
+        for s in beside {
+            let by = Real.of_f64((s.re.to_f64() * 0.6).min(0.3))?
+            way.push(Complex { re: s.re.round(53), im: (if s.im.sign() >= 0 { s.im.sub(by, 53) } else { s.im.add(by, 53) }) })
+        }
+    }
+    way.push(one.clone())
+    both_ways(w) { p, part =>
+        let (up, down, turn, product) = (a.add(one, EXACT_BITS), c.sub(one, EXACT_BITS), c.sub(Complex.small(2), EXACT_BITS), x.mul(y, p))
+        let (first, second, third) = (product_as_slopes([a.clone(), down.clone(), b.clone()], false, p), product_as_slopes([a.clone(), down.clone(), d.clone()], false, p), product_as_slopes([a.clone(), up, b.add(d, EXACT_BITS)], false, p))
+        let rows: Vec<Vec<Complex>> = [product_as_slopes([down, turn], true, p), [first[j].mul(x, p).add(second[j].mul(y, p), p).neg() for j in 0..first.len()], [u.mul(product, p) for u in third]]
+        let known = appell_slopes(a, b, d, c, x.mul(from, EXACT_BITS), y.mul(from, EXACT_BITS), from, p, until)?
+        from.slopes_along(way, [Complex.small(0), places[0].clone(), places[1].clone()], rows, known, part, p + 30, until)
+    }
+}
+/// The sum in `t` at this place, and its first and half its second derivative.
+fn appell_slopes(a: Complex, b: Complex, d: Complex, c: Complex, x: Complex, y: Complex, t: Complex, w: i64, until: u64) -> Option<Vec<Complex>> {
+    let (one, p) = (Complex.small(1), w + 40)
+    let (sums, before, now, factor, n, small): (Vec<Complex>, Complex, Complex, Complex, i64, i64) = ([one.clone(), Complex.small(0), Complex.small(0)], Complex.small(0), one.clone(), one.clone(), 0, 0)
+    let (both, product, most) = (b.add(d, EXACT_BITS), x.mul(y, EXACT_BITS), 1i64)
+    while small < 6 {
+        let k = Complex.small(n)
+        let next = x.mul(k.add(b, p), p).add(y.mul(k.add(d, p), p), p).mul(now, p).sub(product.mul(Complex.small(n - 1).add(both, p), p).mul(before, p), p).over(Complex.small(n + 1), p)
+        before = now
+        now = next
+        factor = factor.mul(a.add(k, p), p).over(c.add(k, p), p)
+        n += 1
+        let term = factor.mul(now, p)
+        for i in 0..3i64 { let part = term.mul(Complex.small(if i == 0 { 1 } else if i == 1 { n } else { n * (n - 1) / 2 }), p); sums[i.to_u64()] = sums[i.to_u64()].add(part, p); most = std.num.max(most, part.size()) }
+        small = if term.size() + 2 * binary_length(n) < most - p { small + 1 } else { 0 }
+        if n > LONGEST_SERIES || n % 16 == 0 && is_late(until) { return .None }
+    }
+    .Some([sums[0].clone(), sums[1].over(t, p), sums[2].over(t, p).over(t, p)])
+}
+/// The sum itself: that of (a)_n / (c)_n P_n, where the P_n are the coefficients of (1 - x t)^-b (1 - y t)^-d, which follow from the two before.
+fn appell_inside(a: Complex, b: Complex, d: Complex, c: Complex, x: Complex, y: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p, size, ends) = (Complex.small(1), w + 24, x.to_size().max(y.to_size()), a.ends_series())
+    let (sum, before, now, factor, most, n, small) = (one.clone(), Complex.small(0), one.clone(), one.clone(), 1i64, 0i64, 0i64)
+    let (both, product, largest) = (b.add(d, EXACT_BITS), x.mul(y, EXACT_BITS), largest_of([a.clone(), b.clone(), c.clone(), d.clone()]))
+    while n <= LONGEST_SERIES {
+        let k = Complex.small(n)
+        let next = x.mul(k.add(b, p), p).add(y.mul(k.add(d, p), p), p).mul(now, p).sub(product.mul(Complex.small(n - 1).add(both, p), p).mul(before, p), p).over(Complex.small(n + 1), p)
+        before = now
+        now = next
+        factor = factor.mul(a.add(k, p), p)
+        if factor.is_zero() { return .Some((sum, most + 2 * binary_length(n) + 6 - p)) }
+        let under = c.add(k, p)
+        if under.is_zero() { return .None }
+        factor = factor.over(under, p)
+        n += 1
+        let term = factor.mul(now, p)
+        sum = sum.add(term, p)
+        most = std.num.max(most, std.num.max(term.size(), sum.size()))
+        // The terms fall like |x|^n or |y|^n in the end, but two such rows can cancel for a while.
+        let left = if size < 1.0 { -(1.0 - size).log2() } else { 0.0 }
+        small = if term.size().to_f64() + left < (most - w - 8).to_f64() { small + 1 } else { 0 }
+        if !ends && small > 8 && n.to_f64() > 4.0 * largest { return .Some((sum, most + std.num.max(2 * binary_length(n) + 6 - p, -w))) }
+        if n % 16 == 0 && is_late(until) { return .None }
+    }
+    .None
+}
+/// The sum of (a)_m .. / ((c)_m .. m!) x^m f (m), where `f` is a function of the other argument.
+fn appell_by_rows(above: [Complex], below: [Complex], x: Complex, w: i64, until: u64, f: Complex -> Option<(Complex, i64)>) -> Option<(Complex, i64)> {
+    let (sum, factor, p, m, most, off, small, last) = (Complex.small(0), Complex.small(1), w + 24, 0i64, -EXACT_BITS, -2 * EXACT_BITS, 0i64, EXACT_BITS)
+    while m < 3000 {
+        let (term, more) = factor.times(f(Complex.small(m))?, p)?
+        sum = sum.add(term, p)
+        off = std.num.max(off, more)
+        most = std.num.max(most, std.num.max(term.size(), sum.size()))
+        small = if term.size() < most - w - 8 && term.size() <= last { small + 1 } else { 0 }
+        last = term.size()
+        for a in above { factor = factor.mul(a.add(Complex.small(m), p), p) }
+        if factor.is_zero() || small > 4 { return .Some((sum, std.num.max(off, most - w) + binary_length(m) + 2)) }
+        for c in below { let under = c.add(Complex.small(m), p); if under.is_zero() { return .None }; factor = factor.over(under, p) }
+        m += 1
+        factor = factor.mul(x, p).over(Complex.small(m), p)
+        if is_late(until) { return .None }
+    }
+    .None
+}
+/// The other three functions of Appell where their series have a sum, by rows: F2 (a; b, d; c, e; x, y), F3 (a, a'; b, b'; c; x, y) and F4 (a, b; c, e; x, y).
+fn appell_other(name: u32, args: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Real.small(1), w + 24)
+    let (x, y) = (args[args.len - 2].clone(), args[args.len - 1].clone())
+    let (u, v) = (x.to_size(), y.to_size())
+    match name {
+        APPELL_F2 if args.len == 7 => {
+            let (a, b, d, c, e) = (args[0].clone(), args[1].clone(), args[2].clone(), args[3].clone(), args[4].clone())
+            let ends = a.ends_series() || b.ends_series()
+            if !ends && u + v >= 1.0 { return if d.ends_series() { appell_other(name, [a.clone(), d.clone(), b.clone(), e.clone(), c.clone(), y.clone(), x.clone()], w, until) } else { .None } }
+            appell_by_rows([a.clone(), b.clone()], [c.clone()], x, w, until) { m => y.hyper([a.add(m, EXACT_BITS), d.clone()], [e.clone()], p, until) }
+        }
+        APPELL_F3 if args.len == 7 => {
+            let (a, b, d, e, c) = (args[0].clone(), args[1].clone(), args[2].clone(), args[3].clone(), args[4].clone())
+            if u >= 1.0 && !a.ends_series() && !d.ends_series() { return .None }
+            appell_by_rows([a.clone(), d.clone()], [c.clone()], x, w, until) { m => y.hyper([b.clone(), e.clone()], [c.add(m, EXACT_BITS)], p, until) }
+        }
+        APPELL_F4 if args.len == 6 => {
+            let (a, b, c, e) = (args[0].clone(), args[1].clone(), args[2].clone(), args[3].clone())
+            if u.sqrt() + v.sqrt() >= 1.0 && !a.ends_series() && !b.ends_series() { return .None }
+            appell_by_rows([a.clone(), b.clone()], [c.clone()], x, w, until) { m => y.hyper([a.add(m, EXACT_BITS), b.add(m, EXACT_BITS)], [e.clone()], p, until) }
+        }
+        _ => .None
+    }
+}
+
+/// The expression with one and the same call for all those of a function of this part whose arguments are equal, as in `Hypergeometric2F1(p, 1 + q/p, r, t)` and with (p + q)/p: so they cancel where a zero is looked for. In each `AppellF1(a, b, d, c, x, y)` the pairs (b, x) and (d, y) come in the order of the alphabet, for its value does not depend on that.
+fn Kernel.with_like_calls(mut k: Kernel, t: Term, mut calls: Vec<Term>, mut known: Map<Term, Term>) -> Term fails { GivenUp } {
+    if !k.is_applied(t) || k.is_number(t) { return t }
+    if known.get_cloned(t) is .Some(u) { return u }
+    k.count_step()?
+    let args = [k.with_like_calls(a, mut calls, mut known)? for a in k.args(t)]
+    if k.what(t) == APPELL_F1 && args.len() == 6 && (match k.compare(args[1], args[2]) { .Greater => true, .Equal => k.compare(args[4], args[5]) is .Greater, .Less => false }) { args = [args[0], args[2], args[1], args[3], args[5], args[4]] }
+    let u = k.apply(k.head(t), args)
+    if table_of(k.what(u)) == OF_HYPER && calls.len() < 30 {
+        let like = calls.clone()
+        for v in like { if k.head(v) == k.head(u) && k.len(v) == k.len(u) && k.have_equal_parts(u, v)? { known.insert(t, v); return v } }
+        calls.push(u)
+    }
+    known.insert(t, u)
+    u
+}

@@ -1,0 +1,120 @@
+/// Functions that the confluent hypergeometric series make: those of Tricomi, Whittaker, Weber (parabolic cylinders), Coulomb, Airy and Scorer, for real and complex numbers. What they give is as in `digits/series.blood`.
+// Which formula is good where after mpmath/functions/hypergeometric.py, bessel.py and orthogonal.py, Copyright (c) 2005-2026 Fredrik Johansson and mpmath contributors, BSD-3-Clause, see NOTICE.md
+namespace symbloo
+
+/// e^z times what has some digits. What is too small to be given is 0 up to that.
+fn Complex.exp_times(z: Complex, by: (Complex, i64), w: i64) -> Option<(Complex, i64)> {
+    if z.exp(w) is .Some(y) { y.times(by, w) } else if z.re.sign() < 0 { .Some((Complex.small(0), -SIZE_LIMIT / 2)) } else { .None }
+}
+/// The function U (a, b, z) of Tricomi, which is z^-a far from 0: there by the series in 1 / z, which ends if `a` or 1 + a - b is a whole number not above 0, and elsewhere by two of the series of Kummer. It jumps along the numbers below 0.
+fn Complex.tricomi(z: Complex, a: Complex, b: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let one = Complex.small(1)
+    let (other, rest) = (one.add(a, EXACT_BITS).sub(b, EXACT_BITS), one.sub(b, EXACT_BITS))
+    if z.is_zero() {
+        if rest.re.sign() > 0 { return quotient_of_gammas([rest], [other], w)?.with_all(w) }
+        return if a.ends_series() { let y = quotient_of_gammas([b.sub(a, EXACT_BITS)], [b.clone()], w)?; (if a.re.shift(-1).is_whole() { y } else { y.neg() }).with_all(w) } else { .None }
+    }
+    let (p, size) = (w + 16, z.to_size())
+    let inverse = one.over(z, p + 8).neg()
+    if a.ends_series() || other.ends_series() { return z.pow(a.neg(), p)?.times(inverse.sum_of_all_terms([a.clone(), other], [], p, until)?, p) }
+    if z.is_far(w) && inverse.terms_before_they_grow([a.clone(), other.clone()], [], p, until) is .Some(y) { return z.pow(a.neg(), p)?.times(y, p) }
+    // Right of 0 both are about as large as e^z.
+    let lost = z.re.to_f64().max(0.0) * 1.4427
+    if !(lost < 50_000.0 && size < 50_000.0) { return .None }
+    sum_of_parts(1, w + lost.to_i64(), until) { h =>
+        let c = b.add(h, EXACT_BITS)
+        let (left, up) = (one.sub(c, EXACT_BITS), one.add(a, EXACT_BITS).sub(c, EXACT_BITS))
+        [HyperPart { powers: [], up: [left.clone()], down: [up.clone()], above: [a.clone()], below: [c.clone()], z: z.clone() }, HyperPart { powers: [(z.clone(), left.clone())], up: [left.neg()], down: [a.clone()], above: [up], below: [one.add(left, EXACT_BITS)], z: z.clone() }]
+    }
+}
+/// The functions M (k, m, z) and W (k, m, z) of Whittaker: z^(m + 1/2) e^(-z/2) times 1F1 or U of 1/2 + m - k and 1 + 2 m.
+fn Complex.whittaker(z: Complex, k: Complex, m: Complex, second: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (half, p) = (Complex.small(1, -1), w + 16)
+    let power = m.add(half, EXACT_BITS)
+    if z.is_zero() { return if !second && power.re.sign() > 0 { z.clone().with_all(w) } else { .None } }
+    let (a, b) = (power.sub(k, EXACT_BITS), m.shift(1).add(Complex.small(1), EXACT_BITS))
+    let inner = if second { z.tricomi(a, b, p, until)? } else { z.hyper([a], [b], p, until)? }
+    z.shift(-1).neg().exp_times(z.pow(power, p)?.times(inner, p)?, p)
+}
+/// The function D (v, z) of parabolic cylinders, 2^(v/2) e^(-z^2/4) U (-v/2, 1/2, z^2/2) for a `z` right of 0, and left of it the two series of Kummer that U is made of, with the other sign for the root of z^2.
+fn Complex.cylinder(z: Complex, v: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (half, p, square, order) = (Complex.small(1, -1), w + 16, z.mul(z, EXACT_BITS), v.shift(-1).neg())
+    let (right, next, root) = (z.re.sign() > 0 || z.re.is_zero() && z.im.sign() >= 0, half.add(order, EXACT_BITS), Complex.real(Real.pi(p).sqrt(p)?))
+    let inner = if right { square.shift(-1).tricomi(order, half, p, until)? } else {
+        let at = square.shift(-1)
+        let y = sum_of_these([HyperPart { powers: [], up: [], down: [next.clone()], above: [order.clone()], below: [half.clone()], z: at.clone() }, HyperPart { powers: [(z.clone(), Complex.small(1)), (Complex.small(2), half.clone())], up: [], down: [order.clone()], above: [next], below: [Complex.small(3, -1)], z: at, minus: true }], p, until)?
+        root.times(y, p)?
+    }
+    square.shift(-2).neg().exp_times(Complex.small(2).pow(v.shift(-1), p)?.times(inner, p)?, p)
+}
+
+/// The wave F (l, eta, r) of a charge that is 0 at r = 0, or with `second` G, which is not: F is C r^(l + 1) e^(-I r) 1F1 (1 + l - eta I; 2 l + 2; 2 r I), and G + F I and G - F I are made of U.
+fn Complex.coulomb(r: Complex, l: Complex, eta: Complex, second: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if r.is_zero() { return if !second && l.re > Real.small(-1) { r.clone().with_all(w) } else { .None } }
+    let real = r.im.is_zero() && l.im.is_zero() && eta.im.is_zero() && (r.re.sign() > 0 || l.is_whole())
+    let (one, side) = (Complex.small(1), eta.turned())
+    let next = l.add(one, EXACT_BITS)
+    let size = std.num.max(std.num.max(r.size(), eta.size()), std.num.max(l.size(), 0))
+    let p = w + 32 + size + binary_length(size)
+    let (up, down) = (next.add(side, EXACT_BITS).ln_gamma(p)?, next.sub(side, EXACT_BITS).ln_gamma(p)?)
+    let y = if !second {
+        // 2^l e^(-pi eta / 2) sqrt (gamma (1 + l + eta I) gamma (1 + l - eta I)) / gamma (2 l + 2)
+        let front = up.add(down, p).sub(eta.mul(Complex.real(Real.pi(p)), p), p).shift(-1)
+        let (inner, off) = r.turned_back().exp_times(r.turned().shift(1).hyper([next.sub(side, EXACT_BITS)], [next.shift(1)], p, until)?, p)?
+        // That is real for real numbers, and only the power may not be.
+        let inner = (if r.im.is_zero() && l.im.is_zero() && eta.im.is_zero() { Complex.real(inner.re.clone()) } else { inner }, off)
+        front.exp_times(Complex.small(2).pow(l, p)?.mul(r.pow(next, p)?, p).mul(quotient_of_gammas([], [next.shift(1)], p)?, p).times(inner, p)?, p)?
+    } else {
+        // Left of 0 it would need the other side of a jump.
+        if r.re.sign() <= 0 { return .None }
+        let angle = r.sub(eta.mul(r.shift(1).ln(p)?, p), p).sub(l.mul(Complex.real(Real.pi(p).shift(-1)), p), p).add(up.sub(down, p).turned_back().shift(-1), p)
+        let above = r.coulomb_side(next.add(side, EXACT_BITS), next.shift(1), angle, true, p, until)?
+        if real { above } else { let below = r.coulomb_side(next.sub(side, EXACT_BITS), next.shift(1), angle, false, p, until)?; let sum = difference_of(above, (below.0.neg(), below.1), p)?; (sum.0.shift(-1), sum.1) }
+    }
+    if real { .Some((Complex.real(y.0.re.clone()), y.1)) } else { .Some(y) }
+}
+/// G + F I is e^(t I) x^a U (a, b, x) with the angle t and x = -2 r I, and G - F I the same with the other sign for I.
+fn Complex.coulomb_side(r: Complex, a: Complex, b: Complex, angle: Complex, above: bool, p: i64, until: u64) -> Option<(Complex, i64)> {
+    let at = (if above { r.turned_back() } else { r.turned() }).shift(1)
+    (if above { angle.turned() } else { angle.turned_back() }).exp_times(at.pow(a, p)?.times(at.tricomi(a, b, p, until)?, p)?, p)
+}
+
+/// The functions of Airy, Ai or with `second` Bi, and with `slope` their derivatives.
+fn Complex.airy(z: Complex, second: bool, slope: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (size, real) = (z.to_size(), z.im.is_zero())
+    let angle = 0.6667 * size * size.sqrt()
+    if angle > 0.35 * w.to_f64() + 10.0 {
+        let p = w + 32 + (3 * std.num.max(z.size(), 0)) / 2
+        let (y, off) = if second { z.airy_by_others(slope, true, p, until)? } else if z.to_angle().abs() > 2.0 { z.airy_by_others(slope, false, p, until)? } else { z.airy_far(slope, p, until)? }
+        return .Some((if real { Complex.real(y.re.clone()) } else { y }, off))
+    }
+    // 0F1 (2/3; z^3 / 9) / (3^(2/3) gamma (2/3)) - z 0F1 (4/3; z^3 / 9) / (3^(1/3) gamma (1/3)), and sqrt 3 times the sum for Bi. Right of 0 these cancel.
+    let p = w + 32 + (angle * 2.9).to_i64()
+    let (third, cube) = (Real.small(1).div(Real.small(3), p), z.mul(z, EXACT_BITS).mul(z, EXACT_BITS).over(Complex.small(9), p))
+    let (two, root) = (third.shift(1), Real.small(3).root(3, p)?)
+    let (c, d) = (Real.small(1).div(root.mul(root, p).mul(two.gamma(p)?, p), p), Real.small(1).div(root.mul(third.gamma(p)?, p), p))
+    let (a, b) = if slope { (two.add(Real.small(1), p), third) } else { (two, third.add(Real.small(1), p)) }
+    let (f, g) = (Complex.real(c).times(cube.hyper_everywhere([], [Complex.real(a)], p, until)?, p)?, Complex.real(d).times(cube.hyper_everywhere([], [Complex.real(b)], p, until)?, p)?)
+    let (x, y) = if slope { (z.mul(z, p).shift(-1).times(f, p)?, g) } else { (f, z.times(g, p)?) }
+    if second { Complex.real(Real.small(3).sqrt(p)?).times(difference_of(x, (y.0.neg(), y.1), p)?, p) } else { difference_of(x, y, p) }
+}
+/// Ai far from 0, but not near to the numbers below 0: e^-t / (2 sqrt pi z^(1/4)) 2F0 (1/6, 5/6; ; -1 / (2 t)) with t = 2/3 z^(3/2), and its slope -z^(1/4) e^-t / (2 sqrt pi) 2F0 (-1/6, 7/6; ; -1 / (2 t)).
+fn Complex.airy_far(z: Complex, slope: bool, p: i64, until: u64) -> Option<(Complex, i64)> {
+    let root = z.sqrt(p)
+    let (t, sixth) = (z.mul(root, p).over(Complex.small(3, -1), p), Complex.real(Real.small(1).div(Real.small(6), p)))
+    let (a, b) = if slope { (sixth.neg(), Complex.small(1).add(sixth, p)) } else { (sixth.clone(), Complex.small(1).sub(sixth, p)) }
+    let sum = Complex.small(-1, -1).over(t, p).terms_before_they_grow([a, b], [], p - 24 - (3 * std.num.max(z.size(), 0)) / 2, until)?
+    let (fourth, below) = (root.sqrt(p), Complex.real(Real.pi(p).sqrt(p)?.shift(1)))
+    t.neg().exp_times((if slope { fourth.neg() } else { Complex.small(1).over(fourth, p) }).over(below, p).times(sum, p)?, p)
+}
+/// With u = e^(2 pi I / 3): Ai z = -u Ai (u z) - Ai (z / u) / u, where z is near to the numbers below 0, and Bi z = e^(pi I / 6) Ai (u z) + e^(-pi I / 6) Ai (z / u) everywhere. In the slopes there is one u more.
+fn Complex.airy_by_others(z: Complex, slope: bool, second: bool, p: i64, until: u64) -> Option<(Complex, i64)> {
+    let u = Complex { re: Real.small(-1, -1), im: Real.small(3).sqrt(p)?.shift(-1) }
+    let (up, down) = (z.mul(u, p), z.mul(u.conjugate(), p))
+    let (a, b) = (up.airy_side(slope, p, until)?, down.airy_side(slope, p, until)?)
+    // -u or I u^-1/2 = e^(pi I / 6), and with the slope times u
+    let front = if second { Complex { re: Real.small(3).sqrt(p)?.shift(-1), im: Real.small(1, -1) } } else { u.neg() }
+    let c = if slope { front.mul(u, p) } else { front }
+    difference_of(c.times(a, p)?, c.conjugate().neg().times(b, p)?, p)
+}
+fn Complex.airy_side(z: Complex, slope: bool, p: i64, until: u64) -> Option<(Complex, i64)> { if z.to_angle().abs() > 2.2 { z.airy_by_others(slope, false, p, until) } else { z.airy_far(slope, p, until) } }

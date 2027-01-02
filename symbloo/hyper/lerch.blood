@@ -1,0 +1,216 @@
+/// The function of Lerch, the sum of z^n / (a + n)^s, and what it makes: the polylogarithm and the functions of Dirichlet, for real and complex numbers. What they give is as in `digits/series.blood`.
+// Which formula is good where after mpmath/functions/zeta.py, Copyright (c) 2005-2026 Fredrik Johansson and mpmath contributors, BSD-3-Clause, see NOTICE.md
+namespace symbloo
+
+/// The sum of z^n / (a + n)^s from n = 0 on, with principal powers, or what it goes on to outside of the circle |z| = 1. Along the numbers above 1 it has the value of the side below.
+/// With `squares` the terms have ((a + n)^2)^(-s/2) instead, which is another thing only where a + n is left of 0, and that with a + n = 0 is left out: `LerchPhi` against `HurwitzLerchPhi`.
+fn Complex.lerch(z: Complex, s: Complex, a: Complex, squares: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p, many) = (Complex.small(1), w + 24, (Real.small(1).sub(a.re, EXACT_BITS)).to_f64().ceil())
+    if !(many < LONGEST_SERIES.to_f64()) { return .None }
+    if many <= 0.0 || z.is_zero() && !squares { return z.lerch_right(s, a, w, until) }
+    // The terms left of 1 one by one.
+    let (sum, power, most, n) = (Complex.small(0), one.clone(), -EXACT_BITS, many.max(1.0).to_i64())
+    for i in 0..n {
+        let b = a.add(Complex.small(i), EXACT_BITS)
+        let term = if b.is_zero() { if squares || s.re.sign() < 0 { b.clone() } else { return .None } } else if squares { b.mul(b, EXACT_BITS).pow(s.shift(-1).neg(), p)? } else { b.pow(s.neg(), p)? }
+        sum = sum.add(power.mul(term, p), p)
+        most = std.num.max(most, std.num.max(power.size() + term.size(), sum.size()))
+        power = power.mul(z, p)
+        if i % 16 == 0 && is_late(until) { return .None }
+    }
+    if z.is_zero() { return .Some((sum, most + 4 - p)) }
+    let (rest, off) = power.times(z.lerch_right(s, a.add(Complex.small(n), EXACT_BITS), p, until)?, p)?
+    .Some((sum.add(rest, p), std.num.max(off, std.num.max(most, rest.size()) + 2 * binary_length(n) + 4 - p)))
+}
+/// The same for an `a` right of 0: by its terms and what all the others come to, or beside 1 by a series in ln z, or, where `z` is large and near to the numbers above 0, by the values for the two square roots of `z`.
+fn Complex.lerch_right(z: Complex, s: Complex, a: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 24)
+    // Of real numbers below 1 it is real, also where the way there is not.
+    if z.im.is_zero() && z.re.sign() < 0 && s.im.is_zero() && a.im.is_zero() { let (y, off) = z.lerch_some_way(s, a, w, until)?; return .Some((Complex.real(y.re.clone()), off)) }
+    z.lerch_some_way(s, a, w, until)
+}
+fn Complex.lerch_some_way(z: Complex, s: Complex, a: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 24)
+    if s.is_zero() { return if z == one { .None } else { one.over(one.sub(z, EXACT_BITS), w).with_all(w) } }
+    if z.is_zero() { return if a.is_zero() { .None } else { a.pow(s.neg(), w)?.with_all(w) } }
+    if z == one { return if s.re > Real.small(1) { s.zeta(a, w, until) } else { .None } }
+    let (long, angle) = (z.to_log(), z.to_angle())
+    let far = (long * long + angle * angle).sqrt()
+    let apart = if long < 0.0 { far - 2.0 * long } else { far - long }
+    let terms = if apart > 0.0 { 1.5 * (w.to_f64() + 24.0 + s.to_size()) / apart } else { std.f64.INFINITY }
+    if far < 2.2 && terms > 1.5 * w.to_f64() && z.lerch_near_1(s, a, w, until) is .Some(y) { return .Some(y) }
+    // Where the powers of `z` grow nearly as quickly as the rest falls a root of `z` is better.
+    if terms < 4000.0 && (long <= 0.0 || apart > 0.45 * far || terms < 200.0) { return z.lerch_by_rest(s, a, terms.to_i64() + 8, w, until) }
+    if far < 1.0 { return .None }
+    // F (z, s, a) = 2^(s - 1) (F (sqrt z, s, 2 a) + F (-sqrt z, s, 2 a)). Above 1 the root goes on from the side below, too.
+    let root = z.sqrt(p)
+    let both = difference_of(root.lerch_right(s, a.shift(1), p, until)?, { let (y, off) = root.neg().lerch_right(s, a.shift(1), p, until)?; (y.neg(), off) }, p)?
+    Complex.small(2).pow(s.sub(one, EXACT_BITS), p)?.times(both, p)
+}
+/// The first `n` terms and then z^n (a + n)^-s times the sum of (s)_k / (-a - n)^k e_k, where the e_k are the coefficients of 1 / (1 - z e^t) as a series in t.
+fn Complex.lerch_by_rest(z: Complex, s: Complex, a: Complex, n: i64, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, minus) = (Complex.small(1), s.neg())
+    let p = w + 32 + (z.to_log().max(0.0) * n.to_f64() * 1.4427).to_i64() + 2 * binary_length(n)
+    let (sum, power, most) = (Complex.small(0), one.clone(), -EXACT_BITS)
+    for i in 0..n {
+        // What a + i is off by counts in the power as often as `s` is large.
+        let term = power.mul(a.add(Complex.small(i), EXACT_BITS).pow(minus, p)?, p)
+        sum = sum.add(term, p)
+        most = std.num.max(most, std.num.max(term.size(), sum.size()))
+        power = power.mul(z, p)
+        if i % 16 == 0 && is_late(until) { return .None }
+    }
+    let (b, first) = (a.add(Complex.small(n), EXACT_BITS), one.over(one.sub(z, EXACT_BITS), p))
+    let front = power.mul(b.pow(minus, p)?, p)
+    // (1 - z) e_k = z (e_(k-1) / 1! + e_(k-2) / 2! + ..)
+    let (e, parts, rest, c, k, small): (Vec<Complex>, Vec<Real>, Complex, Complex, u64, u64) = ([first.clone()], [Real.small(1)], first.clone(), one.clone(), 0, 0)
+    let (back, last, largest) = (Complex.small(-1).over(b, p), first.size(), first.size())
+    while small < 2 {
+        k += 1
+        parts.push(parts[k - 1].div(Real.small(k.to_i64()), p))
+        let next = Complex.small(0)
+        for j in 0..k { next = next.add(e[j].mul(Complex.real(parts[k - j].clone()), p), p) }
+        next = next.mul(z, p).mul(first, p)
+        c = c.mul(s.add(Complex.small(k.to_i64() - 1), p), p).mul(back, p)
+        let term = c.mul(next, p)
+        e.push(next)
+        if c.is_zero() { last = -EXACT_BITS; break }
+        rest = rest.add(term, p)
+        largest = std.num.max(largest, term.size())
+        // By chance a single one can be small. Before all this is multiplied by a power of `z` that cancels again outside of the circle.
+        small = if front.size() + term.size() < std.num.min(most, 0) - w - 16 { small + 1 } else { 0 }
+        if small == 0 && term.size() > largest - 4 && k > 40 || k > 2000 || k % 8 == 0 && is_late(until) { return .None }
+        last = term.size()
+    }
+    let tail = front.mul(rest, p)
+    .Some((sum.add(tail, p), std.num.max(std.num.max(most, front.size() + largest) + 2 * binary_length(n + k.to_i64()) + 6 - p, front.size() + last + 3)))
+}
+/// Beside 1: z^-a (gamma (1 - s) (-ln z)^(s - 1) + the sum of zeta (s - r, a) ln^r z / r!). For a whole `s` above 0 two of these are infinite, and together they are ln^(s-1) z / (s - 1)! (psi s - psi a - ln (-ln z)).
+/// All these zeta functions are worked out together, by the formula of Euler and Maclaurin: the powers of a + n for one of them are those for the next one times a + n. Their terms get about as large as e^(|ln z| (a + n)) before they cancel.
+fn Complex.lerch_near_1(z: Complex, s: Complex, a: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, far) = (Complex.small(1), (z.to_log() * z.to_log() + z.to_angle() * z.to_angle()).sqrt())
+    if !(far < 2.2) || a.to_size() > 60.0 || s.to_size() > 200.0 { return .None }
+    // At first the terms can grow, like powers of a ln z divided by factorials, and then each is smaller than the one before by |ln z| / (2 pi).
+    let rows = (2.0 * (w.to_f64() + 32.0) / (6.2831853 / far.max(1e-300)).log2() + 3.0 * (s.to_size() + far * a.to_size())).ceil().to_i64() + 20
+    let reach = 0.3 * s.to_size() + a.to_size() + 4.0
+    let p = ((w.to_f64() + 64.0 + 1.45 * far * reach) / (1.0 - 0.3 * far)).to_i64() + 2 * binary_length(rows)
+    let n = std.num.max((0.2 * p.to_f64() + 0.3 * s.to_size() + 3.0 - a.re.to_f64()).ceil().to_i64(), 1)
+    let (ln, whole, before, b) = (z.ln(p)?, s.is_order(1000) && !s.is_zero(), s.sub(one, EXACT_BITS), a.add(Complex.small(n), EXACT_BITS))
+    // (a + i)^-s for the first ones, and b^-s for the first one that is not among them
+    let places = [a.add(Complex.small(i), EXACT_BITS) for i in 0..n]
+    let (powers, last): (Vec<Complex>, Complex) = ([], b.pow(s.neg(), p)?)
+    for x in places { powers.push(x.pow(s.neg(), p)?) }
+    // B (2 j) / (2 j)! b^(1 - 2 j), as many as get smaller, or are needed
+    let (shares, back, share, j): (Vec<Complex>, Complex, Complex, i64) = ([], one.over(b, p), one.over(b, p), 1)
+    let square = back.mul(back, p)
+    while j < 400 {
+        share = if j == 1 { back.shift(-1) } else { share.mul(square, p).over(Complex.small((2 * j - 1) * (2 * j)), p) }
+        shares.push(share.mul(Complex.real(Real.of_fraction(bernoulli(2 * j.to_u64()), p)), p))
+        // With the factor t (t + 1) .. (t + 2 j - 2) they count about (2 j)! times as much.
+        if shares[j.to_u64() - 1].size().to_f64() + log2_of_factorial(2 * j) < -p.to_f64() { break }
+        j += 1
+    }
+    // For a number above 1 the logarithm with a minus has the angle pi, as from below.
+    let minus = ln.neg()
+    let (sum, off) = if whole { (Complex.small(0), -2 * EXACT_BITS) } else { let y = one.sub(s, EXACT_BITS).gamma(p)?.mul(minus.pow(before, p)?, p); let end = y.last_place(p) + 2; (y, end) }
+    let (factor, small) = (one.clone(), 0u64)
+    for r in 0..=rows {
+        let t = s.sub(Complex.small(r), EXACT_BITS)
+        let (all, most) = (Complex.small(0), last.size() + b.size())
+        for x in powers { all = all.add(x, p); most = std.num.max(most, x.size()) }
+        let pole = t == one
+        all = all.add(if pole { b.ln(p)?.neg() } else { last.mul(b, p).over(t.sub(one, EXACT_BITS), p) }, p).add(last.shift(-1), p)
+        // The sum of B (2 j) / (2 j)! t (t + 1) .. (t + 2 j - 2) b^(1 - 2 j - t)
+        let (rise, term) = (t.mul(last, p), EXACT_BITS)
+        for i in 0..shares.len() {
+            let add = shares[i].mul(rise, p)
+            all = all.add(add, p)
+            if add.is_zero() { term = -EXACT_BITS; break }
+            if i > 4 && add.size() > term + 2 && add.size() > most - p { return .None }
+            term = add.size()
+            if term < most - p { break }
+            let k = 2 * i.to_i64() + 1
+            rise = rise.mul(t.add(Complex.small(k), p), p).mul(t.add(Complex.small(k + 1), p), p)
+        }
+        // For a pole this is minus the digamma function of `a`.
+        if pole && whole { let (psi, more) = s.polygamma(0, p, until)?; all = all.add(psi, p).sub(minus.ln(p)?, p); most = std.num.max(most, more + p) }
+        let add = all.mul(factor, p)
+        sum = sum.add(add, p)
+        off = std.num.max(off, factor.size() + std.num.max(most + binary_length(n) + 4 - p, term + 2))
+        small = if add.size() < sum.size() - w - 8 { small + 1 } else { 0 }
+        if small > 2 && r.to_f64() > s.to_size() + 2.0 { return a.neg().mul(ln, p).exp(p)?.times((sum.clone(), std.num.max(off, std.num.max(add.size() + 3, sum.size() - w - 6)) + binary_length(r) + 1), p) }
+        for i in 0..powers.len() { powers[i] = powers[i].mul(places[i], p) }
+        last = last.mul(b, p)
+        factor = factor.mul(ln, p).over(Complex.small(r + 1), p)
+        if is_late(until) { return .None }
+    }
+    .None
+}
+fn log2_of_factorial(n: i64) -> f64 { let x = n.to_f64(); if n < 2 { 0.0 } else { (x * (x.ln() - 1.0) + 0.5 * (6.2831853 * x).ln()) * 1.4426950408889634 } }
+/// zeta (s, a) with so many good digits: left of 0 its first terms cancel.
+fn Complex.zeta_with_digits(s: Complex, a: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let p = w
+    for _ in 0..6u64 {
+        let (y, off) = s.zeta(a, p, until)?
+        if y.size() - off >= w - 8 || p > w + 3000 || y.is_zero() && p > 2 * w + 500 { return .Some((y, off)) }
+        p = more_digits(p, w, y.size() - off)
+    }
+    .None
+}
+/// The polylogarithm, z times the function of Lerch for a = 1. Outside of the circle |z| = 1 by A. Jonquiere that of 1 / z says what it is: (2 pi)^s e^(-pi s I / 2) / gamma s zeta (1 - s, 1/2 - ln (-z) / (2 pi I)) - e^(-pi s I) Li (s, 1 / z).
+fn Complex.polylog(z: Complex, s: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 24 + 2 * std.num.max(s.size(), 0))
+    if z.is_zero() { return z.clone().with_all(w) }
+    if z.to_log() > 0.45 && !s.is_pole_of_gamma() {
+        let (circle, half) = (Complex.real(Real.pi(p).shift(1)), Complex.small(1, -1))
+        let at = half.sub(z.neg().ln(p)?.turned_back().over(circle, p), p)
+        let front = circle.pow(s, p)?.mul(s.shift(-1).neg().turn_by_pi(p)?, p).mul(quotient_of_gammas([], [s.clone()], p)?, p)
+        if at.size() > -p / 2 && one.sub(s, EXACT_BITS).zeta_with_digits(at, p, until) is .Some(y) {
+            let (rest, off) = one.over(z, p).polylog(s, p, until)?
+            let (both, last) = difference_of(front.times(y, p)?, s.neg().turn_by_pi(p)?.times((rest, off), p)?, p)?
+            return .Some((if z.im.is_zero() && z.re.sign() < 0 && s.im.is_zero() { Complex.real(both.re.clone()) } else { both }, last))
+        }
+    }
+    z.times(z.lerch_right(s, one, w + 8, until)?, w + 8)
+}
+/// The function of Nielsen: 1 / (gamma n gamma (p + 1)) times the integral of (-ln t)^(n - 1) (-ln (1 - z t))^p / t from 0 to 1, in two pieces if the second logarithm is infinite between them.
+fn Complex.nielsen(z: Complex, n: Complex, p: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if z.is_zero() { return z.clone().with_all(w) }
+    // Without the first logarithm it is (-ln (1 - z))^p / p!.
+    if n.is_zero() && p.re.sign() > 0 && z != Complex.small(1) { let ln = if z.size() < -8 { z.small_log(w + 16) } else { Complex.small(1).sub(z, EXACT_BITS).ln(w + 16)?.neg() }; return ln.pow(p, w + 16)?.mul(quotient_of_gammas([], [p.add(Complex.small(1), EXACT_BITS)], w + 16)?, w + 16).with_all(w) }
+    if n.re.sign() <= 0 || p.re.sign() <= 0 { return .None }
+    let (one, q, cut) = (Real.small(1), w + 48, z.im.is_zero() && z.re > Real.small(1))
+    let (place, sum, off) = (if cut { one.div(z.re, q) } else { one.clone() }, Complex.small(0), -EXACT_BITS)
+    for i in 0..(if cut { 2u64 } else { 1 }) {
+        let (from, width) = if i == 0 { (Real.small(0), place.clone()) } else { (place.clone(), one.sub(place, q)) }
+        let (y, last) = integral_of(w, until) { x, rest =>
+            let t = from.add(width.mul(x, q), q)
+            // What is missing from t to 1, and 1 - z t, by their own digits
+            let (far, inner) = if !cut { (rest.clone(), Complex.small(1).sub(z.mul(Complex.real(t.clone()), q), q)) } else if i == 0 { (one.sub(t, q), Complex.real(rest.clone())) } else { (width.mul(rest, q), Complex.real(z.re.sub(one, q).mul(x, q).neg())) }
+            let (a, b) = (if far.size() < -8 { far.neg().ln_above(q).neg() } else { t.ln(q)?.neg() }, if inner.sub(Complex.small(1), q).size() < -8 { let u = z.mul(Complex.real(t.clone()), q); u.small_log(q) } else { inner.ln(q)?.neg() })
+            if a.is_zero() || b.is_zero() { return .Some(Complex.small(0)) }
+            .Some(Complex.real(a).pow(n.sub(Complex.small(1), EXACT_BITS), q)?.mul(b.pow(p, q)?, q).over(Complex.real(t), q))
+        }?
+        sum = sum.add(y.mul(Complex.real(width.clone()), q), q)
+        off = std.num.max(off, last + width.size())
+    }
+    quotient_of_gammas([], [n.clone(), p.add(Complex.small(1), EXACT_BITS)], q)?.times((sum, off + 1), q)
+}
+/// -ln (1 - u) for a `u` near to 0, u + u^2 / 2 + ..
+fn Complex.small_log(u: Complex, w: i64) -> Complex {
+    let (sum, power, n) = (u.clone(), u.clone(), 1i64)
+    while power.size() > u.size() - w && n < 400 { n += 1; power = power.mul(u, w); sum = sum.add(power.over(Complex.small(n), w), w) }
+    sum
+}
+/// The sums of (-1)^n / (n + 1)^s and of 1 / (2 n + 1)^s, which are zeta s times 1 - 2^(1 - s) and 1 - 2^-s, and that of (-1)^n / (2 n + 1)^s, 4^-s (zeta (s, 1/4) - zeta (s, 3/4)).
+fn Complex.dirichlet(s: Complex, name: u32, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 24)
+    if s.re > Real.small(2 * p) { return .Some((one, -w)) }
+    if name == DIRICHLET_BETA {
+        let both = difference_of(s.zeta(Complex.small(1, -2), p, until)?, s.zeta(Complex.small(3, -2), p, until)?, p)?
+        return Complex.small(4).pow(s.neg(), p)?.times(both, p)
+    }
+    if s == one { return if name == DIRICHLET_ETA { Complex.real(Real.ln2(w)).with_all(w) } else { .None } }
+    let front = one.sub(Complex.small(2).pow((if name == DIRICHLET_ETA { one.sub(s, EXACT_BITS) } else { s.neg() }), p)?, p)
+    front.times(s.zeta(one, p, until)?, p)
+}

@@ -1,0 +1,201 @@
+/// Relatives of the Bessel functions: those of Hankel, Struve, Anger, Weber, Kelvin and Scorer, spherical ones, what belongs to the integrals of Fresnel, and the places where some of them are 0. What they give is as in `digits/series.blood`.
+// Which series makes which function after mpmath/functions/bessel.py, Copyright (c) 2005-2026 Fredrik Johansson and mpmath contributors, BSD-3-Clause, see NOTICE.md
+namespace symbloo
+
+/// J (v, z) + Y (v, z) I, or with `second` J - Y I. In one of the two halves of the plane one of them is as small as the other is large, so J and Y would cancel there.
+fn Complex.hankel(z: Complex, v: Complex, second: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if z.is_zero() { return .None }
+    let (p, side) = (w + 24, if z.im.sign() < 0 { -1i64 } else { 1 })
+    if v.is_wave(z, p) {
+        if z.re.sign() >= 0 { return v.wave(z, if second { 3 } else { 1 }, p, until) }
+        // Around 0 to the right half: for z = u e^(pi I) the first one is -e^(-pi v I) times the second one of `u`, and the second one 2 cos (pi v) times that and e^(pi v I) times the first one. For z = u e^(-pi I) it is the other way round.
+        let (u, turn) = (z.neg(), (if side > 0 { v.clone() } else { v.neg() }).turn_by_pi(p)?)
+        let other = v.wave(u, if side > 0 { 3 } else { 1 }, p, until)?
+        if second != (side > 0) { return Complex.small(-1).over(turn, p).times(other, p) }
+        let same = v.wave(u, if side > 0 { 1 } else { 3 }, p, until)?
+        let cosine = v.add(Complex.small(1, -1), EXACT_BITS).sin_pi(p)?.shift(1)
+        return difference_of(cosine.times(other, p)?, turn.neg().times(same, p)?, p)
+    }
+    let q = p + 3 * z.im.abs().to_f64().min(20_000.0).to_i64() + (z.to_size().min(20_000.0) * 1.45).to_i64()
+    let ((j, off), (y, last)) = (v.bessel(z, false, q, until)?, v.bessel_second(z, false, q, until)?)
+    difference_of((j, off), (if second { y.turned() } else { y.turned_back() }, last), q)
+}
+/// A Bessel function of the order n + 1/2 times sqrt (pi / (2 z)): `kind` 0 for J, 1 for Y, 2 and 3 for those of Hankel.
+fn Complex.spherical(z: Complex, n: Complex, kind: i64, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (half, p) = (Complex.small(1, -1), w + 16)
+    if z.is_zero() { return if kind == 0 && n.re.sign() > 0 { z.clone().with_all(w) } else if kind == 0 && n.is_zero() { Complex.small(1).with_all(w) } else { .None } }
+    let (v, front) = (n.add(half, EXACT_BITS), Complex.real(Real.pi(p).shift(-1).sqrt(p)?).over(z.sqrt(p), p))
+    front.times(match kind { 0 => v.bessel(z, false, p, until)?, 1 => v.bessel_second(z, false, p, until)?, _ => z.hankel(v, kind == 3, p, until)? }, p)
+}
+/// How many digits more it takes until the terms of a Bessel function have cancelled where there is no wave yet.
+fn Complex.lost_near(z: Complex, v: Complex, w: i64) -> i64 { if v.is_wave(z, w) { 0 } else { (z.to_size().min(20_000.0) * 1.45).to_i64() } }
+
+/// The function H (v, z) of Struve, (z/2)^(v + 1) / (gamma (3/2) gamma (v + 3/2)) 1F2 (1; 3/2, v + 3/2; -z^2 / 4), or L with `turned`, where that has no minus.
+/// Far from 0 H is Y and L is I (-v, z), but for (z/2)^(v - 1) / (sqrt pi gamma (v + 1/2)) 3F0 (1, 1/2, 1/2 - v; ; -4 / z^2).
+fn Complex.struve(z: Complex, v: Complex, turned: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, half, p) = (Complex.small(1), Complex.small(1, -1), w + 24)
+    let (next, rest) = (v.add(one, EXACT_BITS), v.add(Complex.small(3, -1), EXACT_BITS))
+    if z.is_zero() { return if next.re.sign() > 0 { z.clone().with_all(w) } else { .None } }
+    // For -3/2, -5/2, -7/2, .. it is -J, J, -J, .. of the order above 0, and L is I.
+    if rest.is_pole_of_gamma() {
+        let (y, off) = v.neg().bessel(z, turned, p + z.lost_near(v, p), until)?
+        return .Some((if turned || !rest.re.shift(-1).is_whole() { y } else { y.neg() }, off))
+    }
+    // Divided by z^(v + 1) it is the same for `z` and `-z`.
+    if z.re.sign() < 0 { return z.pow(next, p)?.div(z.neg().pow(next, p)?, p).times(z.neg().struve(v, turned, p, until)?, p) }
+    if z.is_far(w) {
+        // Beside the imaginary numbers L is H of `z/I` or `z I`, turned.
+        if turned && z.im.abs() > z.re {
+            let up = z.im.sign() > 0
+            let turn = (if up { next.clone() } else { next.neg() }).shift(-1).turn_by_pi(p)?
+            return turn.times((if up { z.turned_back() } else { z.turned() }).struve(v, false, p, until)?, p)
+        }
+        let at = Complex.small(if turned { 4 } else { -4 }).over(z.mul(z, EXACT_BITS), p)
+        if at.terms_before_they_grow([one.clone(), half.clone(), half.sub(v, EXACT_BITS)], [], p, until) is .Some(sum) {
+            let front = z.shift(-1).pow(v.sub(one, EXACT_BITS), p)?.mul(quotient_of_gammas([], [v.add(half, EXACT_BITS)], p)?, p).over(Complex.real(Real.pi(p).sqrt(p)?), p)
+            let more = p + z.lost_near(v, p)
+            let wave = if turned { v.neg().bessel(z, true, more, until)? } else { v.bessel_second(z, false, more, until)? }
+            return difference_of(wave, (if turned { front } else { front.neg() }).times(sum, p)?, p)
+        }
+    }
+    let square = z.mul(z, EXACT_BITS).shift(-2)
+    z.shift(-1).pow(next, p)?.mul(quotient_of_gammas([], [rest.clone()], p)?, p).over(Complex.real(Real.pi(p).sqrt(p)?.shift(-1)), p).times((if turned { square } else { square.neg() }).hyper([one], [Complex.small(3, -1), rest], p, until)?, p)
+}
+
+/// The function J (v, z) of Anger, which is that of Bessel for a whole `v`, or with `second` E of Weber: sums of s and c times 1F2 (1; 1 + v/2, 1 - v/2; -z^2 / 4) and z/2 1F2 (1; (3 + v)/2, (3 - v)/2; -z^2 / 4), divided by gamma functions of the numbers below, with the sine and the cosine of pi v / 2.
+fn Complex.anger(z: Complex, v: Complex, second: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), 2 * w + 64)
+    if z.re.sign() < 0 { let (y, off) = z.neg().anger(v.neg(), second, w, until)?; return .Some((if second { y.neg() } else { y }, off)) }
+    let half = v.shift(-1)
+    if z.is_far(w) && z.to_size() > 2.0 * v.to_size() && z.anger_far(v, second, w, until) is .Some(y) { return .Some(y) }
+    let (at, by) = (z.mul(z, EXACT_BITS).shift(-2).neg(), z.shift(-1))
+    sum_of_parts(1, w, until) { h =>
+        let u = half.add(h, EXACT_BITS)
+        let (s, c) = (u.sin_pi(p) ?? Complex.small(0), u.add(Complex.small(1, -1), EXACT_BITS).sin_pi(p) ?? Complex.small(0))
+        let (even, odd): (Vec<Complex>, Vec<Complex>) = ([one.sub(u, EXACT_BITS), one.add(u, EXACT_BITS)], [Complex.small(3, -1).sub(u, EXACT_BITS), Complex.small(3, -1).add(u, EXACT_BITS)])
+        [HyperPart { powers: [(if second { s.clone() } else { c.clone() }, one.clone())], up: [], down: even.clone(), above: [one.clone()], below: even, z: at.clone() }, HyperPart { powers: [(if second { c } else { s }, one.clone()), (by.clone(), one.clone())], up: [], down: odd.clone(), above: [one.clone()], below: odd, z: at.clone(), minus: second }]
+    }
+}
+/// Far from 0 they are J and -Y, and sums with 1 / z: for J sin (pi v) / (pi z) (A - v / z B), and for E -(1 + cos (pi v)) / (pi z) A - v (1 - cos (pi v)) / (pi z^2) B, with A = 3F0 (1, (1 + v)/2, (1 - v)/2; ; -4 / z^2) and B = 3F0 (1, 1 + v/2, 1 - v/2; ; -4 / z^2).
+fn Complex.anger_far(z: Complex, v: Complex, second: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, half, p) = (Complex.small(1), Complex.small(1, -1), w + 24)
+    let (at, u) = (Complex.small(-4).over(z.mul(z, EXACT_BITS), p), v.shift(-1))
+    let a = at.terms_before_they_grow([one.clone(), half.add(u, EXACT_BITS), half.sub(u, EXACT_BITS)], [], p, until)?
+    let b = at.terms_before_they_grow([one.clone(), one.add(u, EXACT_BITS), one.sub(u, EXACT_BITS)], [], p, until)?
+    let (up, more) = (one.over(z.mul(Complex.real(Real.pi(p)), p), p), p + z.lost_near(v, p))
+    if !second {
+        let sides = difference_of(a, v.over(z, p).times(b, p)?, p)?
+        return difference_of(v.bessel(z, false, more, until)?, v.sin_pi(p)?.mul(up, p).neg().times(sides, p)?, p)
+    }
+    // 1 + cos (pi v) is 2 cos^2 (pi v / 2), and 1 - cos (pi v) twice the square of the sine.
+    let (s, c) = (u.sin_pi(p)?, u.add(half, EXACT_BITS).sin_pi(p)?)
+    let (x, y) = (c.mul(c, p).mul(up, p).shift(1).times(a, p)?, s.mul(s, p).mul(up, p).mul(v, p).over(z, p).shift(1).times(b, p)?)
+    let waves = v.bessel_second(z, false, more, until)?
+    difference_of((waves.0.neg(), waves.1), difference_of(x, (y.0.neg(), y.1), p)?, p)
+}
+
+/// The functions of Kelvin: ber and bei are the real and the imaginary part of J (v, z e^(3 pi I / 4)) for a real order and a `z` above 0, ker and kei those of e^(-pi v I / 2) K (v, z e^(pi I / 4)), and for all others half the sum and half the difference of that and the same with -I for I, where z^v is the principal power.
+fn Complex.kelvin(z: Complex, v: Complex, other: bool, second: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (real, p) = (v.im.is_zero() && z.im.is_zero() && z.re.sign() >= 0, w + 24)
+    let up = if second { z.kelvin_second(v, true, p, until)? } else { z.kelvin_first(v, true, p, until)? }
+    if real { return .Some((Complex.real((if other { up.0.im } else { up.0.re }).clone()), up.1)) }
+    let down = if second { z.kelvin_second(v, false, p, until)? } else { z.kelvin_first(v, false, p, until)? }
+    let (y, off) = difference_of(up, if other { down } else { (down.0.neg(), down.1) }, p)?
+    .Some(((if other { y.turned_back() } else { y }).shift(-1), off))
+}
+fn Complex.kelvin_first(z: Complex, v: Complex, up: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let next = v.add(Complex.small(1), EXACT_BITS)
+    // For a whole order below 0 it is that above 0, with a minus if it is odd.
+    if next.is_pole_of_gamma() { let (y, off) = z.kelvin_first(v.neg(), up, w, until)?; return .Some((if v.re.shift(-1).is_whole() { y } else { y.neg() }, off)) }
+    let (turn, square) = ((if up { v.clone() } else { v.neg() }).mul(Complex.small(3, -2), EXACT_BITS).turn_by_pi(w)?, z.mul(z, EXACT_BITS).shift(-2))
+    if z.is_zero() && v.is_zero() { return Complex.small(1).with_all(w) }
+    z.shift(-1).pow(v, w)?.mul(turn, w).over(next.gamma(w)?, w).times((if up { square.turned() } else { square.turned_back() }).hyper_of_waves(next, w, until)?, w)
+}
+fn Complex.kelvin_second(z: Complex, v: Complex, up: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if z.is_zero() { return .None }
+    let (p, left) = (w + 16 + std.num.max(z.size(), 0), z.re.sign() < 0 || z.re.is_zero() && z.im.sign() < 0)
+    let (at, eighth) = (if left { z.neg() } else { z.clone() }, Real.small(1, -1).sqrt(p)?)
+    let u = at.mul(Complex { re: eighth.clone(), im: if up { eighth } else { eighth.neg() } }, p)
+    let turn = (if up { v.neg() } else { v.clone() }).shift(-1).turn_by_pi(p)?
+    let more = p + u.lost_near(v, p)
+    let k = v.bessel_second(u, true, more, until)?
+    if !left { return turn.times(k, p) }
+    // Half around 0, in the direction in which `z` lies: K (v, u e^(pi I)) = e^(-pi v I) K (v, u) - pi I I (v, u), and the other way the same with -I.
+    let above = z.im.sign() >= 0
+    let (i, off) = v.bessel(u, true, more, until)?
+    let beside = i.mul(Complex.real(Real.pi(p)), p)
+    turn.times(difference_of((if above { v.neg() } else { v.clone() }).turn_by_pi(p)?.times(k, p)?, (if above { beside.turned() } else { beside.turned_back() }, off + 2), p)?, p)
+}
+
+/// The functions Gi and Hi of Scorer: 1/3 and 2/3 of Bi, less or more than that by z^2 / (2 pi) 1F2 (1; 4/3, 5/3; z^3 / 9). Together they are Bi.
+/// Far from 0 Gi is 3F0 (1, 1/3, 2/3; ; 9 / z^3) / (pi z) right of 0, and Hi is that with a minus on the other sides.
+fn Complex.scorer(z: Complex, second: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (size, angle, one) = (z.to_size(), z.to_angle().abs(), Complex.small(1))
+    let wave = 0.6667 * size * size.sqrt()
+    let (p, enough) = (w + 32 + (3 * std.num.max(z.size(), 0)) / 2, 0.7 * w.to_f64() + 10.0)
+    let (third, pi) = (Complex.real(Real.small(1).div(Real.small(3), p)), Real.pi(p))
+    // Between these sectors waves are left that nobody can neglect.
+    let (right, left) = (wave * (1.5 * angle).cos() > enough, wave > enough && (angle > 2.1 || wave * (1.5 * angle).cos() < -enough))
+    if right || left {
+        let sum = Complex.small(9).over(z.mul(z, p).mul(z, p), p).terms_before_they_grow([one.clone(), third.clone(), third.shift(1)], [], w + 16, until)?
+        let far = one.over(z.mul(Complex.real(pi), p), p).times(sum, p)?
+        if right != second { return .Some(if second { (far.0.neg(), far.1) } else { far }) }
+        let waves = z.airy(true, false, p, until)?
+        return if second { difference_of(waves, far, p) } else { difference_of(waves, (far.0.neg(), far.1), p) }
+    }
+    let q = p + (wave * 2.9).to_i64()
+    let (exact, square) = (Complex.real(Real.small(1).div(Real.small(3), q)), z.mul(z, EXACT_BITS))
+    let waves = exact.shift(if second { 1 } else { 0 }).times(z.airy(true, false, q, until)?, q)?
+    let cube = square.mul(z, EXACT_BITS).over(Complex.small(9), q)
+    let sum = square.over(Complex.real(Real.pi(q).shift(1)), q).times(cube.hyper_everywhere([one.clone()], [one.add(exact, q), one.add(exact.shift(1), q)], q, until)?, q)?
+    if second { difference_of(waves, (sum.0.neg(), sum.1), q) } else { difference_of(waves, sum, q) }
+}
+/// The functions F and G that are left of the integrals of Fresnel without their waves. With u = sqrt pi (1 - I) z / 2 and its like with I for -I, e^(u^2) erfc u times (1 + I) / 2 is G + F I, and the other one G - F I.
+fn Complex.fresnel_rest(z: Complex, second: bool, w: i64) -> Option<(Complex, i64)> {
+    let (p, one) = (w + 24 + 2 * std.num.max(z.size(), 0), Complex { re: Real.small(1, -1), im: Real.small(1, -1) })
+    let (at, angle) = (z.mul(Complex.real(Real.pi(p).sqrt(p)?), p), z.mul(z, EXACT_BITS).mul(Complex.real(Real.pi(p).shift(-1)), p))
+    let up = one.mul(angle.turned_back().exp(p)?, p).mul(one.conjugate().mul(at, p).erfc(p)?, p)
+    if z.im.is_zero() { return Complex.real(if second { up.re.clone() } else { up.im.clone() }).with_all(w) }
+    let down = one.conjugate().mul(angle.turned().exp(p)?, p).mul(one.mul(at, p).erfc(p)?, p)
+    let y = if second { up.add(down, p) } else { up.sub(down, p).turned_back() }
+    .Some((y.shift(-1), std.num.max(up.size(), down.size()) + 3 - w))
+}
+
+/// The `n`-th zero above 0 of J (v, x), or with `second` of Y, for a real order that is not below 0, or for a whole one below 0 that of -v, where the function is the same but for its sign. A first guess by F. W. J. Olver: sqrt (x^2 - v^2) - v acos (v / x) is about 2/3 (-a)^(3/2) for the `n`-th zero a of Ai or Bi. Then by Newton's steps.
+fn zero_of_bessel(v: Real, n: i64, second: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if v.sign() < 0 && v.is_whole() { return zero_of_bessel(v.neg(), n, second, w, until) }
+    if v.sign() < 0 || v.size() > 20 || n < 1 || n > 1 << 50 { return .None }
+    let (order, from) = (v.to_f64(), 3.141592653589793 * (n.to_f64() - if second { 0.75 } else { 0.25 }))
+    let wanted = from + 5.0 / (72.0 * from)
+    let x = wanted + order * 1.5707963267948966
+    for _ in 0..60u64 { let root = (x * x - order * order).max(1e-6).sqrt(); x -= (root - order * (order / x).min(1.0).acos() - wanted) * x / root }
+    let (one, name, at) = (Real.small(1), if second { BESSEL_Y } else { BESSEL_J }, Real.of_f64(x)?)
+    zero_by_steps(at, w) { y, bits =>
+        let (.Some((f, _, _)), .Some((a, _, _)), .Some((b, _, _))) = (special_value(name, [Complex.real(v.clone()), Complex.real(y.clone())], bits, false, until), special_value(name, [Complex.real(v.sub(one, EXACT_BITS)), Complex.real(y.clone())], bits, false, until), special_value(name, [Complex.real(v.add(one, EXACT_BITS)), Complex.real(y.clone())], bits, false, until)) else { return .None }
+        .Some((f.re.clone(), a.re.sub(b.re, bits).shift(-1)))
+    }
+}
+/// The `n`-th zero of Ai or Bi, which lie below 0.
+fn zero_of_airy(n: i64, second: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if n < 1 || n > 1 << 50 { return .None }
+    let from = 4.71238898038469 * (n.to_f64() - if second { 0.75 } else { 0.25 })
+    let guess = -from.pow(2.0 / 3.0) * (1.0 + 5.0 / (48.0 * from * from))
+    zero_by_steps(Real.of_f64(guess)?, w) { y, bits =>
+        let (.Some((f, _)), .Some((slope, _))) = (Complex.real(y.clone()).airy(second, false, 2 * bits + 20, until), Complex.real(y.clone()).airy(second, true, bits + 20, until)) else { return .None }
+        .Some((f.re.clone(), slope.re.clone()))
+    }
+}
+/// A zero by Newton's steps from a good guess, each with twice as many digits as the one before. `f` gives a function and its slope with so many digits.
+fn zero_by_steps(from: Real, w: i64, f: (Real, i64) -> Option<(Real, Real)>) -> Option<(Complex, i64)> {
+    let (x, bits) = (from.clone(), 60i64)
+    for _ in 0..40u64 {
+        let (y, slope) = f(x, bits)?
+        if slope.is_zero() { return .None }
+        let step = y.div(slope, bits)
+        x = x.sub(step, std.num.max(bits, 60) + 8)
+        if step.size() > x.size() - 2 { return .None }
+        if step.is_zero() || bits > w && step.size() < x.size() - w { return .Some((Complex.real(x.clone()), std.num.max(step.size(), x.size() - bits) + 2)) }
+        bits = std.num.min(2 * bits, w + 24)
+    }
+    .None
+}

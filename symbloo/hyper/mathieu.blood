@@ -1,0 +1,171 @@
+/// The functions of Mathieu, which solve y'' + (a - 2 q cos (2 z)) y = 0, and the values of `a` for which one of them has a period. What they give is as in `digits/series.blood`.
+// What they are for any `a`, and how the values of `a` are found, after ApcomplexMathieuMath.java, MathieuFunctionHelper.java and MathieuCharacteristicHelper.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// Something worked out with two numbers of digits: what they differ by says how far off it is at most.
+fn with_two_lengths(w: i64, f: i64 -> Option<Complex>) -> Option<(Complex, i64)> {
+    let (rough, y) = (f(w + 40)?, f(w + 100)?)
+    .Some((y.clone(), std.num.max(rough.sub(y, w + 40).size(), y.last_place(w)) + 3))
+}
+/// The number r for which the equation has the solution e^(r z I) times something with the period pi. Two solutions that begin at 0 and two that begin at pi / 2, as series in sin^2 z and cos^2 z for z = pi / 4, say that cos^2 (pi r / 2) is y1 (pi / 2) y2' (pi / 2). Of all these r it is the one next to sqrt a.
+fn mathieu_exponent(a: Complex, q: Complex, p: i64, until: u64) -> Option<Complex> {
+    let (one, near, far) = (Complex.small(1), mathieu_quarter(a, q, p, until)?, mathieu_quarter(a, q.neg(), p, until)?)
+    let even = near[0].mul(far[3], p).add(near[1].mul(far[2], p), p)
+    let odd = far[0].mul(near[3], p).add(far[1].mul(near[2], p), p)
+    let angle = even.mul(odd, p).shift(1).sub(one, p).acos(p).over(Complex.real(Real.pi(p)), p)
+    let (root, best) = (a.sqrt(p), angle.clone())
+    for side in [angle.clone(), angle.neg()] {
+        let turns = Real.of(root.re.sub(side.re, p).shift(-1).nearest())
+        let y = side.add(Complex.real(turns.shift(1)), p)
+        if y.sub(root, p).abs(53) < best.sub(root, p).abs(53) || side == angle { best = y }
+    }
+    .Some(best)
+}
+/// The solution with the value 1 and the slope 0 at 0 and that with 0 and 1, and their slopes, at pi / 4: with t = sin^2 z their coefficients follow from the two before.
+fn mathieu_quarter(a: Complex, q: Complex, p: i64, until: u64) -> Option<Vec<Complex>> {
+    let (all, twice, four): (Vec<Complex>, Complex, Complex) = ([], q.shift(1).sub(a, EXACT_BITS), q.shift(2))
+    for odd in [0i64, 1] {
+        // The power of t is n + odd / 2.
+        let (before, now, sum, slope, n, most) = (Complex.small(0), Complex.small(1), Complex.small(0), Complex.small(0), 0i64, 1i64)
+        while n < 4 * p {
+            let m = 2 * n + odd
+            sum = sum.add(now.shift(-n), p)
+            slope = slope.add(now.mul(Complex.small(m), p).shift(-n), p)
+            most = std.num.max(most, now.size() - n)
+            if n > 8 && now.size() - n < most - p - 20 && before.size() - n < most - p - 20 && (m * m).to_f64() > 2.0 * (a.to_size() + 4.0 * q.to_size()) { break }
+            // (m + 2) (m + 1) c (n + 1) = (m^2 - a + 2 q) c (n) - 4 q c (n - 1)
+            let next = now.mul(twice.add(Complex.small(m * m), EXACT_BITS), p).sub(four.mul(before, p), p).over(Complex.small((m + 1) * (m + 2)), p)
+            before = now
+            now = next
+            n += 1
+            if n % 16 == 0 && is_late(until) { return .None }
+        }
+        let root = Complex.real(Real.small(1, -1).sqrt(p)?)
+        all.push(if odd == 0 { sum } else { sum.mul(root, p) })
+        all.push(if odd == 0 { slope } else { slope.mul(root, p) })
+    }
+    .Some(all)
+}
+/// C (a, q, z) and S (a, q, z), the sums of c_k cos ((r + 2 k) z) and c_k sin ((r + 2 k) z) for the exponent r, where the squares of the c_k add up to 1 and C is above 0 at 0; with `slope` their derivatives.
+fn Complex.mathieu(z: Complex, a: Complex, q: Complex, odd: bool, slope: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    // Far from the real numbers they grow like e^(sqrt q e^|im z|).
+    if !(q.to_size() < 1.0e5) || !(q.to_size().sqrt() * z.im.abs().to_f64().min(99.0).exp() < 500.0) { return .None }
+    with_two_lengths(w) { p => z.mathieu_sum(a, q, odd, slope, p, until) }
+}
+fn Complex.mathieu_sum(z: Complex, a: Complex, q: Complex, odd: bool, slope: bool, w: i64, until: u64) -> Option<Complex> {
+    let high = z.im.abs().to_f64()
+    let p = w + 20 + (3.0 * (q.to_size().sqrt() * high.exp() + high * (a.to_size().sqrt() + 2.0))).to_i64()
+    let r = if q.is_zero() { a.sqrt(p) } else { mathieu_exponent(a, q, p, until)? }
+    // From about sqrt q on they fall like q^k / (4^k k!^2).
+    let (size, n) = (q.to_size().max(1e-9), 0i64)
+    let (fall, mirror) = (0.0f64, (r.re.to_f64().abs()).to_i64() + 2)
+    while fall > -(p.to_f64()) - 10.0 && n < 20_000 { n += 1; fall += (size / (4.0 * (n * n).to_f64())).log2() + 2.9 * high }
+    // Without `q` there is only the middle one.
+    n = if q.is_zero() { 0 } else { n + mirror + size.sqrt().to_i64() }
+    // c_k / c_(k - 1) for the k above 0, and c_k / c_(k + 1) for those below
+    let sides: Vec<Vec<Complex>> = []
+    for side in [1i64, -1] {
+        let (row, next): (Vec<Complex>, Complex) = ([], Complex.small(0))
+        for i in 0..n {
+            let k = r.add(Complex.small(2 * side * (n - i)), p)
+            let under = a.sub(k.mul(k, p), p).sub(q.mul(next, p), p)
+            if under.is_zero() { return .None }
+            next = q.over(under, p)
+            row.push(next.clone())
+        }
+        sides.push(row)
+    }
+    let (one, sum, start, squares) = (Complex.small(1), Complex.small(0), Complex.small(0), Real.small(0))
+    for side in [0i64, 1, -1] {
+        let c = one.clone()
+        for i in 0..(if side == 0 { 1 } else { n }) {
+            let k = if side == 0 { 0 } else { side * (i + 1) }
+            if side != 0 { c = c.mul(sides[if side > 0 { 0u64 } else { 1 }][(n - 1 - i).to_u64()], p) }
+            let angle = r.add(Complex.small(2 * k), p)
+            let at = angle.mul(z, p)
+            let wave = if odd != slope { at.sin(p)? } else { at.cos(p)? }
+            sum = sum.add(c.mul(if slope { wave.mul(if odd { angle } else { angle.neg() }, p) } else { wave }, p), p)
+            start = start.add(c, p)
+            squares = squares.add(c.square_of_abs(p), p)
+            if i % 16 == 0 && is_late(until) { return .None }
+        }
+    }
+    // An odd solution alone has nothing at 0 to go by.
+    if start.size() < -w / 2 { return .None }
+    let y = sum.mul(start.conjugate(), p).over(Complex.real(start.abs(p).mul(squares.sqrt(p)?, p)), p)
+    .Some(if a.im.is_zero() && q.im.is_zero() && z.im.is_zero() && y.im.size() < y.re.size() - w / 2 { Complex.real(y.re.clone()) } else if a.im.is_zero() && q.im.is_zero() && z.im.is_zero() && y.re.size() < y.im.size() - w / 2 { Complex { re: Real.small(0), im: y.im.clone() } } else { y })
+}
+/// The value of `a` for which the even solution, or with `odd` the odd one, is e^(r z I) times something with a period: a zero of the determinant of the equations for the c_k, which for a whole `r` are those of cosines or of sines alone. For real numbers doubles say where it is, and for others it is followed from r^2 for q = 0 on.
+fn mathieu_value(r: Complex, q: Complex, odd: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if r.re.sign() < 0 { return mathieu_value(r.neg(), q, odd, w, until) }
+    if odd && r.is_zero() || !(r.to_size() < 1.0e6) || !(q.to_size() < 2000.0) { return .None }
+    let (real, a, last) = (r.im.is_zero() && q.im.is_zero(), r.mul(r, EXACT_BITS), r.mul(r, EXACT_BITS))
+    if real { a = Complex.real(Real.of_f64(mathieu_place(r, q, odd)?)?) }
+    let steps = if real { 0 } else { 16 + (8.0 * q.to_size()).to_i64() }
+    for i in 1..=steps {
+        let part = q.mul(Complex.small(i), 80).over(Complex.small(steps), 80)
+        let guess = if i == 1 { a.clone() } else { a.shift(1).sub(last, 80) }
+        last = a
+        a = mathieu_zero(r, part, odd, guess.clone(), 64, until)?
+        // Where two of them meet nobody knows which one is which behind that.
+        if a.sub(guess, 64).to_size() > 0.2 { return .None }
+    }
+    with_two_lengths(w) { p => let y = mathieu_zero(r, q, odd, a, p, until)?; .Some(if real { Complex.real(y.re.clone()) } else { y }) }
+}
+/// About where it is for real numbers: of the values of a symmetric matrix it is the one with as many below it as there are frequencies below `r`. How many lie below a place is the number of minus signs when the matrix is made triangular.
+fn mathieu_place(r: Complex, q: Complex, odd: bool) -> Option<f64> {
+    let rows = [(d.re.to_f64(), b.re.to_f64()) for (d, b) in mathieu_rows(r, q, odd, 53)?]
+    let (order, x, by) = (r.re.floor().to_i64()?, r.re.to_f64(), 3.0 * q.to_size() + 1.0)
+    let wanted = if r.is_whole() { rows.len().to_i64() - mathieu_reach(q, 53) - 1 } else { order }
+    let (low, high) = (x * x - by, x * x + by)
+    for _ in 0..90u64 {
+        let (middle, below, value) = ((low + high) / 2.0, 0i64, 1.0f64)
+        for (d, b) in rows { value = d - middle - b / (if value == 0.0 { 1.0e-300 } else { value }); if value < 0.0 { below += 1 } }
+        if below > wanted { high = middle } else { low = middle }
+    }
+    .Some((low + high) / 2.0)
+}
+/// So many frequencies on each side of `r` count for so many digits.
+fn mathieu_reach(q: Complex, p: i64) -> i64 {
+    let (size, n, fall) = (q.to_size(), 0i64, 0.0f64)
+    while fall > -(p.to_f64()) - 10.0 && n < 20_000 { n += 1; fall += (size.max(1e-9) / (4.0 * (n * n).to_f64())).log2() }
+    n + size.sqrt().to_i64() + 3
+}
+/// The rows of that matrix: each frequency squared, and the product of the two numbers beside the diagonal between it and the one before.
+fn mathieu_rows(r: Complex, q: Complex, odd: bool, p: i64) -> Option<Vec<(Complex, Complex)>> {
+    let (n, order, square, rows) = (mathieu_reach(q, p), r.re.floor().to_i64()?, q.mul(q, p), Vec.new<(Complex, Complex)>())
+    if r.is_whole() {
+        // Frequencies 0, 2, 4, .. or 1, 3, 5, .. , but far out only those around r. At the beginning that of 1 meets itself as -1, and that of 0 counts twice.
+        let (even, low) = (order % 2 == 0, std.num.max(order / 2 - n, if order % 2 == 0 && odd { 1 } else { 0 }))
+        for j in low..=order / 2 + n {
+            let k = if even { 2 * j } else { 2 * j + 1 }
+            let d = Complex.small(k * k)
+            if k == 1 { d = if odd { d.sub(q, p) } else { d.add(q, p) } }
+            rows.push((d, if j == low { Complex.small(0) } else if even && j == 1 { square.shift(1) } else { square.clone() }))
+        }
+    } else {
+        for j in -(n + order)..=n { let k = r.add(Complex.small(2 * j), p); rows.push((k.mul(k, p), if j == -(n + order) { Complex.small(0) } else { square.clone() })) }
+    }
+    .Some(rows)
+}
+/// That zero by Newton's steps: the determinant is the product of D_j = a - d_j - b_j / D_(j - 1), and its derivative divided by it the sum of D_j' / D_j.
+fn mathieu_zero(r: Complex, q: Complex, odd: bool, from: Complex, p: i64, until: u64) -> Option<Complex> {
+    let (parts, a, one) = (mathieu_rows(r, q, odd, p)?, from.clone(), Complex.small(1))
+    for _ in 0..80u64 {
+        if is_late(until) { return .None }
+        let (value, change, sum) = (one.clone(), Complex.small(0), Complex.small(0))
+        for (d, b) in parts {
+            let over = if b.is_zero() { b.clone() } else { b.over(value, p) }
+            change = if b.is_zero() { one.clone() } else { one.add(over.over(value, p).mul(change, p), p) }
+            value = a.sub(d, p).sub(over, p)
+            // Right on the value of a smaller matrix it goes a little beside.
+            if value.is_zero() { value = Complex.small(1, -p) }
+            sum = sum.add(change.over(value, p), p)
+        }
+        if sum.is_zero() { return .None }
+        let step = one.over(sum, p)
+        a = a.sub(step, p)
+        if step.size() < std.num.max(a.size(), 1) - p + 12 { return .Some(a) }
+    }
+    .None
+}

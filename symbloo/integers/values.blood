@@ -28,7 +28,8 @@ fn Digits.special(mut d: Digits, name: u32, args: Vec<Close>) -> Option<Close> {
     // Each part has its own digits only if the arguments are exactly known. And rounding can have moved something to a place where there is no value.
     let .Some((y, last_re, last_im)) = special_value(name, middles, w, sure, d.until) else { return if sure { .None } else { d.leave_open() } }
     // For numbers on the axes a part that is exactly 0 in the middle and beside it is that everywhere. Where nothing is certain at all it is a 0 that has not been found, for real numbers most likely a real one.
-    let (off, no_re, no_im) = (Real.small(0), on_axes && y.re.is_zero(), on_axes && y.im.is_zero())
+    // Nothing is smaller than 2^-SIZE_LIMIT but 0.
+    let (off, no_re, no_im) = (Real.small(0), (on_axes || last_re < -2 * SIZE_LIMIT) && y.re.is_zero(), (on_axes || last_im < -2 * SIZE_LIMIT) && y.im.is_zero())
     if no_re && no_im && last_re > -EXACT_BITS { no_re = false; no_im = args.all({ a => a.is_real() }) }
     // Of exact numbers both parts are to be known, and of others at least one.
     let (open_re, open_im) = (!no_re && is_open(y.re, last_re), !no_im && is_open(y.im, last_im))
@@ -99,13 +100,14 @@ fn special_value(name: u32, args: [Complex], bits: i64, each: bool, until: u64 =
     // The terms of these series are up to e^|z| before they cancel, but far from 0 there is another one.
     let more = match name { BESSEL_J | BESSEL_Y | BESSEL_I | BESSEL_K if args.len == 2 && !args[0].is_wave(args[1], bits + SPARE_BITS + 100) => (args[1].to_size().min(5000.0) * 1.45).to_i64(), _ => 0 }
     let (start, on_axes) = (bits + SPARE_BITS + more, args.all({ z => z.re.is_zero() || z.im.is_zero() }))
-    let w = start
+    // A part that is 0 without coming out as exactly that would take all of these digits, and hypergeometric functions take long for them.
+    let (w, enough) = (start, if table_of(name) == OF_HYPER { start + 300 } else { start + BEYOND_DOUBLES })
     while true {
         let (y, off) = special_about(name, args, w, until)?
         let (re, im) = (y.re.size(), y.im.size())
         let good = (if each && !(on_axes && (y.re.is_zero() || y.im.is_zero())) { std.num.min(re, im) } else { std.num.max(re, im) }) - off
         // Rounded each part is off by as much as its last digit counts.
-        if good >= bits + 8 || w >= start + BEYOND_DOUBLES { return .Some((y.round(bits), std.num.max(off, re - bits), std.num.max(off, im - bits))) }
+        if good >= bits + 8 || w >= start + BEYOND_DOUBLES || w >= enough && std.num.max(re, im) - off >= bits + 8 { return .Some((y.round(bits), std.num.max(off, re - bits), std.num.max(off, im - bits))) }
         w = std.num.min(more_digits(w, bits + 8, good), start + BEYOND_DOUBLES)
     }
     .None
@@ -269,7 +271,7 @@ fn polynomial_about(name: u32, args: [Complex], w: i64, until: u64) -> Option<(C
             let size = std.num.max(up.size(), down.size()) + 6 + std.num.max(v.size(), 0) - p
             .Some(if name == LUCAS_L { (up.add(down, p), size) } else { (up.sub(down, p).div(root, p), size - root.size() + 2) })
         }
-        _ => .None
+        _ => hyper_about(name, args, w, until)
     }
 }
 

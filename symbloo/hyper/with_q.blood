@@ -1,0 +1,82 @@
+/// Products with a base q, which take the place of factorials and gamma functions: their digits, and what becomes of them by themselves.
+// After mpmath/functions/qfunctions.py, Copyright (c) 2005-2026 Fredrik Johansson and mpmath contributors, BSD-3-Clause, and QPochhammer.java, IntegerSequenceFunctions.java and ClassicalSpecialFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// No product has more factors that are multiplied one by one.
+const LONGEST_PRODUCT: i64 = 400_000
+/// (1 - a) (1 - a q) (1 - a q^2) .. without an end, for a `q` inside of the circle |q| = 1.
+fn Complex.q_product(a: Complex, q: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let one = Complex.small(1)
+    if a.is_zero() { return one.with_all(w) }
+    if q.is_zero() { return one.sub(a, EXACT_BITS).with_all(w) }
+    let size = q.to_size()
+    if !(size < 1.0) { return .None }
+    // What is left from a q^n on is 1 but for a q^n / (1 - q).
+    let more = ((1.0 - size).log2().abs() + 2.0).to_i64()
+    // For a base near to 1 only so many factors are multiplied that a q^n gets below 1/4.
+    let near_1 = (w + more + std.num.max(a.size(), 0)).to_f64() / -size.log2() > 4.0 * w.to_f64()
+    let (y, power, n, p) = (one.clone(), a.clone(), 0i64, w + 40 + (if near_1 { 3 * more } else { 0 }))
+    while power.size() > (if near_1 { -2 } else { -w - more - 4 }) {
+        let factor = one.sub(power, p)
+        if factor.is_zero() { return factor.with_all(w) }
+        y = y.mul(factor, p)
+        power = power.mul(q, p)
+        n += 1
+        if n > LONGEST_PRODUCT || n % 64 == 0 && is_late(until) { return .None }
+    }
+    if near_1 {
+        // For all others it is e^-s with the sum s of x^k / (k (1 - q^k)) for x = a q^n.
+        let (sum, top, below, k) = (Complex.small(0), power.clone(), q.clone(), 1i64)
+        while top.size() > -w - more - 4 { sum = sum.add(top.over(one.sub(below, p).mul(Complex.small(k), p), p), p); top = top.mul(power, p); below = below.mul(q, p); k += 1 }
+        y = y.mul(sum.neg().exp(p)?, p)
+    }
+    // Where a factor is nearly 0 its own digits count. Each is off by as much as what is subtracted in it.
+    .Some((y.clone(), y.size() + 4 - w))
+}
+/// The first `n` of these factors, or for an `n` below 0 one divided by those with q^-1 to q^n, and for one that is not whole the quotient of two products without an end.
+fn Complex.q_pochhammer(a: Complex, q: Complex, n: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 48)
+    let many = if n.is_whole() { n.re.abs().floor().to_i64() ?? i64.MAX } else { i64.MAX }
+    if many > 2000 && q.to_size() < 1.0 && (n.re.sign() > 0 || !n.is_whole()) {
+        let rest = a.mul(q.pow(n, p)?, p).q_product(q, p, until)?
+        if rest.0.is_zero() { return .None }
+        let (y, off) = one.over(rest.0, p).times(a.q_product(q, p, until)?, p)?
+        return .Some((y.clone(), std.num.max(off, y.size() + rest.1 - rest.0.size() + 2)))
+    }
+    if many > LONGEST_PRODUCT || q.is_zero() && n.re.sign() < 0 { return .None }
+    let (y, power, step, least) = (one.clone(), a.clone(), if n.re.sign() < 0 { one.over(q, p) } else { q.clone() }, 0i64)
+    if n.re.sign() < 0 { power = power.mul(step, p) }
+    for i in 0..many {
+        let factor = one.sub(power, p)
+        if factor.is_zero() { return if n.re.sign() < 0 { .None } else { factor.with_all(w) } }
+        least = std.num.min(least, factor.size() - std.num.max(power.size(), 0))
+        y = y.mul(factor, p)
+        power = power.mul(step, p)
+        if i % 64 == 0 && is_late(until) { return .None }
+    }
+    if n.re.sign() < 0 { y = one.over(y, p) }
+    .Some((y.clone(), y.size() + 2 * binary_length(many) + 4 - p - 2 * least))
+}
+/// The binomial coefficient with a base, (q^(n - m + 1); q)_m / (q; q)_m for a whole `m`, and otherwise by gamma functions with that base.
+fn Complex.q_binomial(n: Complex, m: Complex, q: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 24)
+    let rest = n.sub(m, EXACT_BITS)
+    if m.is_whole() && m.re.sign() < 0 { return if n.is_whole() && n.re.sign() < 0 { .None } else { Complex.small(0).with_all(w) } }
+    let (above, below) = if m.is_whole() { (q.pow(rest.add(one, EXACT_BITS), p)?.q_pochhammer(q, m, p, until)?, q.q_pochhammer(q, m, p, until)?) } else { let down = m.add(one, EXACT_BITS).q_gamma(q, p, until)?; (n.add(one, EXACT_BITS).q_gamma(q, p, until)?, down.0.times(rest.add(one, EXACT_BITS).q_gamma(q, p, until)?, p)?) }
+    if below.0.is_zero() { return .None }
+    let (y, off) = one.over(below.0, p).times(above, p)?
+    .Some((y.clone(), std.num.max(off, y.size() + below.1 - below.0.size() + 2)))
+}
+/// The gamma function with a base: (q; q) / (q^z; q) (1 - q)^(1 - z), for a `q` outside of the circle |q| = 1 that of 1 / q times q^((z - 1) (z - 2) / 2).
+fn Complex.q_gamma(z: Complex, q: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 24)
+    if q == one { return z.gamma(w)?.with_all(w) }
+    if q.is_zero() && z.re.sign() > 0 { return one.with_all(w) }
+    if z.is_pole_of_gamma() || q.is_zero() { return .None }
+    let before = z.sub(one, EXACT_BITS)
+    if q.to_size() > 1.0 { return q.pow(before.mul(before.sub(one, EXACT_BITS), EXACT_BITS).shift(-1), p)?.times(z.q_gamma(one.over(q, p + 64), p, until)?, p) }
+    let ((above, off), (below, last)) = (q.q_product(q, p, until)?, q.pow(z, p)?.q_product(q, p, until)?)
+    if below.is_zero() { return .None }
+    let y = above.div(below, p).mul(one.sub(q, EXACT_BITS).pow(before.neg(), p)?, p)
+    .Some((y.clone(), y.size() + std.num.max(off - above.size(), last - below.size()) + 4))
+}

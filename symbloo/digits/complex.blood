@@ -25,6 +25,9 @@ fn Complex.turned_back(z: Complex) -> Complex { Complex { re: z.im.clone(), im: 
 pub fn Complex.add(a: Complex, b: Complex, bits: i64) -> Complex requires bits > 0 { Complex { re: a.re.add(b.re, bits), im: a.im.add(b.im, bits) } }
 pub fn Complex.sub(a: Complex, b: Complex, bits: i64) -> Complex requires bits > 0 { Complex { re: a.re.sub(b.re, bits), im: a.im.sub(b.im, bits) } }
 pub fn Complex.mul(a: Complex, b: Complex, bits: i64) -> Complex requires bits > 0 {
+    // Of real numbers one product is enough.
+    if b.im.is_zero() { return Complex { re: a.re.mul(b.re, bits), im: if a.im.is_zero() { Real.small(0) } else { a.im.mul(b.re, bits) } } }
+    if a.im.is_zero() { return b.mul(a, bits) }
     Complex { re: a.re.mul(b.re, EXACT_BITS).sub(a.im.mul(b.im, EXACT_BITS), bits), im: a.re.mul(b.im, EXACT_BITS).add(a.im.mul(b.re, EXACT_BITS), bits) }
 }
 /// `a / b`, where `b` must not be 0.

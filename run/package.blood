@@ -1,0 +1,5 @@
+Package {
+    name: "run"
+    entry: "run.main"
+    deps: [Dep { name: "symbloo", source: .Path { path: "../symbloo" } }]
+}

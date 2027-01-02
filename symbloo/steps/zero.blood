@@ -30,10 +30,18 @@ const DIGITS_THAT_COUNT: i64 = 46
 
 pub fn Kernel.is_zero(mut k: Kernel, t: Term) -> ZeroTest fails { GivenUp } {
     k.begin_with(t)?
-    let exact = k.with_fractions(t)?
-    let (y, rough, letters, answer) = (k.evaluate(exact)?, exact != t, Vec.new<(Term, Term)>(), ZeroTest.No)
+    let (typed, calls) = (k.with_fractions(t)?, Vec.new<Term>())
+    let exact = k.with_like_calls(typed, mut calls, mut Map.new())?
+    let (y, rough, letters, answer) = (k.evaluate(exact)?, typed != t, Vec.new<(Term, Term)>(), ZeroTest.No)
     if k.number_of(y) is .Some(n) && (n.is_zero() || !rough) { return if n.is_zero() { .Yes } else { .No } }
     if k.is_no_quantity(y) { return .No }
+    // What is zero whatever these functions are, which take long to work out, needs no values of them.
+    if !calls.is_empty() && calls.len() < 30 && !k.notes[y.at.to_u64()].numeric {
+        let free = k.fill(y, [(calls[i], k.name("call$i")) for i in 0..calls.len()])
+        if free != y { let z = k.is_zero(free)?; if z != .No { return z } }
+    }
+    // A product is zero if one of its factors is. So one of these is not asked for at all points of the others.
+    if k.what(y) == TIMES && k.args(y).any({ f => table_of(k.what(f)) == OF_HYPER }) { for f in k.args(y) { let z = k.is_zero(f)?; if z != .No { return z } }; return .No }
     // How large the terms were says how much of a difference of decimals means anything.
     let (both, _) = k.with_short_exponents([y, if rough { k.with_worked_out_factors(exact)? } else { y }], false)?
     let (x, whole) = (both[0], both[1])

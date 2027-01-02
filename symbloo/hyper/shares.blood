@@ -1,0 +1,270 @@
+/// Which share of a whole integral lies on one side of a place: the gamma and beta functions divided by what they are as a whole, the places that belong to a share, and the functions of Marcum and Owen, which are such shares too. For real numbers they are right also where nearly nothing is left, and for very large parameters.
+/// What they give is as in `digits/series.blood`.
+// The reductions are those of SpecialFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The integral of `f` from 0 to 1, which gets the place and how far it is from 1. At both ends it may have a power above -1, and between them it has to be smooth. By the rule of H. Takahasi and M. Mori (1974): places crowd towards the ends so that what is added there falls like e^(-e^|u|).
+/// Each round has twice as many places, and its error is about the square of what the last one has changed. Nothing if that does not get small.
+fn integral_of(w: i64, until: u64, f: (Real, Real) -> Option<Complex>) -> Option<(Complex, i64)> {
+    let (p, one) = (w + 32, Real.small(1))
+    let (sum, before, last, round, most) = (Complex.small(0), Complex.small(0), 0i64, 0i64, -EXACT_BITS)
+    while round < 11 {
+        // In the first round all multiples of 1/2, and then those between.
+        for side in [1i64, -1] {
+            let (n, small) = (if round == 0 { if side > 0 { 0i64 } else { 1 } } else { 1 }, 0u64)
+            while small < 3 {
+                let (sh, ch) = Real.small(side * n, -1 - round).sinh_cosh(p)?
+                // The place is 1 / (1 + e^(-pi sinh u)).
+                let power = Real.pi(p).mul(sh, p).exp(p)
+                if power is .Some(e) {
+                    let below = one.add(e, p)
+                    let (x, rest) = (e.div(below, p), one.div(below, p))
+                    let y = f(x, rest)?.mul(Complex.real(x.mul(rest, p).mul(ch, p).mul(Real.pi(p), p)), p)
+                    sum = sum.add(y, p)
+                    most = std.num.max(most, y.size())
+                    small = if y.size() < most - p { small + 1 } else { 0 }
+                } else { small = 3 }
+                n += if round == 0 { 1 } else { 2 }
+                if is_late(until) || n > 4000 << round { return .None }
+            }
+        }
+        let now = sum.shift(-1 - round)
+        let change = now.sub(before, p).size()
+        if round > 2 && change < now.size() - w { return .Some((now, std.num.max(change, now.size() - w - 8) + 3)) }
+        // The digits have doubled before, so they do it once more.
+        if round > 3 && 2 * (change - now.size()) < -w - 20 && change - now.size() < (last - now.size()) * 3 / 2 && change < last { return .Some((now, std.num.max((change - now.size()) * 3 / 2, -w) + now.size() + 3)) }
+        before = now
+        last = change
+        round += 1
+    }
+    .None
+}
+
+/// The share of the integral of t^(a - 1) e^-t over all t above 0 that lies above `z`, or `below` it. For numbers above 0 it is added up on the side where less is left, if that does not take too many terms, and integrated otherwise, as for an `a` of 10^200.
+fn Complex.gamma_share(z: Complex, a: Complex, below: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 16)
+    if a.is_pole_of_gamma() { return Complex.small(if below { 1 } else { 0 }).with_all(w) }
+    if z.is_zero() { return if a.re.sign() > 0 { Complex.small(if below { 0 } else { 1 }).with_all(w) } else { .None } }
+    if !(a.im.is_zero() && z.im.is_zero() && a.re.sign() > 0 && z.re.sign() > 0) {
+        let above = quotient_of_gammas([], [a.clone()], p)?.times(a.gamma_from(z, p, until)?, p)?
+        return if below { difference_of(one.with_all(p)?, above, p) } else { .Some(above) }
+    }
+    let (y, off, lower) = z.re.smaller_gamma_share(a.re, p, until)?
+    if lower == below { .Some((Complex.real(y), off)) } else { difference_of(one.with_all(p)?, (Complex.real(y), off), p) }
+}
+/// The smaller one of the two shares, or nearly so, and whether it is that below this place.
+fn Real.smaller_gamma_share(z: Real, a: Real, w: i64, until: u64) -> Option<(Real, i64, bool)> {
+    let (one, lower) = (Real.small(1), z <= a.add(Real.small(1), EXACT_BITS))
+    // z^a e^-z / gamma a, whose logarithm has parts as large as `a` and `z` that cancel.
+    let size = std.num.max(std.num.max(a.size(), z.size()), 0)
+    let q = w + 16 + size + binary_length(size)
+    let ln = a.mul(z.ln(q + 8)?, q).sub(z, q).sub(a.ln_gamma(q)?, q)
+    let .Some(front) = ln.exp(w + 8) else { return if ln.sign() < 0 { .Some((Real.small(0), -SIZE_LIMIT / 2, lower)) } else { .None } }
+    let (x, top, digits) = (z.to_f64(), a.to_f64(), 0.7 * w.to_f64() + 10.0)
+    if lower {
+        // The sum of z^k / (a (a + 1) .. (a + k)), whose terms are all above 0
+        let gap = top - x
+        if (2.0 * digits * top).sqrt().min(digits * (top + 1.0) / gap.max(1e-9)) + 2.0 * digits < LONGEST_SERIES.to_f64() {
+            let (sum, off) = Complex.real(z.clone()).series([Complex.small(1)], [Complex.real(a.add(one, EXACT_BITS))], w + 8, until)?
+            let y = front.mul(sum.re, w + 8).div(a, w + 8)
+            return .Some((y.clone(), std.num.max(front.size() + off - a.size() + 2, y.size() + 6 - w), true))
+        }
+    } else {
+        // For a whole `a` a sum with an end, and far out a series that is good for a while
+        let (inverse, rest) = (Complex.real(one.div(z, w + 24).neg()), Complex.real(one.sub(a, EXACT_BITS)))
+        let series: Option<(Complex, i64)> = if a.is_whole() && a < Real.small(2000) { inverse.sum_of_all_terms([Complex.small(1), rest], [], w + 8, until) } else if x > 2.0 * top && z.size() < 1000 { inverse.terms_before_they_grow([Complex.small(1), rest], [], w + 8, until) } else { Option.None }
+        if series is .Some((sum, off)) { let y = front.mul(sum.re, w + 8).div(z, w + 8); return .Some((y.clone(), std.num.max(front.size() + off - z.size() + 2, y.size() + 6 - w), false)) }
+    }
+    // Below it t = z (1 - v) for v from 0 to 1, and above it z (1 + v): the integrals of e^(z v + (a - 1) ln (1 - v)) and of e^(-z v + (a - 1) ln (1 + v)), which fall within about 1 / (|z - a| + sqrt a).
+    let (less, gap) = (a.sub(one, EXACT_BITS), z.sub(a, EXACT_BITS).abs())
+    let scale = one.div(gap.add(a.sqrt(53)?, 53).add(one, 53), 53)
+    let (y, off) = integral_of(w + 8, until) { t, rest =>
+        // v = s t / (1 - t), and for a v below 1 s t / (1 - t + s t)
+        let up = scale.mul(t, q)
+        let under = if lower { rest.add(up, q) } else { rest.clone() }
+        let v = up.div(under, q)
+        let beside = if lower { rest.div(under, q).ln(q + 8)? } else { one.add(v, q).ln(q + 8)? }
+        let power = less.mul(if v.size() < -8 { (if lower { v.neg() } else { v.clone() }).ln_above(q) } else { beside }, q).add(if lower { z.mul(v, q) } else { z.mul(v, q).neg() }, q)
+        let y = if power.exp(w + 32) is .Some(e) { e } else { Real.small(0) }
+        .Some(Complex.real(y.mul(scale, w + 32).div(under.mul(under, w + 32), w + 32)))
+    }?
+    let all = front.mul(y.re, w + 8)
+    .Some((all.clone(), std.num.max(front.size() + off + 2, all.size() + 6 - w), lower))
+}
+
+/// The share of the integral of t^(a - 1) (1 - t)^(b - 1) from 0 to 1 that lies below `z`, where `rest` is 1 - z. Outside of 0 to 1 and for complex numbers it is what that goes on to.
+fn Complex.beta_share(z: Complex, rest: Complex, a: Complex, b: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Complex.small(1), w + 16)
+    let real = [z.clone(), a.clone(), b.clone()].all({ x => x.im.is_zero() && x.re.sign() > 0 }) && rest.re.sign() > 0
+    if real {
+        let (y, off, lower) = smaller_beta_share(z.re, rest.re, a.re, b.re, p, until)?
+        return if lower { .Some((Complex.real(y), off)) } else { difference_of(one.with_all(p)?, (Complex.real(y), off), p) }
+    }
+    if rest.is_zero() && b.re.sign() > 0 { return one.with_all(w) }
+    // Where the whole integral is infinite at one of its ends all of it is there.
+    let (first, last) = (a.is_pole_of_gamma(), b.is_pole_of_gamma())
+    if (first || last) && !a.add(b, EXACT_BITS).is_pole_of_gamma() { return (if first { one } else { Complex.small(0) }).with_all(w) }
+    quotient_of_gammas([a.add(b, EXACT_BITS)], [a.clone(), b.clone()], p)?.times(beta_from_0(z, a, b, p, until)?, p)
+}
+/// The smaller one of the shares below and above this place, or nearly so, and whether it is that below.
+fn smaller_beta_share(x: Real, rest: Real, a: Real, b: Real, w: i64, until: u64) -> Option<(Real, i64, bool)> {
+    let (one, both) = (Real.small(1), a.add(b, EXACT_BITS))
+    // From the middle of all of it on the other side is smaller.
+    if x.mul(both.add(Real.small(2), EXACT_BITS), EXACT_BITS) > a.add(one, EXACT_BITS) && !(rest.mul(both.add(Real.small(2), EXACT_BITS), EXACT_BITS) > b.add(one, EXACT_BITS)) { let (y, off, lower) = smaller_beta_share(rest, x, b, a, w, until)?; return .Some((y, off, !lower)) }
+    // x^a (1 - x)^b / B (a, b)
+    let size = std.num.max(both.size(), 0) + binary_length(x.size()) + binary_length(rest.size())
+    let q = w + 24 + size + binary_length(size)
+    let ln = a.mul(x.ln(q)?, q).add(b.mul(rest.ln(q)?, q), q).add(both.ln_gamma(q)?, q).sub(a.ln_gamma(q)?, q).sub(b.ln_gamma(q)?, q)
+    let .Some(front) = ln.exp(w + 8) else { return if ln.sign() < 0 { .Some((Real.small(0), -SIZE_LIMIT / 2, true)) } else { .None } }
+    let (top, all, at, digits) = (a.to_f64(), both.to_f64(), x.to_f64(), 0.7 * w.to_f64() + 10.0)
+    // The sum of (a + b)_k / (a + 1)_k x^k / a
+    let gap = top + 1.0 - at * all
+    if (2.0 * digits * (top + 1.0) / (1.0 - at).max(1e-9)).sqrt().min(digits * (top + 1.0) / gap.max(1e-9)) + digits / -at.ln().min(-1e-9) < LONGEST_SERIES.to_f64() / 2.0 {
+        if Complex.real(x.clone()).series([Complex.real(both.clone()), Complex.small(1)], [Complex.real(a.add(one, EXACT_BITS))], w + 8, until) is .Some((sum, off)) { let y = front.mul(sum.re, w + 8).div(a, w + 8); return .Some((y.clone(), std.num.max(front.size() + off - a.size() + 2, y.size() + 6 - w), true)) }
+    }
+    // With t = x (1 - v) it is x^a (1 - x)^(b - 1) times the integral of (1 - v)^(a - 1) (1 + v x / (1 - x))^(b - 1).
+    let (less, other, odds) = (a.sub(one, EXACT_BITS), b.sub(one, EXACT_BITS), x.div(rest, q))
+    let slope = less.sub(other.mul(odds, 64), 64).abs()
+    let scale = one.div(slope.add(a.sqrt(53)?, 53).add(one, 53), 53)
+    let (y, off) = integral_of(w + 8, until) { t, far =>
+        let up = scale.mul(t, q)
+        let under = far.add(up, q)
+        let v = up.div(under, q)
+        let fall = less.mul(if v.size() < -8 { v.neg().ln_above(q) } else { far.div(under, q).ln(q + 8)? }, q)
+        let power = fall.add(other.mul(odds.mul(v, q).ln_above(q), q), q)
+        let y = if power.exp(w + 32) is .Some(e) { e } else { Real.small(0) }
+        .Some(Complex.real(y.mul(scale, w + 32).div(under.mul(under, w + 32), w + 32)))
+    }?
+    let share = front.mul(y.re, w + 8).div(rest, w + 8)
+    .Some((share.clone(), std.num.max(front.size() - rest.size() + off + 3, share.size() + 6 - w), true))
+}
+
+/// The place above 0 that has the share `q` of the gamma function of `a` above it, and 1 - q, which is `left`, below.
+fn place_of_gamma_share(a: Real, q: Real, left: Real, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if a.sign() <= 0 || q.sign() < 0 || left.sign() < 0 || q.is_zero() { return .None }
+    if left.is_zero() { return Complex.small(0).with_all(w) }
+    // The first guess by E. B. Wilson and M. M. Hilferty, or for what is near to 0 the first term of the series.
+    let (top, share) = (a.to_f64(), if q < left { q.to_f64() } else { left.to_f64() })
+    let bend = 1.0 - 1.0 / (9.0 * top) + (if q < left { 1.0 } else { -1.0 }) * normal_place(if share > 0.0 { share } else { 1e-300 }) / (3.0 * top.sqrt())
+    let first = if bend > 0.1 && top > 0.5 { top.ln() + 3.0 * bend.ln() } else { let low = (left.ln(60)?.to_f64() + a.add(Real.small(1), 60).ln_gamma(60)?.to_f64()) / top; if q < left && low > -1.0 { (1.0 - q.ln(60)?.to_f64()).ln() } else { low } }
+    place_by_steps(first, q, left, false, w) { u, p =>
+        let x = u.exp(p + 8)?
+        let (y, off, lower) = x.smaller_gamma_share(a, p, until)?
+        let size = std.num.max(std.num.max(a.size(), x.size()), 0)
+        let more = p + 16 + size + binary_length(size)
+        let slope = a.mul(u, more).sub(u.exp(more)?, more).sub(a.ln_gamma(more)?, more).exp(p)
+        .Some((y, off, lower, slope ?? Real.small(0)))
+    }
+}
+/// About how many times its width away from the middle the bell curve has this share, up to 1/2, on one side (M. Abramowitz and I. A. Stegun, 26.2.23).
+fn normal_place(share: f64) -> f64 { let t = (-2.0 * share.ln()).sqrt(); t - (2.515517 + 0.802853 * t + 0.010328 * t * t) / (1.0 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t) }
+/// The place between 0 and 1 that has the share `q` of the beta function below it and 1 - q, which is `left`, above.
+fn place_of_beta_share(a: Real, b: Real, q: Real, left: Real, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if a.sign() <= 0 || b.sign() <= 0 || q.sign() < 0 || left.sign() < 0 { return .None }
+    if q.is_zero() || left.is_zero() { return Complex.small(if q.is_zero() { 0 } else { 1 }).with_all(w) }
+    let (up, down, one) = (a.to_f64(), b.to_f64(), Real.small(1))
+    let share = if q < left { q.to_f64() } else { left.to_f64() }
+    // In the logarithm u of x / (1 - x) both ends are straight: there the share is about e^(a u) / (a B (a, b)) and e^(-b u) / (b B (a, b)).
+    let first = (up / down).ln() + (if q < left { -1.0 } else { 1.0 }) * normal_place(if share > 0.0 { share } else { 1e-300 }) * (1.0 / up + 1.0 / down).sqrt()
+    place_by_steps(first, left, q, true, w) { u, p =>
+        let (x, rest) = (one.div(one.add(u.neg().exp(p + 8)?, p + 8), p + 8), one.div(one.add(u.exp(p + 8)?, p + 8), p + 8))
+        let (y, off, lower) = smaller_beta_share(x, rest, a, b, p, until)?
+        let size = std.num.max(a.add(b, 60).size(), 0) + std.num.max(u.size(), 0)
+        let more = p + 16 + size
+        let slope = a.mul(one.add(u.neg().exp(more)?, more).ln(more)?.neg(), more).sub(b.mul(one.add(u.exp(more)?, more).ln(more)?, more), more).add(a.add(b, EXACT_BITS).ln_gamma(more)?, more).sub(a.ln_gamma(more)?, more).sub(b.ln_gamma(more)?, more).exp(p)
+        .Some((y, off, lower, slope ?? Real.small(0)))
+    }
+}
+/// Where the share above a place e^u, or that below it, is `above` or `below`: by Newton's steps in the logarithm of the smaller one, which is nearly a straight line far out on both sides, and by halves where these lead too far. `f` gives one of the two shares and how far it is off, whether it is that below, and how quickly they change with u.
+/// The result is e^u, or with `part` e^u / (1 + e^u).
+fn place_by_steps(first: f64, above: Real, below: Real, part: bool, w: i64, f: (Real, i64) -> Option<(Real, i64, bool, Real)>) -> Option<(Complex, i64)> {
+    let (u, bits, low, high, one): (Real, i64, Option<Real>, Option<Real>, Real) = (Real.of_f64(first)?, 50, .None, .None, Real.small(1))
+    // That above a place falls with it.
+    let (falls, goal) = (!(below < above), if below < above { below.clone() } else { above.clone() })
+    for _ in 0..300u64 {
+        let (y, off, lower, slope) = f(u, bits)?
+        let share = if lower != falls { y.clone() } else { one.sub(y, bits + 60) }
+        let step = if share.sign() <= 0 || slope.is_zero() { Real.small(if falls { 2 } else { -2 }) } else {
+            let ln = if share.sub(goal, bits + 60).size() < goal.size() - 8 { share.sub(goal, bits + 60).div(goal, bits).ln_above(bits) } else { share.ln(bits)?.sub(goal.ln(bits)?, bits) }
+            let by = ln.mul(share, bits).div(slope, bits)
+            if falls { by.neg() } else { by }
+        }
+        // The place is u - step: above 0 it lies to the left.
+        if step.sign() > 0 { high = .Some(u.clone()) } else if step.sign() < 0 { low = .Some(u.clone()) }
+        let next = u.sub(step, bits + 60)
+        if low is .Some(l) && high is .Some(h) && (next <= l || next >= h) && step.size() > -20 { next = l.add(h, bits + 60).shift(-1) } else if step.size() > 2 { next = u.sub(Real.small(4 * step.sign()), bits + 60) }
+        let done = step.is_zero() || bits > w + 8 && step.size() < -w - 2
+        u = next
+        if done {
+            let p = w + 16 + std.num.max(u.size(), 0)
+            let x = u.exp(p)?
+            // Off by as much as the last step, or as what the share is not known for, times what the place has to do with its logarithm.
+            let value = if part { one.div(one.add(u.neg().exp(p)?, p), p) } else { x }
+            let known = std.num.max(off, y.size() - bits) - slope.size() + 2
+            return .Some((Complex.real(value.clone()), value.size() + std.num.max(std.num.max(step.size(), known), 4 - w) + 2))
+        }
+        if step.size() < -bits / 3 { bits = std.num.min(2 * bits, w + 24) }
+    }
+    .None
+}
+
+/// The function of Marcum for an order `m` above 0 and a place `b` that is not below 0: e^(-a^2/2) times the sum of (a^2/2)^k / k! times the share of the gamma function of m + k above b^2 / 2. All of it is above 0, and each share follows from the one before.
+fn marcum(m: Real, a: Real, b: Real, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (x, y, p) = (b.mul(b, EXACT_BITS).shift(-1), a.mul(a, EXACT_BITS).shift(-1), w + 40)
+    if x.is_zero() { return Complex.small(1).with_all(w) }
+    if !(y.to_f64() < 20_000.0) { return .None }
+    let size = std.num.max(std.num.max(m.size(), x.size()), 0)
+    let q = p + 16 + size + binary_length(size)
+    let .Some(front) = y.neg().exp(p) else { return .None }
+    // What the next share has more: x^(m + k) e^-x / gamma (m + k + 1)
+    let ln = m.mul(x.ln(q)?, q).sub(x, q).sub(m.add(Real.small(1), EXACT_BITS).ln_gamma(q)?, q)
+    let .Some(more) = ln.exp(p) else { return .Some((Complex.small(0), -SIZE_LIMIT / 2)) }
+    let (share, last) = Complex.real(x.clone()).gamma_share(Complex.real(m.clone()), false, p, until)?
+    let (now, term, sum, k, before) = (share.re.clone(), Real.small(1), Real.small(0), 0i64, Real.small(0))
+    while k < 4 * LONGEST_SERIES {
+        let add = term.mul(now, p)
+        sum = sum.add(add, p)
+        k += 1
+        now = now.add(more, p)
+        more = more.mul(x, p).div(m.add(Real.small(k), p), p)
+        term = term.mul(y, p).div(Real.small(k), p)
+        // The quotients of the terms only get smaller, so each of the others is less than half of the one before.
+        if add.size() < sum.size() - p - 2 && add.shift(1) < before { let all = front.mul(sum, p); return .Some((Complex.real(all.clone()), std.num.max(all.size() + 2 * binary_length(k) + 4 - p, if last > share.size() - p { front.size() + sum.size() + last - share.size() + 2 } else { -EXACT_BITS }))) }
+        before = add
+        if k % 16 == 0 && is_late(until) { return .None }
+    }
+    .None
+}
+/// The function of Owen for real numbers, 1 / (2 pi) times the integral of e^(-h^2 (1 + x^2) / 2) / (1 + x^2) from 0 to `a`: the same as the sum of (-1)^j a^(2 j + 1) / (2 j + 1) times e^-x (1 + x + .. + x^j / j!) with x = h^2 / 2.
+fn owen(h: Real, a: Real, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, x) = (Real.small(1), h.mul(h, EXACT_BITS).shift(-1))
+    if a.is_zero() { return Complex.small(0).with_all(w) }
+    if a.sign() < 0 { let (y, off) = owen(h, a.neg(), w, until)?; return .Some((y.neg(), off)) }
+    // It is less than e^-x.
+    let lost = x.to_f64() * 1.4427
+    if lost > 60_000.0 { return .Some((Complex.small(0), if lost < 1.0e18 { -lost.to_i64() } else { -SIZE_LIMIT / 2 })) }
+    let p = w + 40 + lost.to_i64()
+    if a > one {
+        // With the shares A and B of the bell curve above h and a h it is (A + B) / 2 - A B less that for a h and 1 / a.
+        let (root, far) = (Real.small(1, -1).sqrt(p)?, h.abs().mul(a, EXACT_BITS))
+        let (u, v) = (h.abs().mul(root, p).erfc(p) ?? Real.small(0), far.mul(root, p).erfc(p) ?? Real.small(0))
+        let all = u.add(v, p).shift(-2).sub(u.mul(v, p).shift(-2), p)
+        let (rest, off) = owen(far, one.div(a, p), p, until)?
+        return .Some((Complex.real(all.sub(rest.re, p)), std.num.max(off, std.num.max(all.size(), 0) + 6 - p)))
+    }
+    // The sum with 1 less than each of these is the arc tangent less what is added here, and it ends where that is nearly 1.
+    let (sum, power, part, term, j, square) = (Real.small(0), a.clone(), one.clone(), one.clone(), 0i64, a.mul(a, p).neg())
+    let fall = x.neg().exp(p)?
+    while j < 2 * LONGEST_SERIES {
+        let left = one.sub(fall.mul(part, p), p)
+        let add = power.mul(left, p).div(Real.small(2 * j + 1), p)
+        sum = sum.add(add, p)
+        j += 1
+        term = term.mul(x, p).div(Real.small(j), p)
+        part = part.add(term, p)
+        power = power.mul(square, p)
+        if j.to_f64() > 2.0 * x.to_f64() && (power.size() < -p || term.size() + fall.size() < 2 - p) { return .Some((Complex.real(a.atan(p).sub(sum, p).div(Real.pi(p).shift(1), p)), 2 * binary_length(j) + 6 - p)) }
+        if j % 16 == 0 && is_late(until) { return .None }
+    }
+    .None
+}
