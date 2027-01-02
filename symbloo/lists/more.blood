@@ -33,10 +33,15 @@ fn Kernel.more_of_lists(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
         return .Some(k.make(LIST, all))
     }
     if k.what(t) == SCAN {
-        let (.Some(l), found) = (if n == 3 { k.levels(y) } else { Option.Some(Levels { from: 1, to: 1 }) }, Vec.new<Finding>()) else { return .None }
-        if n < 2 || n > 3 { return .None }
-        k.search(k.arg(t, 1), Search { pattern: k.make(BLANK, []), levels: l, heads: false }, mut [], mut found)?
-        for f in found { let _ = k.evaluate(k.apply(x, [f.part]))? }
+        let (args, heads) = k.without_option(k.args(t), HEADS)
+        if args.len() < 2 || args.len() > 3 || heads is .Some(h) && !is_truth(h) { return .None }
+        let (.Some(l), found) = (if args.len() == 3 { k.levels(args[2]) } else { Option.Some(Levels { from: 1, to: 1 }) }, Vec.new<Finding>()) else { return .None }
+        k.search(args[1], Search { pattern: k.make(BLANK, []), levels: l, heads: heads == .Some(Term.of(TRUE)) }, mut [], mut found)?
+        for f in found {
+            let value = try k.evaluate(k.apply(args[0], [f.part]))
+            if value is .Err(_) { if k.arrived(RETURN, SCAN) is .Some(u) { return .Some(k.returned(u)) } }
+            let _ = value?
+        }
         return .Some(Term.of(NULL))
     }
     if !k.is_applied(x) || n < 2 && k.what(t) != PAD_LEFT && k.what(t) != PAD_RIGHT { return .None }

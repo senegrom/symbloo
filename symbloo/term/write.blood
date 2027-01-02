@@ -25,7 +25,7 @@ fn Writer.written(w: Writer, t: Term) -> Written {
     let k = w.k
     if k.number_of(t) is .Some(n) { return w.number_text(n) }
     if k.is_sparse(t) { return w.sparse_text(t) }
-    if k.is_text(t) { return whole_text(if w.typed() { quoted(k.text_of(t)) } else { k.text_of(t).to_owned() }) }
+    if k.is_text(t) { return whole_text(if w.typed() { quoted(k.text_of(t)) } else { with_box_signs(k.text_of(t), true) }) }
     if !k.is_applied(t) { return whole_text(k.shown_name(t, w.typed())) }
     let (name, many) = (k.what(t), k.len(t))
     let special: Option<Written> = match name {
@@ -37,9 +37,10 @@ fn Writer.written(w: Writer, t: Term) -> Written {
         HOLD | HOLD_COMPLETE | HOLD_FORM | HOLD_COMPLETE_FORM | DEFER if !w.held || name != HOLD && name != HOLD_COMPLETE => .Some(w.held_text(t))
         INPUT_FORM if many == 1 && !w.typed() => .Some(Writer { k, how: .Typed }.written(k.arg(t, 0)))
         MATRIX_FORM if many == 1 && !w.typed() => .Some(w.matrix_text(k.arg(t, 0)))
-        FULL_FORM if many == 1 && !w.typed() => .Some(whole_text(k.write_full(k.arg(t, 0))))
+        FULL_FORM if many == 1 && !w.typed() => .Some(whole_text(with_letter_names(k.write_full(k.arg(t, 0)), false)))
         OUTPUT_FORM if many == 1 && !w.typed() => .Some(Writer { k, how: .Spaced }.written(k.arg(t, 0)))
-        SHORT | SHALLOW if (many == 1 || many == 2) && !w.typed() => w.shortened(t)
+        C_FORM | FORTRAN_FORM if many == 1 && !w.typed() => .Some(whole_text(k.code_of(k.arg(t, 0), name == FORTRAN_FORM)))
+        ROW | STYLE | INFIX | PREFIX | POSTFIX if !w.typed() => w.layout(t)
         SKELETON if many == 1 && !w.typed() => .Some(whole_text("<<${w.written(k.arg(t, 0)).text}>>"))
         LIST => .Some(whole_text("{${w.several(t, 0)}}"))
         ASSOCIATION if k.is_association(t) => .Some(whole_text("<|${w.several(t, 0)}|>"))
@@ -54,7 +55,7 @@ fn Writer.written(w: Writer, t: Term) -> Written {
         TAG_SET | TAG_SET_DELAYED if many == 3 => { let s = ""; w.put(k.arg(t, 0), BIND_SET + 1, mut s); s.push("/:"); w.put(k.arg(t, 1), BIND_SET + 1, mut s); s.push(if name == TAG_SET { "=" } else { ":=" }); w.put(k.arg(t, 2), BIND_SET, mut s); .Some(Written { text: s, bind: BIND_SET }) }
         // `a::b` would be read with a text in the place of a name.
         MESSAGE_NAME if w.typed() && !k.is_message_name(t) => .None
-        NUMBER_FORM | SCIENTIFIC_FORM | ENGINEERING_FORM | DECIMAL_FORM | ACCOUNTING_FORM | PADDED_FORM | PERCENT_FORM if !w.typed() => if k.work.dressed.get_cloned(t) is .Some(d) { .Some(w.written(d.shown)) } else { .None }
+        NUMBER_FORM | SCIENTIFIC_FORM | ENGINEERING_FORM | DECIMAL_FORM | ACCOUNTING_FORM | PADDED_FORM | PERCENT_FORM | SHORT | SHALLOW if !w.typed() => if k.work.dressed.get_cloned(t) is .Some(d) { .Some(w.written(d.shown)) } else { .None }
         _ => if k.operator_for(t) is .Some(o) { .Some(w.with_operator(t, o)) } else { .None }
     }
     if move special is .Some(x) { x } else { w.call_text(t) }
@@ -75,7 +76,7 @@ fn quoted(text: str) -> str {
     for c in text.chars() {
         match c {
             '"' => s.push("\\\""), '\\' => s.push("\\\\"), '\n' => s.push("\\n"), '\t' => s.push("\\t"), '\r' => s.push("\\r"), 8 => s.push("\\b"), 12 => s.push("\\f"), 27 => s.push("\\[RawEscape]")
-            _ => if c < 32 || c == 127 { s.push("\\${c / 64}${c / 8 % 8}${c % 8}") } else { s.push_scalar(c) }
+            _ => if c < 32 || c == 127 { s.push("\\${c / 64}${c / 8 % 8}${c % 8}") } else if c < 0xe000 || c > 0xf8ff { s.push_scalar(c) } else if sign_for(c) is .Some(sign) { s.push("\\"); s.push(sign) } else if name_of_letter(c) is .Some(name) { s.push("\\[$name]") } else { s.push_scalar(c) }
         }
     }
     s.push("\"")

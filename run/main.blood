@@ -1,0 +1,25 @@
+/// What is set in boxes has to be read as the same: each value as boxes of both forms, and as a text of these.
+namespace run
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let args = std.os.args()
+    let (k, ms) = (symbloo.Kernel.new(), std.num.parse_u64(args[1])?)
+    for line in std.text.split(std.sys.Fs.read_text(args[0])?.trim_end(), "\n") {
+        if line.is_empty() { k = symbloo.Kernel.new(); std.sys.Stdio.write_out("\n")?; continue }
+        std.sys.Stdio.write_out("$line\t${looked(mut k, line, ms).replace("\n", "\\n")}\n")?
+    }
+}
+fn looked(mut k: symbloo.Kernel, text: str, ms: u64) -> str {
+    let t = k.read(text) catch { _ => return "unread" }
+    let s = ""
+    k.set_limits(symbloo.Limits.of_ms(ms))
+    let u = k.evaluate(t) catch { _ => return s }
+    let typed = k.write_typed(u)
+    if typed.len() > 4000 { return s }
+    let (standard, tradition) = (symbloo.Term.of(symbloo.STANDARD_FORM), symbloo.Term.of(symbloo.TRADITIONAL_FORM))
+    for (name, ask, form) in [("S", symbloo.TO_BOXES, standard), ("T", symbloo.TO_BOXES, tradition), ("X", symbloo.TO_STRING, standard)] {
+        let box = k.evaluate(k.make(ask, [u, form])) catch { e => { s.push("$name ${e.why} ; "); continue } }
+        let v = k.evaluate(if name == "T" { k.make(symbloo.TO_EXPRESSION, [box, form]) } else { k.make(symbloo.TO_EXPRESSION, [box]) }) catch { e => { s.push("$name back ${e.why} ; "); continue } }
+        if v != u && (k.evaluate(k.make(symbloo.SAME_Q, [u, v])) catch { _ => symbloo.ZERO }) != symbloo.Term.of(symbloo.TRUE) && k.write_typed(v) != typed { s.push("$name $typed is ${k.write_typed(v)} ; ") }
+    }
+    s
+}

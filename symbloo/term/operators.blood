@@ -20,7 +20,7 @@ const BIND_FUNCTION: u32 = 90
 const BIND_SET: u32 = 40
 
 /// `f@x` and `x//f` are `f(x)` itself and `a~f~b` is `f(a, b)`, so they have no name.
-const OPERATORS: [Operator; 83] = [
+const OPERATORS: [Operator; 85] = [
     Operator { sign: "::", name: MESSAGE_NAME, bind: 750, place: .Together }
     Operator { sign: "?", name: PATTERN_TEST, bind: 680, place: .Left }
     Operator { sign: "=.", name: UNSET, bind: 670, place: .Behind }
@@ -48,6 +48,8 @@ const OPERATORS: [Operator; 83] = [
     Operator { sign: "-", name: MINUS, bind: BIND_MINUS, place: .Before }
     Operator { sign: "/", name: DIVIDE, bind: BIND_DIVIDE, place: .Left }
     Operator { sign: "*", name: TIMES, bind: BIND_TIMES, place: .Together }
+    Operator { sign: "±", name: PLUS_MINUS, bind: BIND_PLUS, place: .Before }
+    Operator { sign: "±", name: PLUS_MINUS, bind: BIND_PLUS, place: .Together }
     Operator { sign: "+", name: PLUS, bind: BIND_PLUS, place: .Together }
     Operator { sign: "-", name: SUBTRACT, bind: BIND_PLUS, place: .Together }
     Operator { sign: ";;", name: SPAN, bind: BIND_SPAN, place: .Together }
@@ -113,7 +115,7 @@ const GREEK: [str; 25] = ["Alpha", "Beta", "Gamma", "Delta", "CurlyEpsilon", "Ze
 /// What `\[name]` stands for: a Greek letter, a constant, or for `FormalK` and its like `\[FormalK]` itself, which nobody can give a value. Nothing for any other name.
 fn letter_with_name(name: str) -> Option<str> {
     if name.starts_with("Formal") && letter_in_name(name[6..]) is .Some(_) { return .Some("\\[$name]") }
-    match name { "Infinity" => .Some("Infinity"), "Degree" => .Some("Degree"), "ExponentialE" => .Some("E"), "ImaginaryI" => .Some("I"), _ => if name.len() > 1 { letter_in_name(name) } else { .None } }
+    match name { "Infinity" => .Some("Infinity"), "Degree" => .Some("Degree"), "ExponentialE" => .Some("E"), "ImaginaryI" => .Some("I"), "SpanFromLeft" | "SpanFromAbove" | "SpanFromBoth" => .Some("$name"), _ => if name.len() > 1 { letter_in_name(name) } else { .None } }
 }
 /// `k` for `K`, `K` for `CapitalK`, and a Greek letter for its name.
 fn letter_in_name(name: str) -> Option<str> {

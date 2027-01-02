@@ -15,17 +15,17 @@ fn split_name(text: str) -> (str, str) { if (try text.rfind("`")) is .Ok(at) { (
 fn Kernel.context_of(k: Kernel, t: Term) -> str { if k.text_of(t).starts_with("\\[") { return "System`" }; let (c, _) = split_name(k.text_of(t).to_owned()); if !c.is_empty() { c } else if t.at < KNOWN { "System`" } else { "Global`" } }
 /// The text that a name of this context has in the kernel.
 fn whole_name(context: str, name: str) -> str { if context == "Global`" { name.clone() } else { "$context$name" } }
-/// The name that is meant by a text with a context before it, or by one without if the contexts are not those of the beginning.
-fn Kernel.name_in_context(mut k: Kernel, text: str) -> Term {
+/// What is meant by a text with a context before it, or by one without if the contexts are not those of the beginning, see `Kernel.meant_by`.
+fn Kernel.meant_in_context(k: Kernel, text: str) -> Result<u32, str> {
     let (context, short) = split_name(text)
-    if context == "System`" { if library_name(short) is .Some(i) { return Term.of(i) } }
+    if context == "System`" { if library_name(short) is .Some(i) { return .Ok(i) } }
     // ```` `x ```` is one of the context that holds now.
     if context.starts_with("`") { context = "${k.context()}${context[1..]}" }
-    let small = if short.char_count() == 1 { short } else { std.text.lower(short) }
-    if !context.is_empty() { return k.name(whole_name(context, small)) }
+    let small = small_name(short)
+    if !context.is_empty() { return .Err(whole_name(context, small)) }
     let here = whole_name(k.context(), small)
-    if !k.has_name(here) { for c in k.context_path() { let whole = whole_name(c, small); if k.has_name(whole) { return k.name(whole) } } }
-    k.name(here)
+    if !k.has_name(here) { for c in k.context_path() { let whole = whole_name(c, small); if k.has_name(whole) { return .Err(whole) } } }
+    .Err(here)
 }
 /// The text of a name as it is shown: without its context if that is one of those in which names are looked for. If it is `typed` it has one as well where it would be taken for a name of the library.
 fn Kernel.shown_name(k: Kernel, t: Term, typed: bool = false) -> str {
@@ -89,9 +89,16 @@ fn Kernel.tell_context(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
     let x = k.arg(t, 0)
     if k.what(x) == HOLD_PATTERN && k.len(x) == 1 { x = k.arg(x, 0) }
     if !k.is_name(x) && !k.is_text(x) { x = k.evaluate(x)? }
-    if k.is_text(x) { let u = k.name_as_typed(k.text_of(x).to_owned()); return .Some(k.text(k.context_of(u))) }
+    if k.is_text(x) {
+        let text = k.text_of(x).to_owned()
+        if !is_whole_name(text) { k.say("Context::sym: ${k.shown(x)} cannot be a name."); return .None }
+        // One that is not there yet would belong to the context that holds now, or to the one before it.
+        return .Some(k.text(match k.meant_by(text) { .Ok { .. } => "System`", .Err { error: whole } => { let (c, _) = split_name(whole); if c.is_empty() { "Global`" } else { c } } }))
+    }
     if k.is_name(x) { .Some(k.text(k.context_of(x))) } else { .None }
 }
+/// A form in which no `*` stands behind another one, for that would mean the same, and nobody knows how many there are.
+fn without_double_stars(form: str) -> str { let (s, star) = ("", false); for c in form.chars() { if c != '*' || !star { s.push_scalar(c) }; star = c == '*' }; s }
 /// Whether a text has the form of another one, in which `*` stands for anything and `@` for one or more letters that are no capitals.
 fn is_like(text: str, form: str) -> bool {
     // A form with more letters than the text, whatever its length is, is no form of it.
@@ -112,7 +119,7 @@ fn is_like(text: str, form: str) -> bool {
 }
 /// The names whose text has this form, those of the library too, in the order of the alphabet. Without an accent in the form all contexts of the path count, and a `*` stands for no accent.
 fn Kernel.names_like(k: Kernel, form: str) -> Vec<u64> {
-    let (context, short) = split_name(form)
+    let (context, short) = split_name(without_double_stars(form))
     let all: Vec<u64> = []
     for i in 0..k.names.len() {
         let text = k.names[i].text
@@ -126,17 +133,26 @@ fn Kernel.names_like(k: Kernel, form: str) -> Vec<u64> {
 }
 /// Whether it is a name that `Module` has made, as `x$1`.
 fn is_local(text: str) -> bool { let i = text.len(); while i > 0 && std.text.is_ascii_digit(text.byte(i - 1)) { i -= 1 }; i > 0 && i < text.len() && text.byte(i - 1) == '$' }
-/// `Names("a*")` and `NameQ("x")`. Several forms stand in a list.
-fn Kernel.names_called(mut k: Kernel, t: Term) -> Option<Term> {
-    let (all, found) = (Vec.new<Term>(), Vec.new<u64>())
-    if k.len(t) == 2 && !(k.is_rule(k.arg(t, 1)) && k.arg(k.arg(t, 1), 0) == Term.of(RESOLVE_CONTEXT_ALIASES)) { return .None }
-    if k.len(t) == 0 { found = k.names_like("*") } else { for form in k.args_of(k.arg(t, 0), LIST) { if !k.is_text(form) { return .None }; for i in k.names_like(k.text_of(form).to_owned()) { if !found.contains(i) { found.push(i) } } } }
+/// `Names("a*")`, where several forms stand in a list and one can also be a pattern for the whole name with its context, and `NameQ("x")`, which is also true for a name that would be found in another case.
+fn Kernel.names_called(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, _) = k.without_option(k.args(t), RESOLVE_CONTEXT_ALIASES)
+    if args.len() > 1 || k.what(t) == NAME_Q && args.is_empty() { return .None }
+    let (forms, found): (Vec<Term>, Vec<u64>) = (if args.is_empty() { [k.text("*")] } else { k.args_of(args[0], LIST) }, [])
+    for form in forms {
+        let text = k.text_of(form).to_owned()
+        if k.what(t) == NAME_Q && k.is_text(form) && k.name_there(text) is .Some(_) { return .Some(Term.of(TRUE)) }
+        if k.what(form) == STRING_EXPRESSION || k.what(form) == REGULAR_EXPRESSION {
+            for i in 0..k.names.len() { k.count_step()?; let whole = k.text("${k.context_of(k.name_at(i))}${split_name(k.names[i].text).1}"); if k.evaluate(k.make(STRING_MATCH_Q, [whole, form]))? == Term.of(TRUE) { found.push(i) } }
+        } else if k.is_text(form) { for i in k.names_like(text) { if !found.contains(i) { found.push(i) } } } else if k.what(t) != NAME_Q { return .None }
+    }
     if k.what(t) == NAME_Q { return .Some(truth(!found.is_empty())) }
-    for i in found { let name = k.name(k.names[i].text.clone()); all.push(k.text(k.shown_name(name))) }
+    let all: Vec<Term> = []
+    for i in found { let name = k.name_at(i); all.push(k.text(k.shown_name(name))) }
     .Some(k.make(LIST, all))
 }
 fn Kernel.contexts_called(mut k: Kernel, t: Term) -> Option<Term> {
-    let form = if k.len(t) == 0 { "*" } else if k.is_text(k.arg(t, 0)) { k.text_of(k.arg(t, 0)).to_owned() } else { return .None }
+    if k.len(t) == 1 && !k.is_text(k.arg(t, 0)) { return if k.is_applied(k.arg(t, 0)) { .None } else { .Some(k.make(LIST, [])) } }
+    let form = if k.len(t) == 0 { "*" } else { without_double_stars(k.text_of(k.arg(t, 0)).to_owned()) }
     let all: Vec<str> = ["Global`", "System`"]
     for n in k.names { let (c, _) = split_name(n.text); if !c.is_empty() && !all.contains(c) { all.push(c) } }
     all.sort()

@@ -75,7 +75,7 @@ fn Kernel.question(mut k: Kernel, name: u32, x: Term) -> Option<Term> fails { Gi
         INTEGER_Q => whole is .Some(_)
         EVEN_Q => whole is .Some(n) && n.is_even()
         ODD_Q => whole is .Some(n) && !n.is_even()
-        NUMERIC_Q => k.notes[x.at.to_u64()].numeric
+        NUMERIC_Q => k.is_numeric(x)
         STRING_Q => k.is_text(x)
         LIST_Q => k.what(x) == LIST
         _ => {
@@ -88,6 +88,9 @@ fn Kernel.question(mut k: Kernel, name: u32, x: Term) -> Option<Term> fails { Gi
     }
     .Some(truth(yes))
 }
+
+/// Whether it is a number, a constant, or a function of numbers of such ones, where somebody can also have said that a name of their own is one.
+fn Kernel.is_numeric(k: Kernel, t: Term) -> bool { k.notes[t.at.to_u64()].numeric || k.len(t) > 0 && k.marks(k.head(t)) & IS_NUMERIC_FUNCTION != 0 && k.parts_of(t).all({ a => k.is_numeric(a) }) }
 
 /// `Hold(x)` and its relatives without themselves.
 fn Kernel.release(mut k: Kernel, t: Term) -> Term {

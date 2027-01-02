@@ -2,7 +2,7 @@
 namespace symbloo
 
 /// Whether a name has a value from the beginning.
-fn is_system_name(name: u32) -> bool { match name { THE_MACHINE_EPSILON | THE_MACHINE_PRECISION | THE_MAX_MACHINE_NUMBER | THE_MIN_MACHINE_NUMBER => true, _ => is_precision_setting(name) } }
+fn is_system_name(name: u32) -> bool { match name { THE_MACHINE_EPSILON | THE_MACHINE_PRECISION | THE_MAX_MACHINE_NUMBER | THE_MIN_MACHINE_NUMBER | RED | GREEN | BLUE | BLACK | WHITE => true, _ => is_precision_setting(name) } }
 /// Whether it can be given another one.
 fn is_precision_setting(name: u32) -> bool { match name { THE_MAX_EXTRA_PRECISION | THE_MIN_PRECISION | THE_MAX_PRECISION => true, _ => false } }
 fn Kernel.value_of_system_name(mut k: Kernel, t: Term) -> Option<Term> {
@@ -13,6 +13,11 @@ fn Kernel.value_of_system_name(mut k: Kernel, t: Term) -> Option<Term> {
         THE_MIN_MACHINE_NUMBER => .Some(k.double(power_of_two(-1022)))
         THE_MAX_EXTRA_PRECISION => .Some(k.double(50.0))
         THE_MIN_PRECISION => .Some(ZERO)
+        RED => .Some(k.make(RGB_COLOR, [ONE, ZERO, ZERO]))
+        GREEN => .Some(k.make(RGB_COLOR, [ZERO, ONE, ZERO]))
+        BLUE => .Some(k.make(RGB_COLOR, [ZERO, ZERO, ONE]))
+        BLACK => .Some(k.make(GRAY_LEVEL, [ZERO]))
+        WHITE => .Some(k.make(GRAY_LEVEL, [ONE]))
         THE_MAX_PRECISION => .Some(k.make(DIRECTED_INFINITY, [ONE]))
         _ => .None
     }

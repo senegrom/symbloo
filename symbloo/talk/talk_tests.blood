@@ -169,7 +169,7 @@ test "what begins like an option but has no two sides is none, and what a functi
     assert unlike([
         ("MemberQ(x,p,1,Rule())", "MemberQ(x,p,1,Rule())"), ("Divisors(6,Rule())", "Divisors(6,Rule())"), ("FactorInteger(6,Rule())", "{{2,1},{3,1}}"), ("Simplify(x,Rule())", "x"), ("Operate(p)", "Operate(p)")
         ("Composition(f,g)", "f@*g"), ("Indexed(x)", "Indexed(x)")
-        ("ReplaceList(x)[y]", "ReplaceList(y,x)"), ("Curry(f)[x]", "Curry(f)[x]"), ("Sow()", "Sow()"), ("Short(\"\")", ""), ("Short({})", "{}"), ("ToString(Short(Nest({#,#}&,x,24)))", "{<<2>>}"), ("ToString(Shallow(Range(10^6)))", "{1,2,3,4,5,6,7,8,9,10,<<999990>>}"), ("ToString(Nest({#,#}&,x,24))", "given up: it gets too long"), ("Check(1)", "Check(1)")
+        ("ReplaceList(x)[y]", "ReplaceList(y,x)"), ("Curry(f)[x]", "Curry(f)[x]"), ("Sow()", "Sow()"), ("Short(\"\")", ""), ("Short({})", "{}"), ("Short(Nest({#,#}&,x,24))", "{<<2>>}"), ("ToString(Short(Nest({#,#}&,x,24)))", "given up: it gets too long"), ("ToString(Shallow(Range(10^6)))", "{1,2,3,4,5,6,7,8,9,10,<<999990>>}"), ("ToString(Nest({#,#}&,x,24))", "given up: it gets too long"), ("Check(1)", "Check(1)")
         ("Names(x)", "Names(x)"), ("UpValues(3)", "UpValues(3)"), ("Unique(3)", "Unique(3)"), ("Symbol(3)", "Symbol(3)"), ("Options(f,a,b)", "Options(f,a,b)")
     ]) == ""
 }
@@ -186,4 +186,104 @@ test "a new kernel has the definitions of all kinds, and the contexts" {
     let keep = [k.name("x")]
     let new = k.renewed(mut keep)
     for (line, value) in [("g(f(3))", "4"), ("f::a", "one"), ("h(3)", "9"), ("h(3,o->1)", "3"), ("N(1+u)", "3.5"), ("p=3", "3"), ("p", "p"), ("Check(1/0,7)", "ComplexInfinity")] { assert "$line is ${new.value_of(line)}" == "$line is $value" }
+}
+
+test "Short shows as much as there is room for, however much or little that is, and a text has room for all" {
+    assert unlike([
+        ("Short({1,2},10^30)", "{1,2}"), ("Short({1,2},10^400)", "{1,2}"), ("Short(ab,1/100)", "ab"), ("Short(10,1/100)", "10"), ("Short(\"abcd\",1/100)", "ab<<1>>d"), ("Short({1,2},0)", "Short({1,2},0)"), ("Short({1,2},-1)", "Short({1,2},-1)")
+        ("Short(Range(100),1/2)", "{1,2,3,4,5,6,7,<<90>>,98,99,100}"), ("Short(a*b*c*d*f*g*h*x*y*z,1/5)", "a*b*c*<<6>>*z"), ("Short((a<b)+(b<c)+(c<d)+(d<f),1/4)", "(a<b)+<<3>>"), ("Short(x->Range(50),1/2)", "x-><<1>>"), ("Short(x^2,1/1000)", "Power(<<2>>)")
+        ("Short(f(Range(10^6)))", "f(<<1>>)"), ("ToString(Short(Range(30)))==ToString(Range(30))", "True"), ("Shallow({a+b,c*d},{3,1})", "{a+<<1>>,<<1>>}"), ("Shallow({1,{2,{3,{4}}}},{Infinity,Infinity})", "{1,{2,{3,{4}}}}"), ("Shallow(Range(5),-1)", "Shallow({1,2,3,4,5},-1)")
+        ("InputForm(Short({1,2}))", "Short({1,2})"), ("{Short(Range(40),1/4),2}", "{{1,2,<<37>>,40},2}"), ("Head(Short(Range(100)))", "Short")
+    ]) == ""
+}
+test "an association fits the patterns that are about rules, and is changed like a list" {
+    assert unlike([
+        ("MatchQ(<|a->1,b->2|>,KeyValuePattern({a->_}))", "True"), ("Cases({<|t->1|>,<|x->3|>,{t->2}},KeyValuePattern(t->v_):>v)", "{1,2}"), ("<|a->1,b->1|>/.KeyValuePattern({x_->1,a->y_}):>{x,y}", "{b,1}"), ("MatchQ({a->1,2},KeyValuePattern({}))", "False")
+        ("{b->1,a->1}/.KeyValuePattern({k_->1}):>k", "b"), ("MatchQ(Association@@Table(i->i,{i,1000}),KeyValuePattern({999->_,x_->1000}))", "True"), ("MatchQ(<|a->1|>,KeyValuePattern({a->_,a->_}))", "False")
+        ("f(x_,nm:Association((_String->_Integer)..)):={x,nm}", "Null"), ("{f(a,<|\"c\"->3,\"d\"->4|>),f(a,<|c->3|>)}", "{{a,<|c->3,d->4|>},f(a,<|c->3|>)}"), ("Comap(<|a->Min,b->Max|>,{4,8,1})", "<|a->1,b->8|>"), ("ComapApply(<|a->f|>,{u})", "<|a->f(u)|>")
+    ]) == ""
+}
+test "a condition inside of a pattern knows the names in it, and no others" {
+    assert unlike([
+        ("MatchQ({2,7},{p_,q_/;q>p})", "False"), ("MatchQ({2,7},{p_,q_}/;q>p)", "True"), ("Block({p=1},MatchQ({2,7},{p_,q_/;q>p}))", "True"), ("MatchQ({2,{3,7}},{p_,{q_,r_}/;r>q})", "True"), ("f(x_,y_/;y>x):=1;f(1,2)", "f(1,2)"), ("g(x_,y_):=1/;y>x;g(1,2)", "1")
+    ]) == ""
+}
+test "Return and Break leave what they name, and a Return alone the definition around it" {
+    assert unlike([
+        ("Do(While(True,Break(q,Do)),{5})", "q"), ("Do(If(i*j==6,Return({i,j},Do)),{i,4},{j,4})", "{2,3}"), ("Table(If(i==4,Return(10*i,Table),i),{i,6})", "40"), ("Table(Table(If(j==2,Return(i*j,Table),j),{j,3}),{i,2})", "{2,4}"), ("Do(Table(If(j==2,Return({i,j},Do),j),{j,3}),{i,3})", "{1,2}")
+        ("Map(If(#>5,Return(-#,Map),#)&,{2,4,6,8})", "-6"), ("Sum(If(k==3,Return(100,Sum),k),{k,10})", "100"), ("Select({5,7,8},If(#==7,Return(-#,Select),EvenQ(#))&)", "-7"), ("g(n_):=Module({},Do(Return(n,Module),{3});7)+1;g(4)", "5"), ("Scan(If(#>2,Return(#))&,{1,2,3,4})", "3")
+        // One that names what is not there is for whoever comes next, and in a table it is an entry.
+        ("Do(If(i==2,Return(7,Table)),{i,3})", "7"), ("Table(If(i==3,Return(i),i),{i,4})", "{1,2,3,4}"), ("h():=(Table(Return(1),{2});9);h()", "9"), ("h():=(Do(Return(1),{2});9);h()", "9"), ("h():=(While(True,Return(1));9);h()", "1")
+        ("i=1;While(True,If(i^2>100,Return(i+1),i++))", "Return(12)"), ("x=Block({i=10},i=i+1;Return(i));x", "Return(11)"), ("x", "11"), ("Break(3,Do)", "Hold(Break(3,Do))"), ("u(n_):=u(n)=(If(n>4,Return(-1));n^2);{u(6),u(3),Length(DownValues(u))}", "{-1,9,3}")
+    ]) == ""
+}
+test "a text stands for a name that is there, and makes none" {
+    assert unlike([
+        ("Attributes(\"System`strange\")", "Attributes(System`strange)"), ("Context(\"strange\")", "Global`"), ("Context(\"no name\")", "Context(no name)"), ("{Clear(\"strange\"),Names(\"*strange*\")}", "{Null,{}}"), ("NameQ(\"sin\")", "True"), ("NameQ(x)", "False")
+        ("Names(\"System`\"~~\"S\"~~_~~_)", "{Sec,Set,Sin,Sow,Sum}"), ("Names(RegularExpression(\"System`D.\"))", "{Do,Dt}"), ("Length(Names(StringRepeat(\"*\",10^6)))>1000", "True"), ("Contexts(StringRepeat(\"*\",10^6))", "{Global`,System`}"), ("Contexts(7)", "{}"), ("Unique(\"a b\")", "Unique(a b)")
+        ("Module({Sum=17},{SymbolName(Unevaluated(Sum)),Sum})/.{s_,17}:>ToExpression(s)", "17"), ("Module({a},Hold(a))/.Hold(s_):>Attributes(s)", "{Temporary}"), ("f::a:=\"Hello `1`\"", "Null"), ("Message(f::a,you)", "f: Hello you")
+    ]) == ""
+}
+test "definitions of slopes, of lists, and of what numbers a call is worth" {
+    assert unlike([
+        ("f'(x_):=2*x;{f'(3),D(f(y),y)}", "{6,2*y}"), ("Derivative(1,0)[g][x_,y_]:=x*y;D(g(a,b),a)", "a*b"), ("Sin'=Tan;{Sin'(x),D(Sin(x),x)}", "{Tan(x),Cos(x)}"), ("Sin'=.;Sin'(x)", "Cos(x)"), ("Clear(f);f'(2)", "4"), ("Attributes(Derivative)", "{NHoldAll}")
+        ("{u,v}:={1+1,2+2}", "{Null,Null}"), ("{u,v}:={1,2,3}", "$$Failed"), ("{u,v}", "{2,4}"), ("N(h(x_),p_):={x,p};N(h(3))", "{3,{MachinePrecision,MachinePrecision}}"), ("N(w,p_):=Hold(p);N(w,20)", "Hold(20.0)"), ("N(c,20)=5;{N(c,20),N(c),NValues(c)}", "{5,c,{HoldPattern(N(c,{20.0,Infinity})):>5}}")
+        ("NValues(h)={HoldPattern(N(h,{20.,Infinity})):>5};N(h,20)", "5"), ("N(c,20)=.;N(c,20)", "c"), ("SetAttributes(k,NumericFunction);{NumericQ(1+k(Pi)),NumericQ(k(x))}", "{True,False}")
+        // Where the order does not matter only a blank is surely more general.
+        ("r(u_/v_):=1;r(u_/(c_+d_)):=2;r(k/(m+n))", "1"), ("s(u_*v_):=1;s(u_*(c_+d_)):=2;s(k*(m+n))", "2")
+    ]) == ""
+}
+test "an iterator can be a call, and its numbers are made one by one" {
+    assert unlike([
+        ("y(1)=9;t={};Do(AppendTo(t,{y(1),y(2)}),{y(1),1,2},{y(2),0,y(1)-1});{t,y(1),y(2)}", "{{{1,0},{2,0},{2,1}},9,y(2)}"), ("Table(y(3)^2,{y(3),3})", "{1,4,9}"), ("Table(\\[FormalK]^2,{\\[FormalK],3})", "{1,4,9}"), ("Module({\\[FormalK]=3},\\[FormalK])", "3"), ("Table(x,{{1,2,3}})", "{x,x,x}")
+        ("TimeConstrained(Do(i^2,{i,10^9}),0.05)", "$$Aborted"), ("Do(If(i>5,Break(i)),{i,10^15})", "6"), ("Table(i,{i,10^9})", "given up: it gets too long"), ("Table(i,{Sin(2),3})", "Table(i,{Sin(2),3})"), ("Table(i,{f(i_),3})", "Table(i,{f(i_),3})")
+    ]) == ""
+}
+test "a constant has another value in a Block, and then its own again" {
+    assert unlike([("Block({Pi=5},Pi+2)", "7"), ("Block({E},E=3;E^2)", "9"), ("{Block({Pi=2},Pi),Pi,N(Pi)}", "{2,Pi,3.14159}"), ("Pi=3;Pi", "Pi"), ("TimeConstrained(Block({Pi=2},While(True)),0.05);Cos(Pi)", "-1"), ("Block({Sin=2},Sin)", "Block({Sin=2},Sin)")]) == ""
+}
+test "decimals that are typed in the same way are the same" {
+    assert unlike([
+        ("With({v=(4.47*^-250)^(-3)},v===ToExpression(ToString(InputForm(v))))", "True"), ("With({v=N(Pi,30)^3+I*N(E,20)},v===ToExpression(ToString(InputForm(v))))", "True"), ("1.5`20===1.5000000000000000001`20", "False"), ("1.5`20===1.5`30", "True"), ("1.5`20===2.5`20", "False")
+    ]) == ""
+}
+test "C and Fortran are told an expression so that they work out the same" {
+    assert unlike([
+        ("CForm(a^2+Sin(b)/3)", "Power(a,2) + Sin(b)/3."), ("CForm(x^0.5+1/2)", "0.5 + Sqrt(x)"), ("CForm((a+b)*c/(d*(x+y)))", "((a + b)*c)/(d*(x + y))"), ("CForm(Mod(a+b,c)*2)", "2*((a + b) % c)"), ("CForm(a-(b-c))", "a - b + c"), ("CForm(a/(b*c))", "a/(b*c)")
+        ("FortranForm(a^2+x/3)", "a**2 + x/3."), ("FortranForm(a^(-2))", "1/a**2"), ("FortranForm(E^x)", "E**x"), ("ToString(CForm(a^2))", "Power(a,2)"), ("ToString(a^2,FortranForm)", "a**2"), ("InputForm(CForm(a^2))", "CForm(a^2)")
+    ]) == ""
+}
+test "TeX has brackets where they are needed, and only there" {
+    assert unlike([
+        ("TeXForm(1/((a+b)*(c+d)))", "\\frac{1}{\\left( a + b\\right)  \\cdot \\left( c + d\\right) }"), ("TeXForm(1/(a+b))", "\\frac{1}{a + b}"), ("TeXForm(1/(2*(2-z)))", "\\frac{1}{2 \\cdot \\left( 2 - z\\right) }"), ("TeXForm(a+(1+I)*b)", "a + \\left( 1 + 1\\,i \\right)  \\cdot b")
+        ("TeXForm(-a/b)", " - \\frac{a}{b}"), ("TeXForm(-2/3*a)", "-\\frac{2}{3} \\cdot a"), ("TeXForm(a-2*b/3)", "a - \\frac{2}{3} \\cdot b"), ("TeXForm(2*a^(-b))", "\\frac{2}{{a}^{b}}"), ("TeXForm((a^b)^c)", "{\\left( {a}^{b}\\right) }^{c}"), ("TeXForm((1/2)^x)", "{\\left( \\frac{1}{2}\\right) }^{x}"), ("TeXForm((a+b)^2)", "{\\left( a + b\\right) }^{2}")
+        ("TeXForm(Sqrt(a/b))", "\\sqrt{\\frac{a}{b}}"), ("TeXForm(x_^2)", "{\\textnormal{x\\_}}^{2}"), ("TeXForm({Gamma,Gamma(x)})", "\\{\\gamma,\\text{Gamma}(x)\\}"), ("TeXForm(Row({k,7},\":\"))", "k\\textnormal{:}7"), ("TeXForm(Style(v,Red)/4)", "\\frac{\\textcolor[rgb]{1,0,0}{v}}{4}"), ("TeXForm(w*Style(v+1,Bold))", "w \\cdot \\left( 1 + v\\right) ")
+    ]) == ""
+}
+test "boxes stand for an expression, and are read as it again, also out of a text" {
+    assert unlike([
+        ("InputForm(ToBoxes(a/b+c^2))", "RowBox({FractionBox(\"a\",\"b\"),\"+\",SuperscriptBox(\"c\",\"2\")})"), ("InputForm(ToBoxes({1/2,-3,2.5,1+2*I,\"a\\\"b\"}))", "RowBox({\"{\",RowBox({FractionBox(\"1\",\"2\"),\",\",RowBox({\"-\",\"3\"}),\",\",\"2.5`\",\",\",RowBox({\"1\",\"+\",RowBox({\"2\",\" \",\"I\"})}),\",\",\"\\\"a\\\\\\\"b\\\"\"}),\"}\"})")
+        ("InputForm(MakeBoxes(1+1))", "RowBox({\"1\",\"+\",\"1\"})"), ("InputForm(ToBoxes(x/5-Sin(4*x)/7))", "RowBox({FractionBox(\"x\",\"5\"),\"-\",RowBox({FractionBox(\"1\",\"7\"),\" \",RowBox({\"Sin\",\"[\",RowBox({\"4\",\" \",\"x\"}),\"]\"})})})")
+        ("ToString(ToBoxes(1+x+Sin(x)^2,TraditionalForm))", "FormBox(RowBox({x,+,RowBox({SuperscriptBox(sin,2),(,x,)}),+,1}),TraditionalForm)"), ("InputForm(ToString(x^2,StandardForm))", "\"\\!\\(\\*SuperscriptBox[\\\"x\\\", \\\"2\\\"]\\)\""), ("StringLength(ToString(x^2,StandardForm))", "28"), ("ToString(a+b,StandardForm)", "a+b")
+        ("ToExpression(ToString(Sqrt(x)/(a+b)^2-Subscript(y,1),StandardForm))", "Sqrt(x)/(a+b)^2-Subscript(y,1)"), ("ToExpression(ToBoxes(ArcSin(x)*Cos(x)^2+f'(x),TraditionalForm),TraditionalForm)", "ArcSin(x)*Cos(x)^2+f'(x)"), ("ToExpression(ToBoxes(NumberForm(2.5,3)))", "2.5")
+        ("ToExpression(RowBox({\"g\",\"(\",\"u\",\")\"}))", "g*u"), ("ToExpression(RowBox({\"p\",\"-\",RowBox({\"--\",\"q\"})}),StandardForm,Hold)", "Hold(p- --q)"), ("MakeExpression(RowBox({\"p\",\"=\",\"!\",\"=\",\"q\"}),StandardForm)", "HoldComplete(p=!=q)"), ("ToExpression(RowBox({\"1\",\"+\"}))", "$$Failed")
+        ("\\!\\(\\*SuperscriptBox[\\(x\\), \\(2\\)]\\)+\\!\\(a\\/b\\)", "a/b+x^2"), ("\\(x\\^2\\_3\\)", "SuperscriptBox(x,SubscriptBox(2,3))"), ("\\!\\(\\@x\\)", "Sqrt(x)"), ("\\!\\(2+2\\)", "4"), ("ToExpression(SubscriptBox(\"a\",\"\"))", "Subscript(a,Null)")
+        ("RowBox({UnderoverscriptBox(\"∑\",RowBox({\"k\",\"=\",\"1\"}),\"3\"),SuperscriptBox(\"k\",\"2\")})//ToExpression", "14"), ("ToExpression(RowBox({SubsuperscriptBox(\"∫\",\"0\",\"1\"),RowBox({\"x\",RowBox({\"ⅆ\",\"x\"})})}))", "1/2"), ("ToExpression(ToBoxes(Grid({{a,b},{c,d}},Frame->All)))", "Grid({{a,b},{c,d}},Frame->All)"), ("ToExpression(ToBoxes(Column({a,{b}},Right,2)))", "Column({a,{b}},Alignment->Right,Spacings->2)")
+        // What only a gap parts is a product, and a precision ends with a point.
+        ("With({x=I*(x-3)*(1+x)^2+r^2*(1-E*r^4)},ToExpression(ToBoxes(x))===x)", "True"), ("With({x={2`30,I/3`20,1.5`20*a,0``8,N(Pi,30)+5*I}},ToExpression(ToBoxes(x))===x)", "True"), ("With({x={Piecewise({{2*a,t<0},{b,t>0}},7),HoldForm(1+1),RGBColor(0,1,1),SparseArray({1->2}),f(1)[2]}},ToExpression(ToBoxes(x))===x)", "True")
+        ("ToExpression(ToBoxes(f()+2*x*f'(x),TraditionalForm),TraditionalForm)", "f()+2*x*f'(x)"), ("ToBoxes(Rest(y_Real))//Head", "String"), ("Head(ToBoxes(SeriesData(x,0,{1},0,3,Undefined)))", "RowBox"), ("MemberQ(Attributes(MakeBoxes),HoldAllComplete)&&MemberQ(Attributes(Pi),Constant)", "True")
+        ("ToExpression(ToBoxes(Nest(f,x,300)))===Nest(f,x,300)", "True"), ("ToExpression(Nest(SqrtBox,\"x\",500))", "$$Failed")
+    ]) == ""
+}
+test "what somebody has said about the boxes of a call counts, and belongs to its name" {
+    assert unlike([
+        ("MakeBoxes(c_.*f(x_),TraditionalForm):=\"r\";Length(UpValues(f))", "1"), ("InputForm(ToBoxes(5*f(2),TraditionalForm))", "FormBox(\"r\",TraditionalForm)"), ("InputForm(ToBoxes(f(2)))", "RowBox({\"f\",\"[\",\"2\",\"]\"})"), ("MakeBoxes(v_g,StandardForm):=\"G\";InputForm({ToBoxes(g(2)),ToBoxes({h(1)})})", "{\"G\",RowBox({\"{\",RowBox({\"h\",\"[\",\"1\",\"]\"}),\"}\"})}")
+        ("Format(k(u_)):=Row({\"USD \",u});{k(7),ToString(k(7)),ToExpression(ToBoxes(k(7)))}", "{k(7),USD 7,k(7)}")
+    ]) == ""
+}
+test "rows, styles and signs between operands are shown as they say" {
+    assert unlike([
+        ("Row({a,7},\":\")", "a:7"), ("Row({a,b+c})", "ab+c"), ("InputForm(Row({a,7},\":\"))", "Row({a,7},\":\")"), ("Style(a+b,Bold)", "a+b"), ("Infix(f(a,b+c),\"#\")", "a#(b+c)"), ("Infix(f(a,b))", "a ~f~ b"), ("Prefix(f(x))", "f @ x"), ("Postfix(f(x),\"'\")", "x'"), ("Infix({a,b},\"%\",310,Left)", "Infix({a,b},%,310,Left)")
+        ("{PlusMinus(a,b),PlusMinus(a),c+PlusMinus(a)}", "{a±b,±a,c+±a}"), ("FullForm(a+b±c-d)", "Plus(PlusMinus(Plus(a, b), c), Times(-1, d))"), ("FullForm(\"α×中\")", "\"\\[Alpha]\\[Times]\\:4e2d\""), ("InputForm(\"\\[ExponentialE]α\")", "\"\\[ExponentialE]α\""), ("ToCharacterCode(ToString(\"ä\",InputForm,CharacterEncoding->\"UTF8\"))", "{34,195,164,34}"), ("ToString(\"ä\",InputForm,CharacterEncoding->\"ASCII\")", "\"\\[ADoubleDot]\"")
+    ]) == ""
 }

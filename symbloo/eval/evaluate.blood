@@ -11,6 +11,8 @@ struct Work {
     renewed: u64 = 0
     /// The bits of all names that were looked at lately.
     seen: u64 = 0
+    /// The expressions that stand in a text by their numbers while that is read, see `read_slots`.
+    slots: Vec<Term> = []
     /// How many evaluations are under way, one inside the other, and how many there were.
     depth: u32 = 0
     steps: u64 = 0
@@ -48,6 +50,8 @@ struct Work {
     given: Vec<(Term, Term)> = []
     /// `Break()` or one of its relatives, on the way to the loop that it ends, see `lists/loops.blood`.
     leaving: Option<Term> = .None
+    /// The calls of loops and their like that are under way, by their names: those that `Return(x, Table)` can leave.
+    constructs: Vec<u32> = []
     /// What `Sow` has put away for the `Reap` around it, by tags, for each of those that are under way; what `Once` has worked out; and the contexts to which `End` goes back. See the folder `talk`.
     bags: Vec<Vec<(Term, Vec<Term>)>> = []
     once: Map<Term, Term> = Map.new()
@@ -99,16 +103,19 @@ pub fn Kernel.evaluate(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     k.count_step()?
     k.check_size(t)?
     k.go_down()?
-    let traced = k.begin_trace(t)
+    let traced = k.enter(t)
     let value = try k.work_out(t)
     k.work.depth -= 1
-    if traced { k.end_trace(value is .Ok(_)) }
+    k.depart(t, traced, value is .Ok(_))
     if k.work.depth == 0 && value is .Err(_) && k.landed() is .Some(v) { return v }
     let u = value?
     // So nobody ever has to go through one that is larger.
     k.check_size(u)?
     u
 }
+/// What is noted while something is worked out: that a loop or its like is under way, and the steps for a `Trace`. True if it has a list for these. This and its counterpart stand for themselves, for what stands in `evaluate` needs its room on the stack again and again.
+fn Kernel.enter(mut k: Kernel, t: Term) -> bool { if is_construct(k.what(t)) { k.work.constructs.push(k.what(t)) }; k.begin_trace(t) }
+fn Kernel.depart(mut k: Kernel, t: Term, traced: bool, done: bool) { if is_construct(k.what(t)) { let _ = k.work.constructs.try_pop() }; if traced { k.end_trace(done) } }
 /// One more is under way. Whoever says so takes 1 from `k.work.depth` when it is done, also if it failed.
 fn Kernel.go_down(mut k: Kernel) fails { GivenUp } { if k.work.depth.to_u64() >= k.chosen_limit(THE_RECURSION_LIMIT, k.limits.depth.to_u64()) { fail GivenUp { why: TOO_DEEP } }; k.work.depth += 1 }
 /// Whether it can be gone through: that takes a step for each part, however often it occurs, and some of the stack for each level.
@@ -133,7 +140,7 @@ fn Kernel.work_out(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     let (now, in_definition) = (t, false)
     for _ in 0..k.chosen_limit(THE_ITERATION_LIMIT, LONGEST_CHAIN) {
         let result = try k.step(now)
-        if in_definition && result is .Err(_) && k.arrived(RETURN) is .Some(u) { return k.returned(u) }
+        if result is .Err(_) && k.returned_to(t, now, in_definition) is .Some(x) { return x }
         let (next, done) = result?
         in_definition = in_definition || k.work.defined_now
         // What was defined on the way can have changed it again: `x+(x=3)` is 6.

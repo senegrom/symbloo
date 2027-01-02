@@ -167,7 +167,7 @@ fn first_that_fits(value: Fraction, last_place: Fraction, early: bool, double: O
         let (above, below) = (n.mul(h).add(g), n.mul(m).add(l))
         // It is as far away as `left/(s*m^2)`, or a little less. What is too far by its number of digits is not looked at, for a long number has thousands of these.
         if double is .Some(_) || left.is_zero() || 2 * below.bits().to_i64() + s.bits().to_i64() - left.bits().to_i64() + 4 > last {
-            let q = Fraction.of(above, below)
+            let q = Fraction.of(above.clone(), below.clone())
             // As near as `1/(10^4*m^2)` is only one of ten thousand by chance. The decimal itself is not known any better than to its last place.
             let times = Fraction.whole(below.mul(below).mul(Whole.of(10_000)))
             let is_near = !above.is_zero() && value.sub(q).abs().mul(times) < one && last_place.mul(times) < one

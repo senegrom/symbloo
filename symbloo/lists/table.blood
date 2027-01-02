@@ -38,7 +38,7 @@ fn Kernel.of_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Given
         NEST_LIST | NEST_WHILE | NEST_WHILE_LIST | FIXED_POINT | FIXED_POINT_LIST if n >= 2 => k.nest(t)?
         OUTER if n >= 2 => k.outer_product(t)?
         CONTINUE if n == 0 => k.leave(t)?
-        RETURN if n < 2 => k.leave(t)?
+        RETURN if n < 3 => k.leave(t)?
         // sums, and what describes numbers
         TOTAL if (n == 1 || n == 2) && k.is_applied(k.arg(t, 0)) => k.total(t)?
         ACCUMULATE if n == 1 && k.is_applied(k.arg(t, 0)) => .Some(k.make(FOLD_LIST, [Term.of(PLUS), k.arg(t, 0)]))
@@ -102,7 +102,7 @@ fn Kernel.held_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Giv
         DO if n > 1 => k.go_round(t)?
         WHILE if n == 1 || n == 2 => k.go_round(t)?
         FOR if n == 3 || n == 4 => k.go_round(t)?
-        BREAK if n < 2 => k.leave(k.with_values(t)?)?
+        BREAK if n < 3 => { let args = k.args(t); if n > 0 { args[0] = k.evaluate(args[0])? }; k.leave(k.make(BREAK, args))? }
         THROW if n == 1 || n == 2 => k.leave(k.with_values(t)?)?
         CATCH if n >= 1 && n <= 3 => .Some(k.catch_thrown(t)?)
         _ => .None

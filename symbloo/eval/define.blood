@@ -49,13 +49,13 @@ fn Kernel.first_name(k: Kernel, t: Term) -> Option<u64> {
     while k.is_applied(u) { u = k.head(u) }
     if k.nodes[u.at.to_u64()] is .Name { name } { .Some(name.to_u64()) } else { .None }
 }
-/// The name that a definition for this is kept with. One that the library knows has no other meaning, unless it was opened, but `Default` can learn about others.
+/// The name that a definition for this is kept with. One that the library knows has no other meaning, unless it was opened, but `Default` can learn about others, and `f'(x_) := ..` is kept with `Derivative`.
 fn Kernel.owner(k: Kernel, t: Term) -> Option<u64> {
     let .Some(i) = k.first_name(t) else { return .None }
     if i >= KNOWN.to_u64() || k.names[i].marks & IS_EXTENDED != 0 || i == DEFAULT.to_u64() && k.is_applied(t) || is_setting(t.at) { .Some(i) } else { .None }
 }
 /// Whether the name at this place cannot get another meaning.
-fn Kernel.is_protected(k: Kernel, i: u64) -> bool { k.names[i].marks & IS_PROTECTED != 0 || k.names[i].text.starts_with("\\[") || i < KNOWN.to_u64() && k.names[i].marks & IS_OPEN == 0 && i != DEFAULT.to_u64() && !is_setting(i.to_u32()) }
+fn Kernel.is_protected(k: Kernel, i: u64) -> bool { k.names[i].marks & IS_PROTECTED != 0 || k.names[i].text.starts_with("\\[") || i < KNOWN.to_u64() && k.names[i].marks & IS_OPEN == 0 && i != DEFAULT.to_u64() && i != DERIVATIVE.to_u64() && !is_setting(i.to_u32()) }
 /// Whether its marks stay as they are for ever.
 fn Kernel.is_locked(k: Kernel, i: u64) -> bool { k.names[i].marks & IS_LOCKED != 0 }
 /// What it was defined as.
@@ -128,24 +128,28 @@ fn Kernel.undefine(mut k: Kernel, left: Term) -> bool {
 
 /// The place of the name that `f::usage`, `Options(f)`, `N(f(x_))`, `Format(f(x_))` and `Subscript(f, 1)` say something about.
 fn Kernel.place_around(k: Kernel, t: Term) -> Option<u64> {
-    match k.what(t) { MESSAGE_NAME | OPTIONS | NUMERIC | FORMAT | SUBSCRIPT | SUPERSCRIPT | SUBSUPERSCRIPT if k.len(t) > 0 => k.first_name(k.inside(k.arg(t, 0))), _ => .None }
+    match k.what(t) { MAKE_BOXES if k.len(t) > 0 => k.own_name_in(k.inside(k.arg(t, 0))), MESSAGE_NAME | OPTIONS | NUMERIC | FORMAT | SUBSCRIPT | SUPERSCRIPT | SUBSUPERSCRIPT if k.len(t) > 0 => k.first_name(k.inside(k.arg(t, 0))), _ => .None }
 }
-/// Defines what a call is in which the name at the place `i` stands.
-fn Kernel.define_around(mut k: Kernel, i: u64, left: Term, right: Term, delayed: bool) {
+/// Defines what a call is in which the name at the place `i` stands. How many digits `N(f, 20)` is about is a decimal, as somebody who asks with `N(f, p_)` gets it.
+fn Kernel.define_around(mut k: Kernel, i: u64, given: Term, right: Term, delayed: bool) {
+    let left = k.with_decimal_digits(given)
     k.names[i].meaning.around = k.with_rule(k.names[i].meaning.around.clone(), left, right)
     k.note_delayed(i, left, delayed)
     k.work.has_around = true
     k.begin_round(i)
 }
-fn Kernel.undefine_around(mut k: Kernel, i: u64, left: Term) -> bool {
+fn Kernel.undefine_around(mut k: Kernel, i: u64, given: Term) -> bool {
+    let left = k.with_decimal_digits(given)
     let .Some(rules) = k.without_rule(k.names[i].meaning.around.clone(), left) else { k.say("TagUnset::norep: ${k.shown(left)} has not been defined for ${k.names[i].text}."); return false }
     k.names[i].meaning.around = rules
     k.begin_round(i)
     true
 }
+fn Kernel.with_decimal_digits(mut k: Kernel, t: Term) -> Term { if k.what(t) == NUMERIC && k.len(t) == 2 && k.small(k.arg(t, 1)) is .Some(n) { k.make(NUMERIC, [k.arg(t, 0), k.double(n.to_f64())]) } else { t } }
 /// What was defined for it with one of the names that begin its arguments.
-fn Kernel.around(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+fn Kernel.around(mut k: Kernel, given: Term) -> Option<Term> fails { GivenUp } {
     if !k.work.has_around { return .None }
+    let t = k.with_decimal_digits(given)
     let asked: Vec<u64> = []
     for a in k.args(t) {
         let .Some(i) = k.first_name(a) else { continue }
@@ -162,9 +166,9 @@ fn Kernel.set(mut k: Kernel, t: Term, right: Term, delayed: bool) -> Term fails 
     let done = match k.what(left) {
         // `{a, b} = {1, 2}`
         LIST => {
-            let clear = k.what(right) == LIST && k.len(right) == k.len(left)
-            if clear { for i in 0..k.len(left) { let _ = k.set(k.arg(left, i), k.arg(right, i), delayed)? } } else { k.say("Set::shape: ${k.shown(left)} and ${k.shown(right)} are not lists of the same length.") }
-            clear
+            if k.what(right) != LIST || k.len(right) != k.len(left) { k.say("Set::shape: ${k.shown(left)} and ${k.shown(right)} are not lists of the same length."); return if delayed { Term.of(THE_FAILED) } else { right } }
+            let each = [k.set(k.arg(left, i), k.arg(right, i), delayed)? for i in 0..k.len(left)]
+            return if delayed { k.make(LIST, each) } else { right }
         }
         // `x[[2]] = 5`
         PART if k.len(left) > 1 => {
@@ -284,7 +288,10 @@ fn Kernel.covers(mut k: Kernel, general: Term, special: Term) -> bool {
         BLANK => return if k.what(special) == BLANK { false } else { k.head(special) == k.arg(general, 0) }
         _ => {}
     }
-    k.is_applied(general) && k.is_applied(special) && k.what(special) != BLANK && k.covers(k.head(general), k.head(special)) && k.covers_args(general, special)
+    if !k.is_applied(general) || !k.is_applied(special) || k.what(special) == BLANK { return false }
+    // Where the order does not matter only a blank surely takes another argument: `x_/y_` does not count as more general than `x_/(a_+b_)`.
+    if k.marks(k.head(general)) & IS_ORDERLESS != 0 && k.len(general) == k.len(special) { for i in 0..k.len(general) { let g = k.arg(general, i); if g != k.arg(special, i) && !k.is_blank(g) && k.what(g) != PATTERN && k.what(g) != OPTIONAL { return false } } }
+    k.covers(k.head(general), k.head(special)) && k.covers_args(general, special)
 }
 /// Whether the arguments of `general` cover those of `special`, where one of them can cover several, or none. Where the head is flat, `x_` covers all of them.
 fn Kernel.covers_args(mut k: Kernel, general: Term, special: Term) -> bool {
@@ -331,7 +338,7 @@ fn Kernel.attributes(mut k: Kernel, name: Term) -> Term {
     let (marks, all): (u32, Vec<Term>) = (k.marks(name), [])
     let whole = [m.1 for m in MARK_NAMES if marks & m.1 == m.1 && m.1 & m.1 - 1 != 0]
     for (text, mark) in MARK_NAMES { if marks & mark == mark && !whole.any({ w => w != mark && w & mark != 0 }) { all.push(k.name(text)) } }
-    if name.at < KNOWN && marks & IS_OPEN == 0 || k.text_of(name).starts_with("\\[") { all.push(k.name("Protected")) }
+    if name.at < KNOWN && name.at != DERIVATIVE && marks & IS_OPEN == 0 || k.text_of(name).starts_with("\\[") { all.push(k.name("Protected")) }
     all.sort_by({ a, b => k.compare(a, b) })
     k.make(LIST, all)
 }

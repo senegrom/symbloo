@@ -7,17 +7,35 @@ fn Kernel.leave(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     k.work.leaving = .Some(t)
     fail GivenUp { why: "nobody is there for ${k.text_of(k.head(t))}" }
 }
-/// What was said, if it is a call of this name. Then it has arrived. What was looked at on the way is not known any more, so that counts as everything.
-fn Kernel.arrived(mut k: Kernel, name: u32) -> Option<Term> {
-    if !(k.work.leaving is .Some(t) && k.what(t) == name) { return .None }
+/// What was said, if it is a call of this name, and not for somebody else: `Return(x, Table)` is only for the next `Table`, if there is one, and `Break(x, Do)` for the next `Do`. Then it has arrived, for a call of `at` if that is said.
+/// What was looked at on the way is not known any more, so that counts as everything.
+fn Kernel.arrived(mut k: Kernel, name: u32, at: u32 = NOBODY) -> Option<Term> {
+    let .Some(t) = k.work.leaving else { return .None }
+    if k.what(t) != name { return .None }
+    if (name == RETURN || name == BREAK) && k.len(t) == 2 { let f = k.arg(t, 1).at; if f != at && (name == BREAK || k.work.constructs.contains(f)) { return .None } }
     k.work.seen = std.u64.MAX
     std.mem.take(mut k.work.leaving)
 }
+/// What `Return(x, Table)` can leave, as long as it is under way.
+fn is_construct(name: u32) -> bool { match name { ARRAY | BLOCK | DO | FOR | MAP | MAP_INDEXED | MODULE | PRODUCT | SCAN | SELECT | SUM | TABLE | UNTIL | WHILE | WITH => true, _ => false } }
+/// What a `Return` in it makes of `now`, which was `t` at first: its value if it was a definition that has made it, or if it was meant for a call of this name. Nothing if it goes on. An assignment remembers the value on the way:
+/// `f(n_) := f(n) = (If(n > 3, Return(0)); n)` knows `f(4)` then.
+fn Kernel.returned_to(mut k: Kernel, t: Term, now: Term, in_definition: bool) -> Option<Term> {
+    let .Some(u) = k.work.leaving else { return .None }
+    if k.what(u) != RETURN { return .None }
+    if k.what(now) == SET && k.len(now) == 2 && k.len(u) < 2 {
+        k.work.leaving = .None
+        let _ = try k.set(k.arg(now, 0), k.returned(u), false)
+        k.work.leaving = .Some(u)
+    }
+    if k.len(u) == 2 { for x in [now, t] { if k.head(x) == k.arg(u, 1) && k.arrived(RETURN, k.head(x).at) is .Some(_) { return .Some(k.returned(u)) } } }
+    if in_definition && k.arrived(RETURN) is .Some(_) { .Some(k.returned(u)) } else { .None }
+}
 /// `x` for `Return(x)` and `Break(x)`, and `Null` for `Return()`.
 fn Kernel.returned(k: Kernel, t: Term) -> Term { if k.len(t) == 0 { Term.of(NULL) } else { k.arg(t, 0) } }
-/// What a whole input is worth in which nobody was there: the value of `Return`, and `Hold(Break())`.
+/// What a whole input is worth in which nobody was there: `Return(x)` itself, and `Hold(Break())`.
 fn Kernel.landed(mut k: Kernel) -> Option<Term> {
-    if k.arrived(RETURN) is .Some(t) { return .Some(k.returned(t)) }
+    if k.arrived(RETURN) is .Some(t) { return .Some(k.make(RETURN, [k.returned(t)])) }
     if k.arrived(ABORT) is .Some(_) { return .Some(Term.of(THE_ABORTED)) }
     let .Some(t) = std.mem.take(mut k.work.leaving) else { return .None }
     k.say("${k.text_of(k.head(t))}::nofunc: There is nothing around it that it could leave.")
@@ -44,7 +62,7 @@ fn Kernel.endless(mut k: Kernel, x: Term, t: Term) -> Option<(Term, Vec<Term>)> 
     if k.sign(step)? != .Some(1) { return .None }
     .Some((k.make(COMPOUND_EXPRESSION, [k.make(SET, [args[0], k.make(PLUS, [args[0], step])]), x]), [k.make(SET, [args[0], k.difference(from, step)?])]))
 }
-/// `Do(x, {i, 3}, ..)`, `While(test, x)` and `For(start, test, step, x)`: `Null`, or what `Return` says in it, which goes on to what is around it for `Until`.
+/// `Do(x, {i, 3}, ..)`, `While(test, x)`, `For(start, test, step, x)` and `Until(test, x)`: `Null`, or what `Break` says in it, or `Return` in a `Do`. In the others a `Return` is for the definition around them.
 fn Kernel.go_round(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let args = k.args(t)
     let done: Result<Option<Term>, GivenUp> = try { match k.what(t) {
@@ -54,7 +72,7 @@ fn Kernel.go_round(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         UNTIL => { for x in args[1..] { let _ = k.run(x)? }; .Some(k.while_true(k.make(NOT, [args[0]]), args[1..], [])?) }
         _ => { let _ = k.evaluate(args[0])?; .Some(k.while_true(args[1], args[3..], [args[2]])?) }
     } }
-    if done is .Err(_) { for name in [BREAK, RETURN] { if !(name == RETURN && k.what(t) == UNTIL) && k.arrived(name) is .Some(u) { return .Some(k.returned(u)) } } }
+    if done is .Err(_) { for name in [BREAK, RETURN] { if (name == BREAK || k.what(t) == DO) && k.arrived(name, k.what(t)) is .Some(u) { return .Some(k.returned(u)) } } }
     done?
 }
 /// `Catch(x)`: the value of `x`, or what is thrown in it. `Catch(x, form)` only takes what has a tag of this form, and `Catch(x, form, f)` gives both to `f`.

@@ -49,11 +49,11 @@ f(2)
 f(x_):=(Do(If(i==3, Return(i)), {i,10});7)
 f(2)
 
-f(x_):=(While(True, Return(8));7)
-f(2)
+fwhile(x_):=(While(True, Return(8));7)
+fwhile(2)
 
-f(x_):=(For(i=0,True,i++, Return(8));7)
-f(2)
+ffor(x_):=(For(i=0,True,i++, Return(8));7)
+ffor(2)
 
 f(x_):=(Module({}, Return(8));7)
 f(2)
@@ -61,8 +61,8 @@ f(2)
 f(x_):=(Block({}, Return(8));7)
 f(2)
 
-f(x_):=(Table(Return(8),{3});7)
-f(2)
+ftable(x_):=(Table(Return(8),{3});7)
+ftable(2)
 
 f(x_):=(g(Return(8));7)
 f(2)

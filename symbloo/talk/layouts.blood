@@ -1,0 +1,205 @@
+/// Things that say how something is laid out: rows, columns, tables, styles, the cases of a `Piecewise`, series, signs between operands, and numbers in a form, each as it is shown and as boxes.
+// After BoxesFunctions.java and OperatorFormLayout.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+fn Kernel.says(mut k: Kernel, name: u32, value: Term) -> Term { k.make(RULE, [Term.of(name), value]) }
+/// `"Columns"->{{x}}`, and with both sides `{"Columns"->{{x}},"Rows"->{{y}}}`: what an option of a table is for all of them.
+fn Kernel.axis(mut k: Kernel, name: str, x: Term) -> Term { let inner = k.make(LIST, [x]); let (key, value) = (k.text(name), k.make(LIST, [inner])); k.make(RULE, [key, value]) }
+fn Kernel.both_axes(mut k: Kernel, x: Term, y: Term) -> Term { let (a, b) = (k.axis("Columns", x), k.axis("Rows", y)); k.make(LIST, [a, b]) }
+/// Whether an option is the one with this name, which can be a text in any case.
+fn Kernel.is_option_for(k: Kernel, option: Term, name: u32) -> bool { let x = k.arg(option, 0); x == Term.of(name) || k.is_text(x) && std.text.lower(k.text_of(x)) == std.text.lower(k.text_of(Term.of(name))) }
+
+/// The boxes of what says how it is laid out. Nothing for anything else, and for arguments that nothing is known of.
+fn Kernel.boxed_layout(mut k: Kernel, t: Term, least: u32, f: BoxForm) -> Option<Term> fails { GivenUp } {
+    let (name, many) = (k.what(t), k.len(t))
+    if many == 0 { return .None }
+    let x = k.arg(t, 0)
+    match name {
+        ROW if k.what(x) == LIST && (many == 1 || many == 2 && !k.is_rule(k.arg(t, 1))) => {
+            let (boxes, kind): (Vec<Term>, str) = ([], "RowDefault")
+            if many == 2 { let y = k.arg(t, 1); if k.is_text(y) { let s = k.text_of(y).to_owned(); boxes.push(y); boxes.push(k.text(quoted_in_box(s))); kind = "RowWithSeparators" } else { boxes.push(k.boxed(y, 0, f)?); kind = "RowWithSeparator" } }
+            for a in k.args(x) { boxes.push(k.boxed(a, 0, f)?) }
+            .Some(k.template(boxes, kind))
+        }
+        COLUMN | GRID | TABLE_FORM => k.boxed_table(t, f)?
+        STYLE if many > 1 => { let parts = [k.boxed(x, 0, f)?].to_vec(); parts.append_move(k.args(t)[1..].to_vec()); parts.push(k.says(STRIP_ON_INPUT, Term.of(FALSE))); .Some(k.make(STYLE_BOX, parts)) }
+        SPACER if many == 1 => { let sizes = k.args_of(x, LIST); if sizes.is_empty() || sizes.len() > 2 || sizes.any({ a => !k.is_real_number(a) }) { .None } else { .Some(k.template(sizes, "Spacer${sizes.len()}")) } }
+        PIECEWISE if many < 3 && k.what(x) == LIST => if k.args(x).all({ c => k.what(c) == LIST && k.len(c) == 2 }) { .Some(k.boxed_cases(t, least, f)?) } else { .None }
+        INFIX | PREFIX | POSTFIX => k.boxed_operands(t, least, f)?
+        SERIES_DATA if many == 6 => {
+            let (center, n, m) = (k.arg(t, 1), k.arg(t, 4), k.arg(t, 5))
+            if !k.is_real_number(n) || !k.is_real_number(m) || m == ZERO { return .None }
+            let (sum, order) = (k.evaluate(k.make(NORMAL, [t]))?, k.evaluate(k.make(DIVIDE, [n, m]))?)
+            if k.contains(sum, t) { return .None }
+            let away = if center == ZERO { x } else { k.evaluate(k.make(SUBTRACT, [x, center]))? }
+            let rest = k.boxed_raised(k.make(BIG_O, [away]), order, BIND_PLUS, f)?
+            let row = if sum == ZERO { k.row_box([rest]) } else { let front = k.boxed(sum, BIND_PLUS, f)?; k.row_of(["", "+", ""], [front, rest]) }
+            .Some(k.make(INTERPRETATION_BOX, [row, t]))
+        }
+        RGB_COLOR | GRAY_LEVEL | HUE => {
+            let all = k.args_of(x, LIST)
+            if many > 1 || k.what(x) != LIST { all = k.args(t) }
+            if !all.all({ a => k.is_real_number(a) }) || name == RGB_COLOR && all.len() != 3 && all.len() != 4 || name == GRAY_LEVEL && all.len() > 2 || all.len() > 4 { return .None }
+            let (key, color) = (k.text("color"), k.make(name, all))
+            let (map, kind) = (k.associate([k.make(RULE, [key, color])]), k.text(match name { RGB_COLOR => "RGBColorSwatchTemplate", HUE => "HueColorSwatchTemplate", _ => "GrayLevelColorSwatchTemplate" }))
+            .Some(k.make(TEMPLATE_BOX, [map, kind]))
+        }
+        DISPLAY_FORM if many == 1 => { let inner = k.displayed(x, f)?; .Some(k.make(TAG_BOX, [inner, Term.of(DISPLAY_FORM)])) }
+        TRANSFORMATION_FUNCTION if many == 1 && k.is_table(x) => {
+            let (no, yes) = (Term.of(FALSE), k.make(LIST, [k.make(RULE, [k.whole(-2), Term.of(TRUE)])]))
+            let (rows, a, b, c, d) = (k.boxed_rows(k.args(x), true, f)?, k.axis("Columns", no), k.text("ColumnsIndexed"), k.axis("Rows", no), k.text("RowsIndexed"))
+            let lines = k.make(LIST, [a, k.make(RULE, [b, yes]), c, k.make(RULE, [d, yes])])
+            let grid = k.make(GRID_BOX, [rows, k.says(AUTO_DELETE, no), k.says(GRID_BOX_DIVIDERS, lines), k.says(GRID_BOX_ITEM_SIZE, k.both_axes(Term.of(AUTOMATIC), Term.of(AUTOMATIC)))])
+            let marked = k.make(TAG_BOX, [grid, k.make(FUNCTION, [k.make(SLOT, [ONE])])])
+            let inner = k.row_of(["(", "", ")"], [marked])
+            .Some(k.row_of(["TransformationFunction", "[", "", "]"], [inner]))
+        }
+        _ => if k.is_number_form(name) { k.boxed_in_form(t, f)? } else { .None }
+    }
+}
+fn Kernel.template(mut k: Kernel, parts: [Term], name: str) -> Term { let (list, kind) = (k.make(LIST, parts), k.text(name)); k.make(TEMPLATE_BOX, [list, kind]) }
+fn Kernel.is_real_number(k: Kernel, t: Term) -> bool { k.number_of(t) is .Some(n) && n.is_real() }
+/// A box in a `DisplayForm` stays one, with boxes in the place of what stands in it.
+fn Kernel.displayed(mut k: Kernel, t: Term, f: BoxForm) -> Term fails { GivenUp } {
+    if k.is_text(t) || k.is_any_rule(t) { return t }
+    if !(k.is_applied(t) && k.is_name(k.head(t)) && k.text_of(k.head(t)).ends_with("Box") && k.what(t) != UNIT_BOX) { return k.boxed(t, 0, f)? }
+    let parts: Vec<Term> = []
+    for a in k.args(t) { parts.push(k.displayed_part(a, f)?) }
+    k.apply(k.head(t), parts)
+}
+fn Kernel.displayed_part(mut k: Kernel, t: Term, f: BoxForm) -> Term fails { GivenUp } { if k.what(t) != LIST { return k.displayed(t, f)? }; let parts = [k.displayed_part(a, f)? for a in k.args(t)]; k.make(LIST, parts) }
+
+/// The rows of a table, or each thing of a list in a row of its own.
+fn Kernel.boxed_rows(mut k: Kernel, rows: [Term], matrix: bool, f: BoxForm) -> Term fails { GivenUp } {
+    let all: Vec<Term> = []
+    for r in rows { let row: Vec<Term> = if matrix { [k.boxed(a, 0, f)? for a in k.args(r)] } else { [k.boxed(r, 0, f)?] }; all.push(k.make(LIST, row)) }
+    k.make(LIST, all)
+}
+/// A `Grid`, a `Column` or a `TableForm`. An option that a box of a table has under another name gets that, and any other one stays as it is.
+fn Kernel.boxed_table(mut k: Kernel, t: Term, f: BoxForm) -> Option<Term> fails { GivenUp } {
+    let (name, table, options) = (k.what(t), k.arg(t, 0), k.args(t)[1..].to_vec())
+    let (column, usual) = (name == COLUMN, Term.of(AUTOMATIC))
+    let (alignment, spacing, looks): (Term, Term, Option<Term>) = (Term.of(LEFT), usual, .None)
+    if column && !options.is_empty() && !k.is_rule(options[0]) { alignment = options.remove(0) ?? alignment }
+    if column && !options.is_empty() && !k.is_rule(options[0]) { spacing = options.remove(0) ?? spacing }
+    let matrix = !column && k.args(table).all({ r => k.what(r) == LIST })
+    if k.what(table) != LIST || options.any({ o => !k.is_rule(o) }) || name == TABLE_FORM && (!options.is_empty() || k.len(table) == 0) || name == GRID && !matrix { return .None }
+    let parts: Vec<Term> = [k.boxed_rows(k.args(table), matrix, f)?]
+    if name == TABLE_FORM { return .Some(k.make(GRID_BOX, parts)) }
+    for o in options { if column && k.is_option_for(o, ALIGNMENT) { alignment = k.arg(o, 1) } else if column && k.is_option_for(o, SPACINGS) { spacing = k.arg(o, 1) } }
+    if column {
+        parts.push(k.says(GRID_BOX_ALIGNMENT, k.make(LIST, [k.axis("Columns", alignment)])))
+        if !options.any({ o => k.is_option_for(o, DEFAULT_BASE_STYLE) }) { let s = k.text("Column"); parts.push(k.says(DEFAULT_BASE_STYLE, s)) }
+    } else { parts.push(k.says(AUTO_DELETE, Term.of(FALSE))) }
+    for o in options {
+        let value = k.arg(o, 1)
+        if column && (k.is_option_for(o, ALIGNMENT) || k.is_option_for(o, SPACINGS)) { continue }
+        if k.is_option_for(o, FRAME) && value == Term.of(ALL) { let yes = Term.of(TRUE); parts.push(k.says(GRID_BOX_FRAME, k.both_axes(yes, yes))); continue }
+        if k.is_option_for(o, ITEM_STYLE) && k.what(value) != LIST { looks = .Some(k.says(GRID_BOX_ITEM_STYLE, k.both_axes(value, value))); continue }
+        // One style for each row of a column.
+        if k.is_option_for(o, ITEM_STYLE) && column && !k.args(value).any({ a => k.what(a) == LIST }) { let (a, b) = (k.axis("Columns", usual), k.text("Rows")); looks = .Some(k.says(GRID_BOX_ITEM_STYLE, k.make(LIST, [a, k.make(RULE, [b, value])]))); continue }
+        parts.push(o)
+    }
+    parts.push(k.says(GRID_BOX_ITEM_SIZE, k.both_axes(usual, usual)))
+    if looks is .Some(x) { parts.push(x) }
+    if spacing != usual { parts.push(k.says(GRID_BOX_SPACINGS, k.both_axes(usual, spacing))) }
+    let (grid, kind) = (k.make(GRID_BOX, parts), k.text(if column { "Column" } else { "Grid" }))
+    .Some(k.make(TAG_BOX, [grid, kind]))
+}
+/// The cases below one another behind a brace, each with its condition, and the last one for all others.
+fn Kernel.boxed_cases(mut k: Kernel, t: Term, least: u32, f: BoxForm) -> Term fails { GivenUp } {
+    let (yes, no, rows, usual) = (Term.of(TRUE), Term.of(FALSE), k.args(k.arg(t, 0)), Term.of(AUTOMATIC))
+    let all: Vec<Term> = []
+    for c in rows { let row = [k.boxed(a, 0, f)? for a in k.args(c)]; all.push(k.make(LIST, row)) }
+    if k.len(t) == 2 { let (x, s, name) = (k.boxed(k.arg(t, 1), 0, f)?, k.text("True"), k.text("PiecewiseDefault")); let other = k.make(TAG_BOX, [s, name, k.says(AUTO_DELETE, yes)]); all.push(k.make(LIST, [x, other])) }
+    let (body, left) = (k.make(LIST, all), k.make(LIST, [Term.of(LEFT)]))
+    let grid = k.make(GRID_BOX, [body, k.says(COLUMN_ALIGNMENTS, left), k.says(COLUMN_SPACINGS, k.double(1.2)), k.says(COLUMN_WIDTHS, usual), k.says(ALLOWED_DIMENSIONS, k.make(LIST, [TWO, usual])), k.says(SELECTABLE, yes), k.says(EDITABLE, yes)])
+    let (sign, kind) = (k.text("\u{f361}"), k.text("Piecewise"))
+    let outer = k.make(LIST, [k.make(LIST, [sign, grid])])
+    let brace = k.make(GRID_BOX, [outer, k.says(COLUMN_ALIGNMENTS, left), k.says(COLUMN_SPACINGS, k.double(0.5)), k.says(COLUMN_WIDTHS, usual)])
+    let whole = k.make(TAG_BOX, [brace, kind, k.says(SYNTAX_FORM, Term.of(EQUAL)), k.says(SELECT_WITH_CONTENTS, yes), k.says(STRIP_WRAPPER_BOXES, yes), k.says(SELECTABLE, no), k.says(EDITABLE, no), k.says(DELETE_WITH_CONTENTS, yes)])
+    if f.traditional && least > 0 { k.row_of(["(", "", ")"], [whole]) } else { whole }
+}
+
+/// One thing in the row that `Infix(f(a,b),h)` is shown as: an operand beside something that binds as tightly as the number says, a sign that is a text or an expression, or the sign that stands beside a head.
+enum OperandPiece { Operand { x: Term, least: u32 }, Sign { x: Term }, Usual }
+/// The row of an `Infix`, `Prefix` or `Postfix`, and how tightly it binds, if somebody has said that: `a ~f~ b`, `f @ x` and `x // f`, or the sign in the place of these. Nothing if it cannot be shown so.
+fn Kernel.operand_pieces(k: Kernel, t: Term) -> Option<(Vec<OperandPiece>, Option<u32>)> {
+    let (name, many, x) = (k.what(t), k.len(t), k.arg(t, 0))
+    if many == 0 || many > 3 || !k.is_applied(x) { return .None }
+    let bind: Option<u32> = .None
+    if many == 3 { let .Some(n) = k.small(k.arg(t, 2)) else { return .None }; if n < 0 || n > 10_000 { return .None }; bind = .Some(n.to_u32()) }
+    let (own, n, all): (u32, u64, Vec<OperandPiece>) = (bind ?? BIND_TIMES + 1, k.len(x), [])
+    if name == INFIX {
+        if n == 0 { return .None }
+        for i in 0..n {
+            if i > 0 { if many == 1 { all.push(.Usual); all.push(.Sign { x: k.head(x) }); all.push(.Usual) } else { all.push(.Sign { x: k.arg(t, 1) }) } }
+            all.push(.Operand { x: k.arg(x, i), least: if n == 1 { bind ?? 0 } else { k.bind_of_operand(k.arg(x, i), if bind is .Some(b) { b + 1 } else { own }) } })
+        }
+        return .Some((all, bind))
+    }
+    if n != 1 { return .None }
+    let operand = OperandPiece.Operand { x: k.arg(x, 0), least: if name == POSTFIX && many == 1 { 0 } else { k.bind_of_operand(k.arg(x, 0), own) } }
+    if name == PREFIX { if many > 1 { all.push(.Sign { x: k.arg(t, 1) }) } else { all.push(.Sign { x: k.head(x) }); all.push(.Usual) }; all.push(operand) }
+    else { all.push(operand); if many > 1 { all.push(.Sign { x: k.arg(t, 1) }) } else { all.push(.Usual); all.push(.Sign { x: k.head(x) }) } }
+    .Some((all, bind))
+}
+/// A product with a minus or a line binds as tightly as these, and needs no brackets where another one does.
+fn Kernel.bind_of_operand(k: Kernel, x: Term, least: u32) -> u32 { if least > BIND_TIMES && least <= 470 && k.what(x) == TIMES && k.len(x) > 1 && (k.number_of(k.arg(x, 0)) is .Some(n) && n.is_negative() || k.parts_of(x).any({ a => k.number_of(a) is .Some(.Fraction { .. }) || k.has_low_exponent(a) })) { BIND_TIMES } else { least } }
+fn Kernel.boxed_operands(mut k: Kernel, t: Term, least: u32, f: BoxForm) -> Option<Term> fails { GivenUp } {
+    let .Some((pieces, bind)) = k.operand_pieces(t) else { return .None }
+    let (parts, opening, sign): (Vec<Term>, bool, str) = ([], true, match k.what(t) { INFIX => "~", PREFIX => "@", _ => "//" })
+    for p in pieces {
+        match p {
+            .Operand { x, least: l } => parts.push(k.boxed(x, l, f)?)
+            .Sign { x } => parts.push(if k.is_text(x) { x } else { k.boxed(x, 0, f)? })
+            .Usual => { if sign == "~" && opening { parts.push(k.text(" ")) }; parts.push(k.text(sign)); if sign == "~" && !opening { parts.push(k.text(" ")) }; opening = !opening }
+        }
+    }
+    let row = if parts.len() == 1 { parts[0] } else { k.row_box(parts) }
+    let whole = k.make(INTERPRETATION_BOX, [row, t, k.says(EDITABLE, Term.of(FALSE))])
+    .Some(if bind is .Some(b) && b < least { k.row_of(["(", "", ")"], [whole]) } else { whole })
+}
+/// How a row of operands, a `Row` and a `Style` are shown. Nothing for anything else.
+fn Writer.layout(w: Writer, t: Term) -> Option<Written> {
+    let (k, name, s) = (w.k, w.k.what(t), "")
+    if name == STYLE && k.len(t) > 0 { return .Some(w.written(k.arg(t, 0))) }
+    if name == ROW {
+        if k.len(t) == 0 || k.what(k.arg(t, 0)) != LIST { return .None }
+        let parts = k.args(k.arg(t, 0))
+        let between: Option<Term> = if k.len(t) > 1 && !k.is_rule(k.arg(t, 1)) { .Some(k.arg(t, 1)) } else { .None }
+        for i in 0..parts.len() { if i > 0 && between is .Some(b) { w.put(b, 0, mut s) }; w.put(parts[i], 0, mut s) }
+        return .Some(whole_text(s))
+    }
+    let .Some((pieces, bind)) = k.operand_pieces(t) else { return .None }
+    let opening = true
+    for p in pieces {
+        match p {
+            .Operand { x, least } => w.put(x, least, mut s)
+            .Sign { x } => w.put(x, 0, mut s)
+            .Usual => { s.push(match name { INFIX => if opening { " ~" } else { "~ " }, PREFIX => " @ ", _ => " // " }); opening = !opening }
+        }
+    }
+    .Some(Written { text: s, bind: bind ?? BIND_CALL })
+}
+
+/// A call such as `NumberForm(x,3)`, with the numbers in `x` as the form shows them. Nothing if there is none in it.
+fn Kernel.boxed_in_form(mut k: Kernel, t: Term, f: BoxForm) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if !k.has_number_to_show(x) { return .None }
+    let inner = k.boxed(x, 0, BoxForm { numbers: t, ..f })?
+    let tag = if k.len(t) == 1 { k.head(t) } else { let args = k.args(t); args[0] = k.make(SLOT, [ONE]); k.make(FUNCTION, [k.apply(k.head(t), args)]) }
+    .Some(k.make(TAG_BOX, [inner, tag]))
+}
+/// An exponent keeps its form.
+fn Kernel.has_number_to_show(k: Kernel, t: Term) -> bool { if k.is_power(t) { k.has_number_to_show(k.arg(t, 0)) } else { k.is_real_number(t) || k.parts_of(t).any({ a => k.has_number_to_show(a) }) } }
+/// A number as a text that stands for it, without quotation marks where it is drawn.
+fn Kernel.number_in_form(mut k: Kernel, n: Number, form: Term) -> Option<Term> fails { GivenUp } {
+    let style = k.number_style(form)
+    let .Some(y) = k.styled(n, style)? else { return .None }
+    let shown = k.text(quoted_in_box(y.text))
+    if y.exponent is .Some(e) { let (ten, above) = (k.text("10"), k.text(quoted_in_box("$e"))); let power = k.make(SUPERSCRIPT_BOX, [ten, above]); shown = k.row_of(["", style.times, ""], [shown, power]) }
+    let look = k.make(STYLE_BOX, [shown, k.says(SHOW_STRING_CHARACTERS, Term.of(FALSE))])
+    let editing = if n is .Whole { .. } { k.says(EDITABLE, Term.of(FALSE)) } else { k.says(AUTO_DELETE, Term.of(TRUE)) }
+    .Some(k.make(INTERPRETATION_BOX, [look, k.number(n.clone()), editing]))
+}

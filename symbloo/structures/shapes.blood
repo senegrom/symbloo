@@ -121,14 +121,15 @@ fn Kernel.power_range(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
         if a == b { return .Some(k.make(LIST, [a])) }
         let many = k.evaluate(k.make(SIMPLIFY, [k.make(POWER_EXPAND, [k.make(LOG, [q, k.make(DIVIDE, [b, a])])])]))?
         let .Some(m) = k.small(many) else { k.say("PowerRange::range: ${k.shown(b)} is not reached."); return .None }
-        if m < 0 { return .None }
-        k.limits.check_terms(m.to_u64())?
+        // With more terms than there is room for it stays as it is.
+        if m < 0 || m.to_u64() > k.limits.terms { return .None }
         for i in 0..=m { k.count_step()?; all.push(now); if i < m { now = k.evaluate(k.make(TIMES, [now, q]))? } }
         return .Some(k.make(LIST, all))
     }
     let size = k.evaluate(k.make(ABS, [q]))?
     let (.Some(way), end) = (k.order_of(size, ONE)?, k.evaluate(k.make(ABS, [b]))?) else { return .None }
-    if way is .Equal || q == ZERO || a == ZERO || way is .Less && end == ZERO { k.say("PowerRange::range: There is no end to ${k.shown(t)}."); return .None }
+    if way is .Equal || q == ZERO { k.say("PowerRange::factor: Factor cannot be ${k.shown(q)}."); return .None }
+    if a == ZERO || way is .Less && end == ZERO { k.say("PowerRange::range: There is no end to ${k.shown(t)}."); return .None }
     if k.is_decimal(q) && !k.is_decimal(a) { now = k.evaluate(k.make(TIMES, [a, k.make(POWER, [q, ZERO]), k.double(1.0)]))? }
     while true {
         k.count_step()?

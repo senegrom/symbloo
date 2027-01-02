@@ -325,6 +325,19 @@ and only if there are any. `DownValues(f)` and its relatives make rules of them,
 
 **Contexts** (`contexts.blood`): a name of ``Global` `` has the text `x` in the kernel, one of ``a` `` the text ``a`x``. Where a name was typed without one it is looked for in the contexts of `$ContextPath`, and that is the only place that has to know about them.
 
+**Going out of something.** `Return(x)`, `Break(x)` and `Continue()` are noted in `k.work.leaving` and fail, as those before. A definition takes a `Return`, and of the loops only `Do`; for a `Table` it is the entry. `Return(x, f)` and `Break(x, f)` are for the next call of `f`, whatever
+that is (`returned_to`, and `arrived` in `lists/loops.blood`). Where nobody was there the whole input is `Return(x)` itself. A function that is named so has to be known to be one that can be left before it is worked out, so `k.work.constructs` has those that are under way.
+
+**Names in scopes** (`eval/scopes.blood`). `Module` and `With` change the names inside of them that would mean something else, and a condition in a pattern knows the names that were found so far in its own definition and no others (`with_own_names`). A loop makes its numbers one by one (`Stride` in
+`eval/lists.blood`), so one without an end can be left, and its variable can be a call such as `x(1)`, whose definition is put back afterwards as the value of a name is.
+
+**Forms that are texts.** `Short` and `Shallow` say beside an expression what is shown for it, and the expression stays (`k.work.dressed`, as for `NumberForm`). `CForm` and `FortranForm` (`code_forms.blood`) and `TeXForm` (`tex.blood`) each have a writer that asks for every part how tightly what is around it binds, as
+`term/write.blood` does. Under the line of a fraction a sum has brackets as soon as it has company.
+
+**Boxes** say how something is set: `FractionBox("a","b")`, and a row of texts and boxes `RowBox({..})`. `boxes.blood` makes them for the two forms, `layouts.blood` for what only says how it is laid out, such as a `Grid`. In a text they stand between `\!\(` and `\)`, for which the kernel keeps characters of their
+own, so that nobody takes them for a backslash and a bracket; they are typed again as they came. To be read (`boxes_read.blood`) a box is written as the text that it is the set form of, and `Reader` reads that. What is an expression already, as the second part of an `InterpretationBox`, stands in that text by its
+number (`k.work.slots`).
+
 **All ways in which something fits**, for `ReplaceList`, need no search of their own: each way that is found is noted and then taken for a wrong one.
 
 ## Texts
@@ -376,7 +389,7 @@ has no value does not hold. For whole numbers (`whole.blood`) it is the method o
 All of it is in `assume`, and there is one reasoner for everybody who wants to know whether something is above 0, whole or real by what is known. It says only what follows: each rule is an inclusion of ranges or an identity of whole numbers, none is a guess from samples.
 
 **Facts** (`facts.blood`) are made of an assumption by `k.facts_in(a)`: for letters and for other expressions the real numbers that they can be (`Reach`, some ranges between fractions with or without their ends, `ranges.blood`), to which domain they belong, sums that are known to be
-above 0, sums that are known to be whole, and equalities. What is compared is real, and so are the letters in the sums, products and whole powers that it is made of, but not `z` in `Abs(z)<1`. A decimal there is the fraction that somebody means by it. If nothing can fulfil them, nothing follows.
+above 0, sums that are known to be whole, and equalities. A decimal there is the fraction that somebody means by it. If nothing can fulfil them, nothing follows.
 
 **The range of an expression** is `k.reach_of(t, facts)` (`reach.blood`): from the ranges of its parts by adding, multiplying and raising these, from what is known of the whole, and through functions that rise or fall. Ends that are no fractions, as those of `Pi*x`, are enclosed by fractions near them, outwards. Nothing comes
 back for what need not be real. Where that says too little, `sums.blood` asks for the least value of a sum under the sums that are known, which is a linear programme with fractions; products of two of these are more such sums, and a square that has been completed is another bound. So `x*y>1` follows from `x>1&&y>1`, and `x^2-2*x+2>0` from nothing but `x` being real.

@@ -47,7 +47,15 @@ fn Kernel.rest_in(k: Kernel, names: [(Term, Term)], name: Term) -> Vec<Term> { f
 fn Kernel.guarded(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if !k.has_guard(t) { return .Some(t) }
     if k.what(t) == CONDITION { return if k.evaluate(k.arg(t, 1))? == Term.of(TRUE) { k.guarded(k.arg(t, 0))? } else { .None } }
-    if k.what(t) == COMPOUND_EXPRESSION { for a in k.args(t)[0..k.len(t) - 1] { let _ = k.evaluate(a)? }; return k.guarded(k.arg(t, k.len(t) - 1))? }
+    if k.what(t) == COMPOUND_EXPRESSION {
+        for a in k.args(t)[0..k.len(t) - 1] {
+            let value = try k.evaluate(a)
+            // `f(x_) := (Return(a); x /; x > 0)` has a value without a look at the condition.
+            if value is .Err(_) && k.arrived(RETURN) is .Some(u) { return .Some(k.returned(u)) }
+            let _ = value?
+        }
+        return k.guarded(k.arg(t, k.len(t) - 1))?
+    }
     k.in_scope(t)?
 }
 /// Whether it is a body with a condition behind it, perhaps in some `Module`, `With` or `Block`.

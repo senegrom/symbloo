@@ -55,41 +55,53 @@ fn Kernel.has_part(k: Kernel, t: Term, part: Term) -> bool {
     }
     false
 }
-/// `x$1`, or with the next number for which there is no such name yet.
+/// `x$1`, or with the next number for which there is no such name yet. It can be typed, so for a name of the library it has small letters.
 fn Kernel.fresh_name(mut k: Kernel, name: Term) -> Term {
+    let text = if name.at < KNOWN { std.text.lower(k.text_of(name)) } else if k.text_of(name).starts_with("\\[Formal") { k.shown_name(name) } else { k.text_of(name).to_owned() }
     while true {
         k.work.locals += 1
         let many = k.names.len()
-        let new = k.name("${k.text_of(name)}$$${k.work.locals}")
+        let new = k.name("$text$$${k.work.locals}")
         if k.names.len() > many { return new }
     }
     name
 }
 
-/// `Module`, `With` or `Block` with its variables and its body, worked out. Nothing if the body has a condition that is not met, and the same if it is not written as it should be.
-fn Kernel.in_scope(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (vars, body, kind) = (k.arg(t, 0), k.arg(t, 1), k.what(t))
-    if k.what(vars) != LIST { return .Some(t) }
+/// The variables of `Module`, `With` or `Block`, and what they begin with. Nothing if they are not written as they should be.
+fn Kernel.local_variables(mut k: Kernel, t: Term) -> Option<(Vec<Term>, Vec<Option<Term>>)> fails { GivenUp } {
+    let (vars, kind) = (k.arg(t, 0), k.what(t))
+    if k.what(vars) != LIST { return .None }
     let (names, values): (Vec<Term>, Vec<Option<Term>>) = ([], [])
     for a in k.args(vars) {
         let (name, x) = k.variable(a)
-        if !(k.is_name(name) && (k.owner(name) is .Some(_) || kind != BLOCK)) || names.contains(name) || kind == WITH && x is .None { return .Some(t) }
+        if !(k.is_name(name) && (k.owner(name) is .Some(_) || kind != BLOCK || k.is_constant(name))) || names.contains(name) || kind == WITH && x is .None { return .None }
         names.push(name)
         values.push(if x is .Some(y) && k.what(a) == SET { .Some(k.evaluate(y)?) } else { x })
     }
-    if kind == WITH { let pairs = [(names[i], values[i] ?? names[i]) for i in 0..names.len()]; return k.finished(k.fill(body, pairs))? }
-    if kind == MODULE {
-        let own = [(n, k.fresh_name(n)) for n in names]
-        for i in 0..names.len() { if values[i] is .Some(x) { let _ = k.define(own[i].1, x) } }
-        return k.finished(k.fill(body, own))?
-    }
-    // `Block` gives the names other values for a while.
-    let before: Vec<Meaning> = []
-    for i in 0..names.len() { before.push(k.exchange_meaning(names[i], Meaning { value: values[i] })) }
-    let result = try k.finished(body)
-    for i in 0..names.len() { let _ = k.exchange_meaning(names[i], std.mem.replace(mut before[i], Meaning {})) }
+    .Some((names, values))
+}
+/// `Module`, `With` or `Block` with its variables and its body, worked out. Nothing if the body has a condition that is not met, and the same if it is not written as it should be.
+fn Kernel.in_scope(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } { if k.what(t) == BLOCK { k.in_block(t)? } else { k.finished(k.with_variables(t)? ?? { return .Some(t) })? } }
+/// The body of a `With` with the values for its names, and that of a `Module` with names of its own, which have got their values.
+fn Kernel.with_variables(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((names, values)) = k.local_variables(t)? else { return .None }
+    if k.what(t) == WITH { let pairs = [(names[i], values[i] ?? names[i]) for i in 0..names.len()]; return .Some(k.fill(k.arg(t, 1), pairs)) }
+    let own = [(n, k.fresh_name(n)) for n in names]
+    for (_, n) in own { if k.first_name(n) is .Some(i) { k.names[i].marks |= IS_TEMPORARY } }
+    for i in 0..names.len() { if values[i] is .Some(x) { let _ = k.define(own[i].1, x) } }
+    .Some(k.fill(k.arg(t, 1), own))
+}
+/// `Block` gives the names other values for a while, also a constant such as `Pi`.
+fn Kernel.in_block(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((names, values)) = k.local_variables(t)? else { return .Some(t) }
+    let (before, marks): (Vec<Meaning>, Vec<u32>) = ([], [k.marks(n) for n in names])
+    for i in 0..names.len() { if k.is_constant(names[i]) { k.names[names[i].at.to_u64()].marks |= IS_OPEN | IS_EXTENDED }; before.push(k.exchange_meaning(names[i], Meaning { value: values[i] })) }
+    let result = try k.finished(k.arg(t, 1))
+    for i in 0..names.len() { let _ = k.exchange_meaning(names[i], std.mem.replace(mut before[i], Meaning {})); if k.is_constant(names[i]) { k.names[names[i].at.to_u64()].marks = marks[i] } }
     result?
 }
+/// Whether it is one that the library knows, such as `Pi`.
+fn Kernel.is_constant(k: Kernel, name: Term) -> bool { name.at < KNOWN && k.marks(name) & IS_CONSTANT != 0 }
 fn Kernel.finished(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } { if k.guarded(t)? is .Some(x) { .Some(k.evaluate(x)?) } else { .None } }
 /// Gives a name another meaning and gives back the one that it had.
 fn Kernel.exchange_meaning(mut k: Kernel, name: Term, move new: Meaning) -> Meaning {

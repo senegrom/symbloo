@@ -34,13 +34,12 @@ fn Kernel.values_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     for (left, right) in k.meanings(k.what(t), i) { let held = k.make(HOLD_PATTERN, [k.with_precision(left)]); all.push(k.make(RULE_DELAYED, [held, right])) }
     .Some(k.make(LIST, all))
 }
-/// The place of a name, or of the one that a text stands for. Nobody can add one to ``System` ``.
+/// The place of a name, or of the one that a text stands for, if it is there. Nobody can add one to ``System` ``.
 fn Kernel.named(mut k: Kernel, t: Term) -> Option<u64> {
-    if k.is_text(t) && !is_whole_name(k.text_of(t)) { return .None }
-    let u = if k.is_text(t) { k.name_as_typed(k.text_of(t).to_owned()) } else { t }
+    let u = if k.is_text(t) { k.name_there(k.text_of(t).to_owned())? } else { t }
     if k.is_name(u) && !k.text_of(u).starts_with("System`") { k.first_name(u) } else { .None }
 }
-/// `N(f)` as `N(f, {MachinePrecision, MachinePrecision})`, and `N(f, 20)` as `N(f, {20.0, Infinity})`.
+/// `N(f)` as `N(f, {MachinePrecision, MachinePrecision})`, and `N(f, 20.0)` as `N(f, {20.0, Infinity})`.
 fn Kernel.with_precision(mut k: Kernel, t: Term) -> Term {
     if k.what(t) != NUMERIC { return t }
     let (machine, endless) = (Term.of(MACHINE_PRECISION), k.make(DIRECTED_INFINITY, [ONE]))
@@ -54,8 +53,7 @@ fn Kernel.without_precision(mut k: Kernel, t: Term) -> Term {
     if k.what(t) != NUMERIC || k.len(t) != 2 || k.what(k.arg(t, 1)) != LIST || k.len(k.arg(t, 1)) != 2 { return t }
     let (p, q) = (k.arg(k.arg(t, 1), 0), k.arg(k.arg(t, 1), 1))
     if p == Term.of(MACHINE_PRECISION) { return k.make(NUMERIC, [k.arg(t, 0)]) }
-    let digits = if k.rational(p) is .Some(x) && x.is_whole() { k.fraction(x) } else { p }
-    if k.what(q) == DIRECTED_INFINITY { k.make(NUMERIC, [k.arg(t, 0), digits]) } else { t }
+    if k.what(q) == DIRECTED_INFINITY { k.make(NUMERIC, [k.arg(t, 0), p]) } else { t }
 }
 /// `DownValues(f) = rules` and its relatives: these definitions instead of those that were there.
 fn Kernel.define_values(mut k: Kernel, left: Term, right: Term) -> bool fails { GivenUp } {
@@ -244,7 +242,7 @@ fn Kernel.unique_names(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp }
         return .Some(k.make(LIST, all))
     }
     if k.is_name(x) { return .Some(k.fresh_name(x)) }
-    if k.is_text(x) {
+    if k.is_text(x) && is_whole_name("${k.text_of(x)}1") {
         let text = k.text_of(x).to_owned()
         while true { k.work.locals += 1; let many = k.names.len(); let new = k.name("$text${k.work.locals}"); if k.names.len() > many { return .Some(new) } }
     }

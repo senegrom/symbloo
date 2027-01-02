@@ -143,10 +143,12 @@ fn Kernel.is_free_at(mut k: Kernel, x: Term, pattern: Term, l: Levels, level: i6
     true
 }
 
-/// The values from `a` to `b` in steps, at most as many as a list may have entries. Nothing if it is not clear how many that are.
-fn Kernel.run_of(mut k: Kernel, a: Term, b: Term, step: Term) -> Option<Vec<Term>> fails { GivenUp } {
+/// Values that follow one another in equal steps: with what they begin, how many there are, and the same as numbers if the first one and the step are some.
+struct Stride { from: Term, step: Term, many: u64, numbers: Option<(Number, Number)> = .None }
+/// The values from `a` to `b` in steps. Nothing if it is not clear how many that are.
+fn Kernel.stride_of(mut k: Kernel, a: Term, b: Term, step: Term) -> Option<Stride> fails { GivenUp } {
     if k.what(step) == DIRECTED_INFINITY { return .None }
-    if k.what(b) == DIRECTED_INFINITY && k.args(b) == [ONE] && k.sign(step)? == .Some(-1) { return .Some([]) }
+    if k.what(b) == DIRECTED_INFINITY && k.args(b) == [ONE] && k.sign(step)? == .Some(-1) { return .Some(Stride { from: a, step, many: 0 }) }
     let times = k.evaluate(k.make(TIMES, [k.make(PLUS, [b, k.make(TIMES, [MINUS_ONE, a])]), k.make(POWER, [step, MINUS_ONE])]))?
     let .Some(x) = k.near(times)? else { return .None }
     if !x.real { return .None }
@@ -154,15 +156,19 @@ fn Kernel.run_of(mut k: Kernel, a: Term, b: Term, step: Term) -> Option<Vec<Term
     let last = (x.re + 1.0e-9).floor()
     let many = if k.rational(times) is .Some(q) { q.floor().to_f64() + 1.0 }
         else if !k.is_decimal(times) && last.abs() < 1.0e15 && k.sign(k.difference(times, k.whole(last.to_i64()))?)? == .Some(-1) { last } else { last + 1.0 }
-    if many <= 0.0 { return .Some([]) }
-    k.limits.check_terms(many.to_u64())?
-    let all: Vec<Term> = []
-    // Between numbers without the sums and products, for these would stay in the kernel.
-    let numbers: Option<(Number, Number)> = if k.number_of(a) is .Some(m) && k.number_of(step) is .Some(n) { .Some((m.to_owned(), n.to_owned())) } else { .None }
-    for i in 0..many.to_i64() {
-        all.push(if numbers is .Some((m, n)) { let y = m.add(n.mul(.Whole { n: Whole.of(i) })); k.number(move y) } else { k.evaluate(k.make(PLUS, [a, k.make(TIMES, [k.whole(i), step])]))? })
-    }
-    .Some(all)
+    .Some(Stride { from: a, step, many: many.to_u64(), numbers: if k.number_of(a) is .Some(m) && k.number_of(step) is .Some(n) { .Some((m.to_owned(), n.to_owned())) } else { .None } })
+}
+/// The one behind `i` others. Between numbers it takes no sums and products, for these would stay in the kernel.
+fn Kernel.value_behind(mut k: Kernel, s: Stride, i: i64) -> Term fails { GivenUp } {
+    k.count_step()?
+    if s.numbers is .Some((m, n)) { let y = m.add(n.mul(.Whole { n: Whole.of(i) })); return k.number(move y) }
+    k.evaluate(k.make(PLUS, [s.from, k.make(TIMES, [k.whole(i), s.step])]))?
+}
+/// All of them, at most as many as a list may have entries.
+fn Kernel.run_of(mut k: Kernel, a: Term, b: Term, step: Term) -> Option<Vec<Term>> fails { GivenUp } {
+    let .Some(s) = k.stride_of(a, b, step)? else { return .None }
+    k.limits.check_terms(s.many)?
+    .Some([k.value_behind(s, i)? for i in 0..s.many.to_i64()])
 }
 /// `Range(n)`, `Range(a, b)` and `Range(a, b, step)`
 fn Kernel.range(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
@@ -172,33 +178,59 @@ fn Kernel.range(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 }
 /// `Table(x, {i, 3}, {j, i, 5})`: what `x` is worth for all these values, in lists of lists, or, for a loop, nothing but empty ones.
 fn Kernel.table(mut k: Kernel, x: Term, iterators: [Term], keep: bool = true) -> Option<Term> fails { GivenUp } {
-    let .Some((name, values)) = k.iterator(iterators[0])? else { return .None }
-    let (all, before, clear): (Vec<Term>, Meaning, bool) = ([], if name is .Some(n) { k.exchange_meaning(n, Meaning {}) } else { Meaning {} }, true)
+    let .Some((name, round)) = k.iterator(iterators[0])? else { return .None }
+    let many = match round { .Listed { values } => values.len(), .Stepped { s } => s.many }
+    if keep { k.limits.check_terms(many)? }
+    let (all, before, clear): (Vec<Term>, Meaning, bool) = ([], if name is .Some(n) { k.set_aside(n) } else { Meaning {} }, true)
     let result = try {
-        for v in values {
+        for i in 0..many {
             k.count_step()?
-            if name is .Some(n) { let _ = k.define(n, v) }
-            let y = if iterators.len() > 1 { k.table(x, iterators[1..], keep)? } else { Option.Some(if keep { k.evaluate(x)? } else { k.run(x)? }) }
+            let v = match round { .Listed { values } => values[i], .Stepped { s } => k.value_behind(s, i.to_i64())? }
+            if name is .Some(n) { k.give_value(n, v) }
+            let y = if iterators.len() > 1 { k.table(x, iterators[1..], keep)? } else { Option.Some(if keep { k.entry_of_table(x)? } else { k.run(x)? }) }
             if y is .Some(z) { if keep { all.push(z) } } else { clear = false; break }
         }
     }
-    if name is .Some(n) { let _ = k.exchange_meaning(n, move before) }
+    if name is .Some(n) { k.put_back(n, move before) }
     result?
     if clear { .Some(k.make(LIST, all)) } else { .None }
 }
-/// The name and the values of `{i, a, b, step}`, `{i, {x, y}}` or `{n}`.
-fn Kernel.iterator(mut k: Kernel, t: Term) -> Option<(Option<Term>, Vec<Term>)> fails { GivenUp } {
+/// An entry, where the `x` of `Return(x)` is one as well.
+fn Kernel.entry_of_table(mut k: Kernel, x: Term) -> Term fails { GivenUp } {
+    let y = try k.evaluate(x)
+    if y is .Err(_) && k.arrived(RETURN) is .Some(u) { k.returned(u) } else { y? }
+}
+/// The variable of an iterator or of a `Block` loses what it stands for, and that is given back: for a name all of it, and for a call, such as `x(1)`, what was said about this one.
+fn Kernel.set_aside(mut k: Kernel, name: Term) -> Meaning { if k.is_name(name) { k.exchange_meaning(name, Meaning {}) } else { Meaning { value: if k.owner(name) is .Some(i) { k.names[i].meaning.calls.get_cloned(name) } else { .None } } } }
+fn Kernel.put_back(mut k: Kernel, name: Term, move before: Meaning) {
+    if k.is_name(name) { let _ = k.exchange_meaning(name, move before) } else if before.value is .Some(v) { k.give_value(name, v) } else if k.owner(name) is .Some(i) { let _ = k.names[i].meaning.calls.remove(name); k.begin_round(i) }
+}
+/// It stands for this now, also if nobody else may define it, as `\[FormalK]`.
+fn Kernel.give_value(mut k: Kernel, name: Term, v: Term) { if k.owner(name) is .Some(i) { if k.is_name(name) { k.names[i].meaning.value = .Some(v) } else { k.names[i].meaning.calls.insert(name, v) }; k.begin_round(i) } }
+/// What an iterator goes through: a list, or numbers in equal steps, which are only made when it is their turn.
+enum Round { Listed { values: Vec<Term> }, Stepped { s: Stride } }
+/// The variable and the values of `{i, a, b, step}`, `{i, {x, y}}` or `{n}`.
+fn Kernel.iterator(mut k: Kernel, t: Term) -> Option<(Option<Term>, Round)> fails { GivenUp } {
     let args = k.args_of(t, LIST)
     if args.is_empty() || args.len() > 4 { return .None }
     for i in (if args.len() == 1 { 0u64 } else { 1 })..args.len() { args[i] = k.evaluate(args[i])? }
-    if args.len() > 1 && (!k.is_name(args[0]) || k.owner(args[0]) is .None) { return .None }
+    k.iterator_of(args, k.what(t) == LIST)?
+}
+/// The same with all but the variable worked out, and whether they stood in a list. What is worked out inside something else needs as little of the stack as possible, so this stands for itself.
+fn Kernel.iterator_of(mut k: Kernel, move args: Vec<Term>, listed: bool) -> Option<(Option<Term>, Round)> fails { GivenUp } {
+    // `{x(1), 3}` is about the value of this call.
+    if args.len() > 1 && k.is_applied(args[0]) { args[0] = k.left_side(args[0])? }
+    if args.len() > 1 && (k.owner(args[0]) is .None || k.first_name(args[0]) is .Some(i) && i < KNOWN.to_u64() && !k.is_name(args[0]) || k.notes[args[0].at.to_u64()].pattern) { return .None }
     let name: Option<Term> = if args.len() > 1 { .Some(args[0]) } else { .None }
-    if args.len() == 2 && k.is_listed(args[1]) { return .Some((name, k.entries(args[1]))) }
+    if k.is_listed(args[args.len() - 1]) && (args.len() == 2 || args.len() == 1 && listed) { return .Some((name, .Listed { values: k.entries(args[args.len() - 1]) })) }
     // What is reckoned here is no step of a trace.
     let trace = std.mem.take(mut k.work.trace)
-    let run = try k.run_of(if args.len() > 2 { args[1] } else { ONE }, args[std.num.min(args.len() - 1, 2)], if args.len() == 4 { args[3] } else { ONE })
+    let round: Result<Option<Round>, GivenUp> = try {
+        let steps = k.stride_of(if args.len() > 2 { args[1] } else { ONE }, args[std.num.min(args.len() - 1, 2)], if args.len() == 4 { args[3] } else { ONE })?
+        if move steps is .Some(s) { if s.numbers is .Some(_) { Option.Some(Round.Stepped { s }) } else { k.limits.check_terms(s.many)?; Option.Some(Round.Listed { values: [k.value_behind(s, i)? for i in 0..s.many.to_i64()] }) } } else { Option.None }
+    }
     k.work.trace = move trace
-    if run? is .Some(all) { .Some((name, all)) } else { .None }
+    if round? is .Some(r) { .Some((name, r)) } else { .None }
 }
 
 /// `Join({a}, {b, c})`, for calls of the same head, and with a number behind them for the parts at that level: `Join({{a}}, {{b}}, 2)` is `{{a,b}}`. Where several associations have a key the last one counts.

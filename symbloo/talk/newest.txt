@@ -4656,11 +4656,19 @@ Check(Series(Sin(x), {x, 0, 3}), failed, Series::serlim)	x-x^3/6+O(x)^4
 Quiet(Series(Series(Cos(y), {y, 0, k})*Sin(x), {x, 0, 3}))	Series(Cos(y),{y,0,k})*x-1/6*Series(Cos(y),{y,0,k})*x^3+O(x)^4
 
 Sin' = Tan	Tan
+{Sin'(x), D(Sin(x), x), D(Sin(x)^2, x), D(Sin(2*x), x)}	{Tan(x),Cos(x),2*Cos(x)*Sin(x),2*Cos(2*x)}
+Sin' =.	
 Sin'(x)	Cos(x)
+Clear(Derivative)	
 Clear(Derivative)	
 
 ArcSin' = Tan	Tan
+{ArcSin'(x), D(ArcSin(x), x)}	{Tan(x),1/Sqrt(1-x^2)}
+ArcSin' =.	
 ArcSin'(x)	1/Sqrt(1-x^2)
+Cos' =.	
+D(Cos(x), x)	-Sin(x)
+Clear(Derivative)	
 D(Cos(x), x)	-Sin(x)
 Clear(Derivative)	
 
