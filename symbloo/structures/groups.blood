@@ -1,0 +1,167 @@
+/// Lists that fall apart into several, and are put together again: what is alike in groups, runs of the same, pieces of given lengths, blocks that a function goes over.
+// After ListFunctions.java, ListOperatorFunctions.java and StructureFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `Gather(x, test)` and `GatherBy(x, f)`, where `{f, g}` gathers each group once more by `g`, and `{}` leaves everything alone. The groups are lists, whatever the head of `x` is.
+fn Kernel.gather_alike(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if !k.is_applied(x) || k.is_association(x) || k.what(x) != LIST && k.what(t) == GATHER_BY { k.say("${k.text_of(k.head(t))}::list: ${k.shown(x)} is no list."); return .None }
+    x = k.make(LIST, k.args(x))
+    if k.what(t) == GATHER { return .Some(k.in_groups(x, k.alike(k.args(x), if k.len(t) == 2 { Option.Some(k.arg(t, 1)) } else { .None }, true)?)) }
+    let by = k.args_of(k.arg(t, 1), LIST)
+    if by.is_empty() { return .Some(k.in_groups(x, [[i] for i in 0..k.len(x)])) }
+    .Some(k.gathered_by(x, by, false)?)
+}
+fn Kernel.in_groups(mut k: Kernel, x: Term, groups: [Vec<u64>]) -> Term { let all: Vec<Term> = []; for g in groups { all.push(k.those_at(x, g)) }; k.apply(k.head(x), all) }
+/// The groups of `x` by the first of these functions, each of them again by the others. Only `neighbours` come together for `SplitBy`.
+fn Kernel.gathered_by(mut k: Kernel, x: Term, by: [Term], neighbours: bool) -> Term fails { GivenUp } {
+    k.check_levels(by.len)?
+    let keys: Vec<Term> = []
+    for a in k.args(x) { keys.push(k.evaluate(k.apply(by[0], [a]))?) }
+    let groups: Vec<Vec<u64>> = []
+    if neighbours { for i in 0..keys.len() { if i > 0 && k.is_same(keys[i - 1], keys[i]) { groups[groups.len() - 1].push(i) } else { groups.push([i]) } } } else { groups = k.alike(keys, .None, true)? }
+    let y = k.in_groups(x, groups)
+    if by.len == 1 { return y }
+    let all: Vec<Term> = []
+    for g in k.args(y) { all.push(k.gathered_by(g, by[1..], neighbours)?) }
+    k.apply(k.head(x), all)
+}
+/// `Split(x, test)`: runs in which `test` is true for each two neighbours, with the head of `x`, and `SplitBy(x, f)` lists of those for which `f` is the same.
+fn Kernel.split(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if k.what(t) == SPLIT_BY && k.is_applied(x) { let by = k.args_of(k.arg(t, 1), LIST); return if by.is_empty() { .None } else { .Some(k.gathered_by(k.make(LIST, k.entries(x)), by, true)?) } }
+    if !k.is_applied(x) || k.is_association(x) { k.say("${k.text_of(k.head(t))}::normal: ${k.shown(x)} has no parts."); return .None }
+    let (args, groups) = (k.args(x), Vec.new<Vec<u64>>())
+    for i in 0..args.len() {
+        k.count_step()?
+        let same = i > 0 && (if k.len(t) == 2 { k.are_same_by(.Some(k.arg(t, 1)), args[i - 1], args[i])? } else { k.is_same(args[i - 1], args[i]) })
+        if same { groups[groups.len() - 1].push(i) } else { groups.push([i]) }
+    }
+    .Some(k.in_groups(x, groups))
+}
+/// `Catenate({x, y})`: the parts of several lists one after the other, and the values of associations.
+fn Kernel.catenated(mut k: Kernel, x: Term) -> Option<Term> { if k.what(x) != LIST || !k.args(x).all({ a => k.is_listed(a) }) { return .None }; let all: Vec<Term> = []; for a in k.args(x) { all.append_move(k.entries(a)) }; .Some(k.make(LIST, all)) }
+
+/// `TakeList(x, {m, n, ..}, ..)`: the first `m` parts, the next `n` and so on, where a number below 0 takes from the end, and for more lists of numbers the same at the next levels.
+fn Kernel.take_list(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let y = k.arg(t, 0)
+    for i in 1..k.len(t) { let .Some(z) = k.list_at_level(y, k.arg(t, i), i - 1, 0)? else { return .None }; y = z }
+    .Some(y)
+}
+/// The pieces of every part that stands `above` levels deep, cut `deep` levels further down, so that the pieces of a matrix are blocks.
+fn Kernel.list_at_level(mut k: Kernel, x: Term, sizes: Term, above: u64, deep: u64) -> Option<Term> fails { GivenUp } {
+    k.count_step()?
+    if above == 0 { return k.cut(x, sizes, deep)? }
+    if !k.is_applied(x) { return .None }
+    let all: Vec<Term> = []
+    for a in k.entries(x) { let .Some(y) = k.list_at_level(a, sizes, above - 1, deep)? else { return .None }; all.push(y) }
+    .Some(k.with_entries(x, all))
+}
+fn Kernel.cut(mut k: Kernel, x: Term, sizes: Term, deep: u64) -> Option<Term> fails { GivenUp } {
+    if !k.is_applied(x) || k.what(sizes) != LIST { return .None }
+    if deep > 0 {
+        let rows: Vec<Term> = []
+        for a in k.entries(x) { let .Some(y) = k.cut(a, sizes, deep - 1)? else { return .None }; rows.push(y) }
+        // For each piece the rows with their part of it.
+        let all: Vec<Term> = []
+        for c in 0..k.len(sizes) { if !rows.all({ r => c < k.len(r) }) { return .None }; all.push(k.with_entries(x, [k.arg(r, c) for r in rows])) }
+        return .Some(k.make(LIST, all))
+    }
+    let (from, to, all) = (0u64, k.len(x), Vec.new<Term>())
+    for s in k.args(sizes) {
+        let left = to - from
+        let (many, at_end) = if s == Term.of(ALL) { (left, false) } else if k.what(s) == UP_TO && k.len(s) == 1 { let .Some(n) = k.count_in(k.arg(s, 0)) else { return .None }; (std.num.min(n.to_u64(), left), false) } else { let .Some(n) = k.small(s) else { return .None }; (n.unsigned_abs(), n < 0) }
+        if many > left { k.say("TakeList::iseqs: There are only $left parts left for ${k.shown(s)}."); return .None }
+        all.push(k.those_at(x, if at_end { [i for i in to - many..to] } else { [i for i in from..from + many] }))
+        if at_end { to -= many } else { from += many }
+    }
+    .Some(k.make(LIST, all))
+}
+/// `TakeDrop(x, which)`: what `Take` gives, and what `Drop` leaves.
+fn Kernel.take_drop(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, which) = (k.arg(t, 0), [k.arg(t, 1)])
+    if !k.is_applied(x) || k.places_to_take(k.len(x).to_i64(), which[0]) is .None { k.say("TakeDrop::iseq: ${k.shown(x)} has no parts ${k.shown(which[0])}."); return .None }
+    let (.Some(a), .Some(b)) = (k.taken(x, which, false)?, k.taken(x, which, true)?) else { return .None }
+    .Some(k.make(LIST, [a, b]))
+}
+/// `FoldPairList(f, y, x, g)`: `f(y, a)` is `{out, y}` for each part `a` of `x`. The list has all `out`, or `g` of these pairs.
+fn Kernel.fold_pairs(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (f, y, x, g) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2), if k.len(t) == 4 { k.arg(t, 3) } else { Term.of(FIRST) })
+    if !k.is_applied(x) || k.is_association(x) { return .None }
+    let all: Vec<Term> = []
+    for a in k.args(x) { let pair = k.evaluate(k.apply(f, [y, a]))?; if k.what(pair) != LIST || k.len(pair) < 2 { return .None }; all.push(k.apply(g, [pair])); y = k.arg(pair, 1) }
+    .Some(k.apply(k.head(x), all))
+}
+
+/// `BlockMap(f, x, n, step)`: `f` of each row of `Partition(x, n, step)`.
+fn Kernel.block_map(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, sizes) = (k.args(t)[1..].to_vec(), k.arg(t, 2))
+    let blocks = k.evaluate(k.make(PARTITION, args))?
+    if !k.is_applied(blocks) || k.what(blocks) == PARTITION { return .None }
+    let level = if k.what(sizes) == LIST { k.len(sizes).to_i64() } else { 1 }
+    .Some(k.at_levels(MAP, k.arg(t, 0), if level == 1 { k.make(LIST, k.args(blocks)) } else { blocks }, Levels { from: level, to: level }, 0)?)
+}
+/// `MovingMap(f, x, w, beside)`: `f` of each part with the `w` parts before it. With `beside` there are some before the first part as well: this value, none for `None`, or how `x` goes on there if it is `"Periodic"`, `"Reflected"` or `"Fixed"`.
+fn Kernel.moving_map(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (f, x, spec) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2))
+    let (.Some(w), n) = (k.small(if k.what(spec) == LIST && k.len(spec) == 1 { k.arg(spec, 0) } else { spec }), k.len(x).to_i64()) else { return .None }
+    if k.what(x) != LIST || w < 0 || n == 0 { return .None }
+    let (args, rows, beside): (Vec<Term>, Vec<Term>, Option<Term>) = (k.args(x), [], if k.len(t) == 4 { .Some(k.arg(t, 3)) } else { .None })
+    if beside is .Some(_) { k.limits.check_terms(w.to_u64())? }
+    for end in (if beside is .None { std.num.min(w, n) } else { 0 })..n {
+        let window: Vec<Term> = []
+        for i in end - w..end + 1 {
+            k.count_step()?
+            if i >= 0 { window.push(args[i.to_u64()]); continue }
+            let p = beside ?? Term.of(NONE)
+            if p == Term.of(NONE) { continue }
+            let how = if k.is_text(p) { k.text_of(p).to_owned() } else { "" }
+            window.push(if place_beyond(how, i, n) is .Some(j) { args[j] } else { p })
+        }
+        rows.push(k.apply(f, [k.make(LIST, window)]))
+    }
+    .Some(k.make(LIST, rows))
+}
+/// The rest of `i` after a division by `m`, never below 0.
+fn around(i: i64, m: i64) -> i64 { (i % m + m) % m }
+/// Which of `n` entries stands at the place `i` beyond them, if they go on there in a way that has a name. Nothing for any other name.
+fn place_beyond(how: str, i: i64, n: i64) -> Option<u64> {
+    match how {
+        "Fixed" => .Some((if i < 0 { 0 } else { std.num.min(i, n - 1) }).to_u64())
+        "Periodic" | "Cyclic" => .Some(around(i, n).to_u64())
+        "Reversed" => { let j = around(i, 2 * n); .Some((if j < n { j } else { 2 * n - 1 - j }).to_u64()) }
+        "Reflected" => { if n == 1 { return .Some(0) }; let j = around(i, 2 * n - 2); .Some((if j < n { j } else { 2 * n - 2 - j }).to_u64()) }
+        _ => .None
+    }
+}
+/// `SubsetMap(f, x, places)`: `f` gets the list of the parts at these places and gives as many others for them.
+fn Kernel.subset_map(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (f, x, where) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2))
+    if !k.is_applied(x) || k.is_association(x) { return .None }
+    let all_lists = k.what(where) == LIST && k.len(where) > 0 && k.args(where).all({ w => k.what(w) == LIST })
+    // The ways to the parts, in the same lists as the parts themselves.
+    let ways: Vec<Vec<Term>> = []
+    let shape = if all_lists { for w in k.args(where) { ways.push(k.args(w)) }; k.make(LIST, [k.whole(i.to_i64()) for i in 0..ways.len()]) }
+        else { let steps: Vec<Term> = if k.what(where) == LIST && !k.args(where).all({ w => k.small(w) is .Some(_) }) { k.args(where) } else { [where] }; let .Some(s) = k.shape_of_ways(x, steps, [], mut ways) else { k.say("SubsetMap::partw: ${k.shown(x)} has no parts ${k.shown(where)}."); return .None }; s }
+    let parts: Vec<Term> = []
+    for w in ways { let .Some(y) = k.part(x, w)? else { return .None }; parts.push(y) }
+    let (new, flat) = (k.evaluate(k.apply(f, [k.fill(shape, [(k.whole(i.to_i64()), parts[i]) for i in 0..parts.len()])]))?, Vec.new<Term>())
+    if !k.same_shape(shape, new, mut flat) { k.say("SubsetMap::newls: ${k.shown(f)} has not given as many parts as it got."); return .None }
+    for i in 0..ways.len() { let .Some(y) = k.with_part(x, ways[i], flat[i])? else { return .None }; x = y }
+    .Some(x)
+}
+/// Lists of numbers that stand for the parts of `x` at these places, and for each number the way to that part.
+fn Kernel.shape_of_ways(mut k: Kernel, x: Term, steps: [Term], before: Vec<Term>, mut ways: Vec<Vec<Term>>) -> Option<Term> {
+    if steps.len == 0 { ways.push(before.clone()); return .Some(k.whole(ways.len().to_i64() - 1)) }
+    let .Some(places) = k.places_of(x, steps[0]) else { return .None }
+    let all: Vec<Term> = []
+    for i in places { let further = before.clone(); further.push(k.whole(i.to_i64() + 1)); let .Some(y) = k.shape_of_ways(k.arg(x, i), steps[1..], further, mut ways) else { return .None }; all.push(y) }
+    .Some(if k.is_number(steps[0]) { all[0] } else { k.make(LIST, all) })
+}
+/// Whether `y` has a part for each number in the lists of `shape`, and collects them.
+fn Kernel.same_shape(k: Kernel, shape: Term, y: Term, mut all: Vec<Term>) -> bool {
+    if k.what(shape) != LIST { all.push(y); return true }
+    if k.what(y) != LIST || k.len(y) != k.len(shape) { return false }
+    for i in 0..k.len(shape) { if !k.same_shape(k.arg(shape, i), k.arg(y, i), mut all) { return false } }
+    true
+}

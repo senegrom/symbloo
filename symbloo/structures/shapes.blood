@@ -1,0 +1,255 @@
+/// Lists that are made longer, shorter or anew: something around an array, every `n`th entry, steps between two values, all ways to set brackets; and lists in order of something else.
+// After ListFunctions.java, SequenceFunctions.java, ListOperatorFunctions.java, StructureFunctions.java, PowerRange.java and Groupings.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `{m, n}` for what is added before and behind, or taken away if it is below 0, from `m`, `{m}` and `{m, n}`. Nothing for numbers that are too large to count something.
+fn Kernel.margin(k: Kernel, t: Term) -> Option<(i64, i64)> { let .Some(all) = k.whole_numbers_in(t) else { return .None }; if all.any({ m => m > ENDLESS || m < -ENDLESS }) { .None } else if all.len() == 1 { .Some((all[0], all[0])) } else if all.len() == 2 { .Some((all[0], all[1])) } else { .None } }
+/// `ArrayPad(x, margins, beside)`: more around an array, in all directions as `{m, n}` says or in each as one of `{{m, n}, ..}` does. That is 0, `beside`, or how the array goes on, for `"Periodic"`, `"Reflected"`, `"Reversed"`, `"Fixed"` and `"Extrapolated"`.
+fn Kernel.array_pad(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, by, beside) = (k.arg(t, 0), k.arg(t, 1), if k.len(t) > 2 { k.arg(t, 2) } else { ZERO })
+    if k.is_applied(x) && k.what(x) != LIST { k.say("ArrayPad::arr: ${k.shown(x)} is no array."); return .Some(x) }
+    if !k.is_applied(x) { return if k.is_number(x) { .Some(x) } else { .None } }
+    let (sizes, margins): (Vec<u64>, Vec<(i64, i64)>) = (k.dimensions(x), [])
+    if k.is_text(beside) && k.text_of(beside) == "Extrapolated" { return k.extrapolated(t)? }
+    if k.len(t) > 3 { return .None }
+    let each = k.what(by) == LIST && k.len(by) > 0 && k.args(by).all({ m => k.what(m) == LIST })
+    for d in 0..(if each { k.len(by) } else { sizes.len() }) { let .Some(m) = k.margin(if each { k.arg(by, d) } else { by }) else { return .None }; margins.push(m) }
+    if margins.len() > sizes.len() { return .None }
+    let (how, cells) = (if k.is_text(beside) { k.text_of(beside).to_owned() } else { "" }, 1u64)
+    let named = place_beyond(how, 0, 1) is .Some(_)
+    let long: Vec<i64> = [n.to_i64() for n in sizes]
+    for d in 0..margins.len() { long[d] += margins[d].0 + margins[d].1; if long[d] < 0 || named && sizes[d] == 0 { return .None } }
+    for n in long { cells = cells.saturating_mul(std.num.max(n, 1).to_u64()); if cells > k.limits.terms { return .None } }
+    .Some(k.pad_level(x, margins, long, 0, how, beside, named)?)
+}
+fn Kernel.pad_level(mut k: Kernel, x: Term, margins: Vec<(i64, i64)>, long: Vec<i64>, d: u64, how: str, beside: Term, named: bool) -> Term fails { GivenUp } {
+    if d == margins.len() { return x }
+    k.count_step()?
+    let (n, rows) = (k.len(x).to_i64(), Vec.new<Term>())
+    // What stands beyond the array is an array itself, as large as what it stands beside.
+    let around = beside
+    if !named { for e in d + 1..long.len() { let i = long.len() - e + d; around = k.make(LIST, Vec.filled(long[i].to_u64(), around)) } }
+    for i in 0..long[d] {
+        let j = i - margins[d].0
+        let at: Option<u64> = if j >= 0 && j < n { .Some(j.to_u64()) } else if named { place_beyond(how, j, n) } else { .None }
+        rows.push(if at is .Some(p) { k.pad_level(k.arg(x, p), margins, long, d + 1, how, beside, named)? } else { around })
+    }
+    k.make(LIST, rows)
+}
+/// `ArrayPad(x, m, "Extrapolated", InterpolationOrder -> n)`: a list goes on as the polynomial of this degree through its first or last entries does, a line if nothing is said.
+fn Kernel.extrapolated(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, .Some((m, n))) = (k.arg(t, 0), k.margin(k.arg(t, 1))) else { return .None }
+    if m < 0 || n < 0 || k.len(x) == 0 || k.args(x).any({ a => k.what(a) == LIST }) || k.len(t) > 4 { return .None }
+    let order = 1i64
+    if k.len(t) == 4 { let r = k.arg(t, 3); if !k.is_rule(r) || k.text_of(k.arg(r, 0)) != "InterpolationOrder" { return .None }; let .Some(d) = k.count_in(k.arg(r, 1)) else { return .None }; order = d }
+    order = std.num.min(order, k.len(x).to_i64() - 1)
+    k.limits.check_terms((m + n).to_u64() + k.len(x))?
+    let (args, all) = (k.args(x), Vec.new<Term>())
+    let back = args.clone()
+    back.reverse()
+    for j in 0..m { all.push(k.polynomial_beyond(back, order, m - j)?) }
+    for a in args { all.push(a) }
+    for j in 1..=n { all.push(k.polynomial_beyond(args, order, j)?) }
+    .Some(k.make(LIST, all))
+}
+/// The value `ahead` steps behind the last entry of the polynomial through the last `order + 1` of them, by the formula of Lagrange.
+fn Kernel.polynomial_beyond(mut k: Kernel, args: Vec<Term>, order: i64, ahead: i64) -> Term fails { GivenUp } {
+    let (from, at, sum) = (args.len().to_i64() - 1 - order, order + ahead, Vec.new<Term>())
+    for i in 0..=order {
+        k.count_step()?
+        let factor = Fraction.small(1)
+        for j in 0..=order { if j != i { factor = factor.mul(Fraction.small(at - j, i - j)) } }
+        sum.push(k.make(TIMES, [k.fraction(factor), args[(from + i).to_u64()]]))
+    }
+    k.evaluate(k.make(PLUS, sum))?
+}
+
+/// `Upsample(x, n, first, beside)`: each entry and `n - 1` others, which are 0 or `beside`, where the entry is the one numbered `first`. `Downsample(x, n, first)`: every `n`th entry from there on. Both in all directions of an array, or with a number for each.
+fn Kernel.with_others_between(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n, up) = (k.arg(t, 0), k.len(t), k.what(t) == UPSAMPLE)
+    let depth = k.dimensions(x).len()
+    if k.what(x) != LIST || k.len(x) == 0 && up { return .None }
+    let (.Some(steps), .Some(firsts)) = (k.whole_numbers_in(k.arg(t, 1)), k.whole_numbers_in(if n > 2 { k.arg(t, 2) } else { ONE })) else { return .None }
+    if steps.len() == 1 && k.what(k.arg(t, 1)) != LIST { steps = [steps[0] for _ in 0..depth] }
+    if firsts.len() == 1 && (n < 3 || k.what(k.arg(t, 2)) != LIST) { firsts = [firsts[0] for _ in steps] }
+    if steps.len() != firsts.len() || steps.len() > depth || steps.any({ s => s < 1 }) || firsts.any({ f => f < 1 }) { return .None }
+    if !up { return .Some(k.every_nth(x, steps, firsts)?) }
+    if steps.len() != depth || [i for i in 0..depth if firsts[i] > steps[i]].len() > 0 || k.entries_below(x, depth).any({ e => k.what(e) == LIST }) { return .None }
+    let beside = if n == 4 { k.arg(t, 3) } else { ZERO }
+    if n == 4 && !k.notes[beside.at.to_u64()].numeric { return .None }
+    .Some(k.stretched(x, steps, firsts, beside)?)
+}
+/// What stands so many levels deep.
+fn Kernel.entries_below(k: Kernel, x: Term, depth: u64) -> Vec<Term> { let all = [x]; for _ in 0..depth { let next: Vec<Term> = []; for a in all { next.append_move(k.args(a)) }; all = next }; all }
+fn Kernel.every_nth(mut k: Kernel, x: Term, steps: [i64], firsts: [i64]) -> Term fails { GivenUp } {
+    if steps.len == 0 { return x }
+    k.count_step()?
+    let (all, i): (Vec<Term>, i64) = ([], firsts[0] - 1)
+    while i < k.len(x).to_i64() { all.push(k.every_nth(k.arg(x, i.to_u64()), steps[1..], firsts[1..])?); i = i.saturating_add(steps[0]) }
+    k.apply(k.head(x), all)
+}
+fn Kernel.stretched(mut k: Kernel, x: Term, steps: [i64], firsts: [i64], beside: Term) -> Term fails { GivenUp } {
+    if steps.len == 0 { return x }
+    k.count_step()?
+    k.limits.check_terms(k.len(x).saturating_mul(steps[0].to_u64()))?
+    let (all, between) = (Vec.new<Term>(), beside)
+    for a in k.args(x) {
+        let y = k.stretched(a, steps[1..], firsts[1..], beside)?
+        if all.is_empty() && steps.len > 1 { between = k.all_the_same(y, beside) }
+        for i in 1..=steps[0] { all.push(if i == firsts[0] { y } else { between }) }
+    }
+    k.make(LIST, all)
+}
+/// Lists like these with `y` in the place of all entries.
+fn Kernel.all_the_same(mut k: Kernel, x: Term, y: Term) -> Term { if k.what(x) != LIST { return y }; let all = [k.all_the_same(a, y) for a in k.args(x)]; k.make(LIST, all) }
+
+/// `Subdivide(a, b, n)`: the values from `a` to `b` in `n` equal steps, from 0 on for `Subdivide(b, n)`, and up to 1 for `Subdivide(n)`.
+fn Kernel.subdivided(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let n = k.len(t)
+    let (a, b, .Some(many)) = (if n == 3 { k.arg(t, 0) } else { ZERO }, if n == 1 { ONE } else { k.arg(t, n - 2) }, k.small(k.arg(t, n - 1))) else { return .None }
+    if many < 1 || k.what(a) == LIST && k.what(b) == LIST && k.len(a) != k.len(b) { k.say("Subdivide::sdmint: ${k.shown(k.arg(t, n - 1))} is no number of steps."); return .None }
+    k.limits.check_terms(many.to_u64())?
+    let all: Vec<Term> = []
+    for i in 0..=many { k.count_step()?; let part = k.fraction(Fraction.small(i, many)); all.push(k.evaluate(if n < 3 { k.make(TIMES, [b, part]) } else { k.make(PLUS, [a, k.make(TIMES, [b, part]), k.make(TIMES, [MINUS_ONE, a, part])]) })?) }
+    .Some(k.make(LIST, all))
+}
+/// `PowerRange(a, b, q)`: `a`, `a*q`, `a*q^2` and so on, as long as their size is not beyond that of `b`; for letters if `b` is one of them.
+fn Kernel.power_range(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let n = k.len(t)
+    let (a, b, q) = (if n == 1 { ONE } else { k.arg(t, 0) }, if n == 1 { k.arg(t, 0) } else { k.arg(t, 1) }, if n == 3 { k.arg(t, 2) } else { k.whole(10) })
+    let (now, all): (Term, Vec<Term>) = (a, [])
+    if ![a, b, q].all({ x => k.notes[x.at.to_u64()].numeric }) {
+        if a == b { return .Some(k.make(LIST, [a])) }
+        let many = k.evaluate(k.make(SIMPLIFY, [k.make(POWER_EXPAND, [k.make(LOG, [q, k.make(DIVIDE, [b, a])])])]))?
+        let .Some(m) = k.small(many) else { k.say("PowerRange::range: ${k.shown(b)} is not reached."); return .None }
+        if m < 0 { return .None }
+        k.limits.check_terms(m.to_u64())?
+        for i in 0..=m { k.count_step()?; all.push(now); if i < m { now = k.evaluate(k.make(TIMES, [now, q]))? } }
+        return .Some(k.make(LIST, all))
+    }
+    let size = k.evaluate(k.make(ABS, [q]))?
+    let (.Some(way), end) = (k.order_of(size, ONE)?, k.evaluate(k.make(ABS, [b]))?) else { return .None }
+    if way is .Equal || q == ZERO || a == ZERO || way is .Less && end == ZERO { k.say("PowerRange::range: There is no end to ${k.shown(t)}."); return .None }
+    if k.is_decimal(q) && !k.is_decimal(a) { now = k.evaluate(k.make(TIMES, [a, k.make(POWER, [q, ZERO]), k.double(1.0)]))? }
+    while true {
+        k.count_step()?
+        let .Some(o) = k.order_of(k.evaluate(k.make(ABS, [now]))?, end)? else { return .None }
+        if way is .Greater && o is .Greater || way is .Less && o is .Less { break }
+        k.limits.check_terms(all.len())?
+        all.push(now)
+        let next = k.evaluate(k.make(TIMES, [now, q]))?
+        // A decimal that does not get larger any more never comes to the end.
+        if next == now || k.what(next) == DIRECTED_INFINITY { return .None }
+        now = next
+    }
+    .Some(k.make(LIST, all))
+}
+
+/// `Groupings(x, n)`: all ways to set brackets in a list so that there are `n` things in each, `Groupings(x, f -> n)` with `f` for the brackets, and `{f -> m, g -> n}` with several kinds of them. A whole number stands for the list up to it.
+fn Kernel.groupings(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, kinds): (Term, Vec<(Term, u64)>) = (k.arg(t, 0), [])
+    for s in k.args_of(k.arg(t, 1), LIST) { let (f, n) = if k.is_any_rule(s) { (k.arg(s, 0), k.arg(s, 1)) } else { (Term.of(LIST), s) }; let .Some(m) = k.small(n) else { return .None }; if m < 1 { k.say("Groupings::arities: ${k.shown(s)} says not how many there are in brackets."); return .None }; kinds.push((f, m.to_u64())) }
+    let leaves: Vec<Term> = if k.small(x) is .Some(n) && n >= 0 { k.limits.check_terms(n.to_u64())?; [k.whole(i) for i in 1..=n] } else if k.what(x) == LIST { k.args(x) } else { return .None }
+    if leaves.is_empty() { return .Some(k.make(LIST, [])) }
+    // There is a level for each of them, and for so many far too many ways.
+    if leaves.len() > 300 { k.limits.check_terms(std.u64.MAX)? }
+    // The brackets with the most in them come first.
+    let (ones, more) = ([f.0 for f in kinds if f.1 == 1], [f for f in kinds if f.1 > 1])
+    more.sort_by({ a, b => b.1.cmp(a.1) })
+    let one_kind = kinds.len() == 1 && ones.is_empty()
+    let trees = k.trees_of(leaves, ones, more, one_kind, mut Map.new())?
+    .Some(k.make(LIST, if k.len(t) == 3 { [k.apply(k.arg(t, 2), [y]) for y in trees] } else { trees }))
+}
+/// All trees with these leaves, and for each of them one with each of `ones` around it. The order is that of Symja: a long first part before a short one, and a short one before the next long one.
+fn Kernel.trees_of(mut k: Kernel, leaves: [Term], ones: Vec<Term>, kinds: Vec<(Term, u64)>, one_kind: bool, mut seen: Map<Vec<Term>, Vec<Term>>) -> Vec<Term> fails { GivenUp } {
+    let key = leaves.to_vec()
+    if seen.get_cloned(key) is .Some(all) { return all }
+    let bare: Vec<Term> = []
+    if leaves.len == 1 { bare.push(leaves[0]) } else { for (f, n) in kinds { if n <= leaves.len { for row in k.forests(leaves, n, ones, kinds, one_kind, mut seen)? { bare.push(k.apply(f, row)) } } } }
+    let all: Vec<Term> = []
+    for y in bare { k.count_step()?; all.push(y); for f in ones { all.push(k.apply(f, [y])) } }
+    k.limits.check_terms(all.len())?
+    seen.insert(key, all.clone())
+    all
+}
+/// All rows of `count` trees that have these leaves together.
+fn Kernel.forests(mut k: Kernel, leaves: [Term], count: u64, ones: Vec<Term>, kinds: Vec<(Term, u64)>, one_kind: bool, mut seen: Map<Vec<Term>, Vec<Term>>) -> Vec<Vec<Term>> fails { GivenUp } {
+    if count == 1 { return [[y] for y in k.trees_of(leaves, ones, kinds, one_kind, mut seen)?] }
+    let (all, low, high): (Vec<Vec<Term>>, u64, u64) = ([], 1, leaves.len - (count - 1))
+    while low <= high {
+        let long = k.forests_from(leaves, count, high, ones, kinds, one_kind, mut seen)?
+        let short: Vec<Vec<Term>> = if low == high { [] } else { k.forests_from(leaves, count, low, ones, kinds, one_kind, mut seen)? }
+        for i in 0..std.num.max(long.len(), short.len()) { if i < long.len() { all.push(long[i].clone()) }; if i < short.len() { all.push(short[i].clone()) } }
+        k.limits.check_terms(all.len())?
+        low += 1
+        high -= 1
+    }
+    all
+}
+/// Those whose first tree has `first` leaves.
+fn Kernel.forests_from(mut k: Kernel, leaves: [Term], count: u64, first: u64, ones: Vec<Term>, kinds: Vec<(Term, u64)>, one_kind: bool, mut seen: Map<Vec<Term>, Vec<Term>>) -> Vec<Vec<Term>> fails { GivenUp } {
+    let (heads, tails) = (k.trees_of(leaves[0..first], ones, kinds, one_kind, mut seen)?, k.forests(leaves[first..], count - 1, ones, kinds, one_kind, mut seen)?)
+    let (all, pairs): (Vec<Vec<Term>>, Vec<(u64, u64)>) = ([], [])
+    if heads.is_empty() || tails.is_empty() { return all }
+    k.limits.check_terms(heads.len().saturating_mul(tails.len()))?
+    if one_kind { for i in 0..heads.len() { for j in 0..tails.len() { pairs.push((i, j)) } } }
+    else { for sum in 0..heads.len() + tails.len() - 1 { for i in 0..sum / 2 + 1 { pairs.push((i, sum - i)); if 2 * i != sum { pairs.push((sum - i, i)) } } } }
+    for (i, j) in pairs { if i < heads.len() && j < tails.len() { k.count_step()?; let row: Vec<Term> = [heads[i]]; for y in tails[j] { row.push(y) }; all.push(row) } }
+    all
+}
+
+/// How two numbers stand to each other by their values, whatever they look like: complex ones by their real part, then by the size of the other. Anything else as in `Sort`.
+fn Kernel.by_value(mut k: Kernel, a: Term, b: Term) -> Ordering fails { GivenUp } {
+    if a == b { return .Equal }
+    if !k.is_decimal(a) && !k.is_decimal(b) && k.order_of(a, b)? is .Some(o) { return o }
+    if k.what(a) == DIRECTED_INFINITY || k.what(b) == DIRECTED_INFINITY { return if k.side(a)? is .Some(p) && k.side(b)? is .Some(q) { p.cmp(q) } else { k.compare(a, b) } }
+    let (x, y) = (k.numeric(a)?, k.numeric(b)?)
+    if k.number_of(x) is .Some(m) && k.number_of(y) is .Some(n) { number_order(m, n) } else { k.compare(a, b) }
+}
+/// `NumericalOrder(a, b)`, `NumericalSort(x)`, `ReverseSort(x, before)`, `ReverseSortBy(x, f)` and `OrderingBy(x, f, n, before)`
+fn Kernel.ordered_by(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, name, n) = (k.arg(t, 0), k.what(t), k.len(t))
+    if name == NUMERICAL_ORDER { return .Some(k.whole(match k.by_value(x, k.arg(t, 1))? { .Less => 1, .Equal => 0, .Greater => -1 })) }
+    if !k.is_applied(x) { return .None }
+    let order = [i for i in 0..k.len(x)]
+    if name == NUMERICAL_SORT { order.sort_by({ i, j => k.by_value(k.entry(x, i), k.entry(x, j))? })?; return .Some(k.those_at(x, order)) }
+    if name == REVERSE_SORT {
+        let entries = k.entries(x)
+        if n == 1 { order.sort_by({ i, j => k.compare(entries[j], entries[i]) }) } else { order.sort_by({ i, j => k.compare_by(k.arg(t, 1), entries[j], entries[i])? })? }
+        return .Some(k.those_at(x, order))
+    }
+    if name == ORDERING_BY && k.what(x) == ASSOCIATION { return .None }
+    let (f, rows, before): (Term, Vec<(Term, Term)>, Option<Term>) = (k.arg(t, 1), [], if n == 4 { .Some(k.arg(t, 3)) } else { .None })
+    for i in order { let y = k.entry(x, i); rows.push((k.sort_key(f, y)?, y)) }
+    // For several functions, or with an order of its own, equal ones stay as they are, else the parts themselves decide.
+    let several = k.what(f) == LIST && k.len(f) > 0 || before is .Some(_)
+    let down = name == REVERSE_SORT_BY
+    order.sort_by({ i, j =>
+        let (a, b) = if down { (rows[j], rows[i]) } else { (rows[i], rows[j]) }
+        k.count_step()?
+        if before is .Some(p) { k.compare_by(p, a.0, b.0)? } else { k.compare(a.0, b.0).then(if several { Ordering.Equal } else { k.compare(a.1, b.1) }) }
+    })?
+    if down { return .Some(k.those_at(x, order)) }
+    let all = k.make(LIST, [k.whole(i.to_i64() + 1) for i in order])
+    if n < 3 || k.arg(t, 2) == Term.of(ALL) { return .Some(all) }
+    let .Some(m) = k.small(k.arg(t, 2)) else { return .None }
+    k.taken(all, [k.whole(std.num.clamp(m, -order.len().to_i64(), order.len().to_i64()))], false)?
+}
+/// `Entropy(x)` and `Entropy(b, x)`: the sum of `p*Log(1/p)` for how often, `p`, each thing occurs in a list or a letter in a text, with the logarithm for the base `b`.
+fn Kernel.entropy(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, k.len(t) - 1)
+    let (many, total): (Vec<i64>, i64) = ([], 0)
+    if k.sparse_in(x) is .Some(s) && s.sizes.len() == 1 {
+        many = k.kinds(s.values, .None)?.1
+        total = s.sizes[0].to_i64()
+        if s.values.len().to_i64() < total { many.push(total - s.values.len().to_i64()) }
+    } else {
+        let .Some(parts) = k.repeated_in(k.without_sparse(x)?) else { return .None }
+        if k.what(x) == ASSOCIATION { return .None }
+        many = k.kinds(parts, .None)?.1
+        total = parts.len().to_i64()
+    }
+    let terms: Vec<Term> = []
+    for m in many { let (p, q) = (k.fraction(Fraction.small(m, total)), k.fraction(Fraction.small(total, m))); terms.push(k.make(TIMES, [p, if k.len(t) == 2 { k.make(LOG, [k.arg(t, 0), q]) } else { k.make(LOG, [q]) }])) }
+    .Some(k.make(PLUS, terms))
+}

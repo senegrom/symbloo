@@ -36,13 +36,14 @@ struct Reduced { rows: Vec<Vec<Term>>, pivots: Vec<u64> }
 /// Nothing if the entries are no quantities. With `together` no decimal is known better than to the last digit of the largest one, as it is usual when one asks for a rank: `{{1.0*^-20,0},{0,1.0}}` has the rank 1, though it has an inverse.
 fn Kernel.reduced_rows(mut k: Kernel, given: Vec<Vec<Term>>, columns: u64, together: bool = false) -> Option<Reduced> fails { GivenUp } {
     let decimal = given.any({ r => r.any({ a => k.has_decimal(a) }) })
-    if decimal && given.all({ r => r.all({ a => k.notes[a.at.to_u64()].numeric }) }) {
+    if decimal && k.work.many_digits == 0.0 && given.all({ r => r.all({ a => k.notes[a.at.to_u64()].numeric }) }) {
         let rows: Vec<Vec<Near>> = []
         for r in given { let row: Vec<Near> = []; for a in r { let .Some(x) = k.near(a)? else { return .None }; row.push(x) }; rows.push(row) }
         let rest = if together { UNIT * rows.fold(0.0f64, { most, r => r.fold(most, { m, x => std.num.max(m, x.size()) }) }) } else { 0.0 }
         for r in mut rows { for x in mut r { x.off = std.num.max(x.off, rest) } }
         return .Some(k.reduced_near(mut rows, columns)?)
     }
+    if decimal && given.all({ r => r.all({ a => k.notes[a.at.to_u64()].numeric }) }) { return k.reduced_with_digits(given, columns, together)? }
     let .Some(m) = k.exact_rows(if decimal { [[k.rationalized(a) for a in r] for r in given] } else { given })? else { return .None }
     let .Some(pivots) = k.eliminate(mut m, columns)? else { return .None }
     let rows: Vec<Vec<Term>> = []
@@ -131,13 +132,14 @@ fn Kernel.inverse(mut k: Kernel, m: Term) -> Option<Term> fails { GivenUp } {
     let n = rows.len()
     for i in 0..n { for j in 0..n { rows[i].push(if i == j { ONE } else { ZERO }) } }
     let .Some(r) = k.reduced_rows(rows, n)? else { return .None }
-    if r.pivots.len() < n { k.say("Inverse: The matrix ${k.shown(m)} is singular."); return .None }
+    if r.pivots.len() < n { k.say("Inverse::sing: The matrix ${k.shown(m)} is singular."); return .None }
     .Some(k.matrix([row[n..].to_vec() for row in r.rows]))
 }
 /// `RowReduce(m)`, `MatrixRank(m)` and `NullSpace(m)`
 fn Kernel.by_rows(mut k: Kernel, t: Term, m: Term) -> Option<Term> fails { GivenUp } {
     let .Some(rows) = k.rows_in(m) else { return .None }
     let columns = rows[0].len()
+    if k.what(t) == MATRIX_RANK && k.notes[m.at.to_u64()].long && k.rank_by_digits(m, 1, true)? is .Some(rank) { return .Some(rank) }
     let .Some(r) = k.reduced_rows(rows, columns, k.what(t) != ROW_REDUCE)? else { return .None }
     .Some(match k.what(t) { ROW_REDUCE => k.matrix(r.rows), MATRIX_RANK => k.whole(r.pivots.len().to_i64()), _ => { let all = k.null_space(r, columns); k.make(LIST, all) } })
 }
@@ -163,8 +165,8 @@ fn Kernel.linear_solve(mut k: Kernel, m: Term, b: Term) -> Option<Term> fails { 
     if k.what(b) != LIST || k.len(b) != rows.len() || vector && k.args(b).any({ a => k.what(a) == LIST }) { return .None }
     for i in 0..rows.len() { if vector { rows[i].push(k.arg(b, i)) } else { rows[i].append_move(k.args(k.arg(b, i))) } }
     let .Some(r) = k.reduced_rows(rows, columns)? else { return .None }
-    for row in r.rows[r.pivots.len()..] { for a in row[columns..] { if k.is_zero(a)? == .No { k.say("LinearSolve: The equations contradict each other."); return .None } } }
-    let free = if r.rows.any({ row => row.any({ a => k.is_decimal(a) }) }) { k.double(0.0) } else { ZERO }
+    for row in r.rows[r.pivots.len()..] { for a in row[columns..] { if k.is_zero(a)? == .No { k.say("LinearSolve::nosol: The equations contradict each other."); return .None } } }
+    let free = if r.rows.any({ row => row.any({ a => k.is_decimal(a) }) }) { k.decimal_zero() } else { ZERO }
     let x = [[free for _ in columns..r.rows[0].len()] for _ in 0..columns]
     for i in 0..r.pivots.len() { x[r.pivots[i]] = r.rows[i][columns..].to_vec() }
     .Some(if vector { k.make(LIST, [row[0] for row in x]) } else { k.matrix(x) })
@@ -206,11 +208,11 @@ fn Kernel.sum_from(mut k: Kernel, x: Ratio, ls: Letters) -> Term fails { GivenUp
 fn Kernel.determinant(mut k: Kernel, given: Vec<Vec<Term>>) -> Option<Term> fails { GivenUp } {
     let decimal = given.any({ r => r.any({ a => k.has_decimal(a) }) })
     let rows = if decimal { [[k.rationalized(a) for a in r] for r in given] } else { given.clone() }
-    if k.determinant_of_fractions(rows)? is .Some(d) { return .Some(if d.is_zero() && decimal { k.double(0.0) } else if decimal { k.with_decimals(k.fraction(d))? } else { k.fraction(d) }) }
+    if k.determinant_of_fractions(rows)? is .Some(d) { return .Some(if d.is_zero() && decimal { k.decimal_zero() } else if decimal { k.with_decimals(k.fraction(d))? } else { k.fraction(d) }) }
     let .Some(m) = k.exact_rows(rows)? else { return .None }
     let all = k.berkowitz(m)?
     let last = all[all.len() - 1]
-    if k.is_hidden_zero(last, m.ls)? { return .Some(if decimal { k.double(0.0) } else { ZERO }) }
+    if k.is_hidden_zero(last, m.ls)? { return .Some(if decimal { k.decimal_zero() } else { ZERO }) }
     let d = k.sum_from(if given.len() % 2 == 1 { last.neg() } else { last.clone() }, m.ls)?
     .Some(if decimal { k.with_decimals(d)? } else { d })
 }

@@ -6,12 +6,11 @@ fn Kernel.of_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Given
     match k.what(t) {
         // Lists
         LENGTH if n == 1 => .Some(k.whole(k.len(k.arg(t, 0)).to_i64()))
-        PART if n > 0 => k.part(k.arg(t, 0), k.args(t)[1..])
-        MAP | APPLY if n == 2 => .Some(k.at_levels(k.what(t), k.arg(t, 0), k.arg(t, 1), if k.what(t) == MAP { Levels { from: 1, to: 1 } } else { Levels { from: 0, to: 0 } }, 0)?)
-        MAP | APPLY if n == 3 => if k.levels(k.arg(t, 2)) is .Some(l) { .Some(k.at_levels(k.what(t), k.arg(t, 0), k.arg(t, 1), l, 0)?) } else { .None }
+        PART if n > 0 => k.part(k.arg(t, 0), k.args(t)[1..])?
+        MAP | APPLY if n > 1 => k.mapped(t)?
         RANGE if n >= 1 && n <= 3 => k.range(t)?
         JOIN => k.join(t)
-        APPEND | PREPEND if n == 2 && k.is_applied(k.arg(t, 0)) => { let args = k.args(k.arg(t, 0)); if k.what(t) == APPEND { args.push(k.arg(t, 1)) } else { args.insert(0, k.arg(t, 1)) ?? () }; .Some(k.apply(k.head(k.arg(t, 0)), args)) }
+        APPEND | PREPEND if n == 2 && k.is_applied(k.arg(t, 0)) => k.with_one_more(t)
         SORT if (n == 1 || n == 2) && k.is_applied(k.arg(t, 0)) => .Some(k.sort(t)?)
 
         // Parts of lists, see `lists`
@@ -32,7 +31,7 @@ fn Kernel.of_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Given
         DEPTH | LEAF_COUNT if n == 1 || n == 2 => k.measure(t)?
         DIMENSIONS | VECTOR_Q | MATRIX_Q if n == 1 || n == 2 => k.shape(t)?
         // functions of their parts
-        THREAD if n >= 1 && n <= 3 => k.thread_call(t)
+        THREAD if n >= 1 && n <= 3 => k.thread_call(t)?
         THROUGH if n == 1 || n == 2 => .Some(k.through(t))
         MAP_THREAD | MAP_INDEXED | MAP_ALL if n >= 2 => k.map_further(t)?
         FOLD | FOLD_LIST if n == 2 || n == 3 => k.fold(t)?
@@ -58,7 +57,7 @@ fn Kernel.of_matrices(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Gi
         DOT => k.dot(t)?
         INNER if n == 3 || n == 4 => k.inner(k.arg(t, 0), k.arg(t, 1), k.arg(t, 2), if n == 4 { k.arg(t, 3) } else { Term.of(PLUS) })?
         MATRIX_POWER if n == 2 => if k.small(k.arg(t, 1)) is .Some(e) { k.matrix_power(k.arg(t, 0), e)? } else { .None }
-        IDENTITY_MATRIX if n == 1 => k.identity_matrix(k.arg(t, 0))?
+        IDENTITY_MATRIX if n == 1 || n == 2 => k.identity_matrix(k.arg(t, 0), if n == 2 { k.arg(t, 1) } else { Term.of(LIST) })?
         DIAGONAL_MATRIX if n >= 1 && n <= 3 => k.diagonal_matrix(t)?
         TRANSPOSE if n == 1 || n == 2 => k.transpose(t)?
         TR if n == 1 || n == 2 => k.trace_of(t)
@@ -74,11 +73,10 @@ fn Kernel.of_matrices(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Gi
         EIGENVALUES | EIGENVECTORS if n == 1 || n == 2 => k.eigen(t)?
 
         // Equations, see `lists`
-        SOLVE | N_SOLVE if n >= 1 && n <= 3 => k.about_equations(t)?
+        SOLVE | N_SOLVE if n >= 1 && n <= 3 || n > 1 && k.is_rule(k.arg(t, n - 1)) => k.about_equations(t)?
         ROOTS | N_ROOTS if n == 1 || n == 2 => k.about_equations(t)?
         ELIMINATE if n == 2 => k.about_equations(t)?
         REDUCE if n >= 1 && n <= 3 => k.about_equations(t)?
-        ELEMENT if n == 2 => k.element_of(t)?
         CONDITIONAL_EXPRESSION if n == 2 && is_truth(k.arg(t, 1)) => .Some(if k.arg(t, 1) == Term.of(TRUE) { k.arg(t, 0) } else { Term.of(UNDEFINED) })
         _ => .None
     }
@@ -96,7 +94,7 @@ fn Kernel.held_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Giv
         DELETE_CASES if n >= 2 => k.delete_cases(t)?
         NEST if n == 3 => k.nest(k.with_values(t)?)?
         ARRAY if n >= 2 && n <= 4 => k.array(k.args(k.with_values(t)?))?
-        MATRIX_RANK if n == 1 => k.by_rows(t, k.evaluate(k.arg(t, 0))?)?
+        MATRIX_RANK if n == 1 => k.by_rows(t, k.without_sparse(k.evaluate(k.arg(t, 0))?)?)?
         CONSTANT_ARRAY if n == 2 => k.constant_array(k.evaluate(k.arg(t, 0))?, k.evaluate(k.arg(t, 1))?)?
         APPEND_TO | PREPEND_TO if n == 2 => k.change_value(t, k.arg(t, 1))?
         FIND_ROOT if n > 1 => k.root_from(t)?
@@ -106,7 +104,7 @@ fn Kernel.held_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Giv
         FOR if n == 3 || n == 4 => k.go_round(t)?
         BREAK if n < 2 => k.leave(k.with_values(t)?)?
         THROW if n == 1 || n == 2 => k.leave(k.with_values(t)?)?
-        CATCH if n == 1 || n == 2 => .Some(k.catch_thrown(t)?)
+        CATCH if n >= 1 && n <= 3 => .Some(k.catch_thrown(t)?)
         _ => .None
     }
 }

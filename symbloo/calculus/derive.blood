@@ -3,7 +3,7 @@
 namespace symbloo
 
 /// The derivatives of functions, as they are typed: the function, how many arguments it has, by which of them, counted from 0, and what that is, where the arguments are `#1`, `#2` and so on.
-const SLOPES: [(u32, u64, u64, str); 116] = [
+const SLOPES: [(u32, u64, u64, str); 124] = [
     (SIN, 1, 0, "Cos(#)"), (COS, 1, 0, "-Sin(#)"), (TAN, 1, 0, "Sec(#)^2"), (COT, 1, 0, "-Csc(#)^2"), (SEC, 1, 0, "Sec(#)*Tan(#)"), (CSC, 1, 0, "-Cot(#)*Csc(#)")
     (ARC_SIN, 1, 0, "1/Sqrt(1-#^2)"), (ARC_COS, 1, 0, "-1/Sqrt(1-#^2)"), (ARC_TAN, 1, 0, "1/(1+#^2)"), (ARC_COT, 1, 0, "-1/(1+#^2)"), (ARC_SEC, 1, 0, "1/(#^2*Sqrt(1-1/#^2))"), (ARC_CSC, 1, 0, "-1/(#^2*Sqrt(1-1/#^2))")
     (ARC_TAN, 2, 0, "-#2/(#1^2+#2^2)"), (ARC_TAN, 2, 1, "#1/(#1^2+#2^2)")
@@ -27,6 +27,8 @@ const SLOPES: [(u32, u64, u64, str); 116] = [
     (POLY_LOG, 3, 2, "PolyLog(-1+#1,#2,#3)/#3"), (HYPERGEOMETRIC0_F1, 2, 1, "Hypergeometric0F1(1+#1,#2)/#1"), (HYPERGEOMETRIC1_F1, 3, 2, "#1*Hypergeometric1F1(1+#1,1+#2,#3)/#2"), (HYPERGEOMETRIC2_F1, 4, 3, "#1*#2*Hypergeometric2F1(1+#1,1+#2,1+#3,#4)/#3")
     (HERMITE_H, 2, 1, "2*#1*HermiteH(-1+#1,#2)"), (LAGUERRE_L, 2, 1, "-LaguerreL(-1+#1,1,#2)"), (LAGUERRE_L, 3, 2, "-LaguerreL(-1+#1,1+#2,#3)"), (LEGENDRE_P, 2, 1, "((-1-#1)*#2*LegendreP(#1,#2)+(1+#1)*LegendreP(1+#1,#2))/(-1+#2^2)"), (LEGENDRE_P, 3, 2, "((-1-#1)*#3*LegendreP(#1,#2,#3)+(1+#1-#2)*LegendreP(1+#1,#2,#3))/(-1+#3^2)"), (LEGENDRE_Q, 2, 1, "((-1-#1)*#2*LegendreQ(#1,#2)+(1+#1)*LegendreQ(1+#1,#2))/(-1+#2^2)"), (BERNOULLI_B, 2, 1, "#1*BernoulliB(-1+#1,#2)"), (EULER_E, 2, 1, "#1*EulerE(-1+#1,#2)")
     (FLOOR, 1, 0, "Piecewise({{0,#>Floor(#)}},Indeterminate)"), (CEILING, 1, 0, "Piecewise({{0,#<Ceiling(#)}},Indeterminate)"), (FRACTIONAL_PART, 1, 0, "1"), (INTEGER_PART, 1, 0, "0"), (UNIT_STEP, 1, 0, "Piecewise({{Indeterminate,#==0}},0)")
+    (REAL_ABS, 1, 0, "#/RealAbs(#)"), (REAL_SIGN, 1, 0, "Piecewise({{0,#!=0}},Indeterminate)"), (UNITIZE, 1, 0, "Piecewise({{0,#!=0}},Indeterminate)"), (RAMP, 1, 0, "Piecewise({{0,#<0},{1,#>0}},Indeterminate)"), (UNIT_BOX, 1, 0, "Piecewise({{0,#!=-1/2&&#!=1/2}},Indeterminate)")
+    (UNIT_TRIANGLE, 1, 0, "Piecewise({{1,-1<#<0},{-1,0<#<1},{0,#<-1||#>1}},Indeterminate)"), (HEAVISIDE_PI, 1, 0, "-2*DiracDelta(-1+2*#)+2*DiracDelta(1+2*#)"), (HEAVISIDE_LAMBDA, 1, 0, "-HeavisidePi(1/2-#)+HeavisidePi(1/2+#)")
     (HEAVISIDE_THETA, 1, 0, "DiracDelta(#)"), (BOOLE, 1, 0, "0"), (IDENTITY, 1, 0, "1")
 ]
 
@@ -48,16 +50,17 @@ fn Kernel.derive_by(mut k: Kernel, y: Term, what: Option<Term>, total: bool) -> 
         for a in k.args(y) { let .Some(d) = k.derive_by(a, what, total)? else { return .None }; all.push(d) }
         return .Some(k.evaluate(k.apply(k.head(y), all))?)
     }
+    if k.is_sealed(y) || k.is_association(y) { let call: Vec<Term> = [y]; if what is .Some(x) { call.push(x) }; return .Some(k.evaluate(k.for_entries(k.make(if total { DT } else { DERIVE }, call), y)?)?) }
     let .Some(by) = what else { return k.derivative(y, By { x: .None, total }, mut Map.new())? }
     if k.what(by) != LIST {
         if k.is_variable(by) { return k.derivative(y, By { x: .Some(by), total }, mut Map.new())? }
-        k.say("D: ${k.shown(by)} is no variable.")
+        k.say("D::dvar: ${k.shown(by)} is no variable.")
         return .None
     }
     if k.len(by) == 0 || k.len(by) > 2 { return .None }
     let (x, many) = (k.arg(by, 0), if k.len(by) == 1 { Option.Some(1i64) } else { k.small(k.arg(by, 1)) })
     let .Some(n) = many else { return if total || !k.is_variable(x) || k.notes[k.arg(by, 1).at.to_u64()].numeric { .None } else { k.derivative_of_order(y, x, k.arg(by, 1))? } }
-    if n < 0 { k.say("D: ${k.shown(by)} does not say how often."); return .None }
+    if n < 0 { k.say("D::dvar: ${k.shown(by)} does not say how often."); return .None }
     let (now, before, left): (Term, Vec<Term>, i64) = (y, [], n)
     while left > 0 {
         // Of `Cos(x)` the fourth derivative is the function again, and that of `E^x` the first one.
@@ -119,7 +122,7 @@ fn Kernel.derive_field(mut k: Kernel, t: Term) -> Option<Term> {
 }
 /// Whether something can be differentiated by it, or change towards a limit: a name without a value of its own, or a call that is taken for one, as `f(x)`.
 fn Kernel.is_variable(k: Kernel, t: Term) -> bool {
-    if k.is_name(t) { k.marks(t) & IS_CONSTANT == 0 && t != Term.of(INDETERMINATE) } else { k.is_applied(t) && (match k.what(t) { PLUS | TIMES | POWER | LIST | RULE | RULE_DELAYED | DIRECTED_INFINITY => false, _ => true }) }
+    if k.is_name(t) { k.marks(t) & IS_CONSTANT == 0 && t != Term.of(INDETERMINATE) } else { k.is_applied(t) && (match k.what(t) { PLUS | TIMES | POWER | LIST | ASSOCIATION | SPARSE_ARRAY | RULE | RULE_DELAYED | DIRECTED_INFINITY => false, _ => true }) }
 }
 
 /// The derivative of `t`, worked out. Nothing if there is none, as for `Hold(x)`. What occurs in several places is `known` after the first time.
@@ -140,8 +143,9 @@ fn Kernel.derivative(mut k: Kernel, t: Term, by: By, mut known: Map<Term, Term>)
 }
 fn Kernel.derivative_of_call(mut k: Kernel, t: Term, by: By, mut known: Map<Term, Term>) -> Option<Term> fails { GivenUp } {
     let args = k.args(t)
+    if k.is_sealed(t) { return .None }
     match k.what(t) {
-        HOLD | HOLD_FORM | HOLD_PATTERN | LIST | DT => return .None
+        HOLD | HOLD_FORM | HOLD_PATTERN | LIST | ASSOCIATION | DT => return .None
         INTEGRATE | SUM | PRODUCT if args.len() > 1 => return k.derivative_under(t, by, mut known)?
         SERIES_DATA if args.len() == 6 => return if by.x is .Some(x) && !by.total { k.series_changed(t, x, false)? } else { .None }
         FUNCTION if !args.is_empty() => {
@@ -152,6 +156,12 @@ fn Kernel.derivative_of_call(mut k: Kernel, t: Term, by: By, mut known: Map<Term
             args[at] = d
             return .Some(k.apply(k.head(t), args))
         }
+        // The part of a list changes as the whole list does.
+        INDEXED if args.len() == 2 => {
+            if by.x is .Some(x) && k.has_part(args[1], x) { return .None }
+            let .Some(d) = k.derive_by(args[0], by.x, by.total)? else { return .None }
+            return .Some(k.make(INDEXED, [d, args[1]]))
+        }
         IF | WHICH if args.len() > 1 => {
             // The conditions stay: the first one, and for `Which` every other one.
             for i in 1..args.len() { if k.what(t) == IF || i % 2 == 1 { let .Some(d) = k.derivative(args[i], by, mut known)? else { return .None }; args[i] = d } }
@@ -159,7 +169,15 @@ fn Kernel.derivative_of_call(mut k: Kernel, t: Term, by: By, mut known: Map<Term
         }
         _ => {}
     }
+    if k.what(t) == CONDITIONAL_EXPRESSION && args.len() == 2 { let .Some(d) = k.derivative(args[0], by, mut known)? else { return .None }; return .Some(k.make(CONDITIONAL_EXPRESSION, [d, args[1]])) }
     if k.rows_of(t) is .Some((all, other)) {
+        if by.x is .Some(x) && !by.total && all.any({ r => k.has_part(r.1, x) }) {
+            // Nobody wants to know what was divided by 0 where the ends of the cases were looked at.
+            let said = k.take_messages()
+            let found = try k.slope_of_cases(t, x, mut known)
+            k.work.messages = said
+            return found?
+        }
         let rows: Vec<Term> = []
         for (value, when) in all { let .Some(d) = k.derivative(value, by, mut known)? else { return .None }; rows.push(k.make(LIST, [d, when])) }
         let .Some(rest) = k.derivative(other, by, mut known)? else { return .None }

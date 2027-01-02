@@ -1,0 +1,319 @@
+/// Taking texts apart and putting them together by the places of their characters.
+// After StringFunctions.java and StringUtilityFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `f({a, b}, x)` as `{f(a, x), f(b, x)}`, if the first argument is a list, and, where that is asked for, one of nothing but texts.
+fn Kernel.for_each_text(mut k: Kernel, t: Term, only_texts: bool) -> Option<Term> {
+    let (args, all) = (k.args(t), k.arg(t, 0))
+    if k.what(all) != LIST || only_texts && !k.args(all).all({ a => k.is_text(a) }) { return .None }
+    let calls: Vec<Term> = []
+    for a in k.args(all) { args[0] = a; calls.push(k.apply(k.head(t), args)) }
+    .Some(k.make(LIST, calls))
+}
+
+/// Which of `many` characters are meant, counted from 0: the first `n`, for `-n` the last ones, `UpTo(n)`, `{a}`, `{a, b}`, `{a, b, step}`, `a;;b;;step`, `All` and `None`. Nothing if some of them are not there.
+fn Kernel.places_meant(k: Kernel, spec: Term, many: i64) -> Option<Vec<u64>> {
+    if spec == Term.of(ALL) { return places_between(1, many, 1, many) }
+    if spec == Term.of(NONE) || k.what(spec) == LIST && k.len(spec) == 0 { return .Some([]) }
+    if k.what(spec) == UP_TO && k.len(spec) == 1 {
+        if k.what(k.arg(spec, 0)) == DIRECTED_INFINITY && k.args(k.arg(spec, 0)) == [ONE] { return places_between(1, many, 1, many) }
+        return if k.small(k.arg(spec, 0)) is .Some(n) && n >= 0 { places_between(1, std.num.min(n, many), 1, many) } else { .None }
+    }
+    let span = k.what(spec) == SPAN
+    if k.what(spec) != LIST && !span { return if k.small(spec) is .Some(n) && n <= many && n >= -many { if n < 0 { places_between(many + n + 1, many, 1, many) } else { places_between(1, n, 1, many) } } else { .None } }
+    let ends: Vec<i64> = []
+    for a in k.args(spec) { if span && a == Term.of(ALL) && ends.len() < 2 { ends.push(if ends.is_empty() { 1 } else { -1 }) } else if k.small(a) is .Some(n) { ends.push(n) } else { return .None } }
+    match ends.len() { 1 => places_between(ends[0], ends[0], 1, many), 2 => places_between(ends[0], ends[1], 1, many), 3 => places_between(ends[0], ends[1], ends[2], many), _ => .None }
+}
+/// From `a` to `b` in steps. Below 0 it is counted from the end, and as the beginning 0 is the place behind the end, so that `{0, n}` is as empty as `{n+1, n}`.
+fn places_between(a: i64, b: i64, step: i64, many: i64) -> Option<Vec<u64>> {
+    let (from, to, by) = (if a <= 0 { many + a + 1 } else { a }, if b < 0 { many + b + 1 } else { b }, std.num.clamp(step, -many - 1, many + 1))
+    if by == 0 || from < 0 || to < 0 || from > many + 1 || to > many + 1 { return .None }
+    if if by > 0 { from < 1 || to > many || from > to + 1 } else { from > many || to < 1 || from < to - 1 } { return .None }
+    let (all, i): (Vec<u64>, i64) = ([], from)
+    while if by > 0 { i <= to } else { i >= to } { all.push(i.to_u64() - 1); i += by }
+    .Some(all)
+}
+
+/// `StringTake(text, places)`, `StringDrop(text, places)`, and both for `StringTakeDrop(text, places)`.
+fn Kernel.take_letters(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, spec, name) = (k.arg(t, 0), k.arg(t, 1), k.what(t))
+    if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
+    if !k.is_text(x) { k.say("${name_of(name)}::strse: A text or a list of texts is expected instead of ${k.shown(x)}."); return .None }
+    // Several places at once, each of them for itself.
+    if k.what(spec) == LIST && k.len(spec) > 0 && (k.len(spec) > 3 || !k.args(spec).all({ a => k.whole_number(a) is .Some(_) }) || name == STRING_TAKE && k.len(spec) == 3 && k.arg(spec, 2) == ZERO) {
+        if name != STRING_TAKE { return .None }
+        let calls = [k.make(STRING_TAKE, [x, one]) for one in k.args(spec)]
+        return .Some(k.make(LIST, calls))
+    }
+    let cs = characters_in(k.text_of(x))
+    let .Some(places) = k.places_meant(spec, cs.len().to_i64()) else { k.say("${name_of(name)}::${if name == STRING_DROP { "drop" } else { "take" }}: The characters ${k.shown(spec)} of ${k.shown(x)} are not there."); return .None }
+    let (taken, gone) = ([cs[i] for i in places], [false for _ in cs])
+    for i in places { gone[i] = true }
+    let left = [cs[i] for i in 0..cs.len() if !gone[i]]
+    if name == STRING_TAKE_DROP { let both = [k.made_text(text_of_letters(taken))?, k.made_text(text_of_letters(left))?]; return .Some(k.make(LIST, both)) }
+    .Some(k.made_text(text_of_letters(if name == STRING_TAKE { taken } else { left }))?)
+}
+/// The name of a function that the library knows, for a message.
+fn name_of(name: u32) -> str { KNOWN_NAMES[name.to_u64()].0.clone() }
+
+/// `StringPart(text, n)`, one character, and for a list of numbers, a span and `All` a list of them.
+fn Kernel.letters_at(mut k: Kernel, t: Term) -> Option<Term> {
+    let (x, spec) = (k.arg(t, 0), k.arg(t, 1))
+    if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
+    if !k.is_text(x) { return .None }
+    let cs = characters_in(k.text_of(x))
+    let many = cs.len().to_i64()
+    let places: Vec<u64> = []
+    if spec == Term.of(ALL) || k.what(spec) == SPAN {
+        let .Some(all) = k.places_meant(spec, many) else { k.say("StringPart::take: The characters ${k.shown(spec)} of ${k.shown(x)} are not there."); return .None }
+        places = all
+    } else {
+        for w in k.args_of(spec, LIST) {
+            let .Some(i) = k.place(many, w) else { return .None }
+            if i < 1 || i > many { k.say("StringPart::partw: Part ${k.shown(w)} of ${k.shown(x)} does not exist."); return .None }
+            places.push(i.to_u64() - 1)
+        }
+    }
+    let all = [k.text(std.text.from_scalar(cs[i])) for i in places]
+    .Some(if k.is_number(spec) { all[0] } else { k.make(LIST, all) })
+}
+
+/// `StringInsert(text, new, place)`, or at several places of the text as it was. `-1` is the one behind the end.
+fn Kernel.insert_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.for_each_text(t, false) is .Some(all) { return .Some(all) }
+    if !k.is_text(k.arg(t, 0)) || !k.is_text(k.arg(t, 1)) { return .None }
+    let (cs, new, places) = (characters_in(k.text_of(k.arg(t, 0))), characters_in(k.text_of(k.arg(t, 1))), Vec.new<u64>())
+    let many = cs.len().to_i64()
+    for w in k.args_of(k.arg(t, 2), LIST) {
+        let n = k.small(w) ?? 0
+        if n == 0 || n > many + 1 || n < -many - 1 { k.say("StringInsert::ins: There is no place ${k.shown(w)} in ${k.shown(k.arg(t, 0))}."); return .None }
+        places.push((if n < 0 { many + n + 1 } else { n - 1 }).to_u64())
+    }
+    if places.is_empty() { return .None }
+    places.sort_by({ a, b => a.cmp(b) })
+    k.check_bytes(cs.len() + places.len().saturating_mul(new.len()))?
+    let (all, at): (Vec<u32>, u64) = ([], 0)
+    for p in places { all.append_copy(cs[at..p].to_vec()); all.append_copy(new); at = p }
+    all.append_copy(cs[at..].to_vec())
+    .Some(k.made_text(text_of_letters(all))?)
+}
+/// `StringReplacePart(text, new, {a, b})`, or several at once, all counted in the text as it was. One that overlaps an earlier one of the list is left out.
+fn Kernel.replace_letters(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, new, where) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2))
+    if !k.is_text(x) { return .None }
+    let several = k.what(where) == LIST && k.len(where) > 0 && k.args(where).all({ w => k.what(w) == LIST })
+    let spans: Vec<Term> = if several { k.args(where) } else { [where] }
+    let news: Vec<Term> = if several && k.what(new) == LIST { k.args(new) } else { [new for _ in spans] }
+    if news.len() != spans.len() || !news.all({ a => k.is_text(a) }) { return .None }
+    let (cs, all) = (characters_in(k.text_of(x)), Vec.new<(u64, u64, Term)>())
+    let many = cs.len().to_i64()
+    for i in 0..spans.len() {
+        let .Some((from, to)) = k.span_meant(spans[i], many) else { return .None }
+        if from < 1 || to > many || to < from - 1 { k.say("StringReplacePart::take: The characters ${k.shown(spans[i])} of ${k.shown(x)} are not there."); return .None }
+        let (a, b) = (from.to_u64() - 1, to.to_u64())
+        if !all.any({ s => a < b && s.0 < s.1 && a < s.1 && s.0 < b }) { all.push((a, b, news[i])) }
+    }
+    // What is put in at one and the same place stays in the order of the list.
+    all.sort_by({ a, b => a.0.cmp(b.0) })
+    let (made, at) = ("", 0u64)
+    for (a, b, u) in all { if a > at { made.push(text_of_letters(cs[at..a])) }; made.push(k.text_of(u)); at = std.num.max(at, b); k.check_bytes(made.len())? }
+    made.push(text_of_letters(cs[at..]))
+    .Some(k.made_text(made)?)
+}
+/// `n` for the first `n`, `-n` for the last ones, `{a}` and `{a, b}`: from where to where, counted from 1.
+fn Kernel.span_meant(k: Kernel, t: Term, many: i64) -> Option<(i64, i64)> {
+    if k.small(t) is .Some(n) { return if n > many || n < -many { .Some((1, many + 1)) } else if n < 0 { .Some((many + n + 1, many)) } else { .Some((1, n)) } }
+    if k.what(t) != LIST || k.len(t) == 0 || k.len(t) > 2 { return .None }
+    let (.Some(a), .Some(b)) = (k.place(many, k.arg(t, 0)), k.place(many, k.arg(t, k.len(t) - 1))) else { return .None }
+    .Some((a, b))
+}
+
+/// `StringJoin(..)`, also of texts in lists. Beside something that is no text only neighbours are joined.
+fn Kernel.join_texts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (parts, run, open): (Vec<Term>, str, bool) = ([], "", false)
+    for a in k.spread(k.args(t), Term.of(LIST)) {
+        k.count_step()?
+        if k.is_text(a) { run.push(k.text_of(a)); open = true; k.check_bytes(run.len())?; continue }
+        if !run.is_empty() { parts.push(k.made_text(run)?); run = "" }
+        parts.push(a)
+    }
+    if parts.is_empty() { return .Some(k.made_text(run)?) }
+    if open && !run.is_empty() { parts.push(k.made_text(run)?) }
+    let joined = k.make(STRING_JOIN, parts)
+    if joined == t { k.say("StringJoin::string: A text is expected instead of ${k.shown([a for a in parts if !k.is_text(a)][0])}."); return .None }
+    .Some(joined)
+}
+
+fn Kernel.reversed_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if !k.is_text(x) { k.say("StringReverse::strse: A text or a list of texts is expected instead of ${k.shown(x)}."); return .None }
+    let cs = characters_in(k.text_of(x))
+    cs.reverse()
+    .Some(k.made_text(text_of_letters(cs))?)
+}
+/// `StringRepeat(text, n)`, and at most `most` characters of it.
+fn Kernel.repeated_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    let (.Some(n), .Some(most)) = (k.small(k.arg(t, 1)), if k.len(t) == 3 { k.small(k.arg(t, 2)) } else { Option.Some(std.i64.MAX) }) else { return .None }
+    if !k.is_text(x) { return .None }
+    if n < 0 || most < 0 { k.say("StringRepeat::intp: A number above 0 is expected instead of ${k.shown(k.arg(t, if n < 0 { 1 } else { 2 }))}."); return .None }
+    let cs = characters_in(k.text_of(x))
+    if cs.is_empty() || n == 0 || most == 0 { return .Some(k.text("")) }
+    let all = std.num.min(n.to_u64().saturating_mul(cs.len()), most.to_u64())
+    k.check_bytes(all)?
+    let whole = "${text_of_letters(cs).repeat(all / cs.len())}${text_of_letters(cs[0..all % cs.len()])}"
+    .Some(k.made_text(whole)?)
+}
+/// `StringRotateLeft(text, n)` and `StringRotateRight(text, n)`.
+fn Kernel.rotated_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
+    let .Some(n) = (if k.len(t) == 2 { k.small(k.arg(t, 1)) } else { Option.Some(1i64) }) else { return .None }
+    if !k.is_text(k.arg(t, 0)) { return .None }
+    let cs = characters_in(k.text_of(k.arg(t, 0)))
+    if cs.is_empty() { return .Some(k.arg(t, 0)) }
+    let many = cs.len().to_i64()
+    let by = (if k.what(t) == STRING_ROTATE_LEFT { n % many + many } else { many - n % many }) % many
+    .Some(k.made_text("${text_of_letters(cs[by.to_u64()..])}${text_of_letters(cs[0..by.to_u64()])}")?)
+}
+
+/// `StringPadLeft(text, n, with)` and `StringPadRight`: filled up to `n` characters or cut to them, or each text of a list to the longest one. What it is filled with is counted from the far end: `StringPadLeft("abc", 9, "xy")` is `"yxyxyxabc"`.
+fn Kernel.padded_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, many, left) = (k.arg(t, 0), k.len(t), k.what(t) == STRING_PAD_LEFT)
+    let with: Vec<u32> = [' ']
+    if many == 3 {
+        if !k.is_text(k.arg(t, 2)) { return .None }
+        with = characters_in(k.text_of(k.arg(t, 2)))
+        if with.is_empty() { k.say("${name_of(k.what(t))}::stringnz: There is nothing to fill it up with."); return .None }
+    }
+    let to_longest = many == 1 || k.arg(t, 1) == Term.of(AUTOMATIC)
+    if k.is_text(x) && to_longest { return if many == 1 { .None } else { .Some(x) } }
+    if k.what(x) == LIST && k.len(x) == 0 { return .Some(k.text("")) }
+    let texts = k.args_of(x, LIST)
+    if !texts.all({ a => k.is_text(a) }) { k.say("${name_of(k.what(t))}::string: A text or a list of texts is expected instead of ${k.shown(x)}."); return .None }
+    let n = 0i64
+    if to_longest { for a in texts { n = std.num.max(n, k.text_of(a).char_count().to_i64()) } } else if k.small(k.arg(t, 1)) is .Some(m) && m >= 0 { n = m } else { return .None }
+    k.check_bytes(n.to_u64().saturating_mul(texts.len()))?
+    let all: Vec<Term> = []
+    for a in texts {
+        let (cs, n, m) = (characters_in(k.text_of(a)), n.to_u64(), with.len())
+        let here = cs.len()
+        let whole: Vec<u32> = if n <= here { if left { cs[here - n..].to_vec() } else { cs[0..n].to_vec() } } else if left { [if i < n - here { with[m - 1 - (n - 1 - i) % m] } else { cs[i - (n - here)] } for i in 0..n] } else { [if i < here { cs[i] } else { with[i % m] } for i in 0..n] }
+        all.push(k.made_text(text_of_letters(whole))?)
+    }
+    .Some(if k.is_text(x) { all[0] } else { k.make(LIST, all) })
+}
+
+/// `StringRiffle(list, between)`: all parts in one text, as they are written, with something between them, and before and behind them for `{before, between, behind}`. The rows of a list of lists stand in lines, or have `between` between them, and their parts what comes as the third argument.
+fn Kernel.riffled_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, many) = (k.arg(t, 0), k.len(t))
+    if k.what(x) != LIST { k.say("StringRiffle::list: A list is expected instead of ${k.shown(x)}."); return .None }
+    let rows = k.len(x) > 0 && k.args(x).all({ a => k.what(a) == LIST })
+    let (before, between, behind, inner) = ("", if rows { "\n" } else { " " }, "", " ")
+    if many > 1 {
+        let u = k.arg(t, 1)
+        let parts = k.args_of(u, LIST)
+        if !parts.all({ a => k.is_text(a) }) || parts.len() != 1 && parts.len() != 3 || parts.len() == 1 && !k.is_text(u) { k.say("StringRiffle::string: A text is expected instead of ${k.shown(u)}."); return .None }
+        if parts.len() == 3 { before = k.text_of(parts[0]).to_owned(); between = k.text_of(parts[1]).to_owned(); behind = k.text_of(parts[2]).to_owned() } else { between = k.text_of(u).to_owned() }
+    }
+    if many == 3 { if !k.is_text(k.arg(t, 2)) { k.say("StringRiffle::string: A text is expected instead of ${k.shown(k.arg(t, 2))}."); return .None }; inner = k.text_of(k.arg(t, 2)).to_owned() }
+    let s = before
+    for i in 0..k.len(x) {
+        if i > 0 { s.push(between) }
+        let row: Vec<Term> = if rows { k.args(k.arg(x, i)) } else { [k.arg(x, i)] }
+        for j in 0..row.len() { k.count_step()?; if j > 0 { s.push(inner) }; s.push(k.bare_text(row[j])?); k.check_bytes(s.len())? }
+    }
+    s.push(behind)
+    .Some(k.made_text(s)?)
+}
+
+/// `StringPartition(text, n, step)`: pieces of `n` characters. What is left at the end is only one for `UpTo(n)`.
+fn Kernel.text_in_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, size) = (k.arg(t, 0), k.arg(t, 1))
+    if !k.is_text(x) { k.say("StringPartition::string: A text is expected instead of ${k.shown(x)}."); return .None }
+    let open = k.what(size) == UP_TO && k.len(size) == 1
+    let n = k.small(if open { k.arg(size, 0) } else { size }) ?? 0
+    let step = if k.len(t) == 3 { k.small(k.arg(t, 2)) ?? 0 } else { n }
+    if n <= 0 || step <= 0 { k.say("StringPartition::intpm: A whole number above 0 is expected instead of ${k.shown(k.arg(t, if n <= 0 { 1 } else { 2 }))}."); return .None }
+    let (cs, parts, i) = (characters_in(k.text_of(x)), Vec.new<Term>(), 0u64)
+    while i < cs.len() {
+        let end = i.saturating_add(n.to_u64())
+        if end > cs.len() && !open { break }
+        parts.push(k.made_text(text_of_letters(cs[i..std.num.min(end, cs.len())]))?)
+        i = i.saturating_add(step.to_u64())
+        k.count_step()?
+    }
+    .Some(k.make(LIST, parts))
+}
+
+/// `InsertLinebreaks(text, n)`: lines of at most `n` characters, broken where a blank stands, or in a word that is longer.
+fn Kernel.with_line_ends(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let n = if k.len(t) == 2 { k.small(k.arg(t, 1)) ?? 0 } else { 78 }
+    if !k.is_text(k.arg(t, 0)) { return .None }
+    if n <= 0 { k.say("InsertLinebreaks::intp: A whole number above 0 is expected instead of ${k.shown(k.arg(t, 1))}."); return .None }
+    let (most, out, long, begun) = (n.to_u64(), "", 0u64, false)
+    for word in std.text.split(k.text_of(k.arg(t, 0)).to_owned(), " ") {
+        k.count_step()?
+        let cs = characters_in(word)
+        if begun { if long + 1 + cs.len() <= most { out.push(" $word"); long += 1 + cs.len(); continue }; out.push("\n") }
+        let at = 0u64
+        while cs.len() - at > most { out.push("${text_of_letters(cs[at..at + most])}\n"); at += most }
+        out.push(text_of_letters(cs[at..]))
+        long = cs.len() - at
+        begun = true
+    }
+    .Some(k.made_text(out)?)
+}
+/// `Snippet(text, n)`: the first `n` lines, for `-n` the last ones, or those of a span, each with at most 80 characters.
+fn Kernel.snippet(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if !k.is_text(k.arg(t, 0)) { return .None }
+    let lines = std.text.split(k.text_of(k.arg(t, 0)).to_owned(), "\n")
+    let (many, which) = (lines.len().to_i64(), if k.len(t) == 2 { k.arg(t, 1) } else { ONE })
+    let (from, to) = (0i64, many)
+    if k.small(which) is .Some(n) { if n == 0 { return .None }; if n > 0 { to = std.num.min(n, many) } else { from = std.num.max(many + std.num.max(n, -many), 0) } } else if k.what(which) == SPAN && k.len(which) == 2 {
+        let (a, b) = (if k.arg(which, 0) == Term.of(ALL) { 1 } else { k.small(k.arg(which, 0)) ?? 0 }, if k.arg(which, 1) == Term.of(ALL) { -1 } else { k.small(k.arg(which, 1)) ?? 0 })
+        if a == 0 || b == 0 { return .None }
+        from = std.num.clamp(if a > 0 { a - 1 } else { many + std.num.max(a, -many) }, 0, many)
+        to = std.num.clamp(if b > 0 { b } else { many + std.num.max(b, -many - 1) + 1 }, from, many)
+    } else { return .None }
+    let shown = [{ let cs = characters_in(l); text_of_letters(cs[0..std.num.min(80, cs.len())]) } for l in lines[from.to_u64()..to.to_u64()]]
+    .Some(k.made_text(std.text.join(shown, "\n"))?)
+}
+/// `TextWords(text)` without what stands between them, and `TextSentences(text)`, each up to a point, a question mark or an exclamation mark that a blank follows.
+fn Kernel.words_of_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
+    if !k.is_text(k.arg(t, 0)) { return .None }
+    let (cs, all) = (characters_in(k.text_of(k.arg(t, 0))), Vec.new<Term>())
+    k.limits.check_terms(cs.len())?
+    if k.what(t) == TEXT_WORDS { for (a, b) in words_in(cs) { all.push(k.text(text_of_letters(cs[a..b]))) } } else {
+        let from = 0u64
+        for i in 0..cs.len() {
+            if i + 1 < cs.len() && !((cs[i] == '.' || cs[i] == '?' || cs[i] == '!') && is_space(cs[i + 1])) { continue }
+            let sentence = text_of_letters(cs[from..i + 1]).trim()
+            if !sentence.is_empty() { all.push(k.text(sentence)) }
+            from = i + 1
+        }
+    }
+    .Some(k.make(LIST, all))
+}
+/// `CharacterCounts(text, n)`, how often each run of `n` characters is there, single ones with the most frequent first and of those that are as frequent the last one, and `LetterCounts(text, n, others)`, which looks at letters alone and the others that are given.
+fn Kernel.counts_of_letters(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
+    let (args, options) = k.text_options(t, [IGNORE_CASE], 1)
+    let (n, letters) = (if args.len() > 1 { k.small(args[1]) ?? 0 } else { 1 }, k.what(t) == LETTER_COUNTS)
+    if !k.is_text(args[0]) || n <= 0 || args.len() > if letters { 3 } else { 2 } { return .None }
+    let cs = characters_in(if options[0] == .Some(Term.of(TRUE)) { std.text.lower(k.text_of(args[0])) } else { k.text_of(args[0]).to_owned() })
+    let others = if args.len() == 3 { k.args_of(args[2], LIST) } else { Vec.new<Term>() }
+    let (order, counts): (Vec<Term>, Map<Term, i64>) = ([], Map.new())
+    for i in 0..cs.len() {
+        k.count_step()?
+        if n > (cs.len() - i).to_i64() { break }
+        let run = cs[i..i + n.to_u64()].to_vec()
+        if letters && !run.all({ c => is_any_letter(c) || others.any({ o => k.text_of(o) == std.text.from_scalar(c) }) }) { continue }
+        let key = k.made_text(text_of_letters(run))?
+        if counts.get_cloned(key) is .Some(m) { counts.insert(key, m + 1) } else { order.push(key); counts.insert(key, 1) }
+    }
+    if n == 1 { order.reverse(); order.sort_by({ a, b => (counts.get_cloned(b) ?? 0).cmp(counts.get_cloned(a) ?? 0) }) }
+    let rules = [k.make(RULE, [key, k.whole(counts.get_cloned(key) ?? 0)]) for key in order]
+    .Some(k.make(ASSOCIATION, rules))
+}

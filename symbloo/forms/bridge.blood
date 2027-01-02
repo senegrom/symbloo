@@ -108,8 +108,8 @@ fn Kernel.is_made_of_letters(k: Kernel, t: Term) -> bool {
 fn Kernel.is_whole_power(k: Kernel, t: Term) -> bool { k.is_power(t) && k.is_made_of_letters(k.arg(t, 0)) && k.small(k.arg(t, 1)) is .Some(n) && n.unsigned_abs() <= HIGHEST_POWER }
 /// Whether it has a place in no sum and no product of quantities.
 fn Kernel.is_no_quantity(k: Kernel, t: Term) -> bool {
-    if t == Term.of(INDETERMINATE) || k.is_text(t) || is_truth(t) { return true }
-    match k.what(t) { LIST | DIRECTED_INFINITY | RULE | RULE_DELAYED | EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | AND | OR | NOT => true, _ => false }
+    if t == Term.of(INDETERMINATE) || k.is_text(t) || is_truth(t) || k.is_sealed(t) { return true }
+    match k.what(t) { LIST | ASSOCIATION | DIRECTED_INFINITY | RULE | RULE_DELAYED | EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | AND | OR | NOT => true, _ => false }
 }
 
 /// Adds the letters of `t`, those first that others are made of. False if it is no quantity.
@@ -122,7 +122,7 @@ fn Kernel.add_letters(mut k: Kernel, mut ls: Letters, t: Term, mut seen: Map<Ter
     else if k.number_of(t) is .Some(n) {
         let (complex, decimal) = (!n.is_real(), !n.is_exact())
         if complex { let _ = ls.add(half_turn()) }
-        if decimal { let _ = ls.add(LetterPower { base: k.double(1.0), exponent: ONE, times: Fraction.small(1) }) }
+        if decimal { let _ = ls.add(LetterPower { base: k.decimal_one(), exponent: ONE, times: Fraction.small(1) }) }
     }
     else {
         for p in k.letter_powers(t, ls.apart) {
@@ -363,7 +363,7 @@ fn Kernel.exact_sides(k: Kernel, t: Term) -> Option<(Fraction, Fraction)> {
     let (x, y) = (re.to_fraction()?, if im is .Some(s) { s.to_fraction()? } else { Fraction.small(0) })
     .Some((x, y))
 }
-fn Side.to_fraction(s: Side) -> Option<Fraction> { match s { .Exact { x } => .Some(x.clone()), .Rounded { x } => fraction_for(x, false), .Long { x } => .Some(x.x.to_fraction()) } }
+fn Side.to_fraction(s: Side) -> Option<Fraction> { match s { .Exact { x } => .Some(x.clone()), .Rounded { x } => fraction_for(x, false), .Long { x } => if x.x.is_far_out() { .None } else { .Some(x.simplest()) } } }
 
 /// The polynomial with the parts of expressions in the places of its letters.
 pub fn Kernel.from_poly(mut k: Kernel, p: Poly, ls: Letters) -> Term fails { GivenUp } { k.from_multiple(p, Fraction.small(1), ls)? }

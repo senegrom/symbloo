@@ -1,0 +1,125 @@
+Eigenvalues(N({{2,1},{5,3}},30))	as many digits as are right, by how much the value changes with its numbers	{4.79128784747792000329402359686,0.20871215252207999670597640314}
+Eigenvectors(N({{2,1},{5,3}},30))	the first part of a vector is above 0	{{0.337266922622410974051775326415,0.9414090624722117304808206716758},{0.487444739694829407735427173137,-0.87315383853238599841528583186}}
+Eigenvalues(N({{1,I},{2,3-I}},25))	another form of the same value	{3,1-I*1}
+Eigenvalues(N({{4,2*I,0},{-2*I,1,3},{0,3,-5}},30))	as many digits as are right, by how much the value changes with its numbers	{-6.30179780072571479421440970038,5.20406921942467555116884370265,1.0977285813010392430455659977}
+Eigenvalues(N({{1,1,1},{-1,-1,-1},{0,0,0}},30))	as many digits as are right, by how much the value changes with its numbers	{0.0*10^-14,0.0*10^-14,0}
+Eigenvalues({{N(1/3,30),N(1/7,30)},{N(2/3,30),N(2/7,30)}})	as many digits as are right, by how much the value changes with its numbers	{0.619047619047619047619047619048,0.0*10^-30}
+Precision(Eigenvalues({{N(2/3,25),1},{N(1/7,40),3}}))	as many digits as are right, by how much the value changes with its numbers	24.96996
+Eigenvalues(N({{2,1},{5,3}},20),-1)	as many digits as are right, by how much the value changes with its numbers	{0.2087121525220799967}
+Eigenvectors(N({{2,1},{5,3}},20),{2})	the first part of a vector is above 0	{{0.48744473969482940774,-0.87315383853238599842}}
+Eigenvalues({{N(1/3,30),2.5},{3,4}})	as many digits as are right, by how much the value changes with its numbers	{5.46229,-1.12895}
+Eigenvalues({{N(1/3,30),Pi},{1,2}})	as many digits as are right, by how much the value changes with its numbers	{3.1252470449085803531032223983709,-0.7919137115752470197698890650376}
+Precision(Eigenvalues({{N(1/3,20),Sqrt(2)},{I*E,2}}))	as many digits as are right, by how much the value changes with its numbers	20.76638
+InputForm((3.0`20+4.0`20*I)^(3/2))	as many digits as are right, by how much the value changes with its numbers	Complex(2`19.1249,1.1`19.8239*^1)
+InputForm((2.0`20+1.0`20*I)^(1.5`20+0.5`15*I))	as many digits as are right, by how much the value changes with its numbers	Complex(1.20798892052047`14.9922,2.3607267285843075`16.5855)
+InputForm(Arg(-6.0`20))	as many digits as are right, by how much the value changes with its numbers	3.14159265358979323846264338327950288`36
+InputForm(Log(6.0`20+8.0`25*I))	as many digits as are right, by how much the value changes with its numbers	Complex(2.30258509299404568402`20.8059,9.2729521800161223243`20.286*^-1)
+InputForm(Log(2, 6.0`20+8.0`25*I))	as many digits as are right, by how much the value changes with its numbers	Complex(3.32192809488736234787`20.8059,1.3378042124509761964`20.286)
+InputForm(Log(-6.0`20))	as many digits as are right, by how much the value changes with its numbers	Complex(1.7917594692280550008`20.2533,3.14159265358979323846264338327950288`36)
+InputForm(ArcSin(3.5`20))	as many digits as are right, by how much the value changes with its numbers	Complex(1.57079632679489661923132169163975144`36,-1.92484730023841379`20.2659)
+InputForm(ArcTanh(3.5`20))	as many digits as are right, by how much the value changes with its numbers	Complex(2.9389333245105950409`19.9753*^-1,-1.57079632679489661923132169163975144`36)
+InputForm((-6.0`20)^3.0`20)	as many digits as are right, by how much the value changes with its numbers	-2.16`18.8586*^2
+InputForm(ArcSin(-5.0`45))	as many digits as are right, by how much the value changes with its numbers	Complex(-1.570796326794896619231321691639751442098584699687552910487472`61,2.29243166956117768780078731134801543162186824`45.3514)
+InputForm(ArcSin(1.0`25))	as many digits as are right, by how much the value changes with its numbers	1.570796326795`12.5456
+InputForm(ArcSin(-1.0`25))	as many digits as are right, by how much the value changes with its numbers	-1.570796326795`12.5456
+InputForm(ArcCsc(1.0`25))	as many digits as are right, by how much the value changes with its numbers	1.570796326795`12.5456
+InputForm(ArcCosh(-1.0`25))	beside -1 both parts change	Complex(0``12.3495,3.14159265359`12.8466)
+InputForm((1.0`20+2*I)^(10^13))	beyond 10^(10^12) everything is Overflow()	Overflow()
+InputForm((Exp(3*10^(-25))-1)*2.0`30)	as many digits as are right, by how much the value changes with its numbers	6.0000000000000000000000009`30*^-25
+InputForm((Exp(10^(-40))-1)*2.0`30)	exact numbers keep all digits beside decimals, also where they cancel	2`30*^-40
+InputForm(2.0`30*(Sqrt(10^40+1)-10^20)+1)	as many digits as are right, by how much the value changes with its numbers	1.00000000000000000001`50
+InputForm(2.0`40+10^20-Sqrt(10^40+10^12))	as many digits as are right, by how much the value changes with its numbers	1.999999995`32.301
+InputForm(2.0`30*Sin(10^20/7))	as many digits as are right, by how much the value changes with its numbers	1.43109107799570388584125535369`30
+InputForm(2.0`30*(Exp(I*3*10^(-25))-1))	exact numbers keep all digits beside decimals, also where they cancel	Complex(-9`17.3266*^-50,6`30*^-25)
+InputForm(Exp(2.0`20+10.0`1.5*I))	as many digits as are right, by how much the value changes with its numbers	Complex(-6`0.688183,-4`0.311817)
+InputForm(ArcSin(10^18*1.0`20+7.0`20*I)-Pi/2)	as many digits as are right, by how much the value changes with its numbers	Complex(-7`19.699*^-18,4.213967885445276762174`21.6247*^1)
+InputForm((N(E,20)-N(E,20))*I)	it is an imaginary 0	Complex(0,0``19.2647)
+InputForm(Arg(-2.0`20+0``5*I))	on one side of the real line it is Pi and on the other -Pi, so nothing is known of it	0``-0.79818
+x=N(E,20)-N(E,20);Arg(x+N(10^(-30),20)*I)	it can be anything from 0 to Pi	2
+InputForm(Arg(2*10^(-25)*1.0`20+3.0`20*I))	as many digits as are right, by how much the value changes with its numbers	1.57079632679489661923132162497308477543191803`45.0713
+InputForm(Sign(5.0`20+12.0`3*I))	as many digits as are right, by how much the value changes with its numbers	Complex(3.85`3.06952*^-1,9.231`3.82995*^-1)
+InputForm(Sign(1.0`30+2.0`30*I))	as many digits as are right, by how much the value changes with its numbers	Complex(4.47213595499957939281834733746`29.7959*^-1,8.94427190999915878563669467493`30.3979*^-1)
+InputForm(Sign(10^(-30)*(1.0`30+2.0`30*I)))	as many digits as are right, by how much the value changes with its numbers	Complex(4.47213595499957939281834733746`29.7959*^-1,8.94427190999915878563669467493`30.3979*^-1)
+N(y^(2+3*I))	as many digits as are right, by how much the value changes with its numbers	y^(2.0+I*3.0)
+N(Pi,30);{Element(Im(Sqrt(Pi+I)),Reals),NotElement(Im(Sqrt(Pi+I)),Reals)}	nothing depends on what was asked for before	{True,notelement((1+Pi^2)^(1/4)*Sin(ArcTan(1/Pi)/2),Reals)}
+N(Pi,30);RealDigits(Im(Sqrt(Pi+I)))	nothing depends on what was asked for before	RealDigits((1+Pi^2)^(1/4)*Sin(ArcTan(1/Pi)/2))
+N(Pi,30);Log(-Im(Sqrt(Pi+I)))	nothing depends on what was asked for before	I*Pi+Log((1+Pi^2)^(1/4)*Sin(ArcTan(1/Pi)/2))
+N(Pi,20);{Element((7+2*10^-35*I)^(1/3),Reals),Element((7+2*10^-100*I)^(1/3),Reals)}	nothing depends on what was asked for before	{True,True}
+N(EllipticK(3), 20)	another form of the same value	1.0010773804561062361-I*1.1714200841467698589
+Precision(EllipticE(N(2/7, 25), N(3/11, 25)))	as many digits as are right, by how much the value changes with its numbers	25.00155
+Precision(EllipticF(N(2/7, 40), N(3/11, 22)))	as many digits as are right, by how much the value changes with its numbers	24.43066
+N(EllipticF(1, 3), 20)	another form of the same value	1.0010773804561062361-I*0.7284539368191767961
+N(EllipticF(ArcSin(11/10), -1), 20)	another form of the same value	1.3110287771460599052-I*0.308536787111875596
+Exp(N(I*7^90,25))	as many digits as are right, by how much the value changes with its numbers	0.0*10^0
+Csc(N(1+80*I,25))	as many digits as are right, by how much the value changes with its numbers	3.0374601495243605524025*10^-35-I*1.9503307332043799501540*10^-35
+Precision(N(Cos(10^85+1/7),25))	N has as many digits as are asked for, however much cancels	25
+InputForm(Cos(0``0.5))	as many digits as are right, by how much the value changes with its numbers	1`1.30465
+InputForm(Exp(0``-3))	an exponent that can be 1000 makes anything up to 10^434, and so on	0``-434.294
+InputForm(Sinh(0``-2))	an exponent that can be 1000 makes anything up to 10^434, and so on	0``-43.1284
+InputForm(Exp(0``-1000))	an exponent that can be 1000 makes anything up to 10^434, and so on	0``0
+N(Sqrt(2) + Sqrt(7) - Sqrt(9 + 2*Sqrt(14)), 10)	as many digits as are right, by how much the value changes with its numbers	0.0*10^-680
+N(Pi - 31415926535897932384/10^19)	it is not 0	6.26434*10^-20
+N({CosIntegral(2 + 3*I), ExpIntegralEi(-1 - 2*I)}, 25)	another form of the same value	{1.408292501520849518759125-I*2.983617742029605093121118,0.126784285591559673073703-I*3.106511070661606222212658}
+MachineNumberQ(1.5 + 3.14159265358979324*I)	beside a double only the digits of a double count	True
+MantissaExponent(5/2 + 3, Pi)	another form of the same value	{11/2*1/Pi^2,2}
+Precision(N(Pi*10^10, {20, 5}))	as many digits as are right, by how much the value changes with its numbers	15.49715
+N(Pi/10^10, {20, 5})	as many digits as are right, by how much the value changes with its numbers	0.0*10^-5
+SetAccuracy(N(Pi/10^10, 20), 5)	as many digits as are right, by how much the value changes with its numbers	0.0*10^-9
+{Precision(x /. First(Solve(N(x^2 - 3, 25) == 0, x))), Precision(N(h(3/8)))}	as many digits as are right, by how much the value changes with its numbers	{25.30103,16}
+N(E^(I*Pi/3) - (-1)^(1/3), 30)	as many digits as are right, by how much the value changes with its numbers	0.0*10^-760
+{3.*^1, 7.*^-19 == 7.*10^-19, N(3.*^1, 25), N(4.75*^-6, 25)}	as many digits as are right, by how much the value changes with its numbers	{30.0,True,30.0,4.75*10^-6}
+N(Sqrt(2)/2,2147483647)	another form of the same value	N(1/Sqrt(2),2147483647)
+{10.^400, 2.^5000, 10.^1000000000}	as many digits as are right, by how much the value changes with its numbers	{1.000000000000000*10^400,1.412467032139426*10^1505,1.000000000000000*10^1000000000}
+{N(Gamma(300)), N(10^400), 1.*10^400, N(Exp(1000))}	as many digits as are right, by how much the value changes with its numbers	{1.020191707388135*10^612,1.000000000000000*10^400,1.000000000000000*10^400,1.970071114017047*10^434}
+{Precision(Gamma(250.)), Precision(Factorial(190.)), Precision(Gamma(171.7)), Precision(Gamma(170.))}	as many digits as are right, by how much the value changes with its numbers	{12.81475,12.95571,13.00862,16}
+{Head(Factorial(190.)/Gamma(191.)), Precision(Factorial(190.)/Gamma(191.))}	as many digits as are right, by how much the value changes with its numbers	{Real,12.65353}
+{Precision(Gamma(3.0*^13)), Gamma(1.0*^15), Factorial(5.5*^14)}	beyond 10^(10^12) everything is Overflow()	{Infinity,Overflow(),Overflow()}
+{Gamma(1.0*^-309), Gamma(-1.0*^-309)}	as many digits as are right, by how much the value changes with its numbers	{9.999999999999981*10^308,-9.999999999999981*10^308}
+{Precision(Beta(0.25, 3.0*^-318)), Beta(2.5, 3.5)}	a double has its sixteen digits	{16,0.0368155}
+Binomial(2.0*^300, 3.0*^20)	too large for anything, so it stays	Binomial(2.*10^300,3.*10^20)
+{Precision(Binomial(2600., 1300.)), Precision(Binomial(2600.5, 1150.25)), Binomial(30., 12.)}	as many digits as are right, by how much the value changes with its numbers	{12.69891,12.70303,8.64932*10^7}
+{Precision(Pochhammer(3., 260.)), Pochhammer(300., 2.)}	as many digits as are right, by how much the value changes with its numbers	{12.78958,90300.0}
+{Precision(N(Exp(830))), Precision(N(Gamma(260)))}	something exact has all sixteen digits also where its value is too large for a double	{16,16}
+InputForm(N(Complex(0.0, 0.0), 40))	the parts are doubles	Complex(0.0`,0.0`)
+{1.5,z-x}	a 0 that can be off says so	{1.5,0.0*10^-30+I*0.142857142857142857142857142857}
+{1.5,Sign(Pi*x-Pi*x),-Pi*x==-(Pi*x)}	as many digits as are right, by how much the value changes with its numbers	{1.5,0.0*10^0,True}
+Precision(Cos(N(2*Pi,25)))	as many digits as are right, by how much the value changes with its numbers	48.70467
+{Cos(N(3*Pi,30)),Precision(Cos(N(3*Pi,30)))}	as many digits as are right, by how much the value changes with its numbers	{-1,58.35249}
+Precision(Sin(N(5/2*Pi,25)))	as many digits as are right, by how much the value changes with its numbers	48.51085
+Precision(Sec(N(Pi,25)))	as many digits as are right, by how much the value changes with its numbers	49.30673
+Precision(Csc(N(3/2*Pi,25)))	as many digits as are right, by how much the value changes with its numbers	48.95455
+Accuracy(Sin(N(4*Pi,25)))	as many digits as are right, by how much the value changes with its numbers	23.90079
+FractionalPart(3.`30*I)	it is an imaginary 0	I*0.0*10^-29
+{Sign(-4.5`25*I),Sign(0.75`18*I)}	another form of the same value	{-I*1,I*1}
+Sign(1.`20-1.`20*I)	another form of the same value	0.7071067811865475244-I*0.7071067811865475244
+SetPrecision(FractionalPart(y + 2/7), 10)	a number beside a letter in a function that knows nothing of it stays exact	FractionalPart(2/7+y)
+SetPrecision(N(E, 30), MachinePrecision)	as many digits as are right, by how much the value changes with its numbers	2.71828
+SetPrecision(2/7, 0)	as many digits as are right, by how much the value changes with its numbers	0.0*10^0
+Precision(1.5 + N(Pi,30))	beside a double only the digits of a double count	16
+Precision(LaguerreL(7, 0, 2.5`20))	as many digits as are right, by how much the value changes with its numbers	18.44461
+Precision(Tanh(0.6`20))	as many digits as are right, by how much the value changes with its numbers	20.09964
+0``-1.5	as many digits as are right, by how much the value changes with its numbers	0.0*10^1
+InputForm(Log(4.0`20, 0``15))	a logarithm of what can be 0	DirectedInfinity(-1)
+Accuracy(ArcCos(1.0`4))	as many digits as are right, by how much the value changes with its numbers	1.84948
+Precision(N(Log(1 + 1/7^90), 20))	N has as many digits as are asked for, however much cancels	20
+Precision(N(Log(1 + 1/3^158) + 1/10^74, 26))	N has as many digits as are asked for, however much cancels	26
+N(1 + 10^70*Log(1 + 1/3^158), 26)	as many digits as are right, by how much the value changes with its numbers	1.0000041194738874482030334
+Precision(N(1 + 10^70*Log(1 + 1/3^158), 26))	N has as many digits as are asked for, however much cancels	26
+Block({$MaxExtraPrecision = 20}, N(Sqrt(10^40 + 1) - 10^20, 8))	as many digits as are right, by how much the value changes with its numbers	0.0*10^-7
+Block({$MinPrecision = 10}, Precision(N(E, 25) - 2))	as many digits as are right, by how much the value changes with its numbers	24.422
+Block({$MaxPrecision = 22}, Precision /@ {N(E, 25), N(E, 25) + 2, N(E, 25)^3})	as many digits as are right, by how much the value changes with its numbers	{22,22,21.52288}
+Block({$MaxPrecision = 12}, Precision /@ {SetPrecision(E, 25) + 2, SetPrecision(E, 25)*3, SetPrecision(E, 25)^3})	no number has more digits than that, also one that SetPrecision gives	{12,12,11.52288}
+Block({$MinPrecision = 35}, 1); Precision(N(E, 25) - 2)	as many digits as are right, by how much the value changes with its numbers	24.422
+u = N(5 - 4*I, 26); v = N(5 - 4*I, 18); {Precision(v), Precision(v*v), Precision(v^3), Precision(v + v)}	as many digits as are right, by how much the value changes with its numbers	{18,17.55112,17.27036,18}
+{Precision(N(2 + 3*I, 18)^2), Precision(N(7 - I, 33)*N(1 + 2*I, 18))}	as many digits as are right, by how much the value changes with its numbers	{17.51379,17.9464}
+Block({$MinPrecision = MachinePrecision}, {Precision(N(E, 22) + 2), Precision(N(E, 22) * 3)})	as many digits as are right, by how much the value changes with its numbers	{22.23949,22}
+g(s_?NumericQ) := N(Zeta(s), 40);Abs((s/.FindRoot(g(s) == 3, {s, 1.5}, WorkingPrecision->35)) - 1.41784593578735729296211253832) < 10^-30	the number beside it has thirty digits, so nothing is known of a difference that is smaller than they are	False
+w(x_?NumericQ, y_?NumericQ) := {x^3 + y, x*y - 2};FindRoot(w(x, y) == {5, 0}, {{x, 1}, {y, 1}})	an equation between lists that are only known for numbers stays	FindRoot(w(x,y)=={5,0},{{x,1},{y,1}})
+w(x_?NumericQ, y_?NumericQ) := {x^3 + y, x*y - 2};Precision(x/.FindRoot(w(x, y) == {5, 0}, {{x, 1}, {y, 1}}, WorkingPrecision->30))	an equation between lists that are only known for numbers stays	Infinity
+Precision(Eigenvalues(N({{3,1},{1,5}}, 40)))	as many digits as are right, by how much the value changes with its numbers	39.81053
+InputForm(Accuracy(N(5/3, 0)))	as many digits as are right, by how much the value changes with its numbers	-0.2218487496163564`
+InputForm(Accuracy(N(3 + 4*I, 0)))	as many digits as are right, by how much the value changes with its numbers	-0.6989700043360187`
+Precision(N(2/7, -3))	nobody can ask for fewer than no digits	Infinity
+N(2/7, -3)	nobody can ask for fewer than no digits	N(2/7,-3)
+Precision(N(3/8, 0) + 2)	as many digits as are right, by how much the value changes with its numbers	0.726999
+Precision(N(3/8, 1/2) + 2)	as many digits as are right, by how much the value changes with its numbers	1.30163

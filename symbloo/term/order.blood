@@ -18,21 +18,23 @@ pub fn Kernel.compare(k: Kernel, a: Term, b: Term) -> Ordering {
     }
     if f == PLUS || g == PLUS { return k.compare_from_end(a, b, PLUS) }
     if p != q { return p.cmp(q) }
-    if k.is_applied(a) { k.compare_calls(a, b) } else { name_order(k.text_of(a), k.text_of(b)) }
+    if k.is_text(a) || k.is_name(a) { name_order(k.text_of(a), k.text_of(b)) } else if p == 2 { k.compare_associations(a, b) } else { k.compare_calls(a, b) }
 }
 
-/// Numbers 0, infinity 1, texts 2, names 3, functions 4, and behind them the patterns: those that stand for one, as `_` and `x_`, and those for several.
+/// Numbers 0, infinity 1, associations 2, texts 3, names 4, functions 5, and behind them the patterns: those that stand for one, as `_` and `x_`, and those for several.
 fn Kernel.class(k: Kernel, t: Term) -> u32 {
     match k.nodes[t.at.to_u64()] {
         .Number { .. } => 0
-        .Text { .. } => 2
-        .Name { .. } => 3
+        .Text { .. } => 3
+        .Name { .. } => 4
+        .Sealed { .. } => 5
         .Apply { .. } => match k.what(t) {
             DIRECTED_INFINITY => 1
-            BLANK => 5
-            BLANK_SEQUENCE | BLANK_NULL_SEQUENCE => 6
-            PATTERN | OPTIONAL if k.len(t) > 0 => std.num.max(4, k.class(k.arg(t, k.len(t) - 1)))
-            _ => 4
+            ASSOCIATION => 2
+            BLANK => 6
+            BLANK_SEQUENCE | BLANK_NULL_SEQUENCE => 7
+            PATTERN | OPTIONAL if k.len(t) > 0 => std.num.max(5, k.class(k.arg(t, k.len(t) - 1)))
+            _ => 5
         }
     }
 }
@@ -58,7 +60,17 @@ fn Kernel.compare_calls(k: Kernel, a: Term, b: Term) -> Ordering {
     let o = k.compare(k.head(a), k.head(b)).then(k.len(a).cmp(k.len(b)))
     if !(o is .Equal) { return o }
     for i in 0..k.len(a) { let o = k.compare(k.arg(a, i), k.arg(b, i)); if !(o is .Equal) { return o } }
-    .Equal
+    // What an atom holds comes last.
+    match (k.nodes[a.at.to_u64()], k.nodes[b.at.to_u64()]) { (.Sealed { inside: x, .. }, .Sealed { inside: y, .. }) => k.compare(x, y), (.Sealed { .. }, _) => .Less, (_, .Sealed { .. }) => .Greater, _ => .Equal }
+}
+/// Rule by rule, where `:>` stands before `->`, by the keys before the values; then the shorter one is first.
+fn Kernel.compare_associations(k: Kernel, a: Term, b: Term) -> Ordering {
+    for i in 0..std.num.min(k.len(a), k.len(b)) {
+        let (r, s) = (k.arg(a, i), k.arg(b, i))
+        let o = k.compare(k.head(s), k.head(r)).then(k.compare(r, s))
+        if !(o is .Equal) { return o }
+    }
+    k.len(a).cmp(k.len(b))
 }
 
 /// Small letters and capitals alike, `$` before digits before letters.

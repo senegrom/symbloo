@@ -61,6 +61,7 @@ fn Kernel.rounded_to(mut k: Kernel, t: Term) -> Option<Term> {
 /// `Max` or `Min` of the arguments and of what is in the lists among them. Of those that can be compared only one stays.
 fn Kernel.extreme(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (up, args) = (k.what(t) == MAX, k.spread(k.args(t), Term.of(LIST)))
+    while args.any({ a => k.is_association(a) }) { let lists = [k.as_list(a) for a in args]; args = k.spread(lists, Term.of(LIST)) }
     let (least, best): (Term, Option<Term>) = (k.make(DIRECTED_INFINITY, [if up { MINUS_ONE } else { ONE }]), .None)
     let open: Vec<Term> = []
     for a in args {
@@ -124,17 +125,18 @@ fn Kernel.chopped(mut k: Kernel, t: Term, limit: f64) -> Term {
         return k.number(move rest)
     }
     if !k.is_applied(t) { return t }
+    if k.what(t) == UNDERFLOW { return ZERO }
     let args = [k.chopped(a, limit) for a in k.args(t)]
     k.apply(k.head(t), args)
 }
 
-/// `t` with a fraction in the place of every decimal: the first one in its continued fraction that is the same double. For `Rationalize(t)` one before that is taken as well if it is as `near` as only the right one can be: `1/3` for `0.33333`, and
-/// `3/10` for `0.1+0.2`.
+/// `t` with a fraction in the place of every decimal: the first one in its continued fraction that is the same double. For `Rationalize(t)` it has to be as `near` as only the right one can be, and a double then also has one before that:
+/// `1/3` for `0.33333`, and `3/10` for `0.1+0.2`. Where there is none the decimal stays, as `N(Pi)` does.
 fn Kernel.rationalized(mut k: Kernel, t: Term, near: bool = false) -> Term {
     if k.number_of(t) is .Some(n) {
-        if n.is_exact() { return t }
-        if n is .Long { x } { let q = x.simplest(near); return k.number(.Fraction { x: move q }) }
-        if n is .LongComplex { re, im } { let (p, q) = (re.simplest(near), im.simplest(near)); return k.number(.Complex { re: move p, im: move q }) }
+        if n.is_exact() || n.is_far_out() { return t }
+        if n is .Long { x } { let (q, sure) = x.first_fraction(); return if sure || !near { k.number(.Fraction { x: move q }) } else { t } }
+        if n is .LongComplex { re, im } { let ((p, a), (q, b)) = (re.first_fraction(), im.first_fraction()); return if a && b || !near { k.number(.Complex { re: move p, im: move q }) } else { t } }
         let (re, im) = n.to_f64s()
         return if fraction_for(re, near) is .Some(p) && fraction_for(im, near) is .Some(q) { k.number(.Complex { re: p, im: q }) } else { t }
     }
@@ -144,16 +146,19 @@ fn Kernel.rationalized(mut k: Kernel, t: Term, near: bool = false) -> Term {
 }
 fn fraction_for(x: f64, near: bool) -> Option<Fraction> {
     let value = Fraction.of_f64(x.abs())?
-    let q = first_that_fits(value, value.mul(Fraction.small(1, 1 << 53)), near, .Some(x.abs()))
+    let (q, sure) = first_that_fits(value, value.mul(Fraction.small(1, 1 << 53)), near, .Some(x.abs()))
+    if near && !sure && !(q.is_whole() && x.abs() < 9007199254740992.0) { return .None }
     .Some(if x < 0.0 { q.neg() } else { q })
 }
-/// The same for a decimal that knows how many of its digits are right: the first fraction that is not farther from it than it may be off.
-fn Sure.simplest(s: Sure, near: bool) -> Fraction {
-    if s.x.is_zero() { return Fraction.small(0) }
-    let q = first_that_fits(s.x.abs().to_fraction(), s.off().to_fraction(), near, .None)
-    if s.x.sign() < 0 { q.neg() } else { q }
+/// The same for a decimal that knows how many of its digits are right, and is not far out: the first fraction that is not farther from it than it may be off, and whether that is as near as only the right one can be.
+fn Sure.first_fraction(s: Sure) -> (Fraction, bool) {
+    if s.x.is_zero() { return (Fraction.small(0), true) }
+    let (q, sure) = first_that_fits(s.x.abs().to_fraction(), s.off().to_fraction(), false, .None)
+    (if s.x.sign() < 0 { q.neg() } else { q }, sure)
 }
-fn first_that_fits(value: Fraction, last_place: Fraction, near: bool, double: Option<f64>) -> Fraction {
+fn Sure.simplest(s: Sure) -> Fraction { s.first_fraction().0 }
+/// The first one that is the same double, or no farther away than the last place, or if it may be `early` one that is near enough; and whether it is that.
+fn first_that_fits(value: Fraction, last_place: Fraction, early: bool, double: Option<f64>) -> (Fraction, bool) {
     let ((h, m), (g, l), rest, one) = ((Whole.of(1), Whole.of(0)), (Whole.of(0), Whole.of(1)), value.clone(), Fraction.small(1))
     // The fractions h/m come nearer from both sides in turn, and the last one is the number itself.
     while true {
@@ -162,13 +167,13 @@ fn first_that_fits(value: Fraction, last_place: Fraction, near: bool, double: Op
         let q = Fraction.of(above, below)
         // As near as `1/(10^4*m^2)` is only one of ten thousand by chance. The decimal itself is not known any better than to its last place.
         let times = Fraction.whole(below.mul(below).mul(Whole.of(10_000)))
-        let is_near = near && !above.is_zero() && value.sub(q).abs().mul(times) < one && last_place.mul(times) < one
-        if is_near || (if double is .Some(x) { q.to_f64() == x } else { value.sub(q).abs() <= last_place }) { return q }
+        let is_near = !above.is_zero() && value.sub(q).abs().mul(times) < one && last_place.mul(times) < one
+        if early && is_near || (if double is .Some(x) { q.to_f64() == x } else { value.sub(q).abs() <= last_place }) { return (q, is_near) }
         g = std.mem.replace(mut h, move above)
         l = std.mem.replace(mut m, move below)
         rest = rest.sub(Fraction.whole(n)).inverse()
     }
-    value.clone()
+    (value.clone(), false)
 }
 /// How far off something may be: a number that is not below 0, or a value of this kind, such as `Pi/100`.
 fn Kernel.tolerance(mut k: Kernel, t: Term) -> Option<Fraction> fails { GivenUp } {
@@ -246,7 +251,7 @@ fn Kernel.sinc(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 fn Kernel.real_root(mut k: Kernel, t: Term, x: Term, n: Term) -> Option<Term> fails { GivenUp } {
     let .Some(m) = k.small(n) else { return .None }
     let sign = k.sign_or_way(x)?
-    if m == 0 || sign == .Some(-1) && m % 2 == 0 { k.say("Surd: ${k.shown(t)} has no real value."); return .Some(Term.of(INDETERMINATE)) }
+    if m == 0 || sign == .Some(-1) && m % 2 == 0 { k.say("Surd::noneg: ${k.shown(t)} has no real value."); return .Some(Term.of(INDETERMINATE)) }
     let .Some(s) = sign else { return if m < 0 && m > std.i64.MIN { .Some(k.over(ONE, if m == -1 { x } else { k.make(SURD, [x, k.whole(-m)]) })) } else { .None } }
     let root = k.make(POWER, [if s < 0 { k.negated(x)? } else { x }, k.make(POWER, [n, MINUS_ONE])])
     .Some(if s < 0 { k.make(TIMES, [MINUS_ONE, root]) } else { root })

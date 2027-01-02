@@ -1,0 +1,226 @@
+/// Conditions on whole numbers without a letter that only has to have some value, by the method of David Cooper: it is enough to try the places right above the lower bounds, as many as the divisors have in common.
+/// That `d` divides `p` is said as `p+d*z==0`, where the last of all letters, `z`, stands for any whole number, for each such condition one of its own.
+// After Presburger.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// What has to divide the rest, or 0 if nothing has to.
+fn Poly.divisor(p: Poly) -> Whole { let z = p.letters() - 1; for i in 0..p.len() { if p.power(i, z) > 0 { return p.coefficient(i).abs() } }; Whole.of(0) }
+fn common_multiple(a: Whole, b: Whole) -> Whole { if a.is_zero() || b.is_zero() { a.add(b) } else { a.div(a.gcd(b)).mul(b.abs()) } }
+/// The rests of all coefficients by `d`, and `d` itself before the last letter.
+fn Poly.rests_by(p: Poly, d: Whole) -> Poly {
+    let (n, sum) = (p.letters(), Poly.letter(p.letters() - 1, p.letters()).scale(d))
+    for i in 0..p.len() { if p.power(i, n - 1) == 0 { sum = sum.add(Poly.term(p.coefficient(i).modulo(d), [p.power(i, j) for j in 0..n])) } }
+    sum
+}
+/// `p` compared with 0 for whole values of its letters, as simply as it can be said: `6*x+5<0` is `x+1<=0`, 2 divides `4*x+3` never, and 7 divides `5*x+1` where it divides `x+3`.
+fn compared_whole(p: Poly, how: u32) -> PolyLogic {
+    let (n, d, q) = (p.letters(), p.divisor(), p.clone())
+    if how == LESS { return compared_whole(p.add(Poly.number(Whole.of(1), n)), LESS_EQUAL) }
+    if !d.is_zero() {
+        // Only the rests of the coefficients count, and where that can be the first one is 1.
+        q = p.rests_by(d)
+        if q.coefficient(0).inverse_mod(d) is .Some(u) { q = q.scale(u).rests_by(d) }
+    }
+    // The number in it, and what divides all other coefficients
+    let (c, g) = (Whole.of(0), Whole.of(0))
+    for i in 0..q.len() { if Powers.sum(q.powers_at(i)) == 0 { c = q.coefficient(i) } else { g = g.gcd(q.coefficient(i)) } }
+    if g.is_zero() { return known_logic(sign_fits(c.sign(), how)) }
+    if how == LESS_EQUAL { return .Is { p: q.sub(Poly.number(c, n)).primitive().sub(Poly.number(c.neg().floor_div(g), n)), how } }
+    if !c.modulo(g).is_zero() { return known_logic(how == UNEQUAL) }
+    q = q.primitive()
+    if q == Poly.letter(n - 1, n) { return known_logic(how == EQUAL) }
+    .Is { p: if d.is_zero() { q.upright() } else { q }, how }
+}
+fn PolyLogic.for_whole(l: PolyLogic) -> PolyLogic {
+    match l { .Known { .. } => l.clone(), .Is { p, how } => compared_whole(p, how), .All { list } | .Any { list } => joined_logic(l is .All { .. }, [a.for_whole() for a in list]) }
+}
+
+/// `b` and `s`, where `p` is `b*x+s`. Something that has to be divided becomes `x+u*s` if `b*u` has the rest 1, which says the same. Nothing if `x` stands there with more than a number before it.
+fn Poly.about(p: Poly, x: u64) -> Option<(Whole, Poly)> {
+    let (some, d, n) = (p.parts(x), p.divisor(), p.letters())
+    let .Some(b) = some[0].of.to_number() else { return .None }
+    if some[0].power > 1 { return .None }
+    let s = if some.len() > 1 { some[1].of.clone() } else { Poly.zero(n) }
+    if d.is_zero() { return .Some((b, s)) }
+    let .Some(u) = b.inverse_mod(d) else { return .Some((b, s)) }
+    .Some((Whole.of(1), s.scale(u).sub(Poly.letter(n - 1, n).scale(d.mul(u.sub(Whole.of(1)))))))
+}
+/// Collects the comparisons with the letter `x` in them.
+fn PolyLogic.add_about(l: PolyLogic, x: u64, mut all: Vec<(Poly, u32)>) {
+    match l {
+        .Known { .. } => {}
+        .Is { p, how } => if p.degree(x) > 0 && !all.contains((p.clone(), how)) { all.push((p.clone(), how)) }
+        .All { list } | .Any { list } => for a in list { a.add_about(x, mut all) }
+    }
+}
+/// For which values of the other letters there is a whole one for `x`. Nothing if `x` stands there with more than a number before it, or if that gets too long.
+fn PolyLogic.without_whole(l: PolyLogic, x: u64, limits: Limits) -> Option<PolyLogic> fails { GivenUp } {
+    let m = l.for_whole()
+    if !m.has_letter(x) { return .Some(m) }
+    // If it can hold in a few ways only, each of them by itself is shorter.
+    let .Some(cases) = m.cases(20) else { return m.by_places(x, limits)? }
+    let all: Vec<PolyLogic> = []
+    for c in cases { let .Some(u) = c.without_whole_together(x, limits)? else { return .None }; all.push(u) }
+    .Some(joined_logic(false, all))
+}
+/// The same for conditions that have to hold together.
+fn PolyLogic.without_whole_together(l: PolyLogic, x: u64, limits: Limits) -> Option<PolyLogic> fails { GivenUp } {
+    let parts: Vec<PolyLogic> = match l { .All { list } => list.clone(), _ => [l.clone()] }
+    let (rest, atoms, with): (Vec<PolyLogic>, Vec<(Poly, u32)>, Vec<(Whole, Poly, u32)>) = ([a.clone() for a in parts if !a.has_letter(x)], [], [])
+    l.add_about(x, mut atoms)
+    if atoms.is_empty() { return .Some(l.clone()) }
+    for (p, how) in atoms { let .Some((b, s)) = p.about(x) else { return l.by_places(x, limits)? }; with.push((b, s, how)) }
+    let (n, d) = (atoms[0].0.letters(), atoms[0].0.divisor())
+    let z = Poly.letter(n - 1, n)
+    if with.len() == 1 && !d.is_zero() {
+        // `b*x` has all rests that what divides both numbers divides.
+        let (b, s, how) = with[0].clone()
+        if how == EQUAL { rest.push(compared_whole(s.add(z.scale(d.gcd(b).sub(d))), EQUAL)) }
+        return .Some(joined_logic(true, rest))
+    }
+    if with.find_index({ w => w.2 == EQUAL && w.1.divisor().is_zero() }) is .Some(i) {
+        // `x` is what the equation says, if that is a whole number.
+        let (a, t, _) = with[i].clone()
+        rest.push(compared_whole(t.add(z.scale(a)), EQUAL))
+        for j in 0..with.len() { if j != i { let (b, s, how) = with[j].clone(); rest.push(compared_whole(s.scale(a.abs()).sub(t.scale(b.mul(Whole.of(a.sign())))), how)) } }
+        return .Some(joined_logic(true, rest))
+    }
+    let (low, high) = ([w.clone() for w in with if w.0.sign() < 0], [w.clone() for w in with if w.0.sign() > 0])
+    if with.all({ w => w.2 == LESS_EQUAL }) && (low.all({ w => w.0 == Whole.of(-1) }) || high.all({ w => w.0.is_one() })) {
+        // Each lower bound has to be below each upper one, and one of both is a whole number.
+        for a in low { for b in high { rest.push(compared_whole(a.1.scale(b.0).add(b.1.scale(a.0.neg())), LESS_EQUAL)) } }
+        return .Some(joined_logic(true, rest))
+    }
+    l.by_places(x, limits)?
+}
+/// The same for conditions of any kind, by trying the places.
+fn PolyLogic.by_places(l: PolyLogic, x: u64, limits: Limits) -> Option<PolyLogic> fails { GivenUp } {
+    let (atoms, step): (Vec<(Poly, u32)>, Whole) = ([], Whole.of(1))
+    l.add_about(x, mut atoms)
+    let n = atoms[0].0.letters()
+    for (p, _) in atoms { step = common_multiple(step, p.divisor()) }
+    if atoms.all({ a => !a.0.divisor().is_zero() }) {
+        // All rests are the same again after so many steps.
+        if step > Whole.of(MOST_PLACES) { return .None }
+        return l.at_places(x, Whole.of(0), [Poly.number(Whole.of(j), n) for j in 0..step.to_i64() ?? 0], 0, limits)?
+    }
+    // All of it about `y`, which is `most*x`, from the side with fewer bounds on
+    let (most, bounds): (Whole, [Vec<Poly>; 2]) = (Whole.of(1), [[], []])
+    for (p, _) in atoms { let .Some((b, _)) = p.about(x) else { return .None }; most = common_multiple(most, b) }
+    step = common_multiple(step, most)
+    for (p, how) in atoms {
+        let (b, s) = p.about(x) ?? (Whole.of(1), p.clone())
+        if !p.divisor().is_zero() { step = common_multiple(step, p.divisor().mul(most.div(b.abs()))); continue }
+        // Here it is 0. Something else than 0 it is right beside that.
+        let (zero, one) = (s.scale(most.div(b.abs()).mul(Whole.of(-b.sign()))), Poly.number(Whole.of(1), n))
+        for side in 0..2u64 {
+            if how == LESS_EQUAL && (b.sign() > 0) == (side == 0) { continue }
+            let start = if how != UNEQUAL { zero.clone() } else if side == 0 { zero.add(one) } else { zero.sub(one) }
+            if !bounds[side].contains(start) { bounds[side].push(start) }
+        }
+    }
+    let side: u64 = if bounds[0].len() <= bounds[1].len() { 0 } else { 1 }
+    let many = step.to_i64() ?? std.i64.MAX
+    if many > MOST_PLACES / (bounds[side].len().to_i64() + 1) { return .None }
+    let places: Vec<Poly> = []
+    for b in bounds[side] { for j in 0..many { places.push(b.add(Poly.number(Whole.of(if side == 0 { j } else { -j }), n))) } }
+    let .Some(near) = l.at_places(x, most, places, 0, limits)? else { return .None }
+    // And far outside of all bounds
+    let .Some(far) = l.at_places(x, most, [Poly.number(Whole.of(j), n) for j in 0..many], if side == 0 { -1 } else { 1 }, limits)? else { return .None }
+    .Some(joined_logic(false, [far, near]))
+}
+const MOST_PLACES: i64 = 2000
+/// Whether it holds for one of these values of `most*x`, or of `x` itself if `most` is 0; if they are `far` below all bounds (-1) or above them (1) only their rests count.
+fn PolyLogic.at_places(l: PolyLogic, x: u64, most: Whole, places: Vec<Poly>, far: i64, limits: Limits) -> Option<PolyLogic> fails { GivenUp } {
+    let (cases, size): (Vec<PolyLogic>, u64) = ([], 0)
+    for y in places {
+        limits.check()?
+        let u = l.at_whole(x, most, y, far, limits)?
+        if !most.is_zero() { u = joined_logic(true, [compared_whole(y.add(Poly.letter(y.letters() - 1, y.letters()).scale(most)), EQUAL), u]) }
+        if u is .Known { yes: true } { return .Some(u) }
+        size += u.size()
+        if size > MOST_COMPARISONS { return .None }
+        if !cases.any({ c => same_logic(c, u) }) { cases.push(u) }
+    }
+    .Some(joined_logic(false, cases))
+}
+fn PolyLogic.at_whole(l: PolyLogic, x: u64, most: Whole, y: Poly, far: i64, limits: Limits) -> PolyLogic fails { GivenUp } {
+    match l {
+        .Known { .. } => l.clone()
+        .All { list } | .Any { list } => joined_logic(l is .All { .. }, [a.at_whole(x, most, y, far, limits)? for a in list])
+        .Is { p, how } => {
+            if p.degree(x) == 0 { return l.clone() }
+            if most.is_zero() { return compared_whole(p.put(x, y, limits)?, how) }
+            let (b, s) = p.about(x) ?? (Whole.of(1), p.clone())
+            if far != 0 && p.divisor().is_zero() { return known_logic(how == UNEQUAL || how == LESS_EQUAL && b.sign() == -far) }
+            compared_whole(y.scale(Whole.of(b.sign())).add(s.scale(most.div(b.abs()))), how)
+        }
+    }
+}
+
+/// The next whole number above it.
+fn Coordinate.next_whole(mut x: Coordinate, limits: Limits) -> Whole fails { GivenUp } {
+    let bits = 4i64
+    while true { let (a, b) = x.ends(bits, limits)?; if a.floor() == b.floor() { return a.floor().add(Whole.of(1)) }; bits += 8 }
+    Whole.of(0)
+}
+/// Whether there is a whole number for `x`, where there are no other letters, and nothing has to be divided: by the pieces of its line.
+fn Kernel.whole_on_line(mut k: Kernel, l: PolyLogic, x: u64, letters: u64) -> bool fails { GivenUp } {
+    let w = CellWork.of(l, [.Some(true) for _ in 0..letters], k.limits)?
+    for _ in 0..x { w.point.push(Coordinate.fraction(Fraction.small(0))); w.signs.push([]) }
+    let line = w.line(x, k.limits)?
+    for i in 0..=2 * line.cuts.len() {
+        k.go_to_piece(mut w, line, i)?
+        let (so, here) = (w.logic.truth(w.signs) == .Some(true), w.point[x].clone())
+        w.leave_piece(x)
+        if !so { continue }
+        if i % 2 == 1 { if here.exact is .Some(q) && q.is_whole() { return true }; continue }
+        if i == 0 || i == 2 * line.cuts.len() { return true }
+        let low = line.cuts[i / 2 - 1].at.clone()
+        if compare_points(Coordinate.fraction(Fraction.whole(low.next_whole(k.limits)?)), line.cuts[i / 2].at, k.limits)? is .Less { return true }
+    }
+    false
+}
+
+/// Without the letters in front, where all letters are whole numbers. `Mod(p, d)` is a letter of its own, which is below `d`, not below 0, and by which `p` differs from something that `d` divides.
+fn Kernel.over_whole(mut k: Kernel, t: Term, front: Vec<AskedFor>) -> Option<Term> fails { GivenUp } {
+    let (z, own, body) = (k.fresh_name(k.name("z")), Vec.new<Term>(), t)
+    while k.innermost_rest(body) is .Some(m) {
+        let (r, p, d) = (k.fresh_name(k.name("r")), k.arg(m, 0), k.arg(m, 1))
+        own.push(r)
+        body = k.make(AND, [k.fill(body, [(m, r)]), k.make(LESS_EQUAL, [ZERO, r]), k.make(LESS, [r, d]), k.make(EQUAL, [k.make(PLUS, [p, k.make(TIMES, [MINUS_ONE, r]), k.make(TIMES, [d, z])]), ZERO])])
+        k.count_step()?
+    }
+    let asked = [a.letter for a in front]
+    let letters = [x for x in k.letters_compared(body)? if !asked.contains(x) && !own.contains(x) && x != z]
+    let free = letters.len()
+    letters.append_copy(asked)
+    letters.append_copy(own)
+    letters.push(z)
+    let .Some(l) = k.poly_logic(body, true, letters, mut [])? else { return .None }
+    for i in 1..letters.len() - free {
+        let x = letters.len() - 1 - i
+        // The rests are asked for last, and for one value.
+        let one = x >= free + front.len() || front[x - free].one
+        let m = if one { l } else { l.opposite() }
+        let next: Option<PolyLogic> = m.without_whole(x, k.limits)?
+        if next is .None && [j for j in 0..letters.len() if j != x && m.has_letter(j)].is_empty() { next = .Some(known_logic(k.whole_on_line(m, x, letters.len())?)) }
+        let .Some(u) = next else { return .None }
+        l = if one { u } else { u.opposite() }
+    }
+    l = l.for_whole()
+    if !l.has_letter(letters.len() - 1) { l = k.without_idle_parts(l, known_logic(true), mut Shortening { letters: letters.len() })? }
+    .Some(k.evaluate(k.from_poly_logic(l, letters[..letters.len() - 1])?)?)
+}
+/// `p+d*z==0` as `Mod(.., d)==c`.
+fn Kernel.rest_written(mut k: Kernel, p: Poly, how: u32, letters: [Term]) -> Term fails { GivenUp } {
+    let (n, d, c) = (p.letters(), p.divisor(), Whole.of(0))
+    for i in 0..p.len() { if Powers.sum(p.powers_at(i)) == 0 { c = p.coefficient(i) } }
+    let t = k.poly_written(p.sub(Poly.letter(n - 1, n).scale(d)).sub(Poly.number(c, n)), letters)?
+    k.make(how, [k.make(MOD, [t, k.number(.Whole { n: d.clone() })]), k.number(.Whole { n: c.neg().modulo(d) })])
+}
+/// A `Mod(p, d)` in it with a whole number `d` above 0 and no other one in itself.
+fn Kernel.innermost_rest(k: Kernel, t: Term) -> Option<Term> {
+    for a in k.args(t) { if k.innermost_rest(a) is .Some(u) { return .Some(u) } }
+    if k.what(t) == MOD && k.len(t) == 2 && k.whole_number(k.arg(t, 1)) is .Some(d) && d.sign() > 0 { .Some(t) } else { .None }
+}

@@ -13,7 +13,7 @@ fn Kernel.add_equations(mut k: Kernel, t: Term, mut all: Equations) -> bool fail
     match k.what(t) {
         LIST | AND => { for a in k.args(t) { if !k.add_equations(a, mut all)? { return false } }; return true }
         EQUAL => { for i in 1..k.len(t) { if !k.add_sides(k.arg(t, i - 1), k.arg(t, i), mut all)? { return false } }; return true }
-        UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | ELEMENT | NOT | OR => { all.conditions.push(t); return true }
+        UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | ELEMENT | NOT_ELEMENT | NOT | OR => { all.conditions.push(t); return true }
         _ => {}
     }
     if t == Term.of(FALSE) { all.conditions.push(t) }
@@ -43,6 +43,19 @@ fn Kernel.solutions_of(mut k: Kernel, given: Term, unknowns: [Term], wanted: Wan
         }
         return .Some(all)
     }
+    for z in e.zeros { if k.cases_within(z, unknowns) is .Some(t) {
+        // Each case for itself, where its condition holds and none of those before it.
+        let .Some((rows, rest)) = k.rows_of(if k.what(t) == PIECEWISE { t } else { k.in_cases(t, Facts {}, true)? ?? t }) else { return .None }
+        let before = [c for c in e.conditions]
+        for i in 0..rows.len() + 1 {
+            let parts = [k.make(EQUAL, [k.evaluate(k.fill(y, [(t, if i < rows.len() { rows[i].0 } else { rest })]))?, ZERO]) for y in e.zeros]
+            for c in before { parts.push(c) }
+            if i < rows.len() { parts.push(rows[i].1); before.push(k.evaluate(k.make(NOT, [rows[i].1]))?) }
+            let .Some(some) = k.solutions_of(k.make(LIST, parts), unknowns, wanted)? else { return .None }
+            for s in move some { all.push(move s) }
+        }
+        return .Some(all)
+    } }
     if e.zeros.is_empty() && !e.conditions.is_empty() { return .None }
     // What is larger than something is real.
     let typed = k.last_times(k.make(LIST, [given, k.make(LIST, unknowns)]))
@@ -52,9 +65,10 @@ fn Kernel.solutions_of(mut k: Kernel, given: Term, unknowns: [Term], wanted: Wan
     let told = wanted.every_case || wanted.real || !e.conditions.is_empty()
     if told { for s in k.both_sides(given) { for d in k.divisors_in(s)? { if wanted.every_case || !k.unknowns_in(d, unknowns).is_empty() { e.conditions.push(k.make(UNEQUAL, [d, ZERO])) } } } }
     // Nobody wants to know what was divided by 0 when they were tried.
-    let said = k.take_messages()
+    let (said, many) = (k.take_messages(), k.work.said)
     for family in found { for s in k.split_family(family, e.zeros, way)? { if k.checked(s, e, way, told)? is .Some(good) { all.push(good) } } }
     k.work.messages = said
+    k.work.said = many
     .Some(all)
 }
 /// A solution with all that has to hold for it. Nothing if it is none.

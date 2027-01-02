@@ -198,7 +198,7 @@ fn Kernel.from_factored(mut k: Kernel, given: Factored, ls: Letters, single: boo
     for w in given.powers { if ls.is_constant(w.base) && w.base.len() > 1 { front.push(k.make(POWER, [k.from_poly(w.base, ls)?, k.whole(w.e)])) } else { powers.push(w.clone()) } }
     let front = k.evaluate(k.make(TIMES, front))?
     // Beside decimals a long one is a decimal.
-    if ls.one is .Some(d) && given.powers.any({ w => w.base.degree(d) > 0 }) && k.number_of(front) is .Some(n) && n is .Complex { .. } && n.bits() > 20 { front = k.evaluate(k.make(TIMES, [front, k.double(1.0)]))? }
+    if ls.one is .Some(d) && given.powers.any({ w => w.base.degree(d) > 0 }) && k.number_of(front) is .Some(n) && n is .Complex { .. } && n.bits() > 20 { front = k.evaluate(k.make(TIMES, [front, k.decimal_one()]))? }
     if k.rational(front) is .Some(q) { number = q } else if k.is_number(front) { number = Fraction.small(1); above.push(front) } else { powers = given.powers.clone() }
     let (x, scales) = ls.with_decimals_inside(Factored { number, powers }, k.limits)?
     number = x.number.clone()

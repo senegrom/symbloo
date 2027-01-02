@@ -1,21 +1,53 @@
+$Aborted
+$Assumptions
+$Context
+$ContextPath
+$Failed
+$IterationLimit
+$MachineEpsilon
+$MachinePrecision
+$MaxExtraPrecision
+$MaxMachineNumber
+$MaxPrecision
+$MessageList
+$MinMachineNumber
+$MinPrecision
+$RecursionLimit
+Abort
+AbortProtect HoldAll
 Abs Listable NumericFunction
 AbsArg Listable
 AbsoluteTiming HoldAll SequenceHold
+AccountingForm
 Accumulate
 Accuracy
+AccuracyGoal
 ACos Listable NumericFunction
 ACosh Listable NumericFunction
 ACsc Listable NumericFunction
 ACsch Listable NumericFunction
+Activate
+AddSides HoldFirst
 AddTo HoldFirst
 Algebraics
 All
+AllMatch
+AllowedHeads
+AllSameBy
+AllTrue
+Alphabet
+AlphabeticOrder
+AlphabeticSort
 Alternatives
 And Flat HoldAll OneIdentity
+AnyMatch
+AnyTrue
 Apart Listable
 Append
 AppendTo HoldFirst
 Apply
+ApplySides HoldRest
+ApplyTo HoldFirst
 ArcCos Listable NumericFunction
 ArcCosh Listable NumericFunction
 ArcCot Listable NumericFunction
@@ -31,11 +63,21 @@ ArcTanh Listable NumericFunction
 Arg Listable NumericFunction
 Array HoldAll
 ArrayDepth
+ArrayPad
 ArrayQ
+ArrayRules
 ASec Listable NumericFunction
 ASech Listable NumericFunction
 ASin Listable NumericFunction
 ASinh Listable NumericFunction
+Assert HoldAllComplete
+AssociateTo HoldFirst
+Association HoldAllComplete
+AssociationComap
+AssociationFormat
+AssociationMap
+AssociationQ
+AssociationThread
 Assuming HoldRest
 Assumptions
 ATan Listable NumericFunction
@@ -43,6 +85,10 @@ ATanh Listable NumericFunction
 AtomQ
 Attributes HoldAll Listable
 Automatic
+Band
+BaseDecode
+BaseEncode
+BaseForm
 Begin HoldAll
 BeginPackage
 BellB Listable
@@ -52,56 +98,99 @@ BesselJ Listable NumericFunction
 BesselK Listable NumericFunction
 BesselY Listable NumericFunction
 Beta Listable NumericFunction
+Between
+BinaryDeserialize
+BinarySerialize
 Binomial Listable NumericFunction
 Blank HoldAll
 BlankNullSequence HoldAll
 BlankSequence HoldAll
 Block HoldAll
+BlockMap
 Boole Listable
 BooleanConvert Listable
+BooleanCountingFunction
+BooleanFunction
+BooleanMaxterms
 BooleanMinimize Listable
+BooleanMinterms
+BooleanQ
 Booleans
+BooleanStrings
+BooleanTable
+BooleanVariables HoldFirst
 Break HoldAll
+Byte
+ByteArray
+ByteArrayQ
+ByteArrayToString Listable
+ByteCount
 C NHoldAll
 Cancel Listable
+Capitalize
 CartesianProduct
 Cases HoldAll
 Catalan Constant
 CatalanNumber Listable NumericFunction
 Catch HoldFirst
+Catenate
 Ceiling Listable NumericFunction
 CForm HoldAll
+Character
+CharacterCounts
+CharacterEncoding
 CharacteristicPolynomial
+CharacterName
+CharacterRange
 Characters Listable
 ChebyshevT Listable NumericFunction
 ChebyshevU Listable NumericFunction
-Check
+Check HoldAll
+CheckAbort HoldAll
 ChessboardDistance
 ChineseRemainder
 Chop
 Clear HoldAll
 ClearAll HoldAll
 ClearAttributes
+ClearSystemCache
 Clip
+Close
 Coefficient Listable
 CoefficientList
 Collect
 Colon
+Comap
+ComapApply
+CombinerFunction
+Commonest
 Compile HoldAll
 Complement
 Complex HoldAll NumericFunction
 Complexes
 ComplexExpand
 ComplexInfinity
+ComplexityFunction
 ComposeList
 Composition Flat OneIdentity
 CompoundExpression HoldAll
+Compress
+CompressedData
 Condition HoldAll
 ConditionalExpression
 Conjugate Listable NumericFunction
 ConjugateTranspose
+Conjunction
 ConstantArray HoldAll
+Constants
+Construct
+ContainsAll
+ContainsAny
+ContainsExactly
+ContainsNone
+ContainsOnly
 Context HoldFirst
+Contexts
 Continue
 ContinuedFraction Listable
 CoprimeQ Listable
@@ -112,21 +201,38 @@ CosIntegral Listable NumericFunction
 Cot Listable NumericFunction
 Coth Listable NumericFunction
 Count
+CountDistinct
+CountDistinctBy
+Counts
+CountsBy
 Cross
 Csc Listable NumericFunction
 Csch Listable NumericFunction
 CubeRoot Listable NumericFunction
 Curl
+Curry
+CurryApplied
 Cyclotomic Listable
+CylindricalDecomposition
 D
+DamerauLevenshteinDistance
+DatePattern
+Decapitalize
+DecimalForm
 Decrement HoldFirst
 Default
+DefaultPrintPrecision
+DefaultValue
+DefaultValues HoldAll
 Defer HoldAll
 Definition HoldAll
 Degree Constant
 Delete
 DeleteCases HoldAll
 DeleteDuplicates
+DeleteDuplicatesBy
+DeleteElements
+DeleteMissing
 Denominator Listable
 Depth
 Derivative NHoldAll
@@ -134,39 +240,63 @@ Det
 DiagonalMatrix
 Diff
 Differences
+DigitBlock
+DigitCharacter
 DigitCount Listable
 DigitQ
 Dimensions
+DiracComb Listable NumericFunction
 DiracDelta Listable Orderless
 DirectedInfinity Listable
 Direction
+Discard
 DiscreteDelta NumericFunction Orderless
 Discriminant Listable
+DisjointQ
+Disjunction
+Dispatch HoldAll
+DistanceFunction
 Distribute
+DistributedContexts
 Div
 Divergence
 Divide HoldAll Listable NumericFunction
 DivideBy HoldFirst
+DivideSides HoldFirst
 Divisible Listable
 Divisors Listable
 DivisorSigma Listable
 Do HoldAll
 Dot Flat OneIdentity
+Downsample
+DownValues HoldAll
 Drop NHoldRest
 DSolve
 Dt
+DuplicateFreeQ
 E Constant
+Echo
+EchoFunction
+EchoLabel
+EditDistance
 Eigenvalues
 Eigenvectors
 Element
+ElidedForms
 Eliminate
 EllipticE Listable NumericFunction
 EllipticF Listable NumericFunction
 EllipticK Listable NumericFunction
 EllipticPi Listable NumericFunction
 End HoldAll
+EndOfFile
+EndOfLine
+EndOfString
 EndPackage HoldAll
+EngineeringForm
+Entropy
 Equal
+EqualTo
 Equivalent Orderless
 Erf Listable NumericFunction
 Erfc Listable NumericFunction
@@ -178,7 +308,10 @@ EulerPhi Listable
 EvalF
 Evaluate
 EvenQ Listable
+ExactNumberQ
 Except
+ExcludedForms
+Exists HoldAll
 Exp Listable NumericFunction
 Expand
 ExpandAll
@@ -187,6 +320,11 @@ ExpandNumerator
 ExpIntegralE Listable NumericFunction
 ExpIntegralEi Listable NumericFunction
 Exponent Listable
+ExponentFunction
+ExponentStep
+ExportByteArray
+ExportString
+Expression
 ExpToTrig Listable
 ExtendedGCD Listable
 Extension
@@ -201,17 +339,32 @@ FactorSquareFreeList Listable
 FactorTerms
 False
 Fibonacci Listable NumericFunction
+FileHash
+FileNameDrop
+FileNameJoin
+FileNameTake
+FilterRules
+FindList
+FindRepeat
 FindRoot HoldAll
+FindTransientRepeat
 First HoldRest
+FirstCase HoldRest
+FirstPosition HoldRest
 Fit
 FixedPoint
 FixedPointList
 Flat
 Flatten HoldAll
+FlattenAt HoldAll
 Floor Listable NumericFunction
 Fold
 FoldList
+FoldPairList
 For HoldAll
+ForAll HoldAll
+Format
+FormatType
 FractionalPart Listable NHoldAll NumericFunction
 FreeQ
 FresnelC Listable NumericFunction
@@ -220,33 +373,64 @@ FrobeniusSolve
 FromCharacterCode
 FromContinuedFraction
 FromDigits
+FromLetterNumber
+FromRomanNumeral
+FullDefinition HoldAll
 FullForm
 FullSimplify
 Function HoldAll
+FunctionContinuous
+FunctionConvexity
+FunctionDiscontinuities
+FunctionDomain
+FunctionExpand
+FunctionMonotonicity
+FunctionPeriod
+FunctionRange
+FunctionSingularities
 Gamma Listable NumericFunction
+GapPenalty
+Gather
+GatherBy
 GaussianIntegers
 GCD Flat Listable OneIdentity Orderless
 GegenbauerC Listable NumericFunction
+General
 GenerateConditions
+GeneratedParameters
 GeometricMean
 Get
 Glaisher Constant
 GoldenRatio Constant
+Goto
 Grad
 Graphics
+Graphics3D
 Greater
 GreaterEqual
+GreaterEqualThan
+GreaterThan
 GroebnerBasis
+GroupBy
+Groupings
+HammingDistance
 HarmonicNumber Listable NumericFunction
+Hash
 Haversine Listable NumericFunction
 Head
 Heads
+HeavisideLambda Listable NumericFunction Orderless
+HeavisidePi Listable NumericFunction Orderless
 HeavisideTheta Listable NumericFunction Orderless
 HermiteH Listable NumericFunction
 HessianMatrix
+HexadecimalCharacter
+HexidecimalCharacter
 HilbertMatrix
 Hold HoldAll
 HoldAll
+HoldComplete HoldAllComplete
+HoldCompleteForm HoldAllComplete
 HoldFirst
 HoldForm HoldAll
 HoldPattern HoldAll
@@ -261,15 +445,27 @@ HypergeometricPFQ NumericFunction
 Identity
 IdentityMatrix
 If HoldAll
+IgnoreCase
+IgnoreDiacritics
 Im Listable NumericFunction
 Implies HoldAll
+ImportByteArray
+ImportString
+Inactivate HoldFirst
+Inactive
 Increment HoldFirst
 Indeterminate
+Indexed
 Inequality
+InexactNumberQ
 Infinity
+Information HoldAll
 Inner
 InputForm
+InputStream
 Insert
+InsertionFunction
+InsertLinebreaks
 Int HoldAll
 Integer
 IntegerDigits Listable
@@ -279,47 +475,83 @@ IntegerPart Listable NumericFunction
 IntegerPartitions
 IntegerQ
 Integers
+IntegerString Listable
 Integrate HoldAll
 InterpolatingFunction
 InterpolatingPolynomial
+InterpolationOrder
+IntersectingQ
 Intersection Flat OneIdentity
+Interval
 Inverse
 InverseErf Listable NumericFunction
 InverseErfc NumericFunction
 InverseFunction NHoldAll
+InverseFunctions
 InverseHaversine Listable NumericFunction
 JacobiMatrix
 JacobiP Listable NumericFunction
 JacobiSymbol Listable
 JavaForm
 Join Flat OneIdentity
+JoinAcross
+Key
+KeyCollisionFunction
+KeyComplement
+KeyDrop
+KeyDropFrom HoldFirst
+KeyExistsQ
+KeyFreeQ
+KeyIntersection
+KeyMap
+KeyMemberQ
+Keys
+KeySelect
+KeySort
+KeySortBy
+KeyTake
+KeyUnion
+KeyValueMap
+KeyValuePattern
 Khinchin Constant
 KOrderlessPartitions
 KPartitions
 KroneckerDelta NumericFunction Orderless
 KroneckerProduct Flat OneIdentity
+Label HoldFirst
 LaguerreL Listable NumericFunction
 LambertW Listable
+Language
 LaplaceTransform
 Laplacian
 Last HoldRest
 LCM Flat Listable Orderless
 LeafCount
+Left
 LegendreP Listable NumericFunction
 LegendreQ Listable NumericFunction
 Length
+LengthWhile
 Less
 LessEqual
+LessEqualThan
+LessThan
+LetterCharacter
+LetterCounts
+LetterNumber
 LetterQ
 Level
+LevelQ
 Limit NHoldAll
 Line
 LinearProgramming
 LinearSolve
 List
 Listable
+ListFormat
 ListQ
 Ln Listable NumericFunction
+Locked
 Log Listable NumericFunction
 Log10 Listable NumericFunction
 Log2 Listable NumericFunction
@@ -327,13 +559,24 @@ LogGamma Listable NumericFunction
 LogicalExpand
 LogIntegral Listable NumericFunction
 Longest
+LongestCommonSequence
+LongestCommonSequencePositions
+LongestCommonSubsequence
+LongestCommonSubsequencePositions
+LongestOrderedSequence
+LongForm
+Lookup HoldAllComplete
 LowerCaseQ
 LucasL Listable NumericFunction
 LUDecomposition
+MachineNumberQ
 MachinePrecision Constant
+Majority Orderless
 ManhattanDistance
+MantissaExponent Listable
 Map
 MapAll
+MapApply
 MapAt
 MapIndexed
 MapThread
@@ -344,27 +587,55 @@ MatrixPower
 MatrixQ
 MatrixRank HoldAll
 Max Flat NumericFunction OneIdentity Orderless
+MaxExtraConditions
+MaximalBy
 MaxIterations
+MaxRoots
 Mean
 Median
 MemberQ
+MemoryConstrained HoldFirst
+Merge
+MergeDifferences
 Message HoldFirst
+MessageList
 MessageName HoldAll
+Messages HoldAll
+MetaCharacters
+MetaInformation
 Method
 Min Flat NumericFunction OneIdentity Orderless
+MinimalBy
+MinMax
 Minors
 Minus Listable NumericFunction
+Missing
+MissingBehavior
+MissingQ
+MissingString
 Mod Listable NumericFunction
 Module HoldAll
 Modulus
 MoebiusMu Listable
+Monitor HoldAll
 MonomialList
 Most
+MovingMap
 Multinomial Listable NumericFunction Orderless
+MultiplySides HoldFirst
 N
+NameQ
 Names
 Nand HoldAll
+Nearest
+NearestFunction
+NearestTo
+NeedlemanWunschSimilarity
+Needs HoldAll
 Negative Listable
+NegativeIntegers
+NegativeRationals
+NegativeReals
 Nest HoldAll
 NestList
 NestWhile
@@ -376,13 +647,23 @@ NMaximize
 NMinimize
 NonCommutativeMultiply Flat Listable
 None
+NoneTrue
 NonNegative Listable
+NonNegativeIntegers
+NonNegativeRationals
+NonNegativeReals
 NonPositive Listable
+NonPositiveIntegers
+NonPositiveRationals
+NonPositiveReals
 Nor HoldAll
 Norm
 Normal
 Normalize
 Not
+NotApplicable
+NotAvailable
+NotElement
 Nothing
 NProduct
 NRoots
@@ -390,39 +671,85 @@ NSolve
 NSum HoldAll
 NthRoot Listable NHoldRest NumericFunction
 Null
+NullRecords
 NullSpace
+NullWords
+Number
+NumberDigit
+NumberForm
+NumberFormat
+NumberMultiplier
+NumberPadding
+NumberPoint
 NumberQ
+NumberSeparator
+NumberSigns
+NumberString
 Numerator Listable
+NumericalOrder
+NumericalSort
+NumericArray
 NumericFunction
 NumericQ
+NValues HoldAll
 O
 OddQ Listable
+Off HoldAll
+On HoldAll
+Once HoldAll
 OneIdentity
+Operate
+OperatorApplied
 Option
 Optional HoldAll
+OptionQ
 Options HoldAll
 OptionsPattern HoldAll
+OptionValue HoldAll
 Or Flat HoldAll OneIdentity
 Order
 OrderedQ
+OrderingBy
 Orderless
+OrderlessPatternSequence Orderless
 Out Listable NHoldFirst
 Outer
 OutputForm
+OutputStream
+Overflow
+Overlaps
+OwnValues HoldAll
 Package
+PaddedForm
 PadLeft
 PadRight
+PalindromeQ
+ParallelArray HoldAll
+ParallelCases
+ParallelDo HoldAll
+Parallelize
+ParallelMap
+ParallelProduct HoldAll
+ParallelSelect
+ParallelSum HoldAll
+ParallelTable HoldAll
 ParametricPlot
 Part NHoldRest
 Partition
 PartitionsP Listable
 PartitionsQ Listable
 Pattern HoldAll
+PatternOrder
 PatternSequence
 PatternTest HoldRest
+Pause
+PercentForm NHoldRest
+PerformanceGoal
 Permutations
 Pi Constant
+Pick
 Piecewise HoldAll
+PiecewiseExpand
 Plot
 Plus Flat Listable NumericFunction OneIdentity Orderless
 Pochhammer Listable NumericFunction
@@ -436,12 +763,21 @@ PolynomialQuotient
 PolynomialQuotientRemainder
 PolynomialRemainder
 Position HoldRest
+PositionIndex
+PositionLargest
+PositionSmallest
 Positive Listable
+PositiveIntegers
+PositiveRationals
+PositiveReals
 PossibleZeroQ Listable
 Power Listable NumericFunction OneIdentity
 PowerExpand
 PowerMod Listable
+PowerRange
+Precedence
 Precision
+PrecisionGoal
 PreDecrement HoldFirst
 PreIncrement HoldFirst
 Prepend
@@ -454,38 +790,78 @@ PrimitiveRoot Listable
 PrimitiveRootList Listable
 PrimitiveRoots
 Print
+PrintableASCIIQ Listable
+PrintTemporary
 Product HoldAll
 ProductLog Listable NumericFunction
+ProgressReporting
+PropagateAborts
+Protect HoldAll
+Protected
+PunctuationCharacter
+Query
 Quiet HoldAll
 Quotient Listable NumericFunction
 QuotientRemainder Listable NumericFunction
+Ramp Listable NumericFunction
 RandomInteger
 RandomReal
 RandomSample
 Range Listable
+RankedMax
+RankedMin
 Rational
 Rationalize
 Rationals
+RawCompress
+RawUncompress
 Re Listable NumericFunction
+Read
+ReadLine
+ReadList
+ReadProtected
+ReadString
 Real
+RealAbs Listable NumericFunction
+RealDigits Listable
+RealExponent Listable
 Reals
+RealSign Listable NumericFunction
+RealValuedNumberQ
+RealValuedNumericQ
 Reap HoldFirst
+Record
+RecordLists
+RecordSeparators
 Reduce
 Refine HoldAll
+RegularExpression
 ReIm Listable
 ReleaseHold
-Remove
+Remove HoldAll
+RemoveDiacritics
+RemoveEmptyQueries
 Repeated HoldAll
 RepeatedNull HoldAll
+RepeatedTiming HoldAll SequenceHold
 Replace
 ReplaceAll
+ReplaceAt
+ReplaceList
 ReplacePart
 ReplaceRepeated
+Resolve
+ResolveContextAliases
 Rest
 Resultant Listable
 Return
 Reverse
+ReverseSort
+ReverseSortBy
 Riffle
+Right
+RightComposition Flat OneIdentity
+RomanNumeral Listable
 Root
 RootIntervals
 RootOf
@@ -498,11 +874,25 @@ Rule SequenceHold
 RuleDelayed HoldRest SequenceHold
 SameQ
 SameTest
+SatisfiabilityCount
+SatisfiabilityInstances
+SatisfiableQ
+SawtoothWave
+Scaled
 Scan
+ScientificForm
+ScientificNotationThreshold
 Sec Listable NumericFunction
 Sech Listable NumericFunction
 Select
+SelectFirst HoldRest
 Sequence
+SequenceAlignment
+SequenceCases
+SequenceCount
+SequencePosition
+SequenceReplace
+SequenceSplit
 Series
 SeriesCoefficient
 SeriesData
@@ -510,11 +900,17 @@ Set HoldFirst SequenceHold
 SetAccuracy
 SetAttributes
 SetDelayed HoldAll SequenceHold
+SetOptions
 SetPrecision
+SetStreamPosition
+Shallow
+Short
 Shortest
 Show
 Sign Listable NumericFunction
 SignCmp Listable NumericFunction
+SignPadding
+SimilarityRules
 Simplify
 Sin Listable NumericFunction
 Sinc Listable NumericFunction
@@ -522,64 +918,158 @@ SingularValueDecomposition
 Sinh Listable NumericFunction
 SinhIntegral Listable NumericFunction
 SinIntegral Listable NumericFunction
+Skeleton
+Skip
 Slot NHoldAll
 SlotSequence NHoldAll
+SmithWatermanSimilarity
+Snippet
 Solve
 Sort
 SortBy
+SortQueries
 Sow HoldAll
 Span
+SparseArray
 SphericalHarmonicY Listable NumericFunction
+Splice
+Split
+SplitBy
 Sqrt Listable NumericFunction
 SquaredEuclidianDistance
 SquareFreeQ
+SquareWave
+StackBegin HoldAll
 StandardDeviation
+StandardForm
+StartOfLine
+StartOfString
 StirlingS1 Listable
 StirlingS2 Listable
+StreamPosition
+Streams
 String
+StringCases
+StringContainsQ
+StringCount
+StringDelete
 StringDrop
+StringEndsQ
+StringExpression Flat OneIdentity
+StringExtract
+StringForm
+StringFormat
+StringFreeQ
+StringInsert
 StringJoin Flat OneIdentity
 StringLength Listable
+StringMatchQ
+StringPadLeft
+StringPadRight
+StringPart
+StringPartition
+StringPosition
 StringQ
+StringRepeat
+StringReplace
+StringReplaceList
+StringReplacePart
+StringReverse Listable
+StringRiffle
+StringRotateLeft
+StringRotateRight
+StringSplit
+StringStartsQ
 StringTake
+StringTakeDrop
+StringTemplate
+StringToByteArray
+StringToStream
+StringTrim
+Subdivide
 Subfactorial Listable NumericFunction
-Subscript
+Subscript NHoldRest
+Subsequences
+SubsetCases
+SubsetCount
+SubsetMap
+SubsetPosition
+SubsetQ
+SubsetReplace
 Subsets
+SubstitutionSystem
 Subsuperscript
 Subtract HoldAll Listable NumericFunction
 SubtractFrom HoldFirst
+SubtractSides HoldFirst
+SubValues HoldAll
 Sum HoldAll
 Superscript
 Surd Listable NHoldRest NumericFunction
 Switch HoldAll
 Symbol
+SymbolName
+SymbolQ
+SymmetricDifference
 SyntaxLength
 SyntaxQ
 Table HoldAll
 TagSet HoldAll SequenceHold
+TagSetDelayed HoldAll SequenceHold
+TagUnset HoldAll SequenceHold
 Take NHoldRest
+TakeDrop
+TakeLargest
+TakeLargestBy
+TakeList
+TakeSmallest
+TakeSmallestBy
+TakeWhile
 Tally
 Tan Listable NumericFunction
 Tanh Listable NumericFunction
+TautologyQ
 Taylor
+TemplateApply
+TemplateExpression HoldAll
+TemplateIf HoldAll
+TemplateObject HoldAllComplete
+TemplateSequence HoldFirst
+TemplateSlot HoldAll
+Temporary
 TeXForm HoldAll
+TextSentences
+TextString
+TextWords
 Thread
 Through
 Throw HoldAll
 TimeConstrained HoldAll
+TimeRemaining HoldAll
 Times Flat Listable NumericFunction OneIdentity Orderless
 TimesBy HoldFirst
 Timing HoldAll SequenceHold
 ToCharacterCode
 ToExpression Listable
+ToFileName
 Together Listable
+TokenWords
+Tolerance
+ToLowerCase Listable
 ToString
 Total
 ToUnicode
+ToUpperCase Listable
 Tr
 Trace HoldAll
+TraceDepth
+TracePrint HoldAll
+TraceScan HoldAll
+TraditionalForm
 Transpose
 TreeForm
+TriangleWave
+Trig
 TrigExpand
 TrigFactor
 TrigReduce
@@ -588,30 +1078,61 @@ True
 TrueQ
 Trunc Listable NumericFunction
 Tuples
+TwoWayRule
+UnateQ
+Uncompress
 Undefined
+Underflow
 Unequal
+UnequalTo
 Unevaluated HoldAllComplete
 Union Flat OneIdentity
 Unique HoldAll
+UniqueElements
+UnitBox Listable NumericFunction Orderless
+Unitize Listable
 UnitStep Listable NumericFunction Orderless
+UnitTriangle Listable NumericFunction Orderless
 UnitVector
+Unprotect HoldAll
 UnsameQ
 Unset HoldAll
+Until HoldAll
+Update
 UpperCaseQ
+Upsample
 UpSet HoldAll SequenceHold
 UpSetDelayed HoldAll SequenceHold
 UpTo
-ValueQ
+UpValues HoldAll
+URLBuild
+URLDecode
+URLEncode
+URLParse
+URLQueryDecode
+URLQueryEncode
+ValueQ HoldAll
+Values
 VandermondeMatrix
 Variables
 Variance
 VectorAngle
 VectorQ
 Verbatim
+VerifySolutions
 Which HoldAll
 While HoldAll
+Whitespace
+WhitespaceCharacter
 With HoldAll
+Word
+WordBoundary
+WordCharacter
+WordSeparators
 WorkingPrecision
+XMLTemplate
+Xnor Orderless
 Xor Flat OneIdentity Orderless
 ZeroQ
+ZeroTest
 Zeta Listable NumericFunction

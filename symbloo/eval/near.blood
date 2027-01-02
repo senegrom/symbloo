@@ -130,6 +130,7 @@ pub fn Number.sign(a: Number) -> Option<i64> {
 /// The value as a double, or as one for each part. Nothing if there is none, as for an expression with letters.
 pub fn Kernel.decimal(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.is_decimal(t) { return .Some(t) }
+    if k.work.many_digits > 0.0 { return if k.notes[t.at.to_u64()].numeric { k.with_digits(t, k.work.many_digits)? } else { .None } }
     k.begin_with(t)?
     let .Some(x) = k.near(t)? else { return .None }
     .Some(k.number(if x.real { Number.Double { x: x.re } } else { Number.DoubleComplex { re: x.re, im: x.im } }))

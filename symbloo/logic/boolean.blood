@@ -1,0 +1,369 @@
+/// Functions of some arguments that are true or false: how they are given, by their number, by a table, by rules, by how many arguments are true, and what is asked about them: their tables, their letters, and for which values
+/// they are true.
+/// One with open arguments is `BooleanFunction("BDD" -> {..})`, the nodes of its decision diagram, in the form that Mathematica and Symja have for it.
+// What is given in which way follows BooleanFunctions.java and AlgebraLogicFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// More arguments than this would make a table of more than a million entries.
+const MOST_IN_TABLE: u64 = 20
+
+fn Kernel.slots(mut k: Kernel, n: u64) -> Vec<Term> { [k.make(SLOT, [k.whole(i.to_i64() + 1)]) for i in 0..n] }
+/// The body of a function of truth values and the letters for its arguments: of `#1&&#2&`, of `Function({p,q},p&&q)`, or of a function object.
+fn Kernel.logic_with_letters(mut k: Kernel, f: Term) -> Option<(Term, Vec<Term>)> {
+    if k.function_nodes(f) is .Some(nodes) { let all = k.slots(nodes.arity); return .Some((k.apply(f, all), all)) }
+    if k.what(f) != FUNCTION { return .None }
+    if k.len(f) == 2 { return .Some((k.arg(f, 1), k.args_of(k.arg(f, 0), LIST))) }
+    let (found, most): (Vec<Term>, i64) = ([], 0)
+    k.find_slots(k.arg(f, 0), mut found)
+    for s in found { let n = if k.what(s) == SLOT && k.len(s) == 1 { k.small(k.arg(s, 0)) ?? 0 } else { 0 }; if n < 1 || n > 1000 { return .None }; most = std.num.max(most, n) }
+    .Some((k.arg(f, 0), k.slots(most.to_u64())))
+}
+/// The diagram of some logic for which the atoms are these letters, in this order. Nothing if there are others in it.
+fn Kernel.diagram_in(mut k: Kernel, t: Term, letters: [Term]) -> Option<(Diagrams, u32)> fails { GivenUp } {
+    let (d, atoms) = (Diagrams.new(k.limits), LogicAtoms {})
+    for a in letters { let _ = k.atom_for(a, mut atoms) }
+    let many = atoms.list.len()
+    let x = k.logic_part(t, mut d, mut atoms)?
+    if atoms.list.len() > many { .None } else { .Some((d, x)) }
+}
+/// The shortest form of a part of a diagram whose atoms are these letters.
+fn Kernel.shortest_logic(mut k: Kernel, mut d: Diagrams, x: u32, letters: [Term], demands: bool = false, by: u32 = NOBODY) -> Term fails { GivenUp } {
+    let (object, all): (Term, Vec<Term>) = (k.function_of(d, x, std.num.max(letters.len, 1)), if letters.len == 0 { [ONE] } else { letters.to_vec() })
+    k.in_shortest_form(k.apply(object, all), demands, by)?
+}
+
+/// `BooleanConvert(t, form)`: `t` in one of the normal forms, as a decision tree, as sums modulo 2, with implications only, or as a function object.
+fn Kernel.boolean_convert(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (given, form) = (k.arg(t, 0), if k.len(t) == 2 { k.arg(t, 1) } else { k.text("DNF") })
+    if !k.is_text(form) { return k.no_form(form) }
+    if k.function_nodes(given) is .Some(_) || k.what(given) == FUNCTION && k.len(given) == 1 {
+        let .Some((body, letters)) = k.logic_with_letters(given) else { return .None }
+        let name = std.text.upper(k.text_of(form))
+        if name == "BFF" || name == "BOOLEANFUNCTION" {
+            let .Some((d, x)) = k.diagram_in(body, letters)? else { return .None }
+            return .Some(if letters.is_empty() { k.make(FUNCTION, [truth(x == 1)]) } else { k.function_of(d, x, letters.len()) })
+        }
+        return if k.boolean_in_form(body, form)? is .Some(u) { .Some(k.make(FUNCTION, [u])) } else { .None }
+    }
+    k.boolean_in_form(given, form)?
+}
+/// `BooleanMinimize(t, form)`: the shortest one of this form.
+fn Kernel.boolean_minimize(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let form = if k.len(t) == 2 { k.arg(t, 1) } else { k.text("DNF") }
+    let .Some((demands, by)) = logic_form(k.text_of(form)) else { return k.no_form(form) }
+    let given = k.arg(t, 0)
+    if k.logic_with_letters(given) is .Some((body, letters)) && k.len(given) == 1 { let u = k.in_shortest_form(body, demands, by)?; return .Some(k.make(FUNCTION, [u])) }
+    .Some(k.in_shortest_form(given, demands, by)?)
+}
+fn Kernel.no_form(mut k: Kernel, form: Term) -> Option<Term> { k.say("BooleanConvert: ${k.shown(form)} is no form of logic."); .None }
+fn Kernel.boolean_in_form(mut k: Kernel, t: Term, form: Term) -> Option<Term> fails { GivenUp } {
+    if logic_form(k.text_of(form)) is .Some((demands, by)) { return .Some(k.in_normal_form(t, demands, by)?) }
+    let (d, atoms) = (Diagrams.new(k.limits), LogicAtoms {})
+    let x = k.logic_part(t, mut d, mut atoms)?
+    match std.text.upper(k.text_of(form)) {
+        "IF" | "BDT" | "IMPLIES" => .Some(k.decision_tree(d, x, atoms, std.text.upper(k.text_of(form)), mut Map.new())?)
+        "ANF" => .Some(k.sums_modulo_2(d, x, atoms)?)
+        "BFF" | "BOOLEANFUNCTION" => .Some(if atoms.list.is_empty() { truth(x == 1) } else { k.apply(k.function_of(d, x, atoms.list.len()), atoms.list) })
+        _ => k.no_form(form)
+    }
+}
+/// A part of a diagram as a tree: of `If(c, yes, no)`, of `(c&&yes)||(!c&&no)`, or of implications.
+fn Kernel.decision_tree(mut k: Kernel, d: Diagrams, x: u32, atoms: LogicAtoms, form: str, mut known: Map<u32, Term>) -> Term fails { GivenUp } {
+    if x < 2 { return truth(x == 1) }
+    if known.get_cloned(x) is .Some(t) { return t }
+    k.count_step()?
+    let (i, yes, no) = (d.asks[x.to_u64()], k.decision_tree(d, d.yes[x.to_u64()], atoms, form, mut known)?, k.decision_tree(d, d.no[x.to_u64()], atoms, form, mut known)?)
+    let c = k.literal(atoms, i, false)?
+    let t = if form == "IF" { k.make(IF, [c, yes, no]) } else {
+        let n = k.literal(atoms, i, true)?
+        if form == "BDT" {
+            let sides: Vec<Term> = []
+            for (l, y) in [(c, yes), (n, no)] { if y == Term.of(TRUE) { sides.push(l) } else if y != Term.of(FALSE) { let all: Vec<Term> = [l]; all.append_move(k.args_of(y, AND)); sides.push(k.make(AND, all)) } }
+            if sides.len() == 1 { sides[0] } else { k.make(OR, sides) }
+        } else if yes == Term.of(TRUE) { if no == Term.of(FALSE) { c } else { k.make(IMPLIES, [n, no]) } }
+        else if no == Term.of(TRUE) { if yes == Term.of(FALSE) { n } else { k.make(IMPLIES, [c, yes]) } }
+        else if no == Term.of(FALSE) { k.without_not(k.make(IMPLIES, [c, k.without_not(yes)])) }
+        else if yes == Term.of(FALSE) { k.without_not(k.make(IMPLIES, [n, k.without_not(no)])) }
+        else { k.make(IMPLIES, [k.make(IMPLIES, [c, k.without_not(yes)]), k.without_not(k.make(IMPLIES, [n, k.without_not(no)]))]) }
+    }
+    k.check_size(t)?
+    known.insert(x, t)
+    t
+}
+/// The opposite, where two of them go.
+fn Kernel.without_not(mut k: Kernel, t: Term) -> Term { if k.what(t) == NOT { k.arg(t, 0) } else { k.not_so(t) } }
+/// The only form as an `Xor` of atoms and `And`s of them: below an atom `a` with `f0` where it is false and `f1` where it is true it is `f0 Xor (a && (f0 Xor f1))`.
+fn Kernel.sums_modulo_2(mut k: Kernel, d: Diagrams, x: u32, atoms: LogicAtoms) -> Term fails { GivenUp } {
+    let ordered = k.in_order_of_atoms(d.products(x, mut Map.new())?, atoms, true)
+    let turned = !ordered.all.is_empty() && ordered.all[0].is_empty()
+    if turned { let _ = ordered.all.try_remove(0) }
+    ordered.all.sort_by({ a, b => a.len().cmp(b.len()).then(compare_clauses(a, b)) })
+    let parts: Vec<Term> = []
+    for c in ordered.all { let some = [k.ordered_literal(ordered, l, atoms)? for l in c]; parts.push(if some.len() == 1 { some[0] } else { k.make(AND, some) }) }
+    let sum = if parts.is_empty() { Term.of(FALSE) } else if parts.len() == 1 { parts[0] } else { k.make(XOR, parts) }
+    if turned { k.evaluate(k.not_so(sum))? } else { sum }
+}
+fn Diagrams.products(d: Diagrams, x: u32, mut known: Map<u32, Vec<Vec<u32>>>) -> Vec<Vec<u32>> fails { GivenUp } {
+    if x < 2 { return if x == 1 { [[]] } else { [] } }
+    if known.get_cloned(x) is .Some(all) { return all }
+    let some = d.products(d.no[x.to_u64()], mut known)?
+    let with = [c.clone() for c in some]
+    for c in d.products(d.yes[x.to_u64()], mut known)? { with.push(c.clone()) }
+    for c in with { let more = c.clone(); more.insert(0, 2 * d.asks[x.to_u64()]) ?? (); some.push(more) }
+    some.sort_by({ a, b => compare_clauses(a, b) })
+    // Two that are the same are none.
+    let all: Vec<Vec<u32>> = []
+    for c in move some { if !all.is_empty() && all[all.len() - 1] == c { all.truncate(all.len() - 1) } else { all.push(c) } }
+    d.limits.check_terms(16 * all.len())?
+    known.insert(x, all.clone())
+    all
+}
+
+/// The value of a function object for arguments that are true or false.
+fn Kernel.function_value(mut k: Kernel, t: Term) -> Option<Term> {
+    let (f, args) = (k.function_nodes(k.head(t))?, k.args(t))
+    if args.len() != f.arity { k.say("BooleanFunction: ${k.shown(k.head(t))} has ${f.arity} arguments and has got ${args.len()}."); return .None }
+    if !args.all({ a => is_truth(a) }) { return .None }
+    let (e, turned) = (if f.list.is_empty() { 1i64 } else { 2 }, f.turned)
+    let at = 0u64
+    while e.abs() != 1 { let (i, yes, no) = f.list[at]; e = if args[i] == Term.of(TRUE) { yes } else { no }; turned = turned != (e < 0); if e.abs() != 1 { at = e.unsigned_abs() - 1 } }
+    .Some(truth(!turned))
+}
+/// Whether it stands for true or false, as 1 and 0 do in a table.
+fn truth_value(t: Term) -> Option<bool> { if t == Term.of(TRUE) || t == ONE { .Some(true) } else if t == Term.of(FALSE) || t == ZERO { .Some(false) } else { .None } }
+/// `BooleanFunction(k, n)`, whose values are the binary digits of `k`; `BooleanFunction({v1, v2, ..})` with the values themselves; `BooleanFunction({{b1, b2, ..} -> v, ..})` with rules, the first that fits counts.
+/// Behind it the letters for the arguments can stand, and a form.
+fn Kernel.boolean_function(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let args = k.args(t)
+    if args.len() > 4 || args.is_empty() { return .None }
+    let form: Option<Term> = if args.len() > 2 && k.is_text(args[args.len() - 1]) { .Some(args[args.len() - 1]) } else { .None }
+    if form is .Some(_) { args.truncate(args.len() - 1) }
+    let (spec, letters): (Term, Option<Vec<Term>>) = (args[0], if args.len() > 1 && k.what(args[args.len() - 1]) == LIST { .Some(k.args(args[args.len() - 1])) } else { .None })
+    let d = Diagrams.new(k.limits)
+    let (n, x): (u64, u32) = if k.whole_number(spec) is .Some(number) {
+        let many = if args.len() == 3 || letters is .None { if args.len() > 1 { k.small(args[1]) ?? -1 } else { -1 } } else { (letters ?? []).len().to_i64() }
+        if many < 0 || many > 64 || number.sign() < 0 || letters is .Some(l) && l.len().to_i64() != many { return .None }
+        // Digits before the first one of the table say nothing.
+        let digits = if many < 40 { number.sub(number.shr(1 << many.to_u64()).shl(1 << many.to_u64())) } else { number }
+        (many.to_u64(), d.of_digits(digits, many.to_u64(), 0))
+    } else if k.what(spec) == RULE && args.len() > 1 {
+        let f = k.function_nodes(k.make(BOOLEAN_FUNCTION, [spec]))?
+        let inputs = [d.node(i.to_u32(), 1, 0) for i in 0..f.arity]
+        (f.arity, f.part_for(inputs, mut d)?)
+    } else if k.what(spec) == LIST && k.len(spec) > 0 {
+        let rules = k.args(spec).all({ r => k.what(r) == RULE && k.what(k.arg(r, 0)) == LIST })
+        let many = if rules { k.len(k.arg(k.arg(spec, 0), 0)) } else { k.len(spec).trailing_zeros() }
+        if many > MOST_IN_TABLE || !rules && k.len(spec) != 1 << many { k.say("BooleanFunction: ${k.shown(spec)} says no function."); return .None }
+        let .Some(table) = (if rules { k.values_by_rules(k.args(spec), many) } else { k.truth_values(k.args(spec)) }) else { return .None }
+        (many, d.of_table(table, 0))
+    } else { return .None }
+    if letters is .Some(l) && l.len() != n || args.len() == 3 && letters is .None { return .None }
+    if letters is .None && args.len() == 2 && k.whole_number(spec) is .None { return .None }
+    if n == 0 { return .Some(if letters is .Some(_) { truth(x == 1) } else { k.make(FUNCTION, [truth(x == 1)]) }) }
+    let .Some(l) = letters else { let f = k.function_of(d, x, n); return if form is .Some(a) { .Some(k.make(BOOLEAN_CONVERT, [f, a])) } else { .Some(f) } }
+    let value = k.shortest_logic(mut d, x, l)?
+    if form is .Some(a) { let u = k.evaluate(k.make(BOOLEAN_CONVERT, [value, a]))?; if k.what(u) == BOOLEAN_CONVERT { .None } else { .Some(u) } } else { .Some(value) }
+}
+fn Kernel.truth_values(k: Kernel, all: [Term]) -> Option<Vec<Option<bool>>> { let some: Vec<Option<bool>> = []; for a in all { some.push(.Some(truth_value(a)?)) }; .Some(some) }
+/// The values for all arguments, the first for those that are all true. For some there can be no rule.
+fn Kernel.values_by_rules(mut k: Kernel, rules: [Term], many: u64) -> Option<Vec<Option<bool>>> {
+    // For each rule the digits that have to be 1, those that have to be 0, and its value
+    let masks: Vec<(u64, u64, bool)> = []
+    for r in rules {
+        let (ones, zeros, some) = (0u64, 0u64, k.args(k.arg(r, 0)))
+        if some.len() != many { return .None }
+        for i in 0..many {
+            let bit = 1u64 << many - 1 - i
+            match truth_value(some[i]) { .Some(yes) => if yes { ones |= bit } else { zeros |= bit }, .None => if !(k.what(some[i]) == BLANK && k.len(some[i]) == 0) { return .None } }
+        }
+        masks.push((ones, zeros, truth_value(k.arg(r, 1))?))
+    }
+    let all: Vec<Option<bool>> = []
+    for j in 0..1u64 << many { let at = (1u64 << many) - 1 - j; all.push(if masks.find_index({ m => at & m.0 == m.0 && at & m.1 == 0 }) is .Some(i) { .Some(masks[i].2) } else { .None }) }
+    .Some(all)
+}
+/// What is not said gets the value that makes the diagram small: where only one value is said it is that one, and where nothing is said about one side it is as the other one.
+fn Diagrams.of_table(mut d: Diagrams, all: [Option<bool>], i: u32) -> u32 {
+    let (yes, no) = (all.any({ v => v == .Some(true) }), all.any({ v => v == .Some(false) }))
+    if !yes || !no { return if yes { 1 } else { 0 } }
+    let half = all.len / 2
+    let (a, b) = (all[..half], all[half..])
+    if !a.any({ v => v is .Some(_) }) { return d.of_table(b, i + 1) }
+    if !b.any({ v => v is .Some(_) }) { return d.of_table(a, i + 1) }
+    let (x, y) = (d.of_table(a, i + 1), d.of_table(b, i + 1))
+    d.node(i, x, y)
+}
+/// `BooleanCountingFunction(c, n)`: whether the number of arguments that are true is at most `c`, exactly the one in `{c}`, one of `{{a, b, ..}}`, or between the ends of `{a, b}` or `{a, b, step}`. For `n` there can also be letters,
+/// and behind it a form.
+fn Kernel.counting_function(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (spec, args, form) = (k.arg(t, 0), if k.what(k.arg(t, 1)) == LIST { k.args(k.arg(t, 1)) } else { [] }, if k.len(t) == 3 { k.arg(t, 2) } else { Term.of(NULL) })
+    let n = if k.what(k.arg(t, 1)) == LIST { args.len().to_i64() } else { k.small(k.arg(t, 1)) ?? 0 }
+    if n < 1 || n > 64 || k.len(t) == 3 && !k.is_text(form) { return .None }
+    let list: Vec<Term> = if k.what(spec) == LIST { k.args(if k.len(spec) == 1 && k.what(k.arg(spec, 0)) == LIST { k.arg(spec, 0) } else { spec }) } else { [spec] }
+    let numbers: Vec<Whole> = []
+    for a in list { let .Some(c) = k.whole_number(a) else { return .None }; numbers.push(c) }
+    let (single, step) = (k.what(spec) != LIST || k.len(spec) == 1, if numbers.len() == 3 { numbers[2].clone() } else { Whole.of(1) })
+    if k.what(spec) != LIST && numbers[0].sign() < 0 || !single && (numbers.len() > 3 || numbers.len() < 2 || step.sign() <= 0) { return .None }
+    // From the last argument back: what comes out if so many of those before it are true.
+    let (d, row) = (Diagrams.new(k.limits), Vec.new<u32>())
+    for c in 0..=n {
+        let m = Whole.of(c)
+        let fits = if k.what(spec) != LIST { m <= numbers[0] } else if single { numbers.contains(m) } else { m >= numbers[0] && m <= numbers[1] && m.sub(numbers[0]).modulo(step).is_zero() }
+        row.push(if fits { 1 } else { 0 })
+    }
+    for i in 1..=n { row = [d.node((n - i).to_u32(), row[(c + 1).to_u64()], row[c.to_u64()]) for c in 0..=n - i] }
+    if k.what(k.arg(t, 1)) == LIST { let u = k.shortest_logic(mut d, row[0], args)?; return .Some(if k.len(t) == 3 { k.make(BOOLEAN_CONVERT, [u, form]) } else { u }) }
+    let f = if row[0] < 2 { k.make(FUNCTION, [truth(row[0] == 1)]) } else { k.function_of(d, row[0], n.to_u64()) }
+    .Some(if k.len(t) == 3 { k.make(BOOLEAN_CONVERT, [f, form]) } else { f })
+}
+/// `BooleanMinterms(m, letters)`: true for the possibilities with these numbers, whose binary digits say which letters are true, or for the rows of a table of these digits; and `BooleanMaxterms`, for each of which one letter has to be
+/// as its digit says. With a number for the letters it is a function.
+fn Kernel.by_terms(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (spec, demands, args) = (k.arg(t, 0), k.what(t) == BOOLEAN_MAXTERMS, k.args(t))
+    let table = k.what(spec) == LIST && k.len(spec) > 0 && k.args(spec).all({ r => k.what(r) == LIST })
+    let letters: Option<Vec<Term>> = if args.len() > 1 && k.what(args[1]) == LIST { .Some(k.args(args[1])) } else { .None }
+    let n = if letters is .Some(l) { l.len().to_i64() } else if args.len() > 1 { k.small(args[1]) ?? -1 } else if table { k.len(k.arg(spec, 0)).to_i64() } else { -1 }
+    if n < 0 || n > 62 || args.len() == 3 && !k.is_text(args[2]) { return .None }
+    let (d, x): (Diagrams, u32) = (Diagrams.new(k.limits), 0)
+    for row in k.args_of(spec, LIST) {
+        let digits = Whole.of(0)
+        if table {
+            if k.len(row) != n.to_u64() { k.say("${k.text_of(k.head(t))}: the rows do not all have $n digits."); return .None }
+            for a in k.args(row) {
+                let odd = if is_truth(a) { a == Term.of(TRUE) } else if k.whole_number(a) is .Some(m) { !m.is_even() } else { return .None }
+                digits = digits.shl(1).add(Whole.of(if odd { 1 } else { 0 }))
+            }
+        } else if k.whole_number(row) is .Some(m) { digits = m.modulo(Whole.of(1).shl(n.to_u64())) } else { return .None }
+        let clause = [2 * i.to_u32() + if digits.shr((n - 1 - i).to_u64()).is_even() != demands { 1 } else { 0 } for i in 0..n]
+        x = d.decide(x, 1, d.clause(clause))?
+    }
+    // For demands it is false for all that has been collected.
+    if demands { x = d.turned(x)? }
+    let .Some(l) = letters else { return .Some(if n == 0 { k.make(FUNCTION, [truth(x == 1)]) } else { k.function_of(d, x, n.to_u64()) }) }
+    let u = k.shortest_logic(mut d, x, l, demands)?
+    .Some(if args.len() == 3 && !(logic_form(k.text_of(args[2])) is .Some((so, NOBODY)) && so == demands) { k.make(BOOLEAN_CONVERT, [u, args[2]]) } else { u })
+}
+
+/// The letters of some logic in order, without the atoms that are more than a letter.
+fn Kernel.logic_letters(mut k: Kernel, t: Term) -> Vec<Term> {
+    let atoms = LogicAtoms {}
+    for a in k.args_of(t, LIST) { k.add_atoms_of(a, mut atoms) }
+    let all = [a for a in atoms.list if k.is_name(a) && !k.notes[a.at.to_u64()].numeric]
+    all.sort_by({ a, b => k.compare(a, b) })
+    all
+}
+/// `BooleanVariables(t)`: the letters, or of a function how many arguments it has.
+fn Kernel.boolean_variables(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let all = k.logic_letters(t)
+    if !all.is_empty() { return .Some(k.make(LIST, all)) }
+    let v = k.without_sparse(k.evaluate(t)?)?
+    let u = k.as_list(v)
+    if k.logic_with_letters(u) is .Some((_, letters)) { return .Some(k.whole(letters.len().to_i64())) }
+    .Some(k.make(LIST, k.logic_letters(u)))
+}
+/// `BooleanTable(t, letters, ..)`: what `t` is if the letters are true or false, true first, and the last one changes first. With several lists of letters there is a list for each possibility of the first ones.
+fn Kernel.boolean_table(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (body, levels): (Term, Vec<Vec<Term>>) = (k.arg(t, 0), [k.args_of(l, LIST) for l in k.args(t)[1..]])
+    if k.logic_with_letters(body) is .Some((b, letters)) {
+        if levels.is_empty() { levels = [letters]; body = b } else if levels.len() == 1 && levels[0].len() == letters.len() { body = k.fill(b, [(letters[i], levels[0][i]) for i in 0..letters.len()]) } else { return .None }
+    } else if levels.is_empty() { levels = [k.logic_letters(body)] }
+    // In a list each function gets the letters.
+    if k.what(body) == LIST && levels.len() == 1 { let all = [if k.function_nodes(a) is .Some(f) && f.arity == levels[0].len() { k.apply(a, levels[0]) } else { a } for a in k.args(body)]; body = k.make(LIST, all) }
+    if levels.fold(0u64, { n, l => n + l.len() }) > MOST_IN_TABLE || levels.any({ l => l.any({ a => is_truth(a) || k.is_number(a) || k.is_text(a) }) }) { return .None }
+    .Some(k.table_level(body, levels, [])?)
+}
+fn Kernel.table_level(mut k: Kernel, body: Term, levels: [Vec<Term>], given: [(Term, Term)]) -> Term fails { GivenUp } {
+    if levels.len == 0 { return k.evaluate(k.fill(body, given))? }
+    let (n, rows) = (levels[0].len(), Vec.new<Term>())
+    for j in 0..1u64 << n { k.count_step()?; let more = given.to_vec(); for i in 0..n { more.push((levels[0][i], truth(j >> n - 1 - i & 1 == 0))) }; rows.push(k.table_level(body, levels[1..], more)?) }
+    k.make(LIST, rows)
+}
+
+/// What is asked about some logic: `SatisfiableQ` and `TautologyQ`, whether it can be true or is always, `SatisfiabilityCount`, for how many values of the letters, and `SatisfiabilityInstances`, for which.
+/// Behind it the letters can stand, and then how many are wanted.
+fn Kernel.satisfiability(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, (args, method)) = (k.what(t), k.without_option(k.args(t), METHOD))
+    let (body, letters, most): (Term, Option<Vec<Term>>, u64) = (args[0], .None, 1)
+    if name == SATISFIABILITY_INSTANCES && args.len() > 1 {
+        let wanted: Option<u64> = if args[args.len() - 1] == Term.of(ALL) { .Some(std.u64.MAX) } else if k.small(args[args.len() - 1]) is .Some(n) && n > 0 { .Some(n.to_u64()) } else { .None }
+        if wanted is .Some(n) { most = n; args.truncate(args.len() - 1) }
+    }
+    if args.len() > 2 || method is .Some(m) && !k.is_text(m) { return .None }
+    if args.len() == 2 { letters = .Some(k.args_of(args[1], LIST)) }
+    if k.logic_with_letters(body) is .Some((b, l)) {
+        let given = letters ?? l.clone()
+        if given.len() != l.len() { return .None }
+        body = k.fill(b, [(l[i], given[i]) for i in 0..l.len()])
+        letters = .Some(given)
+    }
+    if letters is .Some(l) && l.any({ a => is_truth(a) || k.is_number(a) || k.is_text(a) }) { return .None }
+    if name == SATISFIABLE_Q || name == TAUTOLOGY_Q {
+        // The atoms have to be the letters that are given.
+        if letters is .Some(l) && k.logic_with_letters(args[0]) is .None && !k.all_logic_in(body, l) { k.say("${k.text_of(k.head(t))}: ${k.shown(body)} is not true or false for all values of the letters."); return .None }
+        return .Some(truth(if name == SATISFIABLE_Q { k.can_be_true(body)? } else { !k.can_be_true(body, false)? }))
+    }
+    let some = letters ?? k.logic_letters(body)
+    if name == SATISFIABILITY_COUNT {
+        let (d, atoms) = (Diagrams.new(k.limits), LogicAtoms {})
+        for a in some { let _ = k.atom_for(a, mut atoms) }
+        let many = atoms.list.len()
+        let x = k.logic_part(body, mut d, mut atoms)?
+        for i in many..atoms.list.len() { x = d.without(x, i.to_u32(), true)? }
+        return .Some(k.number(.Whole { n: d.count(x, many) }))
+    }
+    body = k.with_equal_truths(body, some)
+    let (s, atoms) = (ClauseSolver.new(k.limits), LogicAtoms {})
+    for a in some { let (i, _) = k.atom_for(a, mut atoms); let _ = s.atom(i) }
+    let many = atoms.list.len()
+    let x = k.logic_part(body, mut s, mut atoms)?
+    if atoms.list.len() > many || many != some.len() { return .None }
+    s.demand([x])
+    let all: Vec<Vec<u32>> = []
+    s.add_instances(many, most, mut [], mut all)?
+    let rows = [k.make(LIST, [truth(l % 2 == 0) for l in way]) for way in all]
+    .Some(k.make(LIST, rows))
+}
+fn Kernel.all_logic_in(mut k: Kernel, t: Term, letters: [Term]) -> bool { let atoms = LogicAtoms {}; k.add_atoms_of(t, mut atoms); atoms.list.all({ a => letters.any({ l => l == a }) }) }
+/// With `==` between what is true or false as `Equivalent`, and a list as `And`, for conditions on such letters.
+fn Kernel.with_equal_truths(mut k: Kernel, t: Term, letters: [Term]) -> Term {
+    let name = match k.what(t) { LIST => AND, EQUAL => EQUIVALENT, UNEQUAL if k.len(t) == 2 => XOR, _ => if k.is_logic(t) && !is_truth(t) { k.what(t) } else { NOBODY } }
+    let all = [k.with_equal_truths(a, letters) for a in k.args(t)]
+    if name == NOBODY || (name == EQUIVALENT || name == XOR) && k.what(t) != name && !all.all({ a => k.all_logic_in(a, letters) }) { t } else { k.make(name, all) }
+}
+/// What is true if it is for one of both values of an atom, or for both.
+fn Diagrams.without(mut d: Diagrams, x: u32, i: u32, either: bool) -> u32 fails { GivenUp } {
+    let (yes, no) = (d.where_atom(x, i, true, mut Map.new())?, d.where_atom(x, i, false, mut Map.new())?)
+    if either { d.decide(yes, 1, no)? } else { d.decide(yes, no, 0)? }
+}
+/// What is left of it if an atom is true, or false.
+fn Diagrams.where_atom(mut d: Diagrams, x: u32, i: u32, holds: bool, mut known: Map<u32, u32>) -> u32 fails { GivenUp } {
+    let at = x.to_u64()
+    if d.asks[at] >= i { return if d.asks[at] > i { x } else if holds { d.yes[at] } else { d.no[at] } }
+    if known.get_cloned(x) is .Some(y) { return y }
+    d.limits.check_terms(d.asks.len())?
+    let (a, b, c) = (d.asks[at], d.yes[at], d.no[at])
+    let (yes, no) = (d.where_atom(b, i, holds, mut known)?, d.where_atom(c, i, holds, mut known)?)
+    let y = d.node(a, yes, no)
+    known.insert(x, y)
+    y
+}
+/// `Disjunction(t, letters)` and `Conjunction(t, letters)`: for one of their values, or for all.
+fn Kernel.for_truth_values(mut k: Kernel, t: Term, letters: [Term], either: bool) -> Term fails { GivenUp } {
+    let (d, atoms) = (Diagrams.new(k.limits), LogicAtoms {})
+    for a in letters { let _ = k.atom_for(a, mut atoms) }
+    let many = atoms.list.len()
+    let x = k.logic_part(t, mut d, mut atoms)?
+    for i in 0..many { x = d.without(x, i.to_u32(), either)? }
+    if x < 2 { truth(x == 1) } else { k.shortest_logic(mut d, x, atoms.list)? }
+}
+/// `UnateQ(t, letters)`: whether it stays true if one of the letters becomes true.
+fn Kernel.is_unate(mut k: Kernel, t: Term, letters: Option<Term>) -> Option<Term> fails { GivenUp } {
+    let all = k.logic_letters(t)
+    let .Some((d, x)) = k.diagram_in(t, all)? else { return .None }
+    for i in 0..all.len() {
+        if letters is .Some(l) && !k.args_of(l, LIST).contains(all[i]) { continue }
+        let (yes, no) = (d.where_atom(x, i.to_u32(), true, mut Map.new())?, d.where_atom(x, i.to_u32(), false, mut Map.new())?)
+        if d.decide(no, yes, 1)? != 1 { return .Some(Term.of(FALSE)) }
+    }
+    .Some(Term.of(TRUE))
+}

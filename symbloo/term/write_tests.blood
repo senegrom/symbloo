@@ -7,21 +7,24 @@ test "results are written letter by letter as Symja does it" {
         for p in term_lines("write")? {
             let t = k.read(p[0])?
             assert "${k.write_full(t)} ${k.write(t)}" == "${p[0]} ${p[1]}"
-            // With six digits a decimal is not the same when it is read again.
-            if !p[0].contains("`") { assert "${p[1]} ${worth(k, k.read(p[1])?)}" == "${p[1]} ${worth(k, t)}" }
+            assert "${p[0]} ${worth(k, k.read(k.write_typed(t))?)}" == "${p[0]} ${worth(k, t)}"
             seen += 1
         }
-        assert seen == 2265
+        assert seen == 2247
     }
 }
+
+/// As it is typed, and also as it is shown, unless there are texts in it, which are shown without quotation marks, or names of messages with something else than a text behind `::`.
+fn Kernel.texts_to_read(k: Kernel, t: Term) -> Vec<str> { if k.write_full(t).contains("\"") || k.write_full(t).contains("MessageName") { [k.write_typed(t)] } else { [k.write_typed(t), k.write(t)] } }
 
 test "what is written means the same when it is read again" {
     let (k, r) = (Kernel.new(), std.rand.seeded(20261229))
     for _ in 0..10_000u64 {
         let t = grow(mut k, mut r, 3)
-        let text = k.write(t)
-        let again = k.read(text) catch { Unreadable { at, why } => { assert "${k.write_full(t)} as $text: $why at $at" == ""; ZERO } }
-        assert "${k.write_full(t)} as $text ${worth(k, again)}" == "${k.write_full(t)} as $text ${worth(k, t)}"
+        for text in k.texts_to_read(t) {
+            let again = k.read(text) catch { Unreadable { at, why } => { assert "${k.write_full(t)} as $text: $why at $at" == ""; ZERO } }
+            assert "${k.write_full(t)} as $text ${worth(k, again)}" == "${k.write_full(t)} as $text ${worth(k, t)}"
+        }
     }
 }
 
@@ -41,9 +44,10 @@ test "every operator within every other, and beside everything small, is read ag
                 // `(2+a)*x` as well, for brackets around it all.
                 let t = k.make(o.name, args)
                 for u in [t, k.make(TIMES, [t, a]), k.make(POWER, [a, t]), k.make(LIST, [t, a])] {
-                    let text = k.write(u)
-                    let again = k.read(text) catch { Unreadable { at, why } => { assert "${k.write_full(u)} as $text: $why at $at" == ""; ZERO } }
-                    assert "${k.write_full(u)} as $text ${worth(k, again)}" == "${k.write_full(u)} as $text ${worth(k, u)}"
+                    for text in k.texts_to_read(u) {
+                        let again = k.read(text) catch { Unreadable { at, why } => { assert "${k.write_full(u)} as $text: $why at $at" == ""; ZERO } }
+                        assert "${k.write_full(u)} as $text ${worth(k, again)}" == "${k.write_full(u)} as $text ${worth(k, u)}"
+                    }
                 }
             }
         }
@@ -72,8 +76,10 @@ test "here it is written otherwise than Symja 3.2.0 does it" {
         ("9.999996`*^-6", "1.*10^-5"), ("Dot(x1, Power(x, 2), 3, 0.5`, y)", "x1.x^2 . 3 . 0.5.y"), ("Dot(Unset(a), Repeated(Pattern(x, Blank())))", "a=. .(x_ ..)")
         // One way for exact numbers and decimals.
         ("Plus(a, Complex(1.5`,-2.5`))", "a+1.5-I*2.5"), ("Times(Complex(0.0`,2.5`), a)", "I*2.5*a")
-        // Texts that are not names, and slots that cannot be typed with a `#`.
-        ("List(\"b c\", b)", "{\"b c\",b}"), ("List(Slot(-1), Slot(\"a b\"), Slot(\"ab\"))", "{Slot(-1),Slot(\"a b\"),#ab}")
+        // Slots that cannot be typed with a `#`.
+        ("List(Slot(-1), Slot(\"a b\"), Slot(\"ab\"))", "{Slot(-1),Slot(a b),#ab}")
+        // What is held keeps its brackets, as in newer versions.
+        ("Hold(Plus(a, b, Plus(c, d)))", "Hold(a+b+(c+d))"), ("Hold(Times(Times(c, abc), Slot(i2)))", "Hold((c*abc)*Slot(i2))"), ("Hold(Times(a, Times(-1, b)))", "Hold(a*(-b))"), ("{Plus(a, Plus(b, c)), HoldForm(Times(a, f(Plus(b, Plus(c, d)))))}", "{a+b+c,a*f(b+(c+d))}")
     ] { assert "$full ${k.write(k.read(full)?)}" == "$full $text" }
     // What no text gives: a double that has become too large is infinite, and one that is no number is what `0/0` is.
     for (x, text, full) in [(-0.0f64, "0.0", "-0.0`"), (std.f64.INFINITY, "Infinity", "DirectedInfinity(1)"), (-std.f64.INFINITY, "-Infinity", "DirectedInfinity(-1)"), (std.f64.NAN, "Indeterminate", "Indeterminate")] {
