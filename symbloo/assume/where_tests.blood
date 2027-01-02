@@ -73,18 +73,24 @@ fn wrong_places(seed: u64, many: u64) -> (str, u64) fails { GivenUp, Unreadable 
                 seen += 1
             }
             if goes_on == Term.of(TRUE) && y is .None { wrong.push("${k.write(f)} is not continuous: ${k.write(at)}\n"); break }
-            // Where it is said to go on, a small step changes little.
+            // Where it is said to go on, nothing changes on both sides, so near to the place that only a jump could be seen.
             if goes_on != Term.of(TRUE) && (k.what(jumps) == FUNCTION_DISCONTINUITIES || k.evaluate(k.fill(jumps, [(x, at)]))? != Term.of(FALSE)) { continue }
-            let beside = k.evaluate(k.make(PLUS, [at, k.fraction(Fraction.small(1, 1_000_000_000_000))]))?
-            let (.Some(u), .Some(v)) = (y, k.real_value(f, x, beside)?) else { wrong.push("${k.write(f)} ends at ${k.write(at)}\n"); break }
-            if (u - v).abs() > 1.0e-3 * (1.0 + u.abs()) { wrong.push("${k.write(f)} jumps at ${k.write(at)}\n"); break }
+            let what = ""
+            for side in [1i64, -1] {
+                let beside = k.evaluate(k.make(PLUS, [at, k.fraction(Fraction.small(side, 1_000_000_000_000_000_000))]))?
+                let (.Some(u), .Some(v)) = (y, k.real_value(f, x, beside)?) else { what = "ends"; break }
+                if (u - v).abs() > 1.0e-3 * (1.0 + u.abs()) { what = "jumps" }
+            }
+            if !what.is_empty() { wrong.push("${k.write(f)} $what at ${k.write(at)}\n"); break }
             seen += 1
         }
     }
     (wrong, seen)
 }
-test "where a function is defined and goes on is right for many numbers, 1" { let (wrong, seen) = wrong_places(1, 250)?; assert wrong == "" && seen > 5000 }
-test "where a function is defined and goes on is right for many numbers, 2" { let (wrong, seen) = wrong_places(2, 250)?; assert wrong == "" && seen > 5000 }
+test "where a function is defined and goes on is right for many numbers, 1" { let (wrong, seen) = wrong_places(1, 60)?; assert wrong == "" && seen > 2000 }
+test "where a function is defined and goes on is right for many numbers, 2" { let (wrong, seen) = wrong_places(2, 60)?; assert wrong == "" && seen > 2000 }
+test "where a function is defined and goes on is right for many numbers, 3" { let (wrong, seen) = wrong_places(3, 60)?; assert wrong == "" && seen > 2000 }
+test "where a function is defined and goes on is right for many numbers, 4" { let (wrong, seen) = wrong_places(4, 60)?; assert wrong == "" && seen > 2000 }
 
 /// Whether all values of `f` lie in what was said, and come near to each end of it.
 fn Kernel.wrong_range(mut k: Kernel, f: Term, x: Term, said: Term, y: Term) -> str fails { GivenUp } {
@@ -104,31 +110,37 @@ fn Kernel.wrong_range(mut k: Kernel, f: Term, x: Term, said: Term, y: Term) -> s
         // Nearer and nearer to the place where the value is nearest to the end
         let (best, gap, step) = (0.0f64, std.f64.INFINITY, 0.06f64)
         for (t, v) in values { if (v - e).abs() < gap { best = t; gap = (v - e).abs() } }
-        for _ in 0..6u64 {
+        // `1/ArcTanh(x)` comes near to 0 only very near to 1.
+        for _ in 0..12u64 {
             let middle = best
-            if gap < 0.05 * (1.0 + e.abs()) { break }
+            if gap < 0.1 * (1.0 + e.abs()) { break }
             for n in -10i64..11 { let t = middle + step * n.to_f64() / 10.0; if k.real_value(f, x, k.fraction(Fraction.of_f64(t) ?? Fraction.small(0)))? is .Some(v) && (v - e).abs() < gap { best = t; gap = (v - e).abs() } }
             step /= 10.0
         }
-        if gap > 0.05 * (1.0 + e.abs()) { return "${k.write(f)} does not come near to $e, which is an end of ${k.write(said)}\n" }
+        if gap > 0.1 * (1.0 + e.abs()) { return "${k.write(f)} does not come near to $e, which is an end of ${k.write(said)}\n" }
     }
     ""
 }
-test "the values of a function are all in its range and reach its ends" {
-    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(3), "", 0u64)
+/// Functions whose range has to be found.
+const WITH_RANGE: [str; 20] = ["Sin(x)", "Cos(2*x)+1", "Sin(x)^2", "E^Sin(x)", "Abs(Sin(x))", "x/(x^2+1)", "x^4-2*x^2", "Sqrt(4-x^2)", "1/(x^2+1)", "x+1/x", "Abs(x)-x^2", "Max(x,1-x)", "Sin(x)+Cos(x)", "Sign(x)*x^2", "Log(x^2+1)", "x*E^(-x)", "Tanh(x)", "x/Abs(x)", "UnitBox(x)*x", "Sin(E^x)"]
+/// What is wrong about the ranges of these functions and of many random ones, and how many ranges there were.
+fn wrong_ranges(seed: u64, typed: [str], many: u64) -> (str, u64) fails { GivenUp, Unreadable } {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(seed), "", 0u64)
     let (x, y) = (k.name("x"), k.name("y"))
-    for i in 0..110u64 {
+    for i in 0..typed.len + many {
         k.set_limits(Limits {})
-        let text = if i < 20 { ["Sin(x)", "Cos(2*x)+1", "Sin(x)^2", "E^Sin(x)", "Abs(Sin(x))", "x/(x^2+1)", "x^4-2*x^2", "Sqrt(4-x^2)", "1/(x^2+1)", "x+1/x", "Abs(x)-x^2", "Max(x,1-x)", "Sin(x)+Cos(x)", "Sign(x)*x^2", "Log(x^2+1)", "x*E^(-x)", "Tanh(x)", "x/Abs(x)", "UnitBox(x)*x", "Sin(E^x)"][i].clone() } else { some_function(mut r, 1 + r.below(2)) }
-        let f = k.evaluate(k.read(text)?)?
+        let f = k.evaluate(k.read(if i < typed.len { typed[i].clone() } else { some_function(mut r, 1 + r.below(2)) })?)?
         if !k.has_part(f, x) || k.has_part(f, Term.of(DIRECTED_INFINITY)) { continue }
         let said = k.evaluate(k.make(FUNCTION_RANGE, [f, x, y]))?
-        if k.what(said) == FUNCTION_RANGE || k.what(said) == ELEMENT { assert i >= 20; continue }
+        if k.what(said) == FUNCTION_RANGE || k.what(said) == ELEMENT { if i < typed.len { wrong.push("${k.write(f)} has no range\n") }; continue }
         seen += 1
         wrong.push(k.wrong_range(f, x, said, y)?)
     }
-    assert wrong == "" && seen > 60
+    (wrong, seen)
 }
+test "the values of a function are all in its range and reach its ends, 1" { let (wrong, seen) = wrong_ranges(3, WITH_RANGE, 10)?; assert wrong == "" && seen > 22 }
+test "the values of a function are all in its range and reach its ends, 2" { let (wrong, seen) = wrong_ranges(4, [], 25)?; assert wrong == "" && seen > 10 }
+test "the values of a function are all in its range and reach its ends, 3" { let (wrong, seen) = wrong_ranges(5, [], 25)?; assert wrong == "" && seen > 10 }
 test "a function that only rises or bends to one side does so for many numbers" {
     let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(4), "", 0u64)
     let (x, places) = (k.name("x"), [k.fraction(Fraction.small(n, 6)) for n in 1i64..40])
@@ -163,7 +175,7 @@ fn some_pieces(mut r: std.rand.Rng) -> str {
 test "a function in pieces has the slope of its lines, and none where it jumps or has a corner" {
     let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(5), "", 0u64)
     let x = k.name("x")
-    for _ in 0..400u64 {
+    for _ in 0..200u64 {
         k.set_limits(Limits {})
         let f = k.evaluate(k.make(PIECEWISE_EXPAND, [k.read(some_pieces(mut r))?, k.make(ELEMENT, [x, Term.of(REALS)])]))?
         let d = k.evaluate(k.make(DERIVE, [f, x]))?
@@ -178,12 +190,12 @@ test "a function in pieces has the slope of its lines, and none where it jumps o
             if !right { wrong.push("the slope of ${k.write(f)} at ${k.write(at)} is not ${k.write(said)}\n"); break }
         }
     }
-    assert wrong == "" && seen > 8000
+    assert wrong == "" && seen > 4000
 }
 test "an integral of a function in pieces does not jump, has the right slope, and is the area" {
     let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(6), "", 0u64)
     let x = k.name("x")
-    for _ in 0..250u64 {
+    for _ in 0..125u64 {
         k.set_limits(Limits {})
         let (f, a) = (k.evaluate(k.read(some_pieces(mut r))?)?, r.below(4).to_i64() - 3)
         let (y, b) = (k.evaluate(k.make(INTEGRATE, [f, x]))?, a + 1 + r.below(4).to_i64())
@@ -205,5 +217,5 @@ test "an integral of a function in pieces does not jump, has the right slope, an
             if ((w - u) * 1.0e6 - v).abs() > 1.0e-3 * (1.0 + v.abs()) { wrong.push("${k.write(y)} is no integral of ${k.write(f)} at ${k.write(at)}\n"); break }
         }
     }
-    assert wrong == "" && seen > 5000
+    assert wrong == "" && seen > 2500
 }

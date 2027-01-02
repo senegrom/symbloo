@@ -112,12 +112,13 @@ where it has none, as `ArcCos(x)` at 1, the change itself is taken. This holds t
 
 Beside such a number an exact one has as many digits as are needed, and beside a double only the double's digits count.
 
-Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with the simplest fractions that the numbers can be, in decimals with
-25 digits more than the best of them has, and then again with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. More than 12 parts of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken
-times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
+Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with its numbers in decimals with 25 digits more than the best of them has, and then again
+with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. In the place of a number stands the simple fraction that it seems to be, `1/3` for `0.33333`, but only if no more than one in ten thousand comes as near by chance. More than 12 parts
+of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted
+on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
 
-In a result with letters a moved number can change what both sides of a fraction are multiplied with, and then its numbers say nothing. So where one of them jumps, every sum is written with its last number taken out (`with_leads`), and compared again. Where the result has another form altogether, as where something cancels for the
-simplest numbers only, its numbers have no more right digits than the worst of those given.
+A double zero of a polynomial falls apart into two when a number is moved, and is found again in both (`beside`). In a result with letters a moved number can change what both sides of a fraction are multiplied with, so where one of its numbers jumps, every sum is written with its last number taken out (`with_leads`). Where the
+numbers cannot be compared even then, for a 1 is not written and 0.99999 is, numbers are put in the place of the letters, and the result gets so many digits that its value says to be off by as much as it changes (`by_values`).
 
 Whether a matrix can be singular within the errors of its entries is told by an elimination that carries an error along for every entry, and goes on with the number that is known best (`rank_by_digits`). Then `Inverse` and `LinearSolve` say so instead of a result without one right digit. `MatrixRank` and `NullSpace` take no
 entry for better known than to the last digit of the largest one, as with doubles.
