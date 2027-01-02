@@ -1,0 +1,258 @@
+/// Which real numbers an expression can be, by what is known of its letters: from the ranges of its parts, and where these leave its sign open, from the sums that are known to be above 0.
+namespace symbloo
+
+/// Which numbers it can be if it is real by what is known, and nothing if that is not certain.
+fn Kernel.reach_of(mut k: Kernel, t: Term, f: Facts) -> Option<Reach> fails { GivenUp } {
+    let found = k.reach_by_parts(t, f)?
+    if k.what(t) != PLUS && k.what(t) != TIMES || found is .Some(r) && (r.is_above(false) || r.is_below(false)) || k.notes[t.at.to_u64()].numeric || f.find(t) is .Some(_) { return found }
+    let by_sums: Option<Reach> = if k.what(t) == TIMES { k.reach_by_products(t, f)? } else { .None }
+    if by_sums is .None { by_sums = k.bounds_by_sums(k.linear_form(t)?, f)? }
+    if found is .Some(r) && by_sums is .Some(s) { .Some(r.both(s)) } else if found is .Some(_) { found } else { by_sums }
+}
+/// From what is known of other products: `d/c` is above 0 if `c*d` is, for it is that divided by `c^2`.
+fn Kernel.reach_by_products(mut k: Kernel, t: Term, f: Facts) -> Option<Reach> fails { GivenUp } {
+    for w in f.known {
+        if k.what(w.of) != TIMES { continue }
+        let quotient = k.evaluate(k.make(TIMES, [t, k.make(POWER, [w.of, MINUS_ONE])]))?
+        if w.reach is .Some(r) && k.what(quotient) != TIMES && k.reach_by_parts(quotient, f)? is .Some(s) { return .Some(r.mul(s)) }
+    }
+    .None
+}
+/// The same from the parts alone.
+fn Kernel.reach_by_parts(mut k: Kernel, t: Term, f: Facts) -> Option<Reach> fails { GivenUp } {
+    k.count_step()?
+    if f.find(t) is .Some(i) && f.known[i].reach is .Some(r) { return .Some(r.clone()) }
+    if k.rational(t) is .Some(q) { return .Some(Reach.at(q)) }
+    if k.notes[t.at.to_u64()].numeric { return k.reach_of_number(t)? }
+    let (args, one) = (k.args(t), k.len(t) == 1)
+    match k.what(t) {
+        PLUS | TIMES => {
+            let (sum, all) = (k.what(t) == PLUS, Reach.at(Fraction.small(if k.what(t) == PLUS { 0 } else { 1 })))
+            for a in args { let .Some(r) = k.reach_of(a, f)? else { return .None }; all = if sum { all.add(r) } else { all.mul(r) } }
+            .Some(all)
+        }
+        POWER if args.len() == 2 => k.reach_of_power(args[0], args[1], f)?
+        ABS if one => .Some(if k.is_not_zero_by(args[0], f)? { Reach.above_zero(false) } else if k.reach_of(args[0], f)? is .Some(r) { let (up, down) = r.sides(); let size = up.either(down); if r.has(Fraction.small(0)) { size.either(Reach.at(Fraction.small(0))) } else { size } } else { Reach.above_zero(true) })
+        RE if one => .Some(k.reach_of(args[0], f)? ?? Reach.real())
+        IM if one => .Some(if k.reach_of(args[0], f)? is .Some(_) { Reach.at(Fraction.small(0)) } else { Reach.real() })
+        ARG if one => .Some(if k.reach_of(args[0], f)? is .Some(r) && r.is_above(true) { Reach.at(Fraction.small(0)) } else { Reach.between(Fraction.small(-355, 113), Fraction.small(355, 113)) })
+        SIN | COS if one => k.reach_of_wave(t, f)?
+        // By the signs of both.
+        TAN | COT | SEC | CSC if one => {
+            let (s, c) = (k.make(SIN, args), k.make(COS, args))
+            let (top, below) = match k.what(t) { TAN => (s, c), COT => (c, s), SEC => (ONE, c), _ => (ONE, s) }
+            let (.Some(a), .Some(b)) = (k.reach_by_parts(top, f)?, k.reach_by_parts(below, f)?) else { return .None }
+            if b.inverse() is .Some(q) { .Some(a.mul(q)) } else { .None }
+        }
+        SIGN | UNIT_STEP | HEAVISIDE_THETA | UNIT_BOX | UNITIZE => { for a in args { if k.reach_of(a, f)? is .None { return .None } }; .Some(Reach.between(Fraction.small(if k.what(t) == SIGN { -1 } else { 0 }), Fraction.small(1))) }
+        FLOOR | CEILING | ROUND | INTEGER_PART if one => if k.reach_of(args[0], f)? is .Some(r) { .Some(r.rounded(k.what(t))) } else { .None }
+        MAX | MIN => {
+            let all: Vec<Reach> = []
+            for a in args { let .Some(r) = k.reach_of(a, f)? else { return .None }; all.push(r) }
+            .Some(extreme_reach(all, k.what(t) == MAX))
+        }
+        LOG | ARC_TAN | ARC_SINH | SINH | TANH | ERF | ARC_SIN | ARC_TANH | ARC_COSH if one => if k.reach_of(args[0], f)? is .Some(r) { k.reach_of_rising(k.what(t), r)? } else { .None }
+        COSH if one => if k.reach_of(args[0], f)? is .Some(r) { .Some(if r.is_not_zero() { Reach.above(Fraction.small(1), false) } else { Reach.above(Fraction.small(1), true) }) } else { .None }
+        ERFC | ARC_COS if one => if k.reach_of(args[0], f)? is .Some(r) { k.reach_of_falling(k.what(t), r)? } else { .None }
+        FACTORIAL if one => if k.reach_of(args[0], f)? is .Some(r) && r.is_above(true) { .Some(if k.kind_of(args[0], f)? & IN_INTEGERS == IN_INTEGERS { Reach.above(Fraction.small(1), true) } else { Reach.above_zero(false) }) } else { .None }
+        GAMMA if one => if k.reach_of(args[0], f)? is .Some(r) && r.is_above(false) { .Some(Reach.above_zero(false)) } else { .None }
+        _ => if f.carefree && k.is_name(t) { .Some(Reach.above_zero(false)) } else { .None }
+    }
+}
+/// Something without letters, as near as doubles tell it.
+fn Kernel.reach_of_number(mut k: Kernel, t: Term) -> Option<Reach> fails { GivenUp } {
+    let .Some(z) = k.near(t)? else { return .None }
+    let (.Some(low), .Some(high), true) = (Fraction.of_f64(z.re - z.off), Fraction.of_f64(z.re + z.off), z.real) else { return .None }
+    .Some(Reach.between(low, high))
+}
+fn Kernel.reach_of_power(mut k: Kernel, x: Term, e: Term, f: Facts) -> Option<Reach> fails { GivenUp } {
+    if x == Term.of(EULER) { return if k.reach_of(e, f)? is .Some(r) { k.reach_of_rising(EXP, r)? } else { .None } }
+    let base = k.reach_of(x, f)?
+    if k.small(e) is .Some(n) {
+        let .Some(r) = base else { return .None }
+        return if n < 0 && k.is_not_zero_by(x, f)? { r.without(Fraction.small(0)).pow(n) } else { r.pow(n) }
+    }
+    let (.Some(r), .Some(s)) = (base, k.reach_of(e, f)?) else { return .None }
+    let one = Fraction.small(1)
+    if k.rational(e) is .Some(q) && r.is_above(true) {
+        // The root of a whole power, or that below the line.
+        if !r.is_above(false) && q.sign() < 0 { return .None }
+        let .Some(n) = q.numerator().to_i64() else { return .Some(Reach.above_zero(!r.is_above(false))) }
+        let .Some(d) = q.denominator().to_i64() else { return .Some(Reach.above_zero(!r.is_above(false))) }
+        if n.abs() < 64 && d < 64 { return if r.pow(n) is .Some(p) { .Some(p.root(d)) } else { .None } }
+        return .Some(Reach.above_zero(!r.is_above(false)))
+    }
+    if !r.is_above(false) { return if r.is_above(true) && s.is_above(false) { .Some(Reach.above_zero(true)) } else { .None } }
+    // A number above 1 to something above 0 is above 1, and so on.
+    let (large, small) = (r.both(Reach.below(one, true)).all.is_empty(), r.both(Reach.above(one, true)).all.is_empty())
+    if large && s.is_above(false) || small && s.is_below(false) { return .Some(Reach.above(one, false)) }
+    if large && s.is_below(false) || small && s.is_above(false) { return .Some(Reach.above_zero(false).both(Reach.below(one, false))) }
+    .Some(Reach.above_zero(false))
+}
+/// The `d`-th root of something that is not below 0.
+fn Reach.root(r: Reach, d: i64) -> Reach {
+    let all: Vec<KnownRange> = []
+    for a in r.all {
+        let b = KnownRange { low: .Some(Fraction.small(0)), with_low: true }
+        if a.low is .Some(q) && !q.is_zero() { if root_above(q.inverse(), d) is .Some((p, exact)) { b.low = .Some(p.inverse()); b.with_low = a.with_low || !exact } } else { b.with_low = a.with_low }
+        if a.high is .Some(q) { if q.is_zero() { b.high = .Some(q.clone()); b.with_high = a.with_high } else if root_above(q, d) is .Some((p, exact)) { b.high = .Some(p); b.with_high = a.with_high || !exact } }
+        all.push(b)
+    }
+    Reach.of(all)
+}
+/// The whole numbers that the numbers of a range are rounded to.
+fn Reach.rounded(r: Reach, name: u32) -> Reach {
+    let (half, one, all) = (Fraction.small(1, 2), Fraction.small(1), Vec.new<KnownRange>())
+    for a in r.all {
+        // `Floor(x)` lies above `x-1` and not above `x`, and so on.
+        let b = a.clone()
+        if a.low is .Some(q) && name != CEILING { b.low = .Some(q.sub(if name == ROUND { half } else { one })); b.with_low = name == ROUND && a.with_low }
+        if a.high is .Some(q) && name != FLOOR { b.high = .Some(q.add(if name == ROUND { half } else { one })); b.with_high = name == ROUND && a.with_high }
+        all.push(b)
+    }
+    let whole = Reach.of(all).whole()
+    // Towards 0 nothing changes its sign.
+    if name != INTEGER_PART { whole } else if r.is_above(true) { whole.both(Reach.above_zero(true)) } else if r.is_below(true) { whole.both(Reach.above_zero(true).neg()) } else { whole }
+}
+/// The largest of some, or the least.
+fn extreme_reach(given: Vec<Reach>, most: bool) -> Reach {
+    // The least is the largest of all with a minus, turned round.
+    let all = if most { given.clone() } else { [r.neg() for r in given] }
+    let (low, with_low, high, with_high, open): (Option<Fraction>, bool, Option<Fraction>, bool, bool) = (.None, false, .None, false, false)
+    for r in all {
+        if r.all.is_empty() { return r.clone() }
+        let (first, last) = (r.all[0].clone(), r.all[r.all.len() - 1].clone())
+        if first.low is .Some(q) && !(low is .Some(p) && (p > q || p == q && !with_low)) { low = .Some(q.clone()); with_low = first.with_low }
+        if last.high is .Some(q) { if !(high is .Some(p) && (p > q || p == q && with_high)) { high = .Some(q.clone()); with_high = last.with_high } } else { open = true }
+    }
+    let both = Reach { all: [KnownRange { low, with_low, high: if open { .None } else { high }, with_high }] }
+    if most { both } else { both.neg() }
+}
+/// What a function that only rises makes of a range: its values at both ends. Nothing if it is not real everywhere in it.
+fn Kernel.reach_of_rising(mut k: Kernel, name: u32, r: Reach) -> Option<Reach> fails { GivenUp } {
+    let one = Fraction.small(1)
+    // Where it is real, and what it comes near to at the ends of that.
+    let (inside, all_of_it) = match name {
+        LOG => (Reach.above_zero(false), Reach.real())
+        EXP => (Reach.real(), Reach.above_zero(false))
+        ARC_TAN => (Reach.real(), Reach.between(Fraction.small(-355, 226), Fraction.small(355, 226)))
+        TANH | ERF => (Reach.real(), Reach.above(one.neg(), false).both(Reach.below(one, false)))
+        ARC_SIN => (Reach.between(one.neg(), one), Reach.between(Fraction.small(-355, 226), Fraction.small(355, 226)))
+        ARC_TANH => (Reach.above(one.neg(), false).both(Reach.below(one, false)), Reach.real())
+        ARC_COSH => (Reach.above(one, true), Reach.above_zero(true))
+        _ => (Reach.real(), Reach.real())
+    }
+    if !r.is_within(inside) { return .None }
+    let all: Vec<KnownRange> = []
+    for a in r.all {
+        let b = KnownRange {}
+        if a.low is .Some(q) && k.value_near(name, q)? is .Some((low, _, exact)) { b.low = .Some(low); b.with_low = a.with_low || !exact }
+        if a.high is .Some(q) && k.value_near(name, q)? is .Some((_, high, exact)) { b.high = .Some(high); b.with_high = a.with_high || !exact }
+        all.push(b)
+    }
+    .Some(Reach.of(all).both(all_of_it))
+}
+/// The same for one that only falls.
+fn Kernel.reach_of_falling(mut k: Kernel, name: u32, r: Reach) -> Option<Reach> fails { GivenUp } {
+    // `Erfc(x)` is `1-Erf(x)`, and `ArcCos(x)` is `Pi/2-ArcSin(x)`, where Pi lies between two fractions.
+    let .Some(s) = k.reach_of_rising(if name == ERFC { ERF } else { ARC_SIN }, r)? else { return .None }
+    .Some(if name == ERFC { Reach.at(Fraction.small(1)).add(s.neg()) } else { Reach.between(Fraction.small(103993, 66204), Fraction.small(355, 226)).add(s.neg()).both(Reach.above_zero(!r.is_within(Reach.below(Fraction.small(1), false)))) })
+}
+/// Whether all of it lies in the other one.
+fn Reach.is_within(r: Reach, other: Reach) -> bool { r.all.all({ a => other.all.any({ b => !(b.low is .Some(q) && !(a.low is .Some(p) && (p > q || p == q && (b.with_low || !a.with_low)))) && !(b.high is .Some(q) && !(a.high is .Some(p) && (p < q || p == q && (b.with_high || !a.with_high)))) }) }) }
+/// The value of a function at `q`: two fractions between which it lies, and whether these are the value itself. Nothing at a place where it is infinite.
+fn Kernel.value_near(mut k: Kernel, name: u32, q: Fraction) -> Option<(Fraction, Fraction, bool)> fails { GivenUp } {
+    let x = k.fraction(q.clone())
+    if q.numerator().bits() < 20 && q.denominator().bits() < 20 {
+        let y = k.evaluate(k.make(name, [x]))?
+        if k.rational(y) is .Some(v) { return .Some((v.clone(), v, true)) }
+        if k.what(y) == DIRECTED_INFINITY { return .None }
+    }
+    let .Some(z) = k.near(if name == EXP { k.make(POWER, [Term.of(EULER), x]) } else { k.make(name, [x]) })? else { return .None }
+    let (.Some(low), .Some(high), true) = (Fraction.of_f64(z.re - z.off), Fraction.of_f64(z.re + z.off), z.real) else { return .None }
+    .Some((low, high, false))
+}
+/// `Sin(x)` and `Cos(x)` of something real: above 0 or below it if `x` lies between two places where it is 0.
+fn Kernel.reach_of_wave(mut k: Kernel, t: Term, f: Facts) -> Option<Reach> fails { GivenUp } {
+    let .Some(r) = k.reach_of(k.arg(t, 0), f)? else { return .None }
+    let (x, one, n) = (k.arg(t, 0), Fraction.small(1), r.all.len())
+    let all = Reach.between(one.neg(), one)
+    if n == 0 { return .None }
+    let (.Some(low), .Some(high)) = (r.all[0].low.clone(), r.all[n - 1].high.clone()) else { return .Some(all) }
+    let quarter = if k.what(t) == COS { 0.5 } else { 0.0 }
+    let (from, to) = (low.to_f64() / 3.141592653589793 + quarter, high.to_f64() / 3.141592653589793 + quarter)
+    if to - from > 1.1 || !(from.abs() < 1.0e9) { return .Some(all) }
+    // Which half turn it is, and whether both ends of that are surely not passed.
+    let i = ((from + to) / 2.0).floor().to_i64()
+    for j in [i, i - 1, i + 1] {
+        let (start, end) = (k.multiple(Term.of(PI), Fraction.small(2 * j - if k.what(t) == COS { 1 } else { 0 }, 2)), k.multiple(Term.of(PI), Fraction.small(2 * j + if k.what(t) == COS { 1 } else { 2 }, 2)))
+        let (.Some(after), .Some(before)) = (k.reach_of(k.difference(x, start)?, f)?, k.reach_of(k.difference(end, x)?, f)?) else { continue }
+        if !after.is_above(true) || !before.is_above(true) { continue }
+        let half = Reach.above_zero(!(after.is_above(false) && before.is_above(false))).both(all)
+        return .Some(if j % 2 == 0 { half } else { half.neg() })
+    }
+    .Some(all)
+}
+/// Whether it is not 0 by what is known, be it real or not.
+fn Kernel.is_not_zero_by(mut k: Kernel, t: Term, f: Facts) -> bool fails { GivenUp } {
+    k.count_step()?
+    if k.notes[t.at.to_u64()].numeric { return k.is_zero(t)? == .No }
+    if f.not_zero.contains(t) || f.find(t) is .Some(i) && f.known[i].reach is .Some(r) && r.is_not_zero() { return true }
+    match k.what(t) {
+        TIMES => { for a in k.args(t) { if !k.is_not_zero_by(a, f)? { return false } }; true }
+        // Nothing to a finite power is 0 but 0 itself.
+        POWER if k.len(t) == 2 => k.arg(t, 0) == Term.of(EULER) || k.is_not_zero_by(k.arg(t, 0), f)?
+        ABS | CONJUGATE if k.len(t) == 1 => k.is_not_zero_by(k.arg(t, 0), f)?
+        PLUS => {
+            for x in f.not_zero {
+                // `y-x` for `x-y`, and multiples.
+                let (a, b) = (k.linear_form(t)?, k.linear_form(x)?)
+                if a.of.len() != b.of.len() || a.of.is_empty() { continue }
+                let q = a.of[0].1.div(if b.before(a.of[0].0).is_zero() { Fraction.small(1) } else { b.before(a.of[0].0) })
+                if a.plus == b.plus.mul(q) && a.of.all({ c => c.1 == b.before(c.0).mul(q) }) { return true }
+            }
+            k.reach_of(t, f)? is .Some(r) && r.is_not_zero()
+        }
+        _ => k.reach_by_parts(t, f)? is .Some(r) && r.is_not_zero()
+    }
+}
+
+/// The bits of whole numbers for what is one, and none for anything else.
+fn only_whole(kind: u32) -> u32 { if kind & IN_INTEGERS == IN_INTEGERS { IN_INTEGERS } else { 0 } }
+/// In which domains it surely lies, as bits.
+fn Kernel.kind_of(mut k: Kernel, t: Term, f: Facts) -> u32 fails { GivenUp } {
+    k.count_step()?
+    let own = if f.find(t) is .Some(i) { f.known[i].kind } else { 0u32 }
+    if own & IN_INTEGERS == IN_INTEGERS { return own }
+    if k.number_of(t) is .Some(n) { return match n { .Whole { .. } => IN_INTEGERS, .Fraction { .. } => IN_RATIONALS, .Complex { .. } => IN_ALGEBRAICS, _ => if n.is_real() { IN_REALS } else { IN_COMPLEXES } } }
+    if k.notes[t.at.to_u64()].numeric {
+        for (name, kind) in [(INTEGERS, IN_INTEGERS), (RATIONALS, IN_RATIONALS), (REALS, IN_REALS)] { if k.is_in_domain(t, Term.of(name))? == .Some(true) { own |= kind; break } }
+        return own | IN_COMPLEXES | if k.is_made_of_roots(t) { IN_ALGEBRAICS } else { 0 }
+    }
+    let args = k.args(t)
+    let real = k.reach_by_parts(t, f)? is .Some(_)
+    if real { own |= IN_REALS }
+    let all = match k.what(t) {
+        // Of primes the sum and the product need not be one.
+        PLUS | TIMES => { let all = IN_INTEGERS; for a in args { all &= k.kind_of(a, f)? }; all }
+        POWER if args.len() == 2 => {
+            let base = k.kind_of(args[0], f)? & IN_INTEGERS
+            if k.rational(args[1]) is .Some(q) {
+                if q.sign() > 0 { if q.is_whole() { base } else { base & IN_ALGEBRAICS } } else if k.is_not_zero_by(args[0], f)? { if q.is_whole() { base & IN_RATIONALS } else { base & IN_ALGEBRAICS } } else { 0u32 }
+            }
+            else if k.kind_of(args[1], f)? & IN_INTEGERS == IN_INTEGERS {
+                // `2^n` is whole only for an `n` that is not below 0, but `(-1)^n` always.
+                if args[0] == MINUS_ONE || k.reach_of(args[1], f)? is .Some(r) && r.is_above(true) { base } else if k.is_not_zero_by(args[0], f)? { base & IN_RATIONALS } else { 0u32 }
+            }
+            else { 0u32 }
+        }
+        FLOOR | CEILING | ROUND | INTEGER_PART | SIGN | UNIT_STEP if real => IN_INTEGERS
+        MAX | MIN if real => { let all = IN_INTEGERS; for a in args { all &= k.kind_of(a, f)? }; all }
+        ABS if args.len() == 1 => if k.reach_by_parts(args[0], f)? is .Some(_) { k.kind_of(args[0], f)? & IN_INTEGERS } else { 0u32 }
+        FACTORIAL if args.len() == 1 => if k.reach_of(args[0], f)? is .Some(r) && r.is_above(true) { only_whole(k.kind_of(args[0], f)?) } else { 0u32 }
+        FIBONACCI | LUCAS_L | BINOMIAL => { let all = IN_INTEGERS; for a in args { all &= k.kind_of(a, f)? }; only_whole(all) }
+        RE | IM | CONJUGATE if args.len() == 1 => k.kind_of(args[0], f)? & (if k.what(t) == CONJUGATE { IN_ALGEBRAICS } else { 0 })
+        _ => if f.carefree { IN_REALS } else { 0u32 }
+    }
+    own | all
+}

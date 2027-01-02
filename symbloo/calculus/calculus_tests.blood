@@ -396,7 +396,7 @@ test "a number in the place of the letter of a series leaves nothing that is kno
 test "where pieces begin at a letter the integral has to be right for a letter below 0, too" {
     let k = Kernel.new()
     assert k.slips([
-        ("Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity})", "Integrate(UnitStep(-a+x)/E^x,{x,0,Infinity})"), ("Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity},Assumptions->a>0)", "E^(-a)"), ("Integrate(Piecewise({{3,c+1<=x<=c+4}},0),{x,-Infinity,Infinity})", "9")
+        ("Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity})", "E^(-a)+(1-1/E^a)*UnitStep(-a)"), ("Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity})/.a->-2", "1"), ("Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity},Assumptions->a>0)", "E^(-a)"), ("Integrate(Piecewise({{3,c+1<=x<=c+4}},0),{x,-Infinity,Infinity})", "9")
         ("Simplify(Table((Integrate(Piecewise({{x^2,x<2*a+1}},x),{x,0,1})/.a->v)-Integrate(Piecewise({{x^2,x<2*v+1}},x),{x,0,1}),{v,{-1,1/2,2}}))", "{0,0,0}"), ("Integrate(Abs(x-b),{x,0,3*b},Assumptions->b>0)", "5/2*b^2")
     ]) == ""
 }

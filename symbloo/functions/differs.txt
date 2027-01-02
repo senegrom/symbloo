@@ -27,7 +27,7 @@ Log(8)/Log(1/4)	one is a power of the other	-3/2
 Log(2^70)/Log(2)	one is a power of the other	70
 E^(0.5*I)	written differently	0.877583+I*0.479426
 E^(1.0+I)	written differently	1.46869+I*2.28736
-E^(1000.0)	too large for a double, so it stays	E^1000.0
+E^(1000.0)	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.970071114017*10^434
 Sec(x)^2-Tan(x)^2	so in the tests of the newer Symja	1
 Tan(x)^2-Sec(x)^2	so in the tests of the newer Symja	-1
 Coth(x)^2-Csch(x)^2	so in the tests of the newer Symja	1
@@ -157,16 +157,16 @@ Min(2*x,x)	in order, each one once, and what stands in another one comes out	Min
 Chop(1.0e-11)	a decimal is read as one	0
 Chop(10.0^(-12)+I)	written differently	I*1.0
 Rationalize(N(Pi),0.001)	the fraction with the smallest denominator, or the first one that is the same double	201/64
-Rationalize(N(Sqrt(2)))	the fraction with the smallest denominator, or the first one that is the same double	131836323/93222358
-Rationalize(1.0*10^20)	the fraction with the smallest denominator, or the first one that is the same double	100000000000000000000
-Rationalize(1.0*10^-20)	the fraction with the smallest denominator, or the first one that is the same double	1/100000000000000005484
+Rationalize(N(Sqrt(2)))	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	1.41421
+Rationalize(1.0*10^20)	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	1.*10^20
+Rationalize(1.0*10^-20)	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	1.*10^-20
 N(x^2)	a whole exponent stays exact	x^2
 N(x^(1/2))	a whole exponent stays exact	x^0.5
 N(I)	written differently	I*1.0
 N(1+I/2)	written differently	1.0+I*0.5
 N(Sqrt(-2))	written differently	I*1.41421
-N(10^400)	too large for a double, so it stays	10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-N(E^1000)	too large for a double, so it stays	E^1000
+N(10^400)	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.000000000000000*10^400
+N(E^1000)	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.970071114017047*10^434
 N(3*x^2+x/2)	a whole exponent stays exact	0.5*x+3.0*x^2
 N(1/3+I/7)	written differently	0.333333+I*0.142857
 N(E^(I*Pi/7))	written differently	0.900969+I*0.433884
@@ -265,10 +265,10 @@ Max(Max(0, u), 0, Max(u, w))	in order, each one once, and what stands in another
 {Max(a, b, a, {c, b}, Max(c, d)), Min(x, {y, {x, z}}, y)}	in order, each one once, and what stands in another one comes out	{Max(a,b,c,d),Min(x,y,z)}
 {Min(Infinity, Infinity), Min(Infinity), Min(Infinity, Infinity, 2)}	in order, each one once, and what stands in another one comes out	{Infinity,Infinity,2}
 Min(Min(u, 1), Min(1, w), u)	in order, each one once, and what stands in another one comes out	Min(1,u,w)
-N({Pi, 1000*Pi}, {20, 3})	more digits than a double has are not to be had	N({Pi,1000*Pi},{20,3})
-N({Pi, 1000*Pi}, {Infinity, 3})	more digits than a double has are not to be had	N({Pi,1000*Pi},{Infinity,3})
-N(x + Pi, {20, 3})	more digits than a double has are not to be had	N(Pi+x,{20,3})
-N(Pi/10^10, {20, 5})	more digits than a double has are not to be had	N(Pi/10000000000,{20,5})
+N({Pi, 1000*Pi}, {20, 3})	Symja 3.2.0 does not know this form of N	{3.14,3141.59}
+N({Pi, 1000*Pi}, {Infinity, 3})	Symja 3.2.0 does not know this form of N	{3.14,3141.59}
+N(x + Pi, {20, 3})	Symja 3.2.0 does not know this form of N	3.14+x
+N(Pi/10^10, {20, 5})	Symja 3.2.0 does not know this form of N	0.0*10^-5
 Sec(Log(3))^2-Tan(Log(3))^2	the number that it is	1
 -Sec(x)^2+Tan(x)^2	so in the tests of the newer Symja	-1
 5*Sec(x)^2-5*Tan(x)^2	so in the tests of the newer Symja	5
@@ -283,11 +283,10 @@ Sqrt(1/(2*Surd(-Cos(9/20*Pi),3)))	factors of the same angle are put together, wh
 Rationalize(0.00001 + I*0.25)	the fraction with the smallest denominator, or the first one that is the same double	1/100000+I*1/4
 Rationalize(0.25 + I*0.00001)	the fraction with the smallest denominator, or the first one that is the same double	1/4+I*1/100000
 Rationalize(0.00001 + I*0.00002)	the fraction with the smallest denominator, or the first one that is the same double	1/100000+I*1/50000
-Rationalize(0.00000125663706 + I*0.00000125663706)	the fraction with the smallest denominator, or the first one that is the same double	197168/156901309277+I*197168/156901309277
-Rationalize(0.000000000008854187817 + I*0.00000125663706)	the fraction with the smallest denominator, or the first one that is the same double	298/33656390191751+I*197168/156901309277
-Rationalize(0.000000000008854187817)	the fraction with the smallest denominator, or the first one that is the same double	298/33656390191751
+Rationalize(0.00000125663706 + I*0.00000125663706)	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	1.25664*10^-6+I*1.25664*10^-6
+Rationalize(0.000000000008854187817 + I*0.00000125663706)	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	8.85419*10^-12+I*1.25664*10^-6
 Rationalize(Pi, .001)	the fraction with the smallest denominator, or the first one that is the same double	201/64
-ArcTan(Rationalize(0.00000000000000000003),Rationalize(0.00000000000000000004))	the fraction with the smallest denominator, or the first one that is the same double	ArcTan(33333333333333330146/25000000000000001371)
+ArcTan(Rationalize(0.00000000000000000003),Rationalize(0.00000000000000000004))	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	0.927295
 Re(I*Im(z)+x+y+Im(t)*I+Re(u))	all that is known of the parts is used	Re(u)+Re(x+y)
 Round(3/2,1/E^(9223372036854775808/11))	the nearest multiple is known here	Round(3/2*E^(9223372036854775808/11))/E^(9223372036854775808/11)
 Round(DirectedInfinity((1/2-I*1/2)*Sqrt(2)))	one form for all roots in a product	DirectedInfinity((1-I)/Sqrt(2))
@@ -295,7 +294,6 @@ Sec(e+f*x)^m*Tan(e+f*x)^2	an unknown power stays as it is	Sec(e+f*x)^m*Tan(e+f*x
 Sec(e+f*x)^m*Tan(e+f*x)	an unknown power stays as it is	Sec(e+f*x)^m*Tan(e+f*x)
 Sec(Sqrt(x^2))	3.2.0 is wrong	Sec(Sqrt(x^2))
 Sech(x)^m*Tanh(x)^2	an unknown power stays as it is	Sech(x)^m*Tanh(x)^2
-Exp(10.^20)	too large for a double, so it stays	E^(1.*10^20)
 Sign((Sqrt(2) + Sqrt(3))^2 - 5 - 2*Sqrt(6))	what is 0 without looking like it is proven to be that	0
 Sign(1.0+I)	written differently	0.707107+I*0.707107
 Sin(ArcCot(x))	also right where x is below 0	1/(Sqrt(1+1/x^2)*x)
@@ -303,8 +301,8 @@ Sinc(1.0+3.5*I)	written differently	3.41348-I*3.00916
 Sinc(1/6*Pi)	3.2.0 is wrong	3/Pi
 Sinc(2/5*Pi)	one form for all roots in a product	5/4*Sqrt(5/2+Sqrt(5)/2)/Pi
 N(Sqrt(-5*(2-Sqrt(5))))	with all digits	1.08643
-Rationalize(1.4142135623730951)	the fraction with the smallest denominator, or the first one that is the same double	131836323/93222358
-Rationalize({0.25,1.4142135623730951,t})	the fraction with the smallest denominator, or the first one that is the same double	{1/4,131836323/93222358,t}
+Rationalize(1.4142135623730951)	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	1.41421
+Rationalize({0.25,1.4142135623730951,t})	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	{1/4,1.41421,t}
 Sqrt(Log(2)/3)/Sqrt(3*Log(2))	one is a power of the other	1/3
 Cos(x)^2/(1-Sin(x)^2)	that is for Simplify	Cos(x)^2/(1-Sin(x)^2)
 Sec(x)^2/(1+Tan(x)^2)	that is for Simplify	Sec(x)^2/(1+Tan(x)^2)
@@ -335,10 +333,10 @@ Sqrt(Log(5))/Sqrt(Log(7))	one form for all roots in a product	Sqrt(Log(5)/Log(7)
 N(Sec(3*Pi/8) - 1/Cos(3*Pi/8))	with all digits	0.0
 Floor(10^22*(E-2718281828459045/10^15))	with all digits	2353602
 Round(10^20*(Pi-355/113))	with all digits	-26676418906242
-Sec(3.0*10^22*I)	what is decimal stays decimal, and has its value also far out	Sec(I*3.*10^22)
-Csc(3.0*10^22*I)	what is decimal stays decimal, and has its value also far out	Csc(I*3.*10^22)
+Sec(3.0*10^22*I)	too small for a double	0.0
+Csc(3.0*10^22*I)	too small for a double	0.0
 N(Cos(10^30+1/7),12)	with all digits	-0.972955803506
-ArcCoth(-1.0+0.0*I)	3.2.0 has no value or a wrong one there	-Infinity
+ArcCoth(-1.0+0.0*I)	nobody knows on which side of 1 a decimal lies, so in the newest Symja	Indeterminate
 Clip(E+10^-30,{0,E})	exact, and with infinite bounds	E
 {Log(10, 10^30), Log(2, 2^100), Log10(10^30), Log2(2^1000), Log(6, 36^7)}	more of them are known here, and none is wrong	{30,100,30,1000,14}
 {Log(10, 1000), Log(4, 8), Log(8, 2), Log(9, 27), Log(100, 1000), Log(1/2, 8), Log(10, 1/100), Log(2, 1)}	more of them are known here, and none is wrong	{3,3/2,1/3,3/2,3/2,-3,-2,0}
@@ -391,8 +389,8 @@ N(1/Sqrt(2*I))	with all digits	0.5-I*0.5
 N((I/3)^(-1/2))	with all digits	1.22474-I*1.22474
 N((-4*I)^(-1/2))	with all digits	0.353553+I*0.353553
 Abs((-0.5)^(-20000.5)/0.5^(-20000.5)) - 1 < 10^-10	all that is known of the parts is used	True
-Chop((10.0^400*(1+I))*(1/10^399+I/10^399)-20*I, 10^-10)	too large for a double, so it stays	-I*20+I*1/500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000*10.0^400
-Chop(Exp(2000.0+I)/10^868-(2.0970106084616+3.2659005203014*I), 10^-10)	a decimal is read as one	-2.09701-I*3.2659+E^(2000.0+I*1.0)/10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+Chop((10.0^400*(1+I))*(1/10^399+I/10^399)-20*I, 10^-10)	what is too large for a double has enough digits to cancel	0
+Chop(Exp(2000.0+I)/10^868-(2.0970106084616+3.2659005203014*I), 10^-10)	what is too large for a double has enough digits to cancel	0
 N({0, 2.25, w}, 0)	as many digits as it is asked for, as in the newer Symja	{0,2.25,w}
 TrigReduce(Sin(x)^2*Cos(x)^2)	factors of the same angle are put together, whatever their order	1/8*(1-Cos(4*x))
 TrigReduce(Sin(x)^2*Cos(x))	factors of the same angle are put together, whatever their order	1/4*(Cos(x)-Cos(3*x))
@@ -455,9 +453,8 @@ N(Coth(10^20))	with all digits	1.0
 Coth(-1.0*10^20)	also where the exponential is too large for a double	-1.0
 Tanh(800.0*I)	written differently	-I*1.9949
 Tanh(800.0+I)	written differently	1.0
-Exp(1000.0)	too large for a double, so it stays	E^1000.0
-Sinh(1.0*10^20)	also where the exponential is too large for a double	Sinh(1.*10^20)
-Exp(1.0*10^20)	too large for a double, so it stays	E^(1.*10^20)
+Exp(1000.0)	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.970071114017*10^434
+Sinh(1.0*10^20)	nobody can write it down	Overflow()
 Sqrt(Cos(3))	3.2.0 does not come to an end here	I*Sqrt(-Cos(3))
 Cos(3)^(-1/2)	3.2.0 does not come to an end here	-I/Sqrt(-Cos(3))
 Sqrt(-Cos(3))	3.2.0 does not come to an end here	Sqrt(-Cos(3))
@@ -998,3 +995,15 @@ N(Pi, 16)	as many digits as it is asked for, as in the newer Symja	3.14159265358
 N(Pi,512.5)	as many digits as it is asked for, as in the newer Symja	3.14159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706798214808651328230664709384460955058223172535940812848111745028410270193852110555964462294895493038196442881097566593344612847564823378678316527120190914564856692346034861045432664821339360726024914127372458700660631558817488152092096282925409171536436789259036001133053054882046652138414695194151160943305727036575959195309218611738193261179310511854807446237996274956735188575272489122793818301194912983367336244
 Rationalize(123456789012345678.0)	more digits are typed than a double has, and all of them count	123456789012345678
 N(2.25, 0)	as many digits as it is asked for, as in the newer Symja	2.25
+Rationalize(N(Pi))	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	3.14159
+Rationalize(Sin(0.5))	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	0.479426
+N(Pi, {Infinity, Infinity})	Symja 3.2.0 does not know this form of N	Pi
+Rationalize(N(Pi)+0.25*I)	only a fraction that is as near as the right one alone can be takes the place of a decimal, as in the newest Symja	3.14159+I*0.25
+N(y^(2+3*I))	an exponent that is a complex number stays exact, as in the newest Symja	y^(2+I*3)
+N((y+1/4)^(1/2+I))	an exponent that is a complex number stays exact, as in the newest Symja	(0.25+y)^(1/2+I)
+ArcCoth(-1.0)	nobody knows on which side of 1 a decimal lies, so in the newest Symja	Indeterminate
+ArcTanh(1.0)	nobody knows on which side of 1 a decimal lies, so in the newest Symja	Indeterminate
+ArcTanh(-1.0)	nobody knows on which side of 1 a decimal lies, so in the newest Symja	Indeterminate
+Exp(1000.0)/Exp(999.0)	the exponential is too large for a double, but not this	2.718281828459
+1/Exp(999.0)	the exponential is too large for a double, but not this	1.379788683321*10^-434
+Cosh(1000.0)	too large for a double, so it has as many digits as are right then, as in the newest Symja	9.850355570085*10^433

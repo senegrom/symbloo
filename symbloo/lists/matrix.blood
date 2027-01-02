@@ -68,8 +68,10 @@ fn Kernel.multiplied(mut k: Kernel, a: Term, b: Term) -> Term fails { GivenUp } 
 
 fn Kernel.identity(mut k: Kernel, rows: u64, columns: u64) -> Term { k.matrix([[if i == j { ONE } else { ZERO } for j in 0..columns] for i in 0..rows]) }
 /// `IdentityMatrix(n)` and `IdentityMatrix({m, n})`
-fn Kernel.identity_matrix(mut k: Kernel, size: Term) -> Option<Term> fails { GivenUp } {
+fn Kernel.identity_matrix(mut k: Kernel, size: Term, kind: Term) -> Option<Term> fails { GivenUp } {
     let .Some(sizes) = k.whole_numbers_in(size) else { return .None }
+    if kind == Term.of(SPARSE_ARRAY) { return k.sparse_identity(sizes)? }
+    if kind != Term.of(LIST) { return .None }
     if sizes == [0] { return .Some(k.make(LIST, [])) }
     if sizes.is_empty() || sizes.len() > 2 || sizes.any({ n => n < 1 }) { return .None }
     k.limits.check_terms(sizes[0].to_u64().saturating_mul(sizes[sizes.len() - 1].to_u64()))?
@@ -92,7 +94,9 @@ fn Kernel.diagonal_matrix(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
 /// `Transpose(x, {n1, n2, ..})`: what was the index `i` becomes the index `ni`; `{2, 1}` if nothing is said. Of indices that become the same one only the equal values are taken. `Transpose(x, n)` moves every index `n` places further.
 fn Kernel.transpose(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, sizes) = (k.arg(t, 0), k.dimensions(k.arg(t, 0)))
+    if k.is_association(x) { return k.transposed_keys(t) }
     if k.what(x) != LIST { return .None }
+    if k.len(t) == 1 && k.len(x) > 0 && k.args(x).all({ a => k.is_association(a) }) { return .Some(x) }
     // Of empty rows there are no columns, and what has no rows stays.
     if k.len(t) == 1 && !k.args(x).any({ a => k.what(a) == LIST && k.len(a) > 0 }) { return .Some(if k.args(x).any({ a => k.what(a) == LIST }) { k.make(LIST, []) } else { x }) }
     let (to, depth): (Vec<i64>, i64) = ([2, 1], sizes.len().to_i64())

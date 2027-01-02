@@ -29,7 +29,7 @@ fn Kernel.add_or_multiply(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
         return if k.is_no_quantity(n) || !k.is_finite(n) { .None } else { .Some(if sum { k.product_term([n, y])? } else { k.raised_term(y, n)? }) }
     }
     if !k.is_name(parts[0]) || k.owner(parts[0]) is .None { return .None }
-    if parts.len() == 2 && k.what(parts[1]) == LIST { return .Some(k.one_by_one(args[0], parts[0], k.args(parts[1]), sum)?) }
+    if parts.len() == 2 && k.is_listed(parts[1]) { return .Some(k.one_by_one(args[0], parts[0], k.entries(parts[1]), sum)?) }
     let run = Run { name: parts[0], from: if parts.len() == 2 { ONE } else { parts[1] }, to: if parts.len() == 2 { parts[1] } else { parts[2] }, step: if parts.len() == 4 { parts[3] } else { ONE } }
     if k.has_part(run.to, run.name) || k.has_part(run.from, run.name) {
         // In `{k, 1, k-1}` the limit is about another `k`.

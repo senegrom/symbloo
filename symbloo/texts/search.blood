@@ -1,0 +1,280 @@
+/// Looking for a pattern in a text. A pattern becomes a list of steps (`pattern.blood`, and `regular.blood` for a `RegularExpression`), which are gone through one after the other; where there are two ways, the first one is tried to the end, and then the second one.
+///
+/// A way that has led to nothing from some place leads to nothing from there the next time as well. So once a search takes long this is noted, and no pattern takes longer than its steps times the characters, and as long again for each place from which it looks ahead or back, unless it asks what it has found so far, as
+/// `x__~~x__` and a condition do.
+namespace symbloo
+
+/// After a step comes the next one, if nothing else is said.
+@derive(Copy) enum Step {
+    /// One character, or one that differs from it only in its case, for which `c` is the folded form.
+    Letter { c: u32, any_case: bool }
+    /// One character of this kind.
+    Kind { at: u32 }
+    /// Goes on at `first`, and if that leads to nothing at `second`.
+    Fork { first: u32, second: u32 }
+    Go { to: u32 }
+    /// Notes the place.
+    Mark { slot: u32 }
+    /// Goes on at `to` if nothing has been taken since that mark.
+    Moved { slot: u32, to: u32 }
+    /// A name begins and ends. Its first slot has where the text begins that it stands for, the second one where that ends, the third one where it begins this time. The second time it has to be the same text.
+    Open { slot: u32, any_case: bool }
+    Close { slot: u32 }
+    /// The same text as between two marks.
+    Again { slot: u32, any_case: bool }
+    Edge { which: Edge }
+    /// Tries the steps behind it up to `Done`, and goes on at `to` from the same place, if that leads somewhere or, if not `wanted`, nowhere. `Behind` looks for something that ends here, and `Taken` goes on where it ended, without another try.
+    Look { to: u32, wanted: bool, way: Way }
+    /// `asked(..)` of what was taken since the mark is `True`, or a condition with the names that stand for something so far.
+    Passes { slot: u32, asked: Term }
+    Meets { condition: Term }
+    Done
+}
+@derive(Copy, Eq) enum Edge { TextStart, TextEnd, LastLineEnd, LineStart, LineEnd, Word, NoWord }
+@derive(Copy, Eq) enum Way { Ahead, Behind, Taken }
+
+/// Kinds of characters that have names.
+@derive(Copy, Eq) enum Class { Any, InLine, AnyDigit, Digit, Hexadecimal, Space, InWord, InName, LetterSign, Letter, Alphanumeric, Capital, Small, Numeral, Punctuation, Mark, Ascii, Control }
+fn Class.has(q: Class, c: u32) -> bool {
+    match q {
+        .Any => true
+        .InLine => !is_line_end(c)
+        .AnyDigit => is_any_digit(c)
+        .Digit => is_digit(c)
+        .Hexadecimal => c < 128 && std.text.is_ascii_hexdigit(c.to_u8())
+        .Space => is_space(c)
+        .InWord => is_in_word(c)
+        // `WordCharacter` and `LetterCharacter`, for which `_` is none.
+        .InName => c != '_' && is_in_word(c)
+        .LetterSign => c != '_' && !is_digit(c) && is_in_word(c)
+        .Letter => is_any_letter(c)
+        .Alphanumeric => is_any_letter(c) || is_any_digit(c)
+        .Capital => is_capital(c)
+        .Small => is_small(c)
+        .Numeral => is_any_digit(c) || is_alphanumeric(c) && !is_any_letter(c) || c >= 0x2160 && c <= 0x2188 || c == 0x3007 || c >= 0x3021 && c <= 0x3029
+        .Punctuation => is_among(c, PUNCTUATION)
+        .Mark => is_mark(c)
+        .Ascii => c < 128
+        .Control => c < 32 || c >= 127 && c < 160
+    }
+}
+fn is_line_end(c: u32) -> bool { c == '\n' || c == '\r' || c == 0x85 || c == 0x2028 || c == 0x2029 }
+@derive(Copy) enum KindPart { Run { from: u32, to: u32 }, Of { class: Class, not: bool }, Inner { at: u32 } }
+/// What is one of the parts, or none of them if `not`, and also of the kind `also`.
+struct Kind { parts: Vec<KindPart>, not: bool = false, any_case: bool = false, also: Option<u32> = .None }
+
+/// A pattern as steps, and what is known while it is looked for.
+struct TextSearch {
+    steps: Vec<Step> = []
+    kinds: Vec<Kind> = []
+    /// The names in it with their first slots, and the first slots of the groups of regular expressions, by their numbers.
+    names: Vec<(Term, u32)> = []
+    groups: Vec<u32> = []
+    group_names: Vec<(str, u32)> = []
+    slots: u32 = 0
+    /// Whether a way that led to nothing always leads to nothing.
+    fixed: bool = true
+    /// Whether `$1` in a text that takes its place stands for a group.
+    regular: bool = false
+    marks: Vec<u64> = []
+    from: u64 = 0
+    to: u64 = 0
+    /// For each step and each place whether it was tried there, a binary digit for each, and after how many steps that is noted, for most searches are over before.
+    tried: Vec<u64> = []
+    patience: u64 = 1000
+    /// How many steps it has gone in all, and how many that were when it began to look from a new place.
+    gone: u64 = 0
+    begun: u64 = 0
+    tests: Map<Term, bool> = Map.new()
+}
+const NOWHERE: u64 = std.u64.MAX
+/// More would only be a mistake: `((a{99}){99}){99}` has a million.
+const MOST_TEXT_STEPS: u64 = 200_000
+
+/// The steps from `from` on, which are taken out. Where they lead is counted from their beginning then.
+fn TextSearch.take_steps(mut s: TextSearch, from: u64) -> Vec<Step> { let body = [step.led_by(0 - from.to_i64()) for step in s.steps[from..]]; s.steps.truncate(from); body }
+fn TextSearch.put_steps(mut s: TextSearch, body: [Step]) fails { GivenUp } {
+    let here = s.steps.len()
+    if here + body.len > MOST_TEXT_STEPS { fail GivenUp { why: TOO_LONG } }
+    for step in body { s.steps.push(step.led_by(here.to_i64())) }
+}
+fn Step.led_by(s: Step, by: i64) -> Step {
+    match s { .Fork { first, second } => .Fork { first: farther(first, by), second: farther(second, by) }, .Go { to } => .Go { to: farther(to, by) }, .Look { to, wanted, way } => .Look { to: farther(to, by), wanted, way }, .Moved { slot, to } => .Moved { slot, to: farther(to, by) }, _ => s }
+}
+fn farther(to: u32, by: i64) -> u32 { (to.to_i64() + by).to_u32() }
+fn TextSearch.here(s: TextSearch, ahead: u64 = 0) -> u32 { (s.steps.len() + ahead).to_u32() }
+fn TextSearch.new_slots(mut s: TextSearch, many: u32) -> u32 { let first = s.slots; s.slots += many; first }
+fn TextSearch.put_kind(mut s: TextSearch, move kind: Kind) { s.kinds.push(move kind); s.steps.push(.Kind { at: s.kinds.len().to_u32() - 1 }) }
+fn TextSearch.put_class(mut s: TextSearch, class: Class, not: bool = false) { s.put_kind(Kind { parts: [.Of { class, not }] }) }
+/// One of several ways, the first one that leads somewhere. Single characters become one kind.
+fn TextSearch.put_choice(mut s: TextSearch, ways: Vec<Vec<Step>>) fails { GivenUp } {
+    if ways.len() != 1 && ways.all({ w => w.len() == 1 && w[0].is_one_letter() }) { let parts = [s.as_part(w[0]) for w in ways]; s.put_kind(Kind { parts }); return }
+    let end = s.steps.len() + 2 * (ways.len() - 1)
+    for w in ways { end += w.len() }
+    for i in 0..ways.len() {
+        let last = i + 1 == ways.len()
+        if !last { s.steps.push(.Fork { first: s.here(1), second: s.here(ways[i].len() + 2) }) }
+        s.put_steps(ways[i])?
+        if !last { s.steps.push(.Go { to: end.to_u32() }) }
+    }
+}
+fn Step.is_one_letter(s: Step) -> bool { match s { .Letter { any_case, .. } => !any_case, .Kind { .. } => true, _ => false } }
+fn TextSearch.as_part(s: TextSearch, step: Step) -> KindPart { match step { .Letter { c, .. } => .Run { from: c, to: c }, .Kind { at } => .Inner { at }, _ => .Run { from: 1, to: 0 } } }
+/// The steps from `from` on, at least `least` and at most `most` times: as often as it goes, or if `short` as seldom. A round that need not be there and has taken nothing ends the repetition.
+fn TextSearch.repeat_from(mut s: TextSearch, from: u64, least: u64, most: u64, short: bool) fails { GivenUp } {
+    let body = s.take_steps(from)
+    if most < least { s.put_kind(Kind { parts: [] }); return }
+    let (can_be_empty, endless) = (!(body.len() == 1 && (body[0] is .Letter { .. } || body[0] is .Kind { .. })), most == std.u64.MAX)
+    let (slot, size, rounds) = (if can_be_empty { s.new_slots(1) } else { 0 }, body.len() + if can_be_empty { 2 } else { 0 }, if endless { std.num.max(least, 1) } else { most })
+    let sure = if endless { rounds - 1 } else { least }
+    if rounds.saturating_mul(size + 1) > MOST_TEXT_STEPS { fail GivenUp { why: TOO_LONG } }
+    let end = s.here(sure * body.len() + (rounds - sure) * size + if !endless { most - least } else if least > 0 { 1 } else { 2 })
+    for i in 0..rounds {
+        let (start, noted) = (s.here(), can_be_empty && i >= sure)
+        if i >= least { s.steps.push(on_or_out(s.here(1), end, short)) }
+        if noted { s.steps.push(.Mark { slot }) }
+        s.put_steps(body)?
+        if noted { s.steps.push(.Moved { slot, to: end }) }
+        // Without an end it goes back to the last round, which was there already if it has to be there once.
+        if endless && i + 1 == rounds { s.steps.push(if least > 0 { on_or_out(start, end, short) } else { .Go { to: start } }) }
+    }
+}
+/// Another round of a repetition, or out of it.
+fn on_or_out(on: u32, out: u32, short: bool) -> Step { if short { .Fork { first: out, second: on } } else { .Fork { first: on, second: out } } }
+
+fn TextSearch.fits(s: TextSearch, at: u64, c: u32) -> bool {
+    let yes = s.is_part(at, c) || s.kinds[at].any_case && (s.is_part(at, small_form(c)) || s.is_part(at, capital_form(c)))
+    yes != s.kinds[at].not && if s.kinds[at].also is .Some(other) { s.fits(other.to_u64(), c) } else { true }
+}
+fn TextSearch.is_part(s: TextSearch, at: u64, c: u32) -> bool { s.kinds[at].parts.any({ p => match p { .Run { from, to } => c >= from && c <= to, .Of { class, not } => class.has(c) != not, .Inner { at: inner } => s.fits(inner.to_u64(), c) } }) }
+fn folded(c: u32) -> u32 { std.text.fold_char(char_of(c)) }
+/// Whether the characters from `a` to `b` stand at `i`, too.
+fn Kernel.stands_at(mut k: Kernel, cs: [u32], a: u64, b: u64, i: u64, any_case: bool) -> bool fails { GivenUp } {
+    if b - a > cs.len - i { return false }
+    k.count_letters(b - a)?
+    for j in a..b { let (x, y) = (cs[j], cs[i + j - a]); if x != y && !(any_case && folded(x) == folded(y)) { return false } }
+    true
+}
+fn is_edge(cs: [u32], which: Edge, i: u64) -> bool {
+    let (n, before) = (cs.len, if i > 0 { cs[i - 1] } else { 0 })
+    match which {
+        .TextStart => i == 0
+        .TextEnd => i == n
+        .LastLineEnd => i == n || i + 1 == n && is_line_end(cs[i]) && !(cs[i] == '\n' && before == '\r') || i + 2 == n && cs[i] == '\r' && cs[i + 1] == '\n'
+        .LineStart => i == 0 || i < n && is_line_end(before) && !(before == '\r' && cs[i] == '\n')
+        .LineEnd => i == n || is_line_end(cs[i]) && !(cs[i] == '\n' && before == '\r')
+        .Word | .NoWord => (i > 0 && is_in_word(before)) != (i < n && is_in_word(cs[i])) == (which == .Word)
+    }
+}
+
+/// Looks for the pattern in `cs` from the character `from` on, and only there if it has to be `here`; if `end` is not `NOWHERE` it has to end there. What was found is from `s.from` to `s.to`, and its parts are between the marks.
+fn Kernel.find_next(mut k: Kernel, mut s: TextSearch, cs: [u32], from: u64, end: u64 = NOWHERE, here: bool = false) -> bool fails { GivenUp } {
+    let found = false
+    s.begun = s.gone
+    // A way that has led to nothing leaves no marks.
+    s.marks = Vec.filled(s.slots.to_u64(), NOWHERE)
+    let letter: Option<u32> = if s.steps[0] is .Letter { c, any_case } && !any_case { .Some(c) } else { .None }
+    for i in from..=if here { from } else { cs.len } {
+        // Most places are ruled out by the first letter.
+        if letter is .Some(c) { if i % 4096 == 0 { k.count_step()? }; if i == cs.len || cs[i] != c { continue } }
+        if k.go_steps(mut s, cs, 0, i, end)? is .Some(j) { s.from = i; s.to = j; found = true; break }
+    }
+    // There can be thousands of patterns, so none of them keeps its table.
+    s.tried = []
+    found
+}
+/// Goes the steps from `first` on, from the character `from`, and says where that ends.
+fn Kernel.go_steps(mut k: Kernel, mut s: TextSearch, cs: [u32], first: u64, from: u64, end: u64) -> Option<u64> fails { GivenUp } {
+    // The other ways with their places, and marks as they were before, for which the first number is that of the slot and `OLD_MARK`.
+    let (left, at, i, n): (Vec<(u64, u64)>, u64, u64, u64) = ([], first, from, cs.len)
+    while true {
+        s.gone += 1
+        if s.gone % 16 == 0 { k.count_step()?; if left.len() > MOST_WAYS_LEFT { fail GivenUp { why: "it takes too much memory" } } }
+        let on = match s.steps[at] {
+            .Letter { c, any_case } => if i < n && (cs[i] == c || any_case && folded(cs[i]) == c) { i += 1; true } else { false }
+            .Kind { at: kind } => if i < n && s.fits(kind.to_u64(), cs[i]) { i += 1; true } else { false }
+            .Fork { first: a, second: b } => if s.fixed && s.was_here(at, i, n) { false } else { left.push((b.to_u64(), i)); at = a.to_u64(); continue }
+            .Go { to } => { at = to.to_u64(); continue }
+            .Mark { slot } => { s.set_mark(slot, i, mut left); true }
+            .Moved { slot, to } => { if s.marks[slot.to_u64()] == i { at = to.to_u64(); continue }; true }
+            .Open { slot, any_case } => {
+                let (a, b) = (s.marks[slot.to_u64()], s.marks[slot.to_u64() + 1])
+                s.set_mark(slot + 2, i, mut left)
+                b == NOWHERE || k.stands_at(cs, a, b, i, any_case)?
+            }
+            .Close { slot } => {
+                let (a, b, begun) = (s.marks[slot.to_u64()], s.marks[slot.to_u64() + 1], s.marks[slot.to_u64() + 2])
+                if b == NOWHERE { s.set_mark(slot, begun, mut left); s.set_mark(slot + 1, i, mut left); true } else { i - begun == b - a }
+            }
+            .Again { slot, any_case } => {
+                let (a, b) = (s.marks[slot.to_u64()], s.marks[slot.to_u64() + 1])
+                if b != NOWHERE && k.stands_at(cs, a, b, i, any_case)? { i += b - a; true } else { false }
+            }
+            .Edge { which } => is_edge(cs, which, i)
+            .Look { to, wanted, way } => {
+                let before = s.marks.clone()
+                k.go_down()?
+                let found = try k.look_from(mut s, cs, at + 1, i, way)
+                k.work.depth -= 1
+                let there = found?
+                // What a group stands for inside is kept only if it was looked for with success.
+                let after = std.mem.replace(mut s.marks, before)
+                if wanted && there is .Some(_) { for slot in 0..after.len() { if after[slot] != s.marks[slot] { s.set_mark(slot.to_u32(), after[slot], mut left) } } }
+                if there is .Some(j) && wanted && way == .Taken { i = j }
+                if (there is .Some(_)) == wanted { at = to.to_u64(); continue }
+                false
+            }
+            .Passes { slot, asked } => { let t = k.apply(asked, [k.made_text(text_of_letters(cs[s.marks[slot.to_u64()]..i]))?]); k.holds_here(mut s, t)? }
+            .Meets { condition } => { let t = k.fill(condition, k.named_texts(s, cs, false)?); k.holds_here(mut s, t)? }
+            .Done => { if end == NOWHERE || i == end { return .Some(i) }; false }
+        }
+        if on { at += 1; continue }
+        // Back to the last place where there was another way.
+        while true {
+            let .Ok(last) = (try left.pop()) else { return .None }
+            if last.0 >= OLD_MARK { s.marks[last.0 - OLD_MARK] = last.1; continue }
+            at = last.0
+            i = last.1
+            break
+        }
+    }
+    .None
+}
+const OLD_MARK: u64 = 1 << 40
+const MOST_WAYS_LEFT: u64 = 10_000_000
+fn TextSearch.set_mark(mut s: TextSearch, slot: u32, i: u64, mut left: Vec<(u64, u64)>) { left.push((OLD_MARK + slot.to_u64(), s.marks[slot.to_u64()])); s.marks[slot.to_u64()] = i }
+/// Whether this step has been tried from the character `i` on.
+fn TextSearch.was_here(mut s: TextSearch, at: u64, i: u64, n: u64) -> bool {
+    if s.tried.is_empty() {
+        let size = s.steps.len() * (n + 1) / 64 + 1
+        if s.gone - s.begun < s.patience.saturating_add(size) || size > 1 << 23 { return false }
+        s.tried = Vec.filled(size, 0)
+    }
+    let (place, bit) = (at * (n + 1) + i, 1u64)
+    bit = 1u64 << place % 64
+    if s.tried[place / 64] & bit != 0 { return true }
+    s.tried[place / 64] |= bit
+    false
+}
+/// The same inside of a search. What it notes is its own, for where it has succeeded it has to succeed the next time.
+fn Kernel.look_from(mut k: Kernel, mut s: TextSearch, cs: [u32], at: u64, i: u64, way: Way) -> Option<u64> fails { GivenUp } {
+    let (noted, begun, found): (Vec<u64>, u64, Option<u64>) = (std.mem.take(mut s.tried), s.begun, .None)
+    s.begun = s.gone
+    for back in 0..=if way == .Behind { i } else { 0 } { found = k.go_steps(mut s, cs, at, i - back, if way == .Behind { i } else { NOWHERE })?; if found is .Some(_) { break } }
+    s.tried = noted
+    s.begun = begun
+    found
+}
+/// Whether something is `True`. The same is asked again and again, so the answers are kept.
+fn Kernel.holds_here(mut k: Kernel, mut s: TextSearch, t: Term) -> bool fails { GivenUp } {
+    if s.tests.get_cloned(t) is .Some(yes) { return yes }
+    let yes = k.evaluate(t)? == Term.of(TRUE)
+    s.tests.insert(t, yes)
+    yes
+}
+/// The names in the pattern and the texts that they stand for. One that took no part stands for an empty text, if `all` are wanted.
+fn Kernel.named_texts(mut k: Kernel, s: TextSearch, cs: [u32], all: bool) -> Vec<(Term, Term)> fails { GivenUp } {
+    let texts: Vec<(Term, Term)> = []
+    for (name, slot) in s.names { let (a, b) = (s.marks[slot.to_u64()], s.marks[slot.to_u64() + 1]); if b != NOWHERE { texts.push((name, k.made_text(text_of_letters(cs[a..b]))?)) } else if all { texts.push((name, k.text(""))) } }
+    texts
+}

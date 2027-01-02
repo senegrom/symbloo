@@ -136,8 +136,6 @@ And(True,True,p,q,r)	so in the tests of the newer Symja	p&&q&&r
 {(1+I*Sqrt(2))^2==-1+2*I*Sqrt(2),E^(I*Pi/4)==(1+I)/Sqrt(2),(-1)^(1/3)==1/2+I*Sqrt(3)/2}	equal, but that takes multiplying out	{(1+I*Sqrt(2))^2==-1+I*2*Sqrt(2),True,(-1)^(1/3)==1/2+I*1/2*Sqrt(3)}
 (E + Pi)^2 - E^2 - Pi^2 - 2*E*Pi!=0	equal, but that takes multiplying out	-E^2-2*E*Pi-Pi^2+(E+Pi)^2!=0
 a != b != a	all that is known about a chain is used	False
-{"a",b}!={"a",c}	written differently	{"a",b}!={"a",c}
-apply(f, {a, "string", 3}, {-1})	written differently	{a,"string",3}
 Table(i, {i,a,b})	so in the tests of the newer Symja	Table(i,{i,a,b})
 Length(Table(0, {2000}))	so in the tests of the newer Symja	2000
 Table(z, {z,-2.0,2.0,0.1})	so in the tests of the newer Symja	{-2.0,-1.9,-1.8,-1.7,-1.6,-1.5,-1.4,-1.3,-1.2,-1.1,-1.0,-0.9,-0.8,-0.7,-0.6,-0.5,-0.4,-0.3,-0.2,-0.1,0.0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1.0,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2.0}
@@ -237,7 +235,6 @@ Function(Function(#1))[a]	so in the tests of the newer Symja	#1&
 Function(Function(#1))[a][b]	so in the tests of the newer Symja	b
 (#1&)&[a][b]	so in the tests of the newer Symja	b
 Slot("x")	written differently	#x
-Slot("a b")	written differently	Slot("a b")
 Function(ff(x,##3,y))[a,b]	so in the tests of the newer Symja	ff(x,y)
 Function(ff(x,##4,y))[a,b]	so in the tests of the newer Symja	ff(x,##4,y)
 {FreeQ({x_}, Blank), FreeQ({x_}, Pattern), FreeQ({x_}, x), FreeQ({a___}, BlankNullSequence)}	so in the tests of the newer Symja	{False,False,False,False}
@@ -261,9 +258,7 @@ g4(1.5, _)	so in the tests of the newer Symja	g4(1.5,_)
 g4(3, _)	so in the tests of the newer Symja	h4(3)
 Sqrt(2)+Sqrt(3)==Sqrt(5+2*Sqrt(6))	too close for doubles, so it stays open	Sqrt(2)+Sqrt(3)==Sqrt(5+2*Sqrt(6))
 {x,1}=={y,2}	two of the entries differ	False
-"a"==x	written differently	"a"==x
 x!=1!=x	all that is known about a chain is used	False
-"a"<"b"	written differently	"a"<"b"
 Sqrt(10^40+1)>10^20	3.2.0 compares by doubles, which are too close here	True
 10^20<Sqrt(10^40+1)	3.2.0 compares by doubles, which are too close here	True
 Sqrt(10^40+1)==10^20	3.2.0 compares by doubles, which are too close here	False
@@ -349,7 +344,7 @@ ready=True;r	3.2.0 misses what fits	6
 {1,2,3,4}[[-6;;-2]]	there is no place before the first one	{1,2,3,4}[[-6;;-2]]
 {1,2,3}[[{{1,2}}]]	so in the tests of the newer Symja	{1,2,3}[[{{1,2}}]]
 5[[{}]]	written differently	5[[{}]]
-"abc"[[All]]	written differently	"abc"[[All]]
+"abc"[[All]]	written differently	abc[[All]]
 x={1,2,3};x[[3;;0;;-1]]=5;x	there is no place 0	{1,2,3}
 Sort({b->1,a->1,c->0},#1[[2]]<=#2[[2]]&)	equal ones stay in their order	{c->0,b->1,a->1}
 k(a,k(b,k(c,d)))	what is flat is spread at once, however deep it is	k(a,b,c,d)
@@ -856,3 +851,11 @@ f365(3,c)/.f365(u_Symbol,v___,w_Integer)->h({u},{v},{w})	3.2.0 misses what fits	
 f370(2,a)/.f370(u_Symbol,v__)->h({u},{v})	3.2.0 misses what fits	h({a},{2})
 f370(2,a)/.f370(u__Integer,v_Symbol)->h({u},{v})	3.2.0 misses what fits	h({2},{a})
 f375(3,x+y,c)/.f375(u_,v___,w__Integer)->h({u},{v},{w})	3.2.0 misses what fits	h({c},{x+y},{3})
+h(1 + 1)	what is held keeps its brackets, as in newer versions	Hold(1+(1+1))
+1.5*10^308+1.5*10^308	too large for a double, so it has as many digits as are right then, as in the newest Symja	3.000000000000000*10^308
+10.0^300*10.0^300	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.000000000000000*10^600
+-10.0^300*10.0^300	too large for a double, so it has as many digits as are right then, as in the newest Symja	-1.000000000000000*10^600
+10.0^300*10.0^300-10.0^300*10.0^300	too large for a double, so it has as many digits as are right then, as in the newest Symja	0.0*10^585
+{5.140625,1.171875,12.140625,6.328125,0.1234565,5.140635,999999.5,99999.95,1.2345675}	a 5 at the end is rounded up, as in the newest Symja	{5.14063,1.17188,12.14063,6.32813,0.123457,5.14064,999999.5,99999.95,1.23457}
+(2.25)^3	a 5 at the end is rounded up, as in the newest Symja	11.39063
+(((1/2*x)+(3+2.0))+((1/2*1.5)^2*(1/2*1/2)))^2	a 5 at the end is rounded up, as in the newest Symja	(5.14063+x/2)^2

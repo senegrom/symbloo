@@ -1,0 +1,98 @@
+/// Options: rules such as `a -> 1` behind the arguments of a call, what they are if nobody says anything, and how a definition asks for them.
+// After PatternMatching.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The options of the functions that the library knows, as they would be typed, and the names of these functions.
+const KNOWN_OPTIONS: [(str, str); 20] = [
+    ("{Heads->False}", "Apply Cases ComapApply Count Depth Level Map MapAll MapApply MapIndexed MemberQ Replace Scan"), ("{Heads->True}", "Activate Inactivate LeafCount Position")
+    ("{SameTest->Automatic}", "Complement Intersection Union FixedPoint FixedPointList"), ("{GaussianIntegers->False}", "Divisors DivisorSigma FactorInteger PrimeQ")
+    ("{Extension->None,Modulus->0,Trig->False}", "Cancel Together FactorSquareFree"), ("{Modulus->0,Trig->False}", "Apart"), ("{Trig->False}", "Numerator Denominator")
+    ("{Method->Automatic,Modulus->0,Tolerance->Automatic,ZeroTest->Automatic}", "LinearSolve NullSpace RowReduce"), ("{Modulus->0,Tolerance->Automatic,ZeroTest->Automatic}", "Inverse MatrixRank")
+    ("{Method->Automatic,ZeroTest->Automatic}", "Eigenvectors"), ("{Method->Automatic}", "Eigenvalues ValueQ PrimePi"), ("{AllowedHeads->Automatic}", "ArrayDepth Dimensions")
+    ("{Assumptions->True,ComplexityFunction->Automatic,ExcludedForms->{}}", "Simplify"), ("{Assumptions->True}", "Series Refine"), ("{Modulus->0}", "Variables")
+    ("{MaxIterations->65536}", "ReplaceRepeated"), ("{TraceDepth->Infinity}", "Trace TracePrint TraceScan"), ("{ResolveContextAliases->True}", "Contexts"), ("{WorkingPrecision->Automatic}", "Fit")
+    ("{Assumptions->Automatic,GenerateConditions->True,GeneratedParameters->C,InverseFunctions->Automatic,MaxExtraConditions->0,MaxRoots->Infinity,Method->Automatic,Modulus->0,VerifySolutions->Automatic}", "Solve")
+]
+/// What `Options(f)` is for the name at the place `i`.
+fn Kernel.options_for(mut k: Kernel, i: u64) -> Vec<Term> fails { GivenUp } {
+    let name = k.name_at(i)
+    if k.around(k.make(OPTIONS, [name]))? is .Some(own) { return k.rules_within(own) }
+    if i < KNOWN.to_u64() { for (rules, names) in KNOWN_OPTIONS { if std.text.split(names, " ").any({ n => n == k.names[i].text }) { return k.rules_within(k.read(rules) ?? ZERO) } } }
+    []
+}
+/// All rules in lists that can stand in one another.
+fn Kernel.rules_within(k: Kernel, t: Term) -> Vec<Term> {
+    if k.what(t) != LIST { return if (k.what(t) == RULE || k.what(t) == RULE_DELAYED) && k.len(t) == 2 { [t] } else { [] } }
+    let all: Vec<Term> = []
+    for a in k.args(t) { all.append_move(k.rules_within(a)) }
+    all
+}
+/// Whether both names mean the same option: `Scale` and `"Scale"`.
+fn Kernel.is_same_option(k: Kernel, a: Term, b: Term) -> bool { a == b || (k.is_name(a) || k.is_text(a)) && (k.is_name(b) || k.is_text(b)) && std.text.lower(k.text_of(a)) == std.text.lower(k.text_of(b)) }
+fn Kernel.option_among(k: Kernel, rules: [Term], name: Term) -> Option<Term> { for r in rules { if k.is_same_option(k.arg(r, 0), name) { return .Some(r) } }; .None }
+
+/// `Options(f)`, `Options(f, a)` and `Options(f, {a, b})`; of a list its rules.
+fn Kernel.options_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if k.is_number(x) && k.len(t) == 2 { return .None }
+    let rules = if k.named(x) is .Some(i) { k.options_for(i)? } else { let y = k.evaluate(x)?; if k.what(y) == LIST && (k.len(t) == 2 || k.is_option(y)) { k.rules_within(y) } else { [] } }
+    if k.len(t) == 2 { let wanted = k.args_of(k.evaluate(k.arg(t, 1))?, LIST); rules = [r for r in [k.option_among(rules, w) for w in wanted] if r is .Some(_)].map({ r => r ?? ZERO }) }
+    .Some(k.make(LIST, rules))
+}
+/// `SetOptions(f, a -> 1)`: all options of `f`, where these have another value from now on. One that `f` does not have is said and nothing is changed.
+fn Kernel.set_options(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(i), name) = (k.named(k.arg(t, 0)), k.arg(t, 0)) else { return .None }
+    let rules = k.options_for(i)?
+    for a in k.args(t)[1..] {
+        for new in k.rules_within(a) {
+            k.limits.check()?
+            let .Some(at) = rules.find_index({ r => k.is_same_option(k.arg(r, 0), k.arg(new, 0)) }) else { k.say("SetOptions::optnf: ${k.shown(k.arg(new, 0))} is no option of ${k.shown(name)}."); return .None }
+            rules[at] = k.apply(k.head(new), [k.arg(rules[at], 0), k.arg(new, 1)])
+        }
+    }
+    let all = k.make(LIST, rules)
+    let left = k.make(OPTIONS, [k.name_at(i)])
+    k.define_around(i, left, all, false)
+    .Some(all)
+}
+/// `OptionValue(f, {b -> 2}, a)`: what the option `a` is set to in the rules, or else in `Options(f)`, where `f` can also be rules or a list of names. A rule that has an `OptionsPattern` on its left side writes `OptionValue(a)`
+/// in this way.
+fn Kernel.option_value(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let args = k.args(t)
+    if args.len() < 2 || args.len() == 4 { return .None }
+    let (given, wanted, f) = (if args.len() == 3 { k.rules_within(k.evaluate(args[1])?) } else { [] }, args[args.len() - 1], args[0])
+    if k.what(wanted) == LIST { let all = [k.make(OPTION_VALUE, [f, k.make(LIST, given), a]) for a in k.args(wanted)]; return .Some(k.make(LIST, all)) }
+    // An option can have a value of its own, as in `a=b;f(a->1)`, where `b->1` is what is given.
+    let (value, known) = (k.evaluate(wanted)?, Vec.new<Term>())
+    for g in k.args_of(f, LIST) { known.append_move(if k.is_name(g) && k.first_name(g) is .Some(i) { k.options_for(i)? } else { k.rules_within(g) }) }
+    for rules in [given, known] { for name in [wanted, value] { if k.option_among(rules, name) is .Some(r) { return .Some(k.arg(r, 1)) } } }
+    k.say("OptionValue::optnf: ${k.shown(wanted)} is no option of ${k.shown(f)}.")
+    .Some(wanted)
+}
+/// The right side of a rule with `OptionValue(a)` as `OptionValue(f, {..}, a)`, where the rules are what an `OptionsPattern` on the left side stands for, and `f` is the function or what that pattern says.
+fn Kernel.with_option_values(mut k: Kernel, t: Term, f: Term, given: Term) -> Term {
+    if !k.is_applied(t) { return t }
+    if k.what(t) == OPTION_VALUE && k.len(t) == 1 { return k.make(OPTION_VALUE, [f, given, k.arg(t, 0)]) }
+    let (head, args) = (k.with_option_values(k.head(t), f, given), [k.with_option_values(a, f, given) for a in k.args(t)])
+    k.apply(head, args)
+}
+/// `FilterRules(rules, names)`: the rules whose left side is one of these names, or fits a pattern.
+fn Kernel.filtered_rules(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(k.arg(t, 0)) != LIST { return .None }
+    let (names, kept) = (k.names_of_options(k.arg(t, 1)), Vec.new<Term>())
+    for r in k.rules_within(k.arg(t, 0)) {
+        let (name, fits) = (k.arg(r, 0), false)
+        for n in names { if k.is_same_option(n, name) || k.matches(n, name)? && !(k.what(n) == EXCEPT && k.args_of(k.arg(n, 0), ALTERNATIVES).any({ e => k.is_same_option(e, name) })) { fits = true } }
+        if fits { kept.push(r) }
+    }
+    .Some(k.make(LIST, kept))
+}
+/// The names in names, rules, and lists of these, also in `Except(..)`.
+fn Kernel.names_of_options(mut k: Kernel, t: Term) -> Vec<Term> {
+    match k.what(t) {
+        LIST => { let all: Vec<Term> = []; for a in k.args(t) { all.append_move(k.names_of_options(a)) }; all }
+        RULE | RULE_DELAYED if k.len(t) == 2 => [k.arg(t, 0)]
+        EXCEPT if k.len(t) == 1 => { let inner = k.names_of_options(k.arg(t, 0)); if inner.len() == 0 { [k.make(BLANK, [])] } else { let any = if inner.len() == 1 { inner[0] } else { k.make(ALTERNATIVES, inner) }; [k.make(EXCEPT, [any])] } }
+        _ => [t]
+    }
+}

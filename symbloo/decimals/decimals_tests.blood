@@ -1,0 +1,114 @@
+/// Decimals with any number of digits, and how numbers are written: against Symja 3.2.0 (`reference.txt`, written by `tools/decimals_table.py`), against the checks of its newest version (`newest.txt`), against mpmath (`values.txt`, by the same tool), and against laws that
+/// need no other program.
+namespace symbloo
+
+/// What comes out differently of the lines of a table, of which an empty one begins anew; `differs.txt` says for some of them why, and what is right here. All of them have to be among these.
+fn other_in_decimals(name: str, mut met: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let (others, k, wrong): (Map<str, str>, Kernel, str) = (Map.new(), Kernel.new(), "")
+    for row in rows_of("../decimals/differs.txt")? { others.insert(row[0].clone(), row[2].clone()) }
+    for line in std.text.split(std.sys.Fs.read_text("symbloo/decimals/$name")?.trim_end(), "\n") {
+        if line.is_empty() { k = Kernel.new(); continue }
+        let row = [part.clone() for part in std.text.split(line, "\t")]
+        k.set_limits(Limits {})
+        // What `InputForm` shows is the same when it is read again.
+        let (value, right) = if row[0].starts_with("InputForm(") { (k.full_value_of(row[0][10..row[0].len() - 1].clone()), k.full_value_of(row[1].clone())) } else { (k.value_of(row[0].clone()), if row.len() > 1 { row[1].clone() } else { "" }) }
+        if value == right || right.is_empty() && value == "Null" { continue }
+        if others.get_cloned(row[0]) is .Some(other) && other == value { met += 1 } else { wrong.push("${row[0]} is $value, not $right\n") }
+    }
+    wrong
+}
+test "digits and kinds of numbers are as Symja says, but for the ones that are listed with a reason" { provide { std.sys.SystemFs } { let met = 0u64; assert other_in_decimals("reference.txt", mut met)? == "" && met > 300 } }
+test "the checks of Symja's newest version hold, but for the ones that are listed with a reason" { provide { std.sys.SystemFs } { let met = 0u64; assert other_in_decimals("newest.txt", mut met)? == "" } }
+
+test "N has all the digits that are asked for, as mpmath says" {
+    provide { std.sys.SystemFs } {
+        let (k, wrong, seen) = (Kernel.new(), "", 0u64)
+        for row in rows_of("../decimals/values.txt")? {
+            let (value, digits) = (k.evaluate(k.read(row[0])?)?, std.num.parse_f64(row[1])?)
+            let .Some(n) = k.number_of(value) else { wrong.push("${row[0]} is no number\n"); continue }
+            let z = n.close(400).middle()
+            let (re, im) = (z.re.sub(wanted_part(row[2])?.x, 60).abs(), z.im.sub(wanted_part(row[3])?.x, 60).abs())
+            // One unit in the last digit of the number.
+            let off = tenth_to(digits - z.size().to_f64() * 0.30103).shift(1)
+            if re > off || im > off || (k.small(k.right_digits(value, false)) ?? 0).to_f64() != digits && z.im.is_zero() { wrong.push("${row[0]} is ${k.write_full(value)}\n") }
+            seen += 1
+        }
+        assert wrong == "" && seen > 500
+    }
+}
+
+/// Whether two results have the same form, and no number of the first one is farther from that of the second one than it says; twice as far is allowed, for errors only add up to the first order.
+fn Kernel.is_within_errors(k: Kernel, a: Term, b: Term) -> bool {
+    if k.number_of(a) is .Some(m) && k.number_of(b) is .Some(n) { let gap = m.add(n.neg()); return if gap.off_and_size() is .Some((off, size)) { size <= off.shift(1) } else { gap.is_zero() } }
+    a == b || k.is_applied(a) && k.is_applied(b) && k.len(a) == k.len(b) && k.head(a) == k.head(b) && [i for i in 0..k.len(a)].all({ i => k.is_within_errors(k.arg(a, i), k.arg(b, i)) })
+}
+test "what Together, Det, Solve and their relatives make of a few digits is right as far as they say" {
+    let (k, r, wrong) = (Kernel.new(), std.rand.seeded(11), "")
+    let calls = ["Det({{#1,2,#2},{3,4,5},{1,#1,7}})", "Inverse({{#1,2},{3,#2}})", "LinearSolve({{#1,2},{3,1/3}},{#2,1})", "Eigenvalues({{#1,2},{2,#2}})", "Solve(x^3+#1*x==#2,x)", "NSolve(x^2-#1*x-#2==0,x)", "Together(#1/x+#2/(1+x))", "Mod(#1*100+1/3,#2)", "Resultant(x^2-#1,x^3-#2*x+1,x)",
+        "CharacteristicPolynomial({{#1,2},{3,#2}},x)", "Eigenvectors({{#1,2},{2,#2}})", "Integrate(x^#1,{x,0,#2})", "Sum(1/(#1+k)^2,{k,1,20})", "Pochhammer(#1,3)", "LegendreP(5,#1)", "Binomial(#1,#2)", "FractionalPart(#1*#2)", "Simplify(#1*Sin(x)^2+#1*Cos(x)^2+#2)", "RowReduce({{#1,2,1},{3,#2,1}})"]
+    for i in 0..190u64 {
+        let (x, y, p) = ("${r.below(90) + 1}/${r.below(9) + 7}", "${r.below(90) + 1}/${r.below(9) + 7}", r.below(20) + 5)
+        let text = calls[i % calls.len()]
+        let short = text.replace("#1", "N($x,$p)").replace("#2", "N($y,$p)")
+        let (a, b) = (k.evaluate(k.read(short)?)?, k.evaluate(k.read(text.replace("#1", "N($x,60)").replace("#2", "N($y,60)"))?)?)
+        if k.has_double(a) || !k.is_within_errors(a, b) { wrong.push("$short: ${k.write_full(a)} beside ${k.write_full(b)}\n") }
+    }
+    assert wrong == ""
+}
+fn Kernel.has_double(k: Kernel, t: Term) -> bool { k.is_double(t) || k.parts_of(t).any({ a => k.has_double(a) }) }
+
+test "what decimals say of themselves, as FullForm" {
+    let (k, wrong) = (Kernel.new(), "")
+    for (text, wanted) in [
+        ("10^60+1.5`5", "1.0000000000000000000000000000000000000000000000000000000000015`64.8239*^60"), ("Exp(0``-3)", "0``-434.294"), ("Exp(N(I*10^50,40))", "0``0"), ("Tan(3.0`20*10^30+2*I)", "Complex(0``1.42812,1`1.42812)"), ("Exp(N(-1/2+I*7^90,25))", "Indeterminate")
+        ("(-6.0`20)^3.0`20", "-2.16`18.8586*^2"), ("3+(N(E,20)-N(E,20))*I", "3`19.7418"), ("6.0`18+5*I", "Complex(6`18,5)"), ("Im(6.0`18+5*I)", "5"), ("7.*^450", "7`15.954589770191003*^450"), ("1.0*^300*1.0*^300", "1`15.954589770191003*^600"), ("2.0*^-210*3.0*^-190*5.0*^260", "3.0`*^-139")
+        ("Mod(N(10^30/3,20),7)", "0``-9.52288"), ("Mod(2.5`20,0.7`20)", "4`18.9393*^-1"), ("Erf(-1.0`6)", "-8.42701`6.30751*^-1"), ("LegendreP(3,0.5`12)", "-4.375`12.368*^-1"), ("BaseForm(-255,16)", "Subscript(\"-ff\", 16)"), ("MatrixRank({{1.4142135`8,2.828427`7},{1.0`10,2.0`10}})", "1"), ("MatrixRank(N(HilbertMatrix(5),3))", "3")
+        ("MatrixRank(N({{1,0},{0,10^-30}},20))", "1"), ("Inverse(N({{1,0},{0,10^-30}},20))", "List(List(1`20, 0), List(0, 1`20*^30))"), ("(0``5)^3", "0``15"), ("Accuracy(SetAccuracy(0.0001,3))", "3.0`"), ("RowReduce({{3`25,6`25},{1`25,2`25}})", "List(List(1, 2`25), List(0, 0))")
+        ("Solve(N(1/3,20)*x^2+a*x+1==0,x)", "List(List(Rule(x, Times(1.5`20, Plus(Times(-1, a), Times(-1, Power(Plus(-1.3333333333333333333`20, Power(a, 2)), Rational(1,2))))))), List(Rule(x, Times(1.5`20, Plus(Times(-1, a), Power(Plus(-1.3333333333333333333`20, Power(a, 2)), Rational(1,2)))))))"), ("Det({{N(1/3,20),a},{b,1}})", "Plus(3.3333333333333333333`20*^-1, Times(-1, a, b))"), ("Inverse({{1.0`10,2.0`10},{2.0`10,4.0`10}})", "Inverse(List(List(1`10, 2`10), List(2`10, 4`10)))"), ("Solve(x^2-2*N(1/7,20)*x+N(1/49,20)==0,x)", "List(List(Rule(x, 1.42857143`9.31619*^-1)))"), ("Cancel((x^2-0.01`20)/(x-0.1`20))", "Plus(1`20*^-1, x)"), ("Det({{1.5`20,1.5`20},{1.5`20,1.5`20}})", "0``19.0458"), ("u=Eigenvectors(N({{1,1,1},{1,1,1},{1,1,1}},30));Max(Abs(u.Transpose(u)-IdentityMatrix(3)))<10^-28", "True")
+        ("N(Pi,{20,30})", "3.1415926535897932385`20"), ("N(1000*Pi,{20,5})", "3.1415927`8.49715*^3"), ("N(Pi/10^9,{20,5})", "0``5"), ("N({Pi,10^50*E},{Infinity,3})", "List(3.14`3.49715, 2.7182818284590452353602874713526624977572470936999596`53.4343*^50)")
+        ("NIntegrate(x^x,{x,0,1},WorkingPrecision->30)", "7.83430510712134407059264386527`30*^-1"), ("N(Sum(1/(k^3+1),{k,1,Infinity}),30)", "6.86503342338623885964605212187`30*^-1"), ("FindRoot(Cos(x)==x,{x,1},WorkingPrecision->30)", "List(Rule(x, 7.39085133215160641655312087674`30*^-1))")
+    ] { let got = k.full_value_of(text); if got != wanted { wrong.push("$text is $got, not $wanted\n") } }
+    assert wrong == ""
+}
+test "numbers far beyond a double are kept, and nobody asks which fraction they are" {
+    let (k, wrong) = (Kernel.new(), "")
+    for (text, wanted) in [("1/Exp(999.0)", "1.379788683321*10^-434"), ("Exp(1000.0)/Exp(999.0)", "2.718281828459"), ("10.0^400*0.0", "0.0"), ("Exp(10.0^20)", "Overflow()"), ("5*Overflow()+x-7", "x+Overflow()"), ("1/Overflow()", "Underflow()"), ("Sort({Overflow(),3,-Infinity,Underflow()})", "{3,-Infinity,Overflow(),Underflow()}")
+        ("Floor(1.5`20^(10^10))", "Floor(3.604229366*10^1760912590)"), ("Mod(1.5`20^(10^10),7)", "Mod(3.604229366*10^1760912590,7)"), ("Rationalize(1.5`20^(-10^10))", "2.774518208*10^-1760912591"), ("Together(1.5`20^(10^10)/x)", "3.604229366*10^1760912590/x"), ("RealExponent(1.5`20^(10^10))", "1.76091*10^9")
+        ("Det({{1.5`20^(10^10),1},{1,2}})", "Det({{3.604229366*10^1760912590,1},{1,2}})"), ("MatrixRank({{1.5`20^(10^10),1},{1,2}})", "1"), ("Solve(x^(10^10)==1.5`20,x)", "Solve(x^10000000000==1.5,x)"), ("Block({$$MinPrecision=10^9},Precision(1.5`20+2))", "300000"), ("1.5`20^(2^63-1)", "Overflow()"), ("x^(2^63-1)*1.5`20", "1.5*x^9223372036854775807")
+    ] { let got = k.value_of(text); if got != wanted { wrong.push("$text is $got, not $wanted\n") } }
+    assert wrong == ""
+}
+test "zeros, ones and jumps of decimals" {
+    let (k, wrong) = (Kernel.new(), "")
+    for (text, wanted) in [("{0.`25,0`25,Accuracy(0``25)}", "{0.0,0,25.0}"), ("Im(0``5*I)", "0.0*10^-5"), ("{ArcTanh(1.0),ArcTanh(1.0000001`5),ArcCoth(-1.0`20),ArcTanh(1)}", "{Indeterminate,Indeterminate,Indeterminate,Infinity}"), ("N({Pi,Pi/10^10},{MachinePrecision,5})", "{3.14159,0.0}")
+        ("FindRoot(0.25*ArcCot(x)-0.3,{x,0})", "{x->0.38878}"), ("FindRoot(Abs(x)-1,{x,0.5})", "{x->1.0}"), ("{0.1234565,0.9765625,999999.95}", "{0.123457,0.976563,1000000.0}"), ("N(0.5+10^(-20),30)", "0.5"), ("Precision(1.5+N(Pi,30))", "16")
+    ] { let got = k.value_of(text); if got != wanted { wrong.push("$text is $got, not $wanted\n") } }
+    assert wrong == ""
+}
+test "digits are kept in lists that grow and in sparse arrays as well" {
+    let (k, wrong) = (Kernel.new(), "")
+    for (text, wanted) in [("Precision(Det(N({{2,1},{5,3}},30)))>27", "True"), ("s={};Do(AppendTo(s,N(1/k,25)),{k,3,24});Precision(Det({s[[1;;2]],s[[21;;22]]}))>20", "True"), ("Precision(Det(SparseArray({{1,1}->N(1/3,30),{2,2}->N(1/7,30)},{2,2})))>28", "True")] {
+        let got = k.value_of(text)
+        if got != wanted { wrong.push("$text is $got, not $wanted\n") }
+    }
+    assert wrong == ""
+}
+test "double zeros of polynomials with decimals are zeros" {
+    let k = Kernel.new()
+    for (text, wanted) in [("NSolve((t-1/3)^3==0,t)", "{{t->0.333333}}"), ("Solve(t*(t-0.1)^2==0,t)", "{{t->0.0},{t->0.1}}"), ("NSolve((t^2-t-1)^2*(t-1/3)==0,t)", "{{t->-0.618034},{t->0.333333},{t->1.61803}}")] { assert "$text is ${k.value_of(text)}" == "$text is $wanted" }
+}
+test "ToString has the exponent of a number in a form, and both sides of a fraction, in lines of their own" {
+    let k = Kernel.new()
+    for (text, wanted) in [("ScientificForm(1234.5,NumberPoint->\",\")", "           3\n1,2345 × 10"), ("NumberForm(-6.7891*10^15,{5,2})", "          15\n-6.79 × 10"), ("PaddedForm(-2.5*10^30,5)", "            30\n   -2.5 × 10"), ("EngineeringForm(N(6*10^7,25),4)", "          6\n60.00 × 10"), ("NumberForm(3/4)", "3\n-\n4")
+        ("NumberForm(-12345/7,DigitBlock->3)", "-12,345\n-------\n   7"), ("PaddedForm(1.5,5)", "    1.5"), ("NumberForm({7.25,41234.},2)", "{7.3,41000.}")] {
+        let t = k.evaluate(k.read(text)?)?
+        assert "$text: ${k.lines_of_form(t) ?? "nothing"}" == "$text: $wanted"
+    }
+}
+test "how many digits are kept can be said, and has an end" {
+    let (k, wrong) = (Kernel.new(), "")
+    for (text, wanted) in [("$$MaxExtraPrecision", "50.0"), ("Block({$$MaxExtraPrecision=20},N(Sqrt(10^40+1)-10^20,8))", "0.0*10^-7"), ("N(Sqrt(10^40+1)-10^20,8)", "5.0000000*10^-21"), ("$$MaxExtraPrecision=70", "70"), ("$$MaxExtraPrecision", "70"), ("Clear($$MaxExtraPrecision)", "Null"), ("$$MaxExtraPrecision", "70")
+        ("Block({$$MinPrecision=35},Precision(N(E,25)-2))", "35"), ("Block({$$MaxPrecision=22},Precision(N(E,25)))", "22"), ("Precision(N(E,25)-2)", "24.422"), ("$$MaxPrecision=x", "x"), ("$$MaxPrecision", "Infinity"), ("$$MachineEpsilon=3", "3"), ("$$MachineEpsilon", "2.22045*10^-16")
+    ] { let got = k.value_of(text); if got != wanted { wrong.push("$text is $got, not $wanted\n") } }
+    assert wrong == "" && k.take_messages().len() == 3
+}

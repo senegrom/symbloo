@@ -27,8 +27,8 @@ fn Kernel.eigenvalues(mut k: Kernel, given: Term) -> Option<Vec<Term>> fails { G
     let .Some(letter) = ls.find(z) else { return .None }
     let all: Vec<Term> = []
     if decimal && given_is_numeric(k, given) {
-        let .Some(numbers) = k.numbers_for_zeros(p.numerator(), letter, ls)? else { return .None }
-        for (x, times) in numbers { let t = k.number(x.to_number()); for _ in 0..times { all.push(t) } }
+        let .Some(numbers) = k.numbers_for_zeros(p.numerator(), letter, ls, if k.work.many_digits > 0.0 { k.bits_of_zeros() } else { 60 })? else { return .None }
+        for (x, times) in numbers { let t = k.number_of_zero(x); for _ in 0..times { all.push(t) } }
     } else {
         let .Some(zeros) = k.zeros_of(p.numerator(), letter, ls)? else { return .None }
         for x in zeros { for _ in 0..x.times { all.push(if decimal { k.with_decimals(x.at)? } else { x.at }) } }
@@ -62,14 +62,26 @@ fn Kernel.eigenvectors(mut k: Kernel, given: Term) -> Option<Vec<Term>> fails { 
         if i > 0 && values[i] == values[i - 1] { continue }
         let .Some(r) = k.reduced_less(rows, values[i])? else { return .None }
         let vectors = k.null_space(r, n)
-        if k.has_decimal(given) { vectors.reverse(); for j in 0..vectors.len() { vectors[j] = k.as_unit(vectors[j])? } }
-        let nothing = k.make(LIST, Vec.filled(n, if k.has_decimal(given) { k.double(0.0) } else { ZERO }))
+        if k.has_decimal(given) { vectors.reverse(); for j in 0..vectors.len() { vectors[j] = k.as_unit(if k.work.many_digits > 0.0 { k.apart_from(vectors[j], vectors[..j])? } else { vectors[j] })? } }
+        let nothing = k.make(LIST, Vec.filled(n, if k.has_decimal(given) { k.decimal_zero() } else { ZERO }))
         for j in 0..values.count({ v => v == values[i] }) { all.push(if j < vectors.len() { vectors[j] } else { nothing }) }
     }
     .Some(all)
 }
+/// A vector without its shares of others, which have the length 1 and stand at right angles to one another.
+fn Kernel.apart_from(mut k: Kernel, v: Term, others: [Term]) -> Term fails { GivenUp } {
+    let parts: Vec<Term> = [v]
+    for u in others { parts.push(k.make(TIMES, [MINUS_ONE, k.make(DOT, [v, k.make(CONJUGATE, [u])]), u])) }
+    k.evaluate(k.make(PLUS, parts))?
+}
 /// A vector of numbers with the length 1, of which the first part that is not 0 is above 0. Any other one stays.
 fn Kernel.as_unit(mut k: Kernel, v: Term) -> Term fails { GivenUp } {
+    if k.work.many_digits > 0.0 {
+        let .Some(first) = k.args(v).find_index({ a => a != ZERO }) else { return v }
+        // Turned so that the first part is above 0.
+        let size = k.make(TIMES, [k.make(NORM, [v]), k.make(SIGN, [k.arg(v, first)])])
+        return k.evaluate(k.over(v, size))?
+    }
     let parts: Vec<Near> = []
     for a in k.args(v) { let .Some(x) = k.near(a)? else { return v }; parts.push(x) }
     let .Some(i) = parts.find_index({ x => x.size() > 0.0 }) else { return v }
@@ -80,6 +92,15 @@ fn Kernel.as_unit(mut k: Kernel, v: Term) -> Term fails { GivenUp } {
 /// The rows of `m-x` after elimination. As numbers they know how far they are off, for the eigenvalue is no closer than that.
 fn Kernel.reduced_less(mut k: Kernel, m: Vec<Vec<Term>>, x: Term) -> Option<Reduced> fails { GivenUp } {
     let (rows, n) = (m.clone(), m.len())
+    if k.has_decimal(x) && k.work.many_digits > 0.0 && m.all({ r => r.all({ a => k.notes[a.at.to_u64()].numeric }) }) {
+        let .Some(size) = k.value_with(x, 60)? else { return .None }
+        for i in 0..n {
+            let d = k.difference(rows[i][i], x)?
+            // The last digits of an eigenvalue are no entry.
+            rows[i][i] = if k.value_with(d, 60)? is .Some(z) && z.middle().size() < size.middle().size() - bits_for_right(k.work.many_digits) / 2 { ZERO } else { d }
+        }
+        return k.reduced_with_digits(rows, n)?
+    }
     if k.has_decimal(x) && k.near(x)? is .Some(y) {
         let near: Vec<Vec<Near>> = []
         for i in 0..n {

@@ -4,7 +4,7 @@ namespace symbloo
 
 /// Whether a function is asked about these numbers: for a complex one, and with `GaussianIntegers->True` behind it.
 fn Kernel.is_gaussian(k: Kernel, t: Term) -> bool { k.is_complex(k.arg(t, 0)) || k.wants_gaussian(k.arg(t, k.len(t) - 1)) }
-fn Kernel.wants_gaussian(k: Kernel, option: Term) -> bool { k.what(option) == RULE && k.text_of(k.arg(option, 0)) == "GaussianIntegers" && k.arg(option, 1) == Term.of(TRUE) }
+fn Kernel.wants_gaussian(k: Kernel, option: Term) -> bool { k.is_rule(option) && k.text_of(k.arg(option, 0)) == "GaussianIntegers" && k.arg(option, 1) == Term.of(TRUE) }
 
 /// For a prime number that leaves 1 when it is divided by 4 one of the two primes of this kind whose product it is: what it has in common with `x+I`, where it divides `x^2+1`.
 fn Whole.gaussian_prime(p: Whole) -> Number {

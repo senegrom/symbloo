@@ -31,9 +31,9 @@ fn Kernel.of_numbers(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Giv
         TRIG_EXPAND | TRIG_REDUCE | TRIG_TO_EXP | EXP_TO_TRIG if n == 1 => .Some(k.in_other_form(k.what(t), k.arg(t, 0))?)
         COMPLEX_EXPAND if n == 1 => .Some(k.complex_expanded(k.arg(t, 0), [])?)
         COMPLEX_EXPAND if n == 2 => .Some(k.complex_expanded(k.arg(t, 0), k.args_of(k.arg(t, 1), LIST))?)
-        // `N(Pi, 20)` stays: a double has 16 digits, and there are no other decimals. Only what is 0 or infinite needs none.
         NUMERIC if n == 1 && (k.what(k.arg(t, 0)) == INTEGRATE || k.what(k.arg(t, 0)) == SUM) => k.by_numbers(k.arg(t, 0))?
         NUMERIC if n == 1 => .Some(k.numeric(k.arg(t, 0))?)
+        NUMERIC if n == 2 && k.what(k.arg(t, 1)) == LIST => if k.len(k.arg(t, 1)) == 2 { k.numeric_to_places(k.arg(t, 0), k.arg(k.arg(t, 1), 0), k.arg(k.arg(t, 1), 1))? } else { .None }
         NUMERIC if n == 2 => if k.arg(t, 1) == k.make(DIRECTED_INFINITY, [ONE]) { .Some(k.arg(t, 0)) } else if k.digits_wanted(k.arg(t, 1))? is .Some(p) { .Some(if p == 0.0 && k.is_name(k.arg(t, 1)) { k.numeric(k.arg(t, 0))? } else { k.numeric(k.arg(t, 0), p)? }) } else { .None }
         PRECISION | ACCURACY if n == 1 => .Some(k.right_digits(k.arg(t, 0), k.what(t) == ACCURACY))
         SET_PRECISION | SET_ACCURACY if n == 2 => k.with_right_digits(k.arg(t, 0), k.arg(t, 1), k.what(t) == SET_ACCURACY)?

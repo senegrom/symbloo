@@ -1,0 +1,154 @@
+/// `Assuming(a, x)`, `Refine(x, a)` and `$Assumptions`: what is assumed while something is worked out.
+// How several assumptions are put together follows OptionArgs.java and AssumptionFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// What is assumed by everybody at the moment, `True` for nothing.
+fn Kernel.assumed_now(mut k: Kernel) -> Term fails { GivenUp } { k.evaluate(Term.of(THE_ASSUMPTIONS))? }
+/// Two assumptions as one, the first one first. Lists are taken for `&&`.
+fn Kernel.both_assumed(mut k: Kernel, a: Term, b: Term) -> Term {
+    let all: Vec<Term> = []
+    for x in [a, b] {
+        if x == b && all.contains(b) || a == b && !all.is_empty() { break }
+        let parts: Vec<Term> = if k.what(x) == LIST || k.what(x) == AND { k.args(x) } else { [x] }
+        for y in parts { if y != Term.of(TRUE) { all.push(y) } }
+    }
+    // It is not worked out, or a part that follows from nothing would be gone.
+    if all.is_empty() { Term.of(TRUE) } else if all.len() == 1 { all[0] } else { k.make(AND, all) }
+}
+/// What is assumed in a call with these options: what `Assumptions->a` says, or else everybody's assumptions, but for what they say about letters that the call has for its `own`.
+fn Kernel.assumed_in(mut k: Kernel, options: [Term], own: [Term]) -> Term fails { GivenUp } {
+    for o in options { if k.is_rule(o) && k.arg(o, 0) == Term.of(ASSUMPTIONS) && k.arg(o, 1) != Term.of(THE_ASSUMPTIONS) { let a = k.evaluate(k.arg(o, 1))?; return k.both_assumed(a, a) } }
+    let all = k.assumed_now()?
+    if own.is_empty() || all == Term.of(TRUE) { return all }
+    let left = [a for a in k.args_of(all, AND) if !own.any({ x => k.has_part(a, x) })]
+    k.joined_by(AND, left)
+}
+/// Limits, series, sums and integrals with what is assumed: it changes what they are about, and what comes of it. What is said about a letter that the call has for its own, as `x` in `{x, 0, 1}` and `x->0`, is no matter of these letters outside.
+fn Kernel.calculated_by_assumptions(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, name, own) = (k.args(t), k.what(t), Vec.new<Term>())
+    for a in args[1..] { if k.what(a) == LIST && k.len(a) > 1 || k.is_rule(a) && k.arg(a, 0).at >= KNOWN { own.append_move(k.args_of(k.arg(a, 0), LIST)) } }
+    let (typed, all) = (args.find_index({ a => k.is_rule(a) && k.arg(a, 0) == Term.of(ASSUMPTIONS) }), k.assumed_in(args[1..], [])?)
+    if all == Term.of(TRUE) && typed is .None { return k.calculated_as_typed(t)? }
+    let outside = [a for a in k.args_of(all, AND) if !own.any({ x => k.has_part(a, x) })]
+    // Only far out a whole `n` stays whole.
+    let (told, far) = (k.make(RULE, [Term.of(ASSUMPTIONS), k.joined_by(AND, outside)]), name == LIMIT && k.is_rule(args[1]) && !k.is_finite(k.arg(args[1], 1)))
+    let f = k.facts_in(k.joined_by(AND, [a for a in k.args_of(all, AND) if outside.contains(a) || far && k.what(a) == ELEMENT]))?
+    // In a sum the letter that runs may have a value outside of it, so nothing is worked out there.
+    if name == INTEGRATE { args = [k.evaluate(a)? for a in args] }
+    if name != SUM && name != PRODUCT { args[0] = k.with_known(args[0], f)? }
+    // An integral and a limit have ways of their own with what is assumed.
+    match typed {
+        .Some(i) => if name == SUM || name == PRODUCT || name == SERIES_COEFFICIENT { let _ = args.try_remove(i) } else if far { args[i] = told }
+        .None => if name == INTEGRATE || name == LIMIT { args.push(told) }
+    }
+    if args.len() < 2 { return .None }
+    // In the limits of a sum letters are whole numbers, unless somebody says that they are real.
+    if (name == SUM || name == PRODUCT) && outside.any({ a => k.what(a) == ELEMENT && k.arg(a, 1) == Term.of(REALS) && args[1..].any({ r => k.has_part(r, k.arg(a, 0)) }) }) { return .None }
+    let call = k.make(name, args)
+    let found = k.calculated_as_typed(call)?
+    if (name == SUM || name == PRODUCT) && found is .Some(_) && !k.has_value_where(call, k.joined_by(AND, outside), own)? { return .None }
+    if found is .Some(z) && !k.has_part(z, Term.of(name)) { .Some(k.with_known(z, f)?) } else if typed is .None { k.calculated_as_typed(t)? } else if found is .None && name == INTEGRATE && call != t { .Some(call) } else { found }
+}
+/// Whether a sum has a value for some numbers that fit to what is assumed, if it has no end: that of `q^n` is `q/(1-q)` for a `q` below 1, but there is none for a `q` above 2.
+fn Kernel.has_value_where(mut k: Kernel, t: Term, assumed: Term, own: [Term]) -> bool fails { GivenUp } {
+    if k.args(t)[1..].all({ r => k.args(r).all({ a => k.is_finite(a) }) }) { return true }
+    let letters: Vec<(Term, Term)> = []
+    k.collect_letters(t, mut letters)
+    letters.retain({ l => !own.any({ x => x == l.0 }) })
+    for i in 0..5u64 {
+        let values = k.numbers_above(letters, [], i)?
+        if !k.fits(assumed, values)? { continue }
+        let sum = k.evaluate(k.fill(t, values))?
+        if !k.is_finite(sum) || k.has_part(sum, Term.of(k.what(t))) { return false }
+    }
+    true
+}
+/// `Solve` with what is assumed: what is said about the unknowns leaves only some of the solutions, and what is said about other letters decides the conditions of these.
+fn Kernel.solved_by_assumptions(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let options = [a for a in k.args(t) if k.is_rule(a) && k.arg(a, 0) == Term.of(ASSUMPTIONS)]
+    let assumed = k.assumed_in(options, [])?
+    let plain = if options.is_empty() { t } else { k.make(k.what(t), [a for a in k.args(t) if a != options[0]]) }
+    let found = k.solve_equations(plain)?
+    let .Some(all) = found else { return .None }
+    if assumed == Term.of(TRUE) || k.what(all) != LIST { return found }
+    let left: Vec<Term> = []
+    for s in k.args(all) {
+        let (values, rules) = ([(k.arg(r, 0), k.arg(r, 1)) for r in k.args_of(s, LIST)], Vec.new<Term>())
+        let here = k.evaluate(k.fill(assumed, values))?
+        let f = k.facts_in(k.joined_by(AND, [a for a in k.args_of(assumed, AND) if !values.any({ v => k.has_part(a, v.0) })]))?
+        if k.with_known(here, f)? == Term.of(FALSE) { continue }
+        for (x, v) in values { let u = k.with_known(v, f)?; if u != Term.of(UNDEFINED) { rules.push(k.make(RULE, [x, u])) } }
+        if rules.len() == values.len() { left.push(k.make(LIST, rules)) }
+    }
+    .Some(k.make(LIST, left))
+}
+/// Works out `x` while this is assumed by everybody.
+fn Kernel.while_assumed(mut k: Kernel, assumed: Term, x: Term) -> Term fails { GivenUp } {
+    if k.assumed_now()? == assumed { return k.evaluate(x)? }
+    let before = k.exchange_meaning(Term.of(THE_ASSUMPTIONS), Meaning { value: .Some(assumed) })
+    let result = try k.evaluate(x)
+    let _ = k.exchange_meaning(Term.of(THE_ASSUMPTIONS), move before)
+    let value = result?
+    // Without the assumption it might become something else if it were worked out again.
+    let note = k.notes[value.at.to_u64()]
+    k.settle(value, k.work.round, note.names, note.loud)
+    value
+}
+/// `Assuming(a, x)`: `x` with `a` assumed besides what is assumed already.
+fn Kernel.assuming(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    let (a, now) = (k.arg(t, 0), k.assumed_now()?)
+    if a == Term.of(FALSE) { k.say("Assuming: Nothing fulfils False.") }
+    let own = k.both_assumed(a, a)
+    k.while_assumed(if own == now { now } else { k.both_assumed(own, now) }, k.arg(t, 1))?
+}
+/// `Refine(x)` and `Refine(x, a)`: what `x` becomes by what is assumed.
+fn Kernel.refine(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    let (options, own) = (k.args(t)[1..].to_vec(), Term.of(TRUE))
+    if !options.is_empty() && !k.is_rule(options[0]) { own = k.evaluate(options[0])? }
+    let assumed = k.both_assumed(own, k.assumed_in(options, [])?)
+    let (f, x) = (k.facts_in(assumed)?, k.while_assumed(assumed, k.arg(t, 0))?)
+    k.refined(x, f)?
+}
+/// What `x` becomes by these facts, with roots and gamma functions in the form that `Refine` gives them.
+fn Kernel.refined(mut k: Kernel, x: Term, f: Facts) -> Term fails { GivenUp } {
+    let y = k.with_known(x, f)?
+    let z = k.with_roots_apart(y, f)?
+    if z == y { y } else { k.with_known(z, f)? }
+}
+/// `Sqrt(a*x)` as `Sqrt(a)*Sqrt(x)` for an `x` above 0 where nothing is known of `a`, `Sqrt(x)*Sqrt(y)` as `Sqrt(x*y)` if both are, `Sqrt(x)` as `I*Sqrt(-x)` and `Log(x)` as `I*Pi+Log(-x)` for an `x` below 0, and `Gamma(n)` as `(n-1)!` for a whole `n`.
+fn Kernel.with_roots_apart(mut k: Kernel, t: Term, f: Facts) -> Term fails { GivenUp } {
+    k.count_step()?
+    if !k.is_applied(t) || k.notes[t.at.to_u64()].numeric || !k.can_look_inside(t, f) { return t }
+    let args = [k.with_roots_apart(a, f)? for a in k.args(t)]
+    let u = k.evaluate(k.apply(k.head(t), args))?
+    let (x, e) = k.base_and_exponent(u)
+    if k.rational(e) is .Some(q) && !q.is_whole() && !k.notes[x.at.to_u64()].numeric {
+        // Whole powers leave the root, if they are not below 0.
+        let (out, inside): (Vec<Term>, Vec<Term>) = ([], [])
+        for a in k.args_of(x, TIMES) {
+            let whole = k.small(k.base_and_exponent(a).1) is .Some(i) && i != 1 && q.mul(Fraction.small(i)).is_whole()
+            // `z^2` can be above 0 though nobody knows whether `z` is, and then the root stays.
+            if whole && k.reach_of(a, f)? is .Some(r) && r.is_above(true) && k.follow_power(a, e, f)? is .Some(v) { out.push(v) } else { inside.push(a) }
+        }
+        if !out.is_empty() { out.push(k.make(POWER, [k.make(TIMES, inside), e])); let v = k.evaluate(k.make(TIMES, out))?; return if v == u { u } else { k.with_roots_apart(v, f)? } }
+        if k.reach_of(x, f)? is .Some(r) { return if r.is_below(q.sign() > 0) { k.evaluate(k.make(TIMES, [k.make(POWER, [MINUS_ONE, e]), k.make(POWER, [k.negated(x)?, e])]))? } else { u } }
+        if k.what(x) != TIMES { return u }
+        let (above, left): (Vec<Term>, Vec<Term>) = ([], [])
+        for a in k.args(x) { if k.reach_of(a, f)? is .Some(r) && r.is_above(true) { above.push(a) } else { left.push(a) } }
+        return if above.is_empty() || left.is_empty() { u } else { k.evaluate(k.make(TIMES, [k.make(POWER, [k.make(TIMES, above), e]), k.make(POWER, [k.make(TIMES, left), e])]))? }
+    }
+    if k.what(u) == LOG && k.len(u) == 1 && k.reach_of(k.arg(u, 0), f)? is .Some(r) && r.is_below(false) && !k.has_mostly_minus(k.make(PLUS, [k.arg(u, 0)])) { return k.evaluate(k.make(PLUS, [k.make(TIMES, [I, Term.of(PI)]), k.make(LOG, [k.negated(k.arg(u, 0))?])]))? }
+    if k.what(u) == GAMMA && k.len(u) == 1 && k.is_whole_by(k.arg(u, 0), f)? == .Some(true) { return k.evaluate(k.make(FACTORIAL, [k.make(PLUS, [k.arg(u, 0), MINUS_ONE])]))? }
+    if k.what(u) != TIMES { return u }
+    let all = k.args(u)
+    for i in 0..all.len() { for j in 0..i {
+        let ((x, e), (y, d)) = (k.base_and_exponent(all[i]), k.base_and_exponent(all[j]))
+        if e != d || k.whole_number(e) is .Some(_) || k.notes[x.at.to_u64()].numeric || k.notes[y.at.to_u64()].numeric { continue }
+        let zero = k.rational(e) is .Some(q) && q.sign() > 0
+        if !(k.reach_of(x, f)? is .Some(r) && r.is_above(zero)) || !(k.reach_of(y, f)? is .Some(s) && s.is_above(zero)) { continue }
+        all[i] = k.make(POWER, [k.expanded(k.make(TIMES, [x, y]))?, e])
+        let _ = all.try_remove(j)
+        return k.with_roots_apart(k.evaluate(k.make(TIMES, all))?, f)?
+    } }
+    u
+}
