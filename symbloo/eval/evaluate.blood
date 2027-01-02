@@ -267,7 +267,7 @@ fn Kernel.put_spread(k: Kernel, args: [Term], from: Term, mut all: Vec<Term>) {
 /// `f({a, b}, c)` as `{f(a, c), f(b, c)}`, and the same for the values of associations if there is no list. Nothing if there are neither, or if there are some of different lengths.
 fn Kernel.thread(mut k: Kernel, head: Term, args: [Term]) -> Option<Term> fails { GivenUp } {
     let lists = [a for a in args if k.what(a) == LIST]
-    if args.any({ a => k.is_sealed(a) }) && !(lists.is_empty() && args.any({ a => k.what(a) == ASSOCIATION })) { return k.thread_sparse(head, args)? }
+    if args.any({ a => k.is_sparse(a) }) && !(lists.is_empty() && args.any({ a => k.what(a) == ASSOCIATION })) { return k.thread_sparse(head, args)? }
     if lists.is_empty() { return if args.any({ a => k.what(a) == ASSOCIATION }) { k.thread_associations(head, args) } else { .None } }
     let many = k.len(lists[0])
     if !lists.all({ l => k.len(l) == many }) { k.say("Thread::tdlen: Objects of unequal length cannot be combined."); return .None }

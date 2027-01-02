@@ -42,8 +42,8 @@ fn Kernel.pack(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp } {
         .Some(.Long { x }) => { put_packed_text('R', x.to_input(), mut out); return }
         _ => {}
     }
-    // Fractions and complex numbers are calls here.
-    let u = k.number_as_call(t)
+    // Fractions, complex numbers and sparse arrays are calls here.
+    let u = k.as_call(t)
     out.push('f')
     put_low_bytes(k.len(u), 4, mut out)
     k.pack(k.head(u), mut out)?
@@ -51,10 +51,10 @@ fn Kernel.pack(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp } {
 }
 
 /// A `NumericArray`, whose numbers were written with a sign although their kind has none, or the other way round. In the older form the kind stands first.
-fn Kernel.numeric_array(mut k: Kernel, args: [Term], old: bool) -> Term {
+fn Kernel.unpacked_array(mut k: Kernel, args: [Term], old: bool) -> Term fails { GivenUp } {
     let (numbers, kind) = if old { (args[1], args[0]) } else { (args[0], args[1]) }
     let size: i64 = match k.text_of(kind) { "UnsignedInteger8" | "Integer8" => 256, "UnsignedInteger16" => 65536, "UnsignedInteger32" => 4294967296, _ => 0 }
-    k.make(NUMERIC_ARRAY, [k.turned_numbers(numbers, size, k.text_of(kind) == "Integer8"), kind])
+    k.numbers_read(k.turned_numbers(numbers, size, k.text_of(kind) == "Integer8"), kind)?
 }
 fn Kernel.turned_numbers(mut k: Kernel, t: Term, size: i64, signed: bool) -> Term {
     if k.what(t) == LIST { let all = [k.turned_numbers(a, size, signed) for a in k.args(t)]; return k.make(LIST, all) }
@@ -97,14 +97,14 @@ fn Kernel.unpack(mut k: Kernel, mut w: Wire) -> Term fails { BrokenWire, GivenUp
             if many > w.bytes.len() { fail BrokenWire {} }
             let (head, args) = (k.unpack(mut w)?, Vec.new<Term>())
             for _ in 0..many { args.push(k.unpack(mut w)?) }
-            if many == 2 && (head == Term.of(NUMERIC_ARRAY) || k.text_of(head) == "RawArray") { return k.numeric_array(args, head != Term.of(NUMERIC_ARRAY)) }
-            k.call_on_wire(head, args)
+            if many == 2 && (head == Term.of(NUMERIC_ARRAY) || k.text_of(head) == "RawArray") { k.unpacked_array(args, head != Term.of(NUMERIC_ARRAY))? } else { k.call_on_wire(head, args) }
         }
         'e' | 'n' | 'h' | 'b' | 'l' => {
             let (levels, sizes) = (w.low_bytes(4)?, Vec.new<u64>())
             if levels == 0 || levels > 100 { fail BrokenWire {} }
             for _ in 0..levels { sizes.push(w.low_bytes(4)?) }
-            k.read_numbers(mut w, match letter { 'e' => (8u64, 2u8), 'n' => (4, 0), 'h' => (2, 0), 'b' => (1, 1), _ => (4, 2) }, sizes)?
+            let (many, form): (u64, NumberForm) = match letter { 'e' => (8, .Decimal), 'n' => (4, .Signed), 'h' => (2, .Signed), 'b' => (1, .Unsigned), _ => (4, .Decimal) }
+            k.read_numbers(mut w, many, form, sizes)?
         }
         _ => fail BrokenWire {}
     }

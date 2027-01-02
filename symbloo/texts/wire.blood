@@ -13,8 +13,10 @@ fn Kernel.put_on_wire(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp 
     if out.len() > 100_000_000 { fail GivenUp { why: TOO_LONG } }
     if k.is_text(t) { put_wire_text('S', k.text_of(t), mut out); return }
     if k.number_of(t) is .Some(x) { let y = x.to_owned(); k.put_number_on_wire(y, mut out)?; return }
-    if k.is_name(t) { put_wire_text('s', if t.at < KNOWN { k.text_of(t).to_owned() } else { "Global`${k.text_of(t)}" }, mut out); return }
+    if k.is_name(t) { put_wire_text('s', if t.at < KNOWN || k.text_of(t).contains("`") || k.text_of(t).starts_with("\\[") { k.text_of(t).to_owned() } else { "Global`${k.text_of(t)}" }, mut out); return }
+    if k.is_sparse(t) { let u = k.as_call(t); k.put_sparse(u, mut out)?; return }
     if k.bytes_of(t) is .Some(bytes) { out.push('B'); put_length(bytes.len(), mut out); out.append_move(move bytes); return }
+    if k.numeric_array_in(t) is .Some((list, kind)) { k.put_array(ARRAY_ON_WIRE, list, kind, mut out)?; return }
     let args = k.args(t)
     if k.what(t) == ASSOCIATION && args.all({ r => (k.what(r) == RULE || k.what(r) == RULE_DELAYED) && k.len(r) == 2 }) {
         out.push('A')
@@ -47,6 +49,47 @@ fn Kernel.put_number_on_wire(mut k: Kernel, x: Number, mut out: Vec<u8>) fails {
     out.push(2)
     for part in [Term.of(parts.0), k.number(parts.1.clone()), k.number(parts.2.clone())] { k.put_on_wire(part, mut out)? }
 }
+
+/// What stands for something that is no text, name or call when it is taken apart: `Rational(1, 2)` for 1/2, and the call that makes an array.
+fn Kernel.as_call(mut k: Kernel, t: Term) -> Term {
+    if k.is_sparse(t) { return k.read(k.write_full(t)) catch { Unreadable { .. } => t } }
+    if k.sealed_in(t, BYTE_ARRAY) is .Some(text) { return k.make(BYTE_ARRAY, [text]) }
+    if k.sealed_in(t, NUMERIC_ARRAY) is .Some(both) { return k.make(NUMERIC_ARRAY, k.args(both)) }
+    k.number_as_call(t)
+}
+/// The call that makes a sparse array, in which lists of whole numbers are kept as arrays.
+fn Kernel.put_sparse(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp } {
+    if k.what(t) == LIST && k.len(t) > 0 { for (_, kind) in NUMBER_KINDS { if kind.form == .Signed && k.are_of_kind(t, k.dimensions(t), kind) { k.put_array(LIST_ON_WIRE, t, kind, mut out)?; return } } }
+    if k.what(t) != LIST && k.what(t) != SPARSE_ARRAY { k.put_on_wire(t, mut out)?; return }
+    out.push('f')
+    put_length(k.len(t), mut out)
+    k.put_on_wire(k.head(t), mut out)?
+    for a in k.args(t) { k.put_sparse(a, mut out)? }
+}
+/// Numbers of one kind: which one that is, how many lists stand in one another and how long they are, and then all the numbers.
+fn Kernel.put_array(mut k: Kernel, letter: u8, list: Term, kind: NumberKind, mut out: Vec<u8>) fails { GivenUp } {
+    let sizes = k.dimensions(list)
+    out.push(letter)
+    out.push(kind.sign)
+    put_length(sizes.len(), mut out)
+    for n in sizes { put_length(n, mut out) }
+    k.put_numbers(list, sizes.len(), kind, mut out)?
+}
+/// The numbers in lists of lists of so many levels one after the other, as they are kept in such an array.
+fn Kernel.put_numbers(mut k: Kernel, t: Term, levels: u64, kind: NumberKind, mut out: Vec<u8>) fails { GivenUp } {
+    k.count_step()?
+    if levels > 0 { for a in k.args(t) { k.put_numbers(a, levels - 1, kind, mut out)? }; return }
+    match k.number_of(t) {
+        .Some(.Whole { n }) => put_low_bytes(n.to_big().to_u64_wrapping(), kind.bytes, mut out)
+        .Some(.Double { x }) => { put_decimal(x, kind.bytes, mut out); if kind.form == .Complex { put_decimal(0.0, kind.bytes, mut out) } }
+        .Some(.DoubleComplex { re, im }) => { put_decimal(re, kind.bytes, mut out); put_decimal(im, kind.bytes, mut out) }
+        _ => {}
+    }
+}
+fn put_decimal(x: f64, bytes: u64, mut out: Vec<u8>) { put_low_bytes(if bytes == 4 { x.to_f32().to_bits().to_u64() } else { x.to_bits() }, bytes, mut out) }
+const ARRAY_ON_WIRE: u8 = 194
+/// A list of numbers, whose kind counts for nothing behind that.
+const LIST_ON_WIRE: u8 = 193
 
 /// What is read from some bytes: where the next part begins.
 struct Wire { bytes: Vec<u8>, at: u64 = 0, depth: u64 = 0 }
@@ -101,9 +144,9 @@ fn Kernel.read_wire(mut k: Kernel, mut w: Wire) -> Term fails { BrokenWire, Give
             for _ in 0..many { let sign = w.byte()?; if sign != '-' && sign != ':' { fail BrokenWire {} }; let both = [k.read_wire(mut w)?, k.read_wire(mut w)?]; rules.push(k.make(if sign == '-' { RULE } else { RULE_DELAYED }, both)) }
             k.make(ASSOCIATION, rules)
         }
-        193 | 194 => {
+        ARRAY_ON_WIRE | LIST_ON_WIRE => {
             let (numbers, kind) = k.read_wire_array(mut w)?
-            if letter == 194 { k.make(NUMERIC_ARRAY, [numbers, k.text(kind)]) } else if kind.starts_with("U") { fail BrokenWire {} } else { numbers }
+            if letter == ARRAY_ON_WIRE { k.numbers_read(numbers, k.text(kind))? } else if kind.starts_with("U") { fail BrokenWire {} } else { numbers }
         }
         _ => fail BrokenWire {}
     }
@@ -117,24 +160,23 @@ fn Kernel.name_on_wire(mut k: Kernel, name: str) -> Term {
     // Symja has small letters in them.
     if bare.char_count() > 1 && (try KNOWN_NAMES.binary_search_by({ row => letter_order(row.0, bare) })) is .Ok(i) && (KNOWN_NAMES[i].0 == bare || std.text.lower(bare) == bare) { Term.of(i.to_u32()) } else { k.name(bare) }
 }
-/// A list of lists of numbers that all have the same form, and its name: 0 to 3 for whole ones with 1 to 8 bytes, 16 to 19 for those without a sign, 34 and 35 for decimals, and 51 and 52 for complex ones.
+/// A list of lists of numbers that are all of one kind, and the name of that.
 fn Kernel.read_wire_array(mut k: Kernel, mut w: Wire) -> (Term, str) fails { BrokenWire, GivenUp } {
-    let (kind, levels, sizes) = (w.byte()?, w.length()?, Vec.new<u64>())
-    let form: (u64, u8) = match kind { 0 | 16 => (1, kind / 16), 1 | 17 => (2, kind / 16), 2 | 18 => (4, kind / 16), 3 | 19 => (8, kind / 16), 34 => (4, 2), 35 => (8, 2), 51 => (4, 3), 52 => (8, 3), _ => fail BrokenWire {} }
-    let name = "${std.text.split("Integer UnsignedInteger Real ComplexReal", " ")[form.1.to_u64()]}${8 * form.0}"
+    let (sign, levels, sizes) = (w.byte()?, w.length()?, Vec.new<u64>())
     if levels == 0 || levels > 100 { fail BrokenWire {} }
     for _ in 0..levels { sizes.push(w.length()?) }
-    (k.read_numbers(mut w, form, sizes)?, name)
+    for (name, kind) in NUMBER_KINDS { if kind.sign == sign { return (k.read_numbers(mut w, kind.bytes, kind.form, sizes)?, name.clone()) } }
+    fail BrokenWire {}
 }
-/// Numbers of so many bytes that are whole with a sign (0) or without one (1), decimals (2), or complex (3), in lists of these sizes.
-fn Kernel.read_numbers(mut k: Kernel, mut w: Wire, form: (u64, u8), sizes: [u64]) -> Term fails { BrokenWire, GivenUp } {
-    let ((many, shape), all) = (form, 1u64)
+/// Numbers of so many bytes in lists of these sizes.
+fn Kernel.read_numbers(mut k: Kernel, mut w: Wire, many: u64, form: NumberForm, sizes: [u64]) -> Term fails { BrokenWire, GivenUp } {
+    let all = 1u64
     for n in sizes { all = all.saturating_mul(n) }
-    if all.saturating_mul(if shape == 3 { 2 * many } else { many }) > w.bytes.len() - w.at { fail BrokenWire {} }
+    if all.saturating_mul(if form == .Complex { 2 * many } else { many }) > w.bytes.len() - w.at { fail BrokenWire {} }
     k.limits.check_terms(all)?
     let row: Vec<Term> = []
     for _ in 0..all {
-        row.push(match shape { 0 => k.whole(w.signed(many)?), 1 => k.number(.Whole { n: Whole.of_u64(w.low_bytes(many)?) }), 2 => k.double(w.decimal(many)?), _ => { let re = w.decimal(many)?; k.number(.DoubleComplex { re, im: w.decimal(many)? }) } })
+        row.push(match form { .Signed => k.whole(w.signed(many)?), .Unsigned => k.number(.Whole { n: Whole.of_u64(w.low_bytes(many)?) }), .Decimal => k.double(w.decimal(many)?), .Complex => { let re = w.decimal(many)?; k.number(.DoubleComplex { re, im: w.decimal(many)? }) } })
     }
     // From the innermost lists to the whole.
     for level in 0..sizes.len {
@@ -151,9 +193,11 @@ fn Wire.decimal(mut w: Wire, many: u64) -> f64 fails { BrokenWire } { if many ==
 /// `BinarySerialize(x)`, with `PerformanceGoal->"Size"` compressed, and `BinaryDeserialize(bytes)`.
 fn Kernel.binary_form(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.what(t) == BINARY_DESERIALIZE { return if k.bytes_of(k.arg(t, 0)) is .Some(bytes) { k.deserialized(bytes)? } else { .None } }
-    let (args, options) = k.text_options(t, [PERFORMANCE_GOAL], 1)
-    if args.len() != 1 { return .None }
-    let bytes = k.serialized(args[0])?
-    if options[0] is .Some(goal) && k.text_of(goal) == "Size" { let small: Vec<u8> = ['8', 'C', ':']; small.append_move(packed(bytes[2..])); bytes = small }
+    // Of several goals the last one counts.
+    let (rules, goal) = (k.spread(k.args(t)[1..], Term.of(LIST)), Term.of(AUTOMATIC))
+    for r in rules { if !k.is_rule(r) || k.text_of(k.arg(r, 0)) != "PerformanceGoal" { return .None }; goal = k.arg(r, 1) }
+    if goal != Term.of(AUTOMATIC) && k.text_of(goal) != "Size" && k.text_of(goal) != "Speed" { k.say("BinarySerialize::perfgoal: ${k.shown(goal)} is none of Automatic, \"Speed\" and \"Size\"."); return .None }
+    let bytes = k.serialized(k.arg(t, 0))?
+    if k.text_of(goal) == "Size" { let small: Vec<u8> = ['8', 'C', ':']; small.append_move(packed(bytes[2..])); bytes = small }
     .Some(k.byte_array(bytes)?)
 }

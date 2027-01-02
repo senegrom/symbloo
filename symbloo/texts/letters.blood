@@ -19,37 +19,27 @@ fn Kernel.made_text(mut k: Kernel, text: str) -> Term fails { GivenUp } {
     k.text(text)
 }
 
-/// Whether a character lies in one of the runs of a table in `kinds.blood`.
-fn is_among(c: u32, table: [str]) -> bool {
-    let (from, end) = (0u32, 0u32)
-    for line in table {
-        let (n, runs) = (0u32, false)
-        for i in 0..=line.len() {
-            let b = if i < line.len() { line.byte(i) } else { ' ' }
-            if b != ':' && b != ' ' { n = n * 36 + (if std.text.is_ascii_digit(b) { b - '0' } else { b - 'a' + 10 }).to_u32(); continue }
-            if !runs { from = end + n; end = from + 1 } else { end = from + n }
-            runs = b == ':'
-            if !runs { if c < from { return false }; if c < end { return true } }
-            n = 0
-        }
-    }
-    false
+/// Whether a character lies in one of the runs of a table in `kinds.blood`: an odd number of their ends do not come behind it then.
+fn is_among(c: u32, table: [u32]) -> bool {
+    let (low, high) = (0u64, table.len)
+    while low < high { let middle = (low + high) / 2; if table[middle] <= c { low = middle + 1 } else { high = middle } }
+    low % 2 == 1
 }
 fn is_digit(c: u32) -> bool { c >= '0' && c <= '9' }
 /// The digits of all scripts.
 fn is_any_digit(c: u32) -> bool { is_digit(c) || c > 127 && is_among(c, DECIMAL_DIGITS) }
-fn is_any_letter(c: u32) -> bool { std.text.is_alphabetic(char_of(c)) }
-fn is_alphanumeric(c: u32) -> bool { std.text.is_alphanumeric(char_of(c)) }
+/// What spells words in some script, also marks that are vowels, letters that are numerals, and those in circles.
+fn is_alphabetic(c: u32) -> bool { std.text.is_alphabetic(char_of(c)) }
+/// Only the letters among these.
+fn is_any_letter(c: u32) -> bool { is_alphabetic(c) && (c < 128 || !(is_mark(c) || is_among(c, LETTERS_AS_NUMERALS) || is_among(c, LETTERS_AS_SIGNS))) }
+fn is_numeral(c: u32) -> bool { is_digit(c) || c > 127 && (is_among(c, LETTERS_AS_NUMERALS) || std.text.is_alphanumeric(char_of(c)) && !is_alphabetic(c)) }
 fn is_space(c: u32) -> bool { std.text.is_whitespace(char_of(c)) }
 /// Whether it belongs to the character before it, as an accent does.
-fn is_mark(c: u32) -> bool {
-    if c < 0x300 || c >= 0x1f3fb && c <= 0x1f3ff { return false }
-    let s = "a"
-    s.push_scalar(c)
-    std.text.next_grapheme(s, 0) == s.len()
+fn is_mark(c: u32) -> bool { c >= 0x300 && (is_among(c, MARKS_ON_LETTERS) || is_among(c, MARKS_BESIDE_LETTERS)) }
+/// What a word is made of: letters, digits, marks, `_` with its relatives, and what joins letters or keeps them apart.
+fn is_in_word(c: u32) -> bool {
+    c == '_' || is_alphabetic(c) || is_any_digit(c) || is_mark(c) || (match c { 0x200c | 0x200d | 0x203f | 0x2040 | 0x2054 | 0xfe33 | 0xfe34 | 0xfe4d | 0xfe4e | 0xfe4f | 0xff3f => true, _ => false })
 }
-/// What a word is made of: letters, digits, marks and `_`.
-fn is_in_word(c: u32) -> bool { c == '_' || is_any_letter(c) || is_any_digit(c) || is_mark(c) }
 fn is_small(c: u32) -> bool { small_form(c) == c && (capital_form(c) != c || c > 127 && is_among(c, SMALL_LETTERS_ALONE)) }
 /// The Greek capitals with a small iota beside them are only capital at the beginning of a word.
 fn is_capital(c: u32) -> bool {
@@ -60,13 +50,38 @@ fn is_capital(c: u32) -> bool {
 fn title_form(c: u32) -> u32 {
     match c { 0x1c4 | 0x1c5 | 0x1c6 => 0x1c5, 0x1c7 | 0x1c8 | 0x1c9 => 0x1c8, 0x1ca | 0x1cb | 0x1cc => 0x1cb, 0x1f1 | 0x1f2 | 0x1f3 => 0x1f2, _ => if c >= 0x10d0 && c <= 0x10ff { c } else { capital_form(c) } }
 }
-/// In capital letters, where `ß` becomes two.
-fn in_capitals(text: str) -> str { std.text.upper(text).replace("ß", "SS") }
+/// In capital letters, where some become several ones, as `ß` and `ﬁ`.
+fn in_capitals(text: str) -> str {
+    let s = ""
+    for c in text.chars() {
+        if !(c > 127 && is_among(c, WITH_SEVERAL_CAPITALS)) { s.push_scalar(capital_form(c)); continue }
+        let one = std.text.from_scalar(c)
+        for line in SEVERAL_CAPITALS { for word in std.text.split_views(line, " ") { if word.starts_with(one) { s.push(word[one.len()..]) } } }
+    }
+    s
+}
+/// In small letters, where a sigma at the end of a word has a form of its own, and the capital `i` with a point keeps that as a mark.
+fn in_small_ones(text: str) -> str {
+    if !text.contains("Σ") && !text.contains("İ") { return std.text.lower(text) }
+    let (cs, s) = (characters_in(text), "")
+    for i in 0..cs.len() {
+        let last = cs[i] == 0x3a3 && i > 0 && is_any_letter(cs[i - 1]) && !(i + 1 < cs.len() && is_any_letter(cs[i + 1]))
+        if last { s.push("ς") } else if cs[i] == 0x130 { s.push("i̇") } else { s.push_scalar(small_form(cs[i])) }
+    }
+    s
+}
 
 /// The letters without their marks, but for those of an alphabet, which keep them: in Spanish `ñ` is not `n`.
-fn without_marks(cs: [u32], alphabet: Vec<u32>) -> Vec<u32> {
-    let bare: Vec<u32> = []
-    for c in cs { if c < 128 || alphabet.contains(small_form(c)) { bare.push(c) } else if !is_mark(c) { bare.push(without_mark(c)) } }
+fn Kernel.without_marks(k: Kernel, cs: [u32], alphabet: Vec<u32>) -> Vec<u32> fails { GivenUp } {
+    // What became of each letter before, for to look for one takes a while; 0 for a mark alone.
+    let (bare, known): (Vec<u32>, Map<u32, u32>) = ([], Map.new())
+    for i in 0..cs.len {
+        if i % 1024 == 0 { k.limits.check()? }
+        let c = cs[i]
+        if c < 128 { bare.push(c); continue }
+        let b = known.get_cloned(c) ?? { let new = if alphabet.contains(small_form(c)) { c } else if is_among(c, MARKS_ON_LETTERS) { 0 } else { without_mark(c) }; known.insert(c, new); new }
+        if b != 0 { bare.push(b) }
+    }
     bare
 }
 fn without_mark(c: u32) -> u32 {
@@ -83,7 +98,7 @@ fn Kernel.length_of_text(mut k: Kernel, t: Term) -> Option<Term> {
 fn Kernel.in_other_case(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if !k.is_text(k.arg(t, 0)) { return .None }
     let text = k.text_of(k.arg(t, 0))
-    .Some(k.made_text(if k.what(t) == TO_UPPER_CASE { in_capitals(text) } else { std.text.lower(text) })?)
+    .Some(k.made_text(if k.what(t) == TO_UPPER_CASE { in_capitals(text) } else { in_small_ones(text) })?)
 }
 /// Questions whether all characters of a text are of some kind.
 fn Kernel.letters_are(mut k: Kernel, t: Term) -> Option<Term> {
@@ -94,13 +109,13 @@ fn Kernel.letters_are(mut k: Kernel, t: Term) -> Option<Term> {
 }
 
 /// `PalindromeQ(x)`: a text, a list or the digits of a whole number that is the same from both ends.
-fn Kernel.is_palindrome(mut k: Kernel, t: Term) -> Option<Term> {
+fn Kernel.is_palindrome(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (args, options) = k.text_options(t, [IGNORE_CASE, IGNORE_DIACRITICS, LANGUAGE], 1)
     if args.len() != 1 { return .None }
     let x = args[0]
     if k.is_applied(x) { let (xs, n) = (k.args(x), k.len(x)); return .Some(truth([i for i in 0..n / 2].all({ i => xs[i] == xs[n - 1 - i] }))) }
     let cs = characters_in(if k.is_text(x) { k.text_of(x).to_owned() } else if k.whole_number(x) is .Some(n) { "$n" } else { return .None })
-    if options[1] == .Some(Term.of(TRUE)) { cs = without_marks(cs, k.alphabet_of(options[2] ?? Term.of(NULL)) ?? []) }
+    if options[1] == .Some(Term.of(TRUE)) { cs = k.without_marks(cs, k.alphabet_of(options[2] ?? Term.of(NULL)) ?? [])? }
     if options[0] == .Some(Term.of(TRUE)) { cs = [small_form(c) for c in cs] }
     let n = cs.len()
     .Some(truth([i for i in 0..n / 2].all({ i => cs[i] == cs[n - 1 - i] })))
@@ -160,17 +175,18 @@ fn Kernel.capitalized(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
     }
     .Some(k.made_text(text_of_letters(cs))?)
 }
-/// From where to where each word goes: letters and digits with their marks, and apostrophes between them.
+/// From where to where each word goes: letters and numerals with their marks, and apostrophes between them.
 fn words_in(cs: [u32]) -> Vec<(u64, u64)> {
     let (words, i): (Vec<(u64, u64)>, u64) = ([], 0)
     while i < cs.len {
-        if !is_alphanumeric(cs[i]) { i += 1; continue }
+        if !begins_word(cs[i]) { i += 1; continue }
         let from = i
-        while i < cs.len && (is_alphanumeric(cs[i]) || is_mark(cs[i]) || (cs[i] == '\'' || cs[i] == 0x2019) && i + 1 < cs.len && is_alphanumeric(cs[i + 1])) { i += 1 }
+        while i < cs.len && (begins_word(cs[i]) || is_mark(cs[i]) || (cs[i] == '\'' || cs[i] == 0x2019) && i + 1 < cs.len && begins_word(cs[i + 1])) { i += 1 }
         words.push((from, i))
     }
     words
 }
+fn begins_word(c: u32) -> bool { is_any_letter(c) || is_numeral(c) }
 /// The words that begin with a small letter inside a title.
 const MINOR_WORDS: str = " a an the and but for nor or so yet although as because if than that though till unless until when whereas while about above across after against along among around at before behind below beneath beside between beyond by despite down during except from in inside into like near of off on onto out outside over past per since through throughout to toward towards under underneath up upon versus via vs with within without "
 

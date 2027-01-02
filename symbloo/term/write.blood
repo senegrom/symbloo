@@ -25,6 +25,7 @@ fn Writer.written(w: Writer, t: Term) -> Written {
     let k = w.k
     if k.number_of(t) is .Some(n) { return w.number_text(n) }
     if k.is_sparse(t) { return w.sparse_text(t) }
+    if k.array_text(t) is .Some(short) { return whole_text(if !w.typed() { short } else if k.sealed_in(t, NUMERIC_ARRAY) is .Some(both) { "NumericArray(${w.several(both, 0)})" } else { k.write_full(t) }) }
     if k.is_text(t) { return whole_text(if w.typed() { quoted(k.text_of(t)) } else { k.text_of(t).to_owned() }) }
     if !k.is_applied(t) { return whole_text(k.shown_name(t, w.typed())) }
     let (name, many) = (k.what(t), k.len(t))
@@ -393,6 +394,8 @@ fn Kernel.put_full(k: Kernel, t: Term, mut s: str) {
         }
     } else if k.is_text(t) { s.push(quoted(k.text_of(t))); }
     else if k.sparse_in(t) is .Some(a) { s.push(a.by_rows("List(", ")", ", ", { v => k.write_full(v) })) }
+    else if k.sealed_in(t, BYTE_ARRAY) is .Some(text) { s.push("ByteArray(${k.write_full(text)})") }
+    else if k.sealed_in(t, NUMERIC_ARRAY) is .Some(both) { s.push("NumericArray(${k.write_full(k.arg(both, 0))}, ${k.write_full(k.arg(both, 1))})") }
     else if !k.is_applied(t) { s.push(if k.text_of(t).starts_with("\\[") { k.text_of(t).to_owned() } else { k.shown_name(t) }) }
     else {
         let (round, u) = (k.is_name(k.head(t)), if k.what(t) == ASSOCIATION && k.len(t) == 1 && k.what(k.arg(t, 0)) == LIST { k.arg(t, 0) } else { t })

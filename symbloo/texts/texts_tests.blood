@@ -96,6 +96,18 @@ test "a search that notes where it has been finds the same as one that does not"
     for noting in [true, false] { assert k.search_for(twice, Reading {}, ONE)? is .Some(s) && k.found_first(mut s, characters_in("abce"), noting)?.is_empty() }
 }
 
+test "a group that is still open is what it was in the round before, and a class can have any number of conditions" {
+    let k = Kernel.new()
+    for (text, wanted) in [
+        // As in Java and Perl; Python has no such expressions.
+        ("StringCases(\"acbacbba\",RegularExpression(\"(?:(a|b\\\\1)c?)+\"):>{\"$$0\",\"$$1\"})", "List(List(\"acbacbba\", \"bba\"))"), ("StringCases(\"aba\",RegularExpression(\"(?<n>a|b\\\\k<n>)+\"):>{\"$$0\",\"$$1\"})", "List(List(\"aba\", \"ba\"))")
+        ("StringMatchQ(\"ab\",RegularExpression(\"[\"<>StringRepeat(\"a-c&&\",50000)<>\"b-d]+\"))", "False"), ("StringCases(\"abcde\",RegularExpression(\"[a-d&&[^b]&&b-z]\"))", "List(\"c\", \"d\")"), ("StringCases(\"abcde\",RegularExpression(\"[^a-d&&[^b]&&b-z]\"))", "List(\"a\", \"b\", \"e\")")
+        // Only the last quoted letter is repeated, and nothing is where there are only letters for other ways of reading.
+        ("StringCases(\"abbab\",RegularExpression(\"\\\\Qab\\\\E*\"))", "List(\"abb\", \"ab\")"), ("StringMatchQ(\"a\",RegularExpression(\"a(?i)*\"))", "StringMatchQ(\"a\", RegularExpression(\"a(?i)*\"))")
+        ("StringCases(\"aBßǅ1\",RegularExpression(\"(?i)[\\\\p{Lu}]\"))", "List(\"a\", \"B\", \"ß\", \"ǅ\")"), ("StringSplit(\"a\\r\\nb\\nc d\\te\",RegularExpression(\"\\\\R|\\\\h\"))", "List(\"a\", \"b\", \"c\", \"d\", \"e\")"), ("Map(ToCharacterCode,StringCases(\"a \\f\",RegularExpression(\"[\\\\H\\\\v]+\")))", "List(List(97), List(12))")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+
 /// A text of up to `most` letters from `from`.
 fn random_text(mut r: std.rand.Rng, from: str, most: u64) -> str { let (cs, s) = (characters_in(from), ""); for _ in 0..r.below(most + 1) { s.push_scalar(cs[r.below(cs.len())]) }; s }
 fn Kernel.value_for(mut k: Kernel, name: u32, args: [Term]) -> Term fails { GivenUp } { k.evaluate(k.make(name, args))? }
@@ -129,7 +141,7 @@ test "what is written in some form and read again is the same" {
             assert "$base ${k.value_for(BASE_DECODE, [coded, k.text(base)])? == bytes && k.value_for(BYTE_ARRAY_TO_STRING, [bytes])? == x}" == "$base true"
         }
         // Any expression: numbers of all kinds, names, texts, calls and patterns.
-        let parts = ["$i", "-1/3", "1.5", "2+3*I", "10^${r.below(40)}", "f(x,g())", "x_Integer", "Pi", "a+b*c", "{1,{2.5}}", "<|a->1|>", "1.25`30"]
+        let parts = ["$i", "-1/3", "1.5", "2+3*I", "10^${r.below(40)}", "f(x,g())", "x_Integer", "Pi", "a+b*c", "{1,{2.5}}", "<|a->1|>", "1.25`30", "SparseArray({1,0,x,2})", "SparseArray({{1,2}->1/2},{3,4},7)", "a`b`c", "NumericArray({{1,2}},\"Integer16\")"]
         let t = k.evaluate(k.read("{${parts[r.below(parts.len())]},${parts[r.below(parts.len())]}}")?)?
         let whole = k.make(LIST, [t, x])
         let wire = k.value_for(BINARY_SERIALIZE, [whole])?
@@ -242,6 +254,86 @@ test "what the tables do not show" {
         ("URLParse(\"http://me@a.org:80/b%20c/d?x=1&y#z\")", "Association(Rule(\"Scheme\", \"http\"), Rule(\"User\", \"me\"), Rule(\"Domain\", \"a.org\"), Rule(\"Port\", 80), Rule(\"Path\", List(\"\", \"b c\", \"d\")), Rule(\"Query\", List(Rule(\"x\", \"1\"), Rule(\"y\", None))), Rule(\"Fragment\", \"z\"))")
         ("URLBuild(<|\"Scheme\"->\"http\",\"Domain\"->\"a.org\",\"Port\"->80,\"Path\"->{\"b\",\"c\"},\"Query\"->{\"x\"->{1,True}}|>)", "\"http://a.org:80/b/c?x=1&x=true\""), ("URLDecode(\"%E2%82%AC+%zz\")", "\"%E2%82%AC+%zz\""), ("URLDecode(URLEncode(\"€ 😀&*~\"))", "\"€ 😀&*~\"")
     ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+test "what waits outside of a look ahead or back counts for the memory as well" {
+    let k = Kernel.new()
+    let looks = k.make(REGULAR_EXPRESSION, [k.text("(?:a|b)*(?<=^(?:a|b)*(?<=^(?:a|b)*(?=c)))")])
+    for (most, found) in [(100u64, false), (1000, true)] {
+        let .Some(s) = k.search_for(looks, Reading {}, ONE)? else { continue }
+        s.most_ways = most
+        let there = try k.find_next(mut s, characters_in("${"ab".repeat(30)}c"), 0)
+        assert "$most ${there is .Ok(true)} ${s.ways_outside == 0 || !found}" == "$most $found true"
+    }
+}
+test "names inside of themselves, texts that look like names, empty parts of file names, open comments, and who says something" {
+    let k = Kernel.new()
+    for (text, wanted) in [
+        ("StringCases(\"ab\",x:(\"a\"~~x_):>x)", "List(\"ab\")"), ("StringRiffle({f(\"Global`a\",\"\\\\[FormalA]\"),{\"Global`b\"}})", "\"f(Global`a,\\[FormalA]) {Global`b}\""), ("StringForm(\"`1`\",{\"Global`x\"})", "\"{Global`x}\"")
+        ("{StringSplit(\"a,b,,\",\",\",-1),StringSplit(\"a,b\",\",\",2,3)}", "List(List(\"a\", \"b\", \"\", \"\"), StringSplit(\"a,b\", \",\", 2, 3))"), ("StringCases(\"a‿b＿c d\",WordCharacter..)", "List(\"a‿b＿c\", \"d\")")
+        ("{FileNameJoin({\"a\",\"\"}),FileNameJoin({\"\",\"a\"}),FileNameJoin({\"\"}),FileNameJoin({\"a\",\"\",\"b\"}),ToFileName({\"a\",\"\"}),ToFileName({\"a\"},\"\")}", "List(\"a/\", \"/a\", \"\", \"a/b\", \"a/\", \"a\")")
+        ("{SyntaxLength(\"a+(*b\"),SyntaxLength(\"(*b\"),SyntaxLength(\" (*b\"),SyntaxLength(\"a+\")}", "List(3, 3, 4, 4)"), ("CharacterName({97,\"b\"})", "List(\"LatinSmallLetterA\", \"LatinSmallLetterB\")"), ("{Precedence(Xor),Precedence(Nand),Precedence(TagSet)}", "List(215.0`, 215.0`, 670.0`)")
+        ("BinarySerialize(x,PerformanceGoal->\"Size\",PerformanceGoal->Automatic)===BinarySerialize(x)", "True"), ("AlphabeticOrder(\"German\")[\"a\"]", "AlphabeticOrder(\"German\")[\"a\"]")
+        ("Map(ImportString(#,\"JSON\")&,{\"[0,-0.5,1e2,10]\",\"01\",\"+1\",\".5\",\"1.\",\"1e\",\"-\",\"[1,]\"})", "List(List(0, -0.5`, 100.0`, 10), $$Failed, $$Failed, $$Failed, $$Failed, $$Failed, $$Failed, $$Failed)"), ("SequenceAlignment({\"A\",\"b\"},{\"a\",\"C\"},IgnoreCase->True)", "List(List(\"A\"), List(List(\"b\"), List(\"C\")))")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+test "streams, tables, JSON, templates and arrays of numbers in cases that the tables do not have" {
+    let k = Kernel.new()
+    for (text, wanted) in [
+        ("TemplateApply(\"<* 1+1 and `1`\",{5})", "\"<* 1+1 and 5\""), ("RemoveDiacritics(\"éé\")", "\"ee\""), ("ImportString(\"1,x\\r\\n2,y\\r\\n\",\"CSV\")==={{1,\"x\"},{2,\"y\"}}", "True"), ("StringReplace(\"abc\",RegularExpression(\"b\")->\"$$$$1$$0\")", "\"a$$1bc\"")
+        ("Capitalize(\"what it is made of\",\"TitleCase\")", "\"What It Is Made Of\""), ("Head(BinaryDeserialize(ByteArray(Join(Normal(BinarySerialize(7)),{0}))))", "BinaryDeserialize"), ("URLBuild(\"http://a.b/c#d\",{\"x\"->1})", "\"http://a.b/c?x=1#d\""), ("StringForm(\"`` `1` `` `2` ``\",\"a\",\"b\",\"c\")", "\"a a b b c\""), ("StringPosition(\"aAa\",\"a\",IgnoreCase->True,IgnoreCase->False)", "List(List(1, 1), List(2, 2), List(3, 3))")
+        ("ImportString(\"\\\",a\\\",\\\"b\\\"\\\",\\\"\\n\",\"CSV\")", "List(List(\",a\", \"b\",\"))"), ("ImportString(\"5\\\" pipe,7\\r\\\"x\\\"y\\\",\\\"\\\"\\n\\n ,z\",\"CSV\")", "List(List(\"5\" pipe\", 7), List(\"xy\"\", \"\"), List(\" \", \"z\"))"), ("ToCharacterCode(ImportString(\"\\\"\\\\ud83d\\\\ude00\\\\ud83d \\\\ude00\\\\ud83d\\\\n\\\\ud83d\\\\u0041\\\"\",\"RawJSON\"))", "List(128512, 65533, 32, 65533, 65533, 10, 65533, 65)")
+        ("s=StringToStream(\"ab12cd34ef\");{ReadString(s,DigitCharacter..),StreamPosition(s),ReadString(s,DigitCharacter..),ReadString(s)}", "List(\"ab\", 4, \"cd\", \"ef\")"), ("t=StringToStream(\"abc\");{SetStreamPosition(t,2),SetStreamPosition(t,7),SetStreamPosition(t,-1),SetStreamPosition(t,-4),SetStreamPosition(t,Infinity),SetStreamPosition(t,0)}", "List(2, 2, 2, 2, 3, 0)"), ("ReadList(StringToStream(\"1. .5 +3 -2e3 1*^2 2.5*^-1 7e\"),Number)", "List(1.0`, 0.5`, 3, -2000.0`, 100.0`, 0.25`, 7, $$Failed)")
+        ("ReadList(StringToStream(StringRepeat(\"1\",5000)),Number)=={(10^5000-1)/9}", "True"), ("ReadList(StringToStream(\",\\na,b\\n \\n,,\"),Word,WordSeparators->{\",\"},RecordLists->True)", "List(List(), List(\"a\", \"b\"), List())"), ("ReadList(StringToStream(\"a\\r\\n\"),Word,WordSeparators->\"\\r\",NullWords->True)", "List(\"a\")"), ("ReadList(StringToStream(\"a \\n  \\nb\"),Word,NullWords->True,RecordLists->True)", "List(List(\"a\", \"\"), List(\"b\"))"), ("{Head(ReadList(StringToStream(\"a b\"),Word,1,RecordLists->True)),ReadLine(StringToStream(\"a b\\nc\"),TimeConstraint->10),Streams(x)}", "List(ReadList, \"a b\", Streams(x))")
+        ("{Map(f,ByteArray({1,2})),Apply(Plus,ByteArray({1,2})),Join(ByteArray({1}),ByteArray({2}))}", "List(ByteArray(\"AQI=\"), ByteArray(\"AQI=\"), ByteArray(\"AQI=\"))"), ("{NumericArrayQ(Uncompress(\"1:eNpTTMoPSmNiYGAo5gESfqW5qUWZyY5FRYmVEFEWIOGTWVwSzAxkJCYlZ+owMjAEcwA5nnklqempRRYA8VsO7A==\")),NumericArrayQ(BinaryDeserialize(ByteArray({56,58,194,35,1,1,0,0,0,0,0,0,240,127})))}", "List(False, False)"), ("Dimensions({{1,2},SparseArray({3,4}),NumericArray({5,6},\"Integer32\")})", "List(3, 2)"), ("Sort(NumericArray({3,1,2}))", "Sort(NumericArray(List(3, 1, 2), \"UnsignedInteger8\"))"), ("{ByteArray({1,2}),\"AQI=\"}/.\"AQI=\"->5", "List(ByteArray(\"AQI=\"), 5)")
+        ("{AtomQ(ByteArray({1})),Depth(NumericArray({1})),FreeQ(ByteArray({1}),\"AQ==\"),Cases({ByteArray({1})},_String,Infinity),MatchQ(ByteArray({1}),_ByteArray)}", "List(True, 1, True, List(), True)"), ("ToExpression(ToString(InputForm(NumericArray({1.5,2},\"Real32\"))))===NumericArray({1.5,2},\"Real32\")", "True")
+        ("{Length(NumericArray(x,\"Integer8\")),Length(ByteArray(x)),Length(NumericArray({7},\"Integer8\")),Length(ByteArray({7,8}))}", "List(2, 1, 1, 2)"), ("{URLBuild(URL(\"http://a\"),{\"b\"->1}),URLBuild(\"http://a?&&b\"),TextString(URL(\"http://a\"))}", "List(\"http://a?b=1\", \"http://a?&&b\", \"http://a\")")
+        ("SequenceAlignment(\"axa\",\"a\",Method->\"Local\")", "List(List(\"ax\", \"\"), \"a\")"), ("ReadList(StringToStream(\"1 2\\n  \\n3\"),Number,RecordLists->True)", "List(List(1, 2), List(3))"), ("FindList(StringToStream(\"ab\\nb\\nbc\"),\"b\",2)", "List(\"ab\", \"b\")")
+        ("StringLength(Snippet(StringRepeat(\"a\",90)))", "80"), ("StringSplit(InsertLinebreaks(\"abcdefghi jk\",4),\"\\n\")", "List(\"abcd\", \"efgh\", \"i jk\")"), ("Normal(NumericArray({1.7,2.5,-1.7},\"Integer8\",\"ClipAndRound\"))", "List(2, 2, -2)")
+        ("BinaryDeserialize(BinarySerialize({NumericArray({1.5+I,2.0},\"ComplexReal32\"),7}))==={NumericArray({1.5+I,2.0},\"ComplexReal32\"),7}", "True")
+        ("Uncompress(Compress(Table(NumericArray({1},\"Integer8\"),{600})))===Table(NumericArray({1},\"Integer8\"),{600})", "True")
+        ("{Check(StringCases(5,\"a\"),7),Check(StringTrim(5),7),Check(StringPadLeft({5},3),7)}", "List(StringCases(5, \"a\"), StringTrim(5), StringPadLeft(List(5), 3))"), ("{Check(StringReplace(5,\"a\"->1),7),Check(StringTrim({5}),7),Check(StringPadLeft(5,3),7),Check(BaseEncode(ByteArray({1}),x),7),Check(BinarySerialize(1,PerformanceGoal->\"x\"),7)}", "List(7, 7, 7, 7, 7)")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+test "sparse arrays, arrays of numbers and names with contexts stay what they are in lists, and as bytes" {
+    let k = Kernel.new()
+    for (text, wanted) in [
+        // Before they had lost their entries, and all of them had the same hash.
+        ("Uncompress(Compress({SparseArray({1,0,2})}))=={SparseArray({1,0,2})}", "True"), ("Uncompress(Compress(SparseArray({},{3,4})))===SparseArray({},{3,4})", "True"), ("Hash({SparseArray({1,0})},\"MD5\")==Hash({SparseArray({0,1})},\"MD5\")", "False"), ("Hash({SparseArray({1,0})})==Hash({SparseArray({0,1})})", "False")
+        ("ImportString(ExportString({SparseArray({1,0,2})},\"ExpressionJSON\"),\"ExpressionJSON\")==={SparseArray({1,0,2})}", "True"), ("{TextString({SparseArray({1,0}),a`b`c,ByteArray({1})}),TextString(SparseArray({1,0}))}", "List(\"{…, c, …}\", \"…\")")
+        ("Normal(BinarySerialize(a`b))", "List(56, 58, 115, 3, 97, 96, 98)"), ("Normal(BinarySerialize(SparseArray({0,7})))", "List(56, 58, 102, 4, 115, 11, 83, 112, 97, 114, 115, 101, 65, 114, 114, 97, 121, 115, 9, 65, 117, 116, 111, 109, 97, 116, 105, 99, 193, 0, 1, 1, 2, 67, 0, 102, 3, 115, 4, 76, 105, 115, 116, 67, 1, 102, 2, 115, 4, 76, 105, 115, 116, 193, 0, 1, 2, 0, 1, 193, 0, 2, 1, 1, 2, 193, 0, 1, 1, 7)")
+        ("Normal(BinarySerialize(NumericArray({-2,300},\"Integer16\")))", "List(56, 58, 194, 1, 1, 2, 254, 255, 44, 1)"), ("{ToString(ByteArray({1,2})),ToString(NumericArray({{1.5},{2.5}})),TextString(NumericArray({1,2}))}", "List(\"ByteArray[2 Bytes]\", \"NumericArray(Type: Real64 Dimensions: {2,1})\", \"NumericArray(Type: UnsignedInteger8 Dimensions: {2})\")")
+        ("Map(NumericArrayType,{NumericArray({1,255}),NumericArray({-1,255}),NumericArray({2^64-1}),NumericArray({-2^63}),NumericArray({1.0,I/2}),NumericArray({1,1/2})})", "List(\"UnsignedInteger8\", \"Integer16\", \"UnsignedInteger64\", \"Integer64\", \"ComplexReal64\", NumericArrayType(NumericArray(List(1, Rational(1,2)))))")
+        ("Map(Normal,{NumericArray({1.7,-70000},\"Integer16\",\"ClipAndCoerce\"),NumericArray({-3,300.5},\"UnsignedInteger8\",\"ClipAndRound\"),NumericArray(ByteArray({1,2}),\"Real64\"),NumericArray({0.1},\"Real32\")})", "List(List(1, -32768), List(0, 255), List(1.0`, 2.0`), List(0.10000000149011612`))")
+        ("Map(NumericArrayQ,{NumericArray({1.0,1/3}),NumericArray({{1,2},{3}}),NumericArray({2^64}),NumericArray({300},\"Integer8\"),NumericArray({10^39},\"Real32\"),NumericArray({x}),NumericArray(SparseArray({0,1}))})", "List(False, False, False, False, False, False, True)")
+        ("b=NumericArray({{5,6,7},{8,9,10}},\"Integer8\");{b[[2,3]],b[[0]],Total(b),Dimensions(b),Max(b),Normal(Transpose(b)),Normal(First(b)),Head(Rest(b)),Normal(Join(b,NumericArray({{300,0,0}})))}", "List(10, NumericArray, List(13, 15, 17), List(2, 3), 10, List(List(5, 8), List(6, 9), List(7, 10)), List(5, 6, 7), NumericArray, List(List(5, 6, 7), List(8, 9, 10), List(300, 0, 0)))")
+        ("Check(NumericArray({5,6},\"Integer32\")[[-3]],gone)", "gone")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+test "what is a letter, and what becomes of letters" {
+    let k = Kernel.new()
+    for (text, wanted) in [
+        // A Roman numeral, a letter in a circle and a mark spell words, but are no letters.
+        ("Map(LetterQ,{\"é中ª\",\"Ⅷ\",\"Ⓐ\",\"ि\"})", "List(True, False, False, False)"), ("StringCases(\"aⅧⒶि1_‿\",RegularExpression(\"\\\\w\"))", "List(\"a\", \"Ⅷ\", \"Ⓐ\", \"ि\", \"1\", \"_\", \"‿\")"), ("StringCases(\"AⅧⒶǅ\",RegularExpression(\"\\\\p{Lu}\"))", "List(\"A\")"), ("StringCases(\"AⅧⒶǅ\",RegularExpression(\"\\\\p{Upper}\"))", "List(\"A\", \"Ⅷ\", \"Ⓐ\")")
+        ("StringCases(\"aⅷʰ\",RegularExpression(\"\\\\p{Ll}\"))", "List(\"a\")"), ("StringCases(\"1½ᛮⅧx\",RegularExpression(\"\\\\p{N}\"))", "List(\"1\", \"½\", \"ᛮ\", \"Ⅷ\")"), ("StringCases(\"\\t \\:00a0\",RegularExpression(\"\\\\p{Z}\"))", "List(\" \", \"\u{a0}\")")
+        ("{ToUpperCase(\"ßﬁx\"),ToUpperCase(\"ŉ\"),ToLowerCase(\"ΟΔΟΣ Σ ΑΣΑ\"),ToLowerCase(\"İI\")}", "List(\"SSFIX\", \"ʼN\", \"οδος σ ασα\", \"i̇i\")")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+test "texts are sorted by letters, then by marks, then by capital letters" {
+    let k = Kernel.new()
+    for (text, wanted) in [
+        ("{\"chata\",\"cena\",\"hora\",\"čaj\",\"ídel\",\"idea\",\"ihned\"},\"Czech\"", "{cena,čaj,hora,chata,idea,ídel,ihned}"), ("{\"csak\",\"cz\",\"dzsem\",\"dz\",\"gyár\",\"gzz\"},\"Hungarian\"", "{cz,csak,dz,dzsem,gzz,gyár}"), ("{\"ijs\",\"yoga\",\"ik\",\"il\"},\"Dutch\"", "{ijs,ik,il,yoga}")
+        ("{\"Aarhus\",\"Zürich\",\"Åse\",\"Ærø\",\"Øst\",\"ab\"},\"Danish\"", "{ab,Zürich,Ærø,Øst,Aarhus,Åse}"), ("{\"Straße\",\"Strasse\",\"Strand\",\"Strat\",\"ä\",\"a\",\"b\"},\"German\"", "{a,ä,b,Strand,Strasse,Straße,Strat}")
+        ("{\"a-b\",\"äb\",\"a b\",\"Ab\",\"aB\",\"ab\",\"abc\",\"a1\",\"1a\",\"я\",\"\"}", "{,1a,a1,ab,aB,Ab,a b,äb,a-b,abc,я}"), ("{\"ёлка\",\"ель\",\"ежа\",\"жук\"},\"Russian\"", "{ежа,ёлка,ель,жук}"), ("{\"z\",\"ñ\",\"n\",\"nz\",\"o\"},\"Spanish\"", "{n,nz,ñ,o,z}"), ("{\"Iz\",\"ia\",\"ıb\",\"h\"},\"Turkish\"", "{h,ıb,Iz,ia}"), ("{\"ya\",\"ib\",\"j\"},\"Lithuanian\"", "{ya,ib,j}")
+    ] { assert "$text ${k.bare_value("AlphabeticSort($text)")}" == "$text $wanted" }
+    assert k.bare_value("{AlphabeticOrder(\"chata\",\"hora\",\"Czech\"),AlphabeticOrder(\"a b\",\"ab\"),AlphabeticOrder(\"é\",\"é\")}") == "{-1,-1,0}"
+}
+test "letters are looked up with an eye on the time, and so are parts that could overlap and marks that nothing closes" {
+    for text in ["RemoveDiacritics(StringRepeat(\"中\",600000))", "AlphabeticSort(Table(StringJoin(StringRepeat(\"中a\",500),ToString(i)),{i,600}))", "StringReplacePart(StringRepeat(\"ab\",50000),\"x\",Table({i,i},{i,50000}))", "StringTemplate(StringRepeat(\"<*\",200000))"] {
+        let (k, start) = (Kernel.new(), std.perf.now_ns())
+        k.set_limits(Limits.of_ms(1000))
+        let _ = k.full_text(text)
+        assert "$text ${(std.perf.now_ns() - start) / 4_000_000_000}" == "$text 0"
+    }
 }
 test "functions of texts wait for their text, and functions of lists take bytes" {
     let k = Kernel.new()

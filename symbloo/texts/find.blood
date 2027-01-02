@@ -76,7 +76,12 @@ fn Kernel.asked_about(mut k: Kernel, t: Term) -> Option<TextCall> {
     let (args, options) = k.text_options(t, [IGNORE_CASE, OVERLAPS, META_CHARACTERS], 2)
     // `StringCases(p, IgnoreCase->True)` waits for its text.
     if args.len() < 2 || k.is_rule(args[1]) && k.text_of(k.arg(args[1], 0)) == "IgnoreCase" { return .None }
-    if !k.is_text(args[0]) { k.say("${name_of_call(k, t)}::strse: A text or a list of texts is expected instead of ${k.shown(args[0])}."); return .None }
+    if !k.is_text(args[0]) {
+        // Some say nothing about it, as in Symja.
+        let silent = match k.what(t) { STRING_CASES | STRING_COUNT | STRING_CONTAINS_Q | STRING_STARTS_Q | STRING_ENDS_Q => true, STRING_TRIM => k.what(args[0]) != LIST, _ => false }
+        if !silent { k.say("${name_of_call(k, t)}::strse: A text or a list of texts is expected instead of ${k.shown(args[0])}.") }
+        return .None
+    }
     .Some(TextCall { cs: characters_in(k.text_of(args[0])), patterns: args[1], rest: args[2..].to_vec(), how: Reading { any_case: options[0] == .Some(Term.of(TRUE)) }, overlap: options[1] })
 }
 /// How many are wanted: a number, or `Infinity` or nothing for all.
@@ -161,12 +166,13 @@ fn Kernel.replaced_in_text(mut k: Kernel, t: Term) -> Option<Term> fails { Given
     .Some(k.make(LIST, made))
 }
 
-/// `StringSplit(text, between, most)`: the pieces between what was found, which is a run of blanks if nothing is given, and what a rule makes of it stands between them. Empty ones at both ends are left out, unless it is said how many pieces there can be, or `All`.
+/// `StringSplit(text, between, most)`: the pieces between what was found, which is a run of blanks if nothing is given, and what a rule makes of it stands between them. Empty ones at both ends are left out, unless it is said how many pieces there can be, or `All`, which 0 and less say as well.
 fn Kernel.split_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
     let .Some(a) = k.asked_about(if k.len(t) == 1 { k.make(STRING_SPLIT, [k.arg(t, 0), Term.of(WHITESPACE)]) } else { t }) else { return .None }
     let keep = !a.rest.is_empty()
-    let most = if keep && a.rest[0] == Term.of(ALL) { NOWHERE } else { let .Some(n) = k.most_wanted(a) else { return .None }; if n == 0 { NOWHERE } else { n - 1 } }
+    if a.rest.len() > 1 { return .None }
+    let most = if keep && (a.rest[0] == Term.of(ALL) || k.small(a.rest[0]) is .Some(n) && n <= 0) { NOWHERE } else { let .Some(n) = k.most_wanted(a) else { return .None }; n - 1 }
     let .Some(hunts) = k.hunts_for(a.patterns, true, a.how, t)? else { return .None }
     let (parts, at): (Vec<Term>, u64) = ([], 0)
     for f in k.all_found(mut hunts, a.cs, .Never, most, true)? { parts.push(k.text(text_of_letters(a.cs[at..f.from]))); if hunts[f.by].made is .Some(_) { parts.push(f.value) }; at = f.to }

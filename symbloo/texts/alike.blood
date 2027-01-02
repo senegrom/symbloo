@@ -250,9 +250,11 @@ fn Kernel.alignment(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     }
     steps.reverse()
     let s = Sides { all: [], a: [], b: [], kind: 0, merged, of_texts: p.of_texts }
-    k.next_side(mut s, 5, p.a[0..n - i], p.b[0..m - j])
-    for (x, y) in steps { k.next_side(mut s, if y == NOWHERE { 3 } else if x == NOWHERE { 4 } else if p.a[x] == p.b[y] { SAME_SIDE } else { 2 }, if x == NOWHERE { p.a[0..0] } else { p.a[x..x + 1] }, if y == NOWHERE { p.b[0..0] } else { p.b[y..y + 1] }) }
-    k.next_side(mut s, 5, p.a[n - laid.i..], p.b[m - laid.j..])
+    // The elements of lists are told as they were given, also if the case does not count.
+    let (c, d) = if p.of_texts { (p.a.clone(), p.b.clone()) } else { (k.args(k.arg(t, 0)), k.args(k.arg(t, 1))) }
+    k.next_side(mut s, 5, c[0..n - i], d[0..m - j])
+    for (x, y) in steps { k.next_side(mut s, if y == NOWHERE { 3 } else if x == NOWHERE { 4 } else if p.a[x] == p.b[y] { SAME_SIDE } else { 2 }, if x == NOWHERE { c[0..0] } else { c[x..x + 1] }, if y == NOWHERE { d[0..0] } else { d[y..y + 1] }) }
+    k.next_side(mut s, 5, c[n - laid.i..], d[m - laid.j..])
     k.end_side(mut s)
     .Some(k.make(LIST, s.all))
 }

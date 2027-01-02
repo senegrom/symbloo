@@ -166,7 +166,7 @@ fn Kernel.call_later(mut k: Kernel, t: Term) -> Option<Term> {
         INSERT if h.len() == 2 && args.len() == 1 => [args[0], h[0], h[1]]
         MAP_AT if h.len() == 2 && args.len() == 1 => [h[0], args[0], h[1]]
         STRING_TEMPLATE | TEMPLATE_OBJECT | XML_TEMPLATE => return .Some(k.make(TEMPLATE_APPLY, [k.head(t), k.make(LIST, args)]))
-        ALPHABETIC_ORDER => return k.alphabetic_order(t)
+        ALPHABETIC_ORDER if h.len() < 2 && args.len() == 2 => { args.append_move(move h); args }
         // Options can stand behind the pattern.
         STRING_CASES | STRING_CONTAINS_Q | STRING_FREE_Q | STRING_MATCH_Q | STRING_STARTS_Q | STRING_ENDS_Q | STRING_REPLACE | STRING_DELETE | STRING_POSITION | STRING_REPLACE_PART if h.len() > 0 && args.len() == 1 => { h.insert(0, args[0]) ?? (); return .Some(k.make(name, h)) }
         _ => return .None

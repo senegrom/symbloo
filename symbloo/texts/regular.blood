@@ -42,17 +42,18 @@ fn TextSearch.read_ways(mut s: TextSearch, mut r: Regular) fails { NoRegular, Gi
 }
 /// One character, class or bracket, and how often it is there.
 fn TextSearch.read_piece(mut s: TextSearch, mut r: Regular) fails { NoRegular, GivenUp } {
-    let (from, c) = (s.steps.len(), r.next())
+    let (from, c, back) = (s.steps.len(), r.next(), r.at)
     if r.modes.loose { if c < 256 && std.text.is_ascii_space(c.to_u8()) { r.at += 1; return }; if c == '#' { while r.at < r.cs.len() && r.next() != '\n' { r.at += 1 }; return } }
+    if r.how_often() is .Some(_) { r.at = back; fail NoRegular { why: "there is nothing before ${text_of_letters([c])} that could be repeated" } }
     r.at += 1
     match c {
-        '(' => s.read_bracket(mut r)?
+        '(' => if !s.read_bracket(mut r)? { return }
         '[' => { let kind = s.read_kind(mut r)?; s.put_kind(move kind) }
         '.' => s.put_class(if r.modes.all { Class.Any } else { Class.InLine })
         '^' => s.steps.push(.Edge { which: if r.modes.lines { .LineStart } else { .TextStart } })
         '$' => s.steps.push(.Edge { which: if r.modes.lines { .LineEnd } else { .LastLineEnd } })
-        '\\' => s.read_escape(mut r)?
-        '*' | '+' | '?' => { r.at -= 1; fail NoRegular { why: "there is nothing before ${text_of_letters([c])} that could be repeated" } }
+        // Of `\Qabc\E*` only the last letter is repeated.
+        '\\' => { let quoted = r.next() == 'Q'; s.read_escape(mut r)?; if quoted && s.steps.len() > from { from = s.steps.len() - 1 } }
         _ => s.put_letters([c], r.modes.any_case)
     }
     if r.modes.loose { while r.next() != 0 && r.next() < 256 && std.text.is_ascii_space(r.next().to_u8()) { r.at += 1 } }
@@ -88,21 +89,21 @@ fn TextSearch.put_look(mut s: TextSearch, from: u64, wanted: bool, way: Way) fai
     s.steps.push(.Done)
 }
 
-/// What stands behind `(`.
-fn TextSearch.read_bracket(mut s: TextSearch, mut r: Regular) fails { NoRegular, GivenUp } {
+/// What stands behind `(`. False if it is nothing that could be repeated, as `(?i)`.
+fn TextSearch.read_bracket(mut s: TextSearch, mut r: Regular) -> bool fails { NoRegular, GivenUp } {
     let from = s.steps.len()
-    if r.takes("?#") { let _ = r.up_to(")")?; return }
+    if r.takes("?#") { let _ = r.up_to(")")?; return false }
     for (sign, wanted, way) in [("?=", true, Way.Ahead), ("?!", false, Way.Ahead), ("?<=", true, Way.Behind), ("?<!", false, Way.Behind), ("?>", true, Way.Taken)] {
-        if r.takes(sign) { s.read_ways(mut r)?; if !r.takes(")") { fail NoRegular { why: ") is missing" } }; s.put_look(from, wanted, way)?; return }
+        if r.takes(sign) { s.read_ways(mut r)?; if !r.takes(")") { fail NoRegular { why: ") is missing" } }; s.put_look(from, wanted, way)?; return true }
     }
     let modes = r.modes
     let slot = NO_SLOT
     if r.takes("?P<") || r.takes("?<") || !r.sees("?") {
-        // A group that can be asked for by its number, and perhaps by its name.
-        slot = s.new_slots(2)
+        // A group that can be asked for by its number, and perhaps by its name. Its slots are those of a name, see `Step`.
+        slot = s.new_slots(3)
         s.groups.push(slot)
         if r.at > 0 && r.cs[r.at - 1] == '<' { let name = r.up_to(">")?; s.group_names.push((name, slot)) }
-        s.steps.push(.Mark { slot })
+        s.steps.push(.Mark { slot: slot + 2 })
     } else {
         r.at += 1
         let on = true
@@ -111,26 +112,29 @@ fn TextSearch.read_bracket(mut s: TextSearch, mut r: Regular) fails { NoRegular,
             r.at += 1
         }
         // `(?i)` holds from here on, `(?i:..)` only inside.
-        if r.takes(")") { return }
+        if r.takes(")") { return false }
         r.at += 1
     }
     s.read_ways(mut r)?
     if !r.takes(")") { fail NoRegular { why: ") is missing" } }
     r.modes = modes
-    if slot != NO_SLOT { s.steps.push(.Mark { slot: slot + 1 }) }
+    if slot != NO_SLOT { s.steps.push(.Group { slot }) }
+    true
 }
 const NO_SLOT: u32 = 0xffff_ffff
 
 /// What stands behind a backslash.
-fn TextSearch.read_escape(mut s: TextSearch, mut r: Regular) fails { NoRegular } {
+fn TextSearch.read_escape(mut s: TextSearch, mut r: Regular) fails { NoRegular, GivenUp } {
     if r.letter_named() is .Some(c) { s.put_letters([c], r.modes.any_case); return }
-    if r.class_named()? is .Some((class, not)) { s.put_kind(Kind { parts: [.Of { class, not }], any_case: r.modes.any_case }); return }
+    if r.class_named()? is .Some((class, not)) { s.put_class(class, not); return }
     let c = r.next()
     r.at += 1
     let edge: Option<Edge> = match c { 'b' => .Some(.Word), 'B' => .Some(.NoWord), 'A' => .Some(.TextStart), 'z' => .Some(.TextEnd), 'Z' => .Some(.LastLineEnd), _ => .None }
     if edge is .Some(which) { s.steps.push(.Edge { which }); return }
     if c == 'Q' { let cs: Vec<u32> = []; while r.at < r.cs.len() && !r.takes("\\E") { cs.push(r.next()); r.at += 1 }; s.put_letters(cs, r.modes.any_case); return }
     if c == 'E' { return }
+    // The end of a line, however many characters that takes.
+    if c == 'R' { let _ = s.add_regular("\\r\\n|\\v", false)?; return }
     if c >= '1' && c <= '9' || c == 'k' && r.takes("<") {
         // The same text as group 12, or as group 1 and a 2 behind it.
         let slot: Option<u32> = .None
@@ -163,21 +167,24 @@ fn digit_of(c: u32, base: u32) -> Option<u32> {
     let n = if is_digit(c) { c - '0' } else if c >= 'a' && c <= 'z' { c - 'a' + 10 } else if c >= 'A' && c <= 'Z' { c - 'A' + 10 } else { 99 }
     if n < base { .Some(n) } else { .None }
 }
-/// The class that `\d`, `\W`, `\p{L}` and their relatives stand for, and whether all others are meant.
+/// The class that `\d`, `\W`, `\p{L}` and their relatives stand for, `\h` for blanks within a line and `\v` for ends of lines among them, and whether all others are meant.
 fn Regular.class_named(mut r: Regular) -> Option<(Class, bool)> fails { NoRegular } {
     let c = r.next()
-    let class: Option<Class> = match small_form(c) { 'd' => .Some(.AnyDigit), 'w' => .Some(.InWord), 's' => .Some(.Space), _ => .None }
+    let class: Option<Class> = match small_form(c) { 'd' => .Some(.AnyDigit), 'w' => .Some(.InWord), 's' => .Some(.Space), 'h' => .Some(.Blank), 'v' => .Some(.LineEnd), _ => .None }
     if class is .Some(q) { r.at += 1; return .Some((q, is_capital(c))) }
     if c != 'p' && c != 'P' { return .None }
     r.at += 1
     let name = if r.takes("{") { r.up_to("}")? } else { r.at += 1; text_of_letters([r.cs[std.num.min(r.at, r.cs.len()) - 1]]) }
-    let .Some(q) = class_of(name) else { fail NoRegular { why: "nobody knows the class $name" } }
-    .Some((q, c == 'P'))
+    .Some((r.class_of(name)?, c == 'P'))
 }
-fn class_of(name: str) -> Option<Class> { for (names, class) in CLASS_NAMES { if std.text.split_views(names, " ").contains(name) { return .Some(class) } }; .None }
-const CLASS_NAMES: [(str, Class); 14] = [
-    ("L Letter IsL IsLetter javaLetter Alpha IsAlphabetic alpha", .Letter), ("Lu IsLu Upper IsUppercase javaUpperCase upper", .Capital), ("Ll IsLl Lower IsLowercase javaLowerCase lower", .Small)
-    ("Nd IsNd Digit IsDigit digit", .AnyDigit), ("N IsN", .Numeral), ("P IsP Punct IsPunctuation punct", .Punctuation), ("M IsM", .Mark), ("Space Z IsWhite_Space space", .Space), ("Alnum alnum", .Alphanumeric)
+/// In any case all capital, small and title letters are one class.
+fn Regular.class_of(r: Regular, name: str) -> Class fails { NoRegular } {
+    for (names, class) in CLASS_NAMES { if std.text.split_views(names, " ").contains(name) { return if r.modes.any_case && (match class { .Capital | .Small | .CapitalLetter | .SmallLetter => true, _ => false }) { .Cased } else { class } } }
+    fail NoRegular { why: "nobody knows the class $name" }
+}
+const CLASS_NAMES: [(str, Class); 18] = [
+    ("L Letter IsL IsLetter javaLetter", .Letter), ("Alpha IsAlphabetic alpha", .Alphabetic), ("Lu IsLu", .CapitalLetter), ("Ll IsLl", .SmallLetter), ("Upper IsUppercase javaUpperCase upper", .Capital), ("Lower IsLowercase javaLowerCase lower", .Small)
+    ("Nd IsNd Digit IsDigit digit", .AnyDigit), ("N IsN", .Numeral), ("P IsP Punct IsPunctuation punct", .Punctuation), ("M IsM", .Mark), ("Space IsWhite_Space space", .Space), ("Z IsZ", .Separator), ("Alnum alnum", .Alphanumeric)
     ("XDigit xdigit", .Hexadecimal), ("ASCII ascii", .Ascii), ("Cntrl Cc cntrl", .Control), ("word", .InWord), ("any", .Any)
 ]
 
@@ -197,11 +204,11 @@ fn TextSearch.read_parts(mut s: TextSearch, mut r: Regular) -> Kind fails { NoRe
     while true {
         if r.at >= r.cs.len() { fail NoRegular { why: "] is missing" } }
         if r.at > first && r.takes("]") { return kind }
-        if r.takes("&&") { let other = s.read_parts(mut r)?; s.kinds.push(move other); kind.also = .Some(s.kinds.len().to_u32() - 1); return kind }
+        // What is behind `&&` is a class as well, and what stood before it is what it has to be in, too.
+        if r.takes("&&") { s.kinds.push(std.mem.replace(mut kind, Kind { parts: [], any_case: r.modes.any_case, also: .Some(s.kinds.len().to_u32()) })); first = r.at; continue }
         if r.takes("[:") {
             let (not, name) = (r.takes("^"), r.up_to(":]")?)
-            let .Some(class) = class_of(name) else { fail NoRegular { why: "nobody knows the class $name" } }
-            kind.parts.push(.Of { class, not })
+            kind.parts.push(.Of { class: r.class_of(name)?, not })
             continue
         }
         if r.takes("[") { let inner = s.read_kind(mut r)?; s.kinds.push(move inner); kind.parts.push(.Inner { at: s.kinds.len().to_u32() - 1 }); continue }
@@ -213,7 +220,7 @@ fn TextSearch.read_parts(mut s: TextSearch, mut r: Regular) -> Kind fails { NoRe
         }
         let to = c
         // A minus at the end or before a class is one.
-        if r.next() == '-' && r.next(1) != ']' && r.next(1) != '[' && r.next(1) != 0 && !(r.next(1) == '\\' && "dDwWsSpP".contains(text_of_letters([r.next(2)]))) {
+        if r.next() == '-' && r.next(1) != ']' && r.next(1) != '[' && r.next(1) != 0 && !(r.next(1) == '\\' && "dDwWsShHvVpP".contains(text_of_letters([r.next(2)]))) {
             r.at += 2
             to = r.cs[r.at - 1]
             if to == '\\' { to = r.letter_named() ?? { fail NoRegular { why: "nobody knows what this stands for behind a backslash" } } }

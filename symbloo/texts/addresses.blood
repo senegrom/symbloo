@@ -112,7 +112,10 @@ fn Kernel.parts_of_address(mut k: Kernel, t: Term) -> Option<Term> fails { Given
 /// `URLBuild(address, query)`, where the address is a text that can have some already, a list of the parts of its path, or an association as `URLParse` gives it.
 fn Kernel.built_address(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let .Some((args, how)) = k.address_how(t) else { return .None }
-    let (x, name) = (args[0], k.what(args[0]))
+    // An address can stand in `URL`, and without a question it stays as it is.
+    let x = if k.what(args[0]) == URL && k.len(args[0]) == 1 { k.arg(args[0], 0) } else { args[0] }
+    let name = k.what(x)
+    if k.is_text(x) && args.len() == 1 && !how.sorted { return .Some(x) }
     if args.len() > 2 || !k.is_text(x) && name != LIST && name != ASSOCIATION { return .None }
     let (before, behind, query) = ("", "", if args.len() == 2 { Option.Some(args[1]) } else if name == ASSOCIATION { k.value_of_rule(x, "Query") } else { Option<Term>.None })
     let parts: Vec<str> = []
@@ -156,10 +159,12 @@ fn Kernel.file_name(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         let all = k.args_of(x, LIST)
         if n == 2 && name == TO_FILE_NAME { all.push(k.arg(t, 1)) }
         if !all.all({ a => k.is_text(a) }) || all.is_empty() { return .None }
-        // An empty name at the beginning stands for `/`.
-        let names = [if i == 0 && all.len() > 1 && name == FILE_NAME_JOIN && k.text_of(all[0]).is_empty() { "/" } else { k.text_of(all[i]).to_owned() } for i in 0..all.len()]
-        let whole = joined_file_name([p.clone() for p in names if !p.is_empty()])
-        return .Some(k.made_text(if name == TO_FILE_NAME && n == 1 && !whole.is_empty() && !whole.ends_with("/") { "$whole/" } else { whole })?)
+        let names = [k.text_of(a).to_owned() for a in all]
+        // An empty name at the beginning stands for `/`, and one at the end leaves the `/` before it.
+        let whole = if name == FILE_NAME_JOIN && names.len() > 1 && names[0].is_empty() { "/" } else { "" }
+        whole.push(joined_file_name([p.clone() for p in names if !p.is_empty()]))
+        let open = if name == TO_FILE_NAME { n == 1 } else { names.len() > 1 && names[names.len() - 1].is_empty() }
+        return .Some(k.made_text(if open && !whole.is_empty() && !whole.ends_with("/") { "$whole/" } else { whole })?)
     }
     if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
     if !k.is_text(x) { return .None }

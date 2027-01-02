@@ -2,11 +2,16 @@
 // After WXFFunctions.java, StringFunctions.java and TextEncoding.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
 namespace symbloo
 
-fn Kernel.byte_array(mut k: Kernel, bytes: [u8]) -> Term fails { GivenUp } { let text = std.enc.base64_str(bytes, .Standard); k.make(BYTE_ARRAY, [k.made_text(text)?]) }
+fn Kernel.byte_array(mut k: Kernel, bytes: [u8]) -> Term fails { GivenUp } { let text = std.enc.base64_str(bytes, .Standard); let inside = k.made_text(text)?; k.seal(BYTE_ARRAY, inside) }
 /// The bytes of a `ByteArray`, if it is a proper one.
 fn Kernel.bytes_of(k: Kernel, t: Term) -> Option<Vec<u8>> {
-    if k.what(t) != BYTE_ARRAY || k.len(t) != 1 || !k.is_text(k.arg(t, 0)) { return .None }
-    let bytes = std.enc.base64_decode_vec(k.text_of(k.arg(t, 0)), .Standard) catch { std.Malformed { .. } => return .None }
+    let .Some(inside) = k.sealed_in(t, BYTE_ARRAY) else { return .None }
+    k.bytes_in_text(inside)
+}
+/// The bytes that a text in the base 64 stands for.
+fn Kernel.bytes_in_text(k: Kernel, t: Term) -> Option<Vec<u8>> {
+    if !k.is_text(t) { return .None }
+    let bytes = std.enc.base64_decode_vec(k.text_of(t), .Standard) catch { std.Malformed { .. } => return .None }
     .Some(bytes)
 }
 /// The whole numbers from 0 to 255 in a list as bytes.
@@ -21,26 +26,11 @@ fn Kernel.list_of_bytes(mut k: Kernel, bytes: [u8]) -> Term { let all = [k.whole
 fn Kernel.make_bytes(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let x = k.arg(t, 0)
     if k.bytes_of(x) is .Some(_) { return .Some(x) }
-    if k.bytes_of(t) is .Some(_) { return .None }
+    if k.bytes_in_text(x) is .Some(bytes) { return .Some(k.byte_array(bytes)?) }
     if k.bytes_in_list(x) is .Some(bytes) { return .Some(k.byte_array(bytes)?) }
     k.say("ByteArray::lend: A list of numbers from 0 to 255 or a text in the base 64 is expected instead of ${k.shown(x)}.")
     .None
 }
-/// What the functions of lists make of bytes. Those that take some of them give bytes again.
-fn Kernel.list_function_of_bytes(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (args, name) = (k.args(t), k.what(t))
-    if name == NORMAL && k.what(args[0]) == NUMERIC_ARRAY && (k.len(args[0]) == 1 || k.len(args[0]) == 2) { let x = k.arg(args[0], 0); return .Some(if k.bytes_of(x) is .Some(bytes) { k.list_of_bytes(bytes) } else { x }) }
-    for i in 0..args.len() { if k.bytes_of(args[i]) is .Some(bytes) { args[i] = k.list_of_bytes(bytes) } else if name == JOIN { return .None } }
-    if args == k.args(t) { return .None }
-    if name == NORMAL { return .Some(args[0]) }
-    let value = k.evaluate(k.make(name, args))?
-    // Nothing has no first part, and no rest.
-    if k.what(value) == name { return .None }
-    if match name { TAKE | DROP | REST | MOST | JOIN | REVERSE | PART => true, _ => false } && k.bytes_in_list(value) is .Some(bytes) { return .Some(k.byte_array(bytes)?) }
-    .Some(value)
-}
-/// Whether one of the arguments is a `ByteArray`, or a `NumericArray(list, kind)` that holds bytes or that `Normal` opens.
-fn Kernel.has_bytes(k: Kernel, t: Term) -> bool { k.parts_of(t).any({ a => k.what(a) == BYTE_ARRAY || k.what(a) == NUMERIC_ARRAY && (k.what(t) == NORMAL || k.bytes_of(a) is .Some(_)) }) }
 
 /// How characters are written as bytes: in UTF-8, or each of them as one byte, for which there is a table of 256 characters.
 enum Writing { Utf8, OneByte { letters: Vec<u32> } }
@@ -120,6 +110,7 @@ fn Kernel.bytes_to_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
 
 /// `BaseEncode(bytes, base)` and `BaseDecode(text, base)` for `"Base64"`, `"Base64URL"`, `"Base32"`, `"Base16"` and `"Base85ASCII"`.
 fn Kernel.bytes_in_base(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.len(t) == 2 && !k.is_text(k.arg(t, 1)) { k.say("${name_of(k.what(t))}::strx: A text is expected instead of ${k.shown(k.arg(t, 1))}."); return .None }
     let (x, base, back) = (k.arg(t, 0), if k.len(t) == 1 { "BASE64" } else { std.text.upper(k.text_of(k.arg(t, 1))) }, k.what(t) == BASE_DECODE)
     if match base { "BASE64" | "BASE64URL" | "BASE32" | "BASE16" | "BASE85ASCII" => false, _ => true } { k.say("${name_of(k.what(t))}::invbase: ${k.shown(k.arg(t, 1))} is no such base."); return .None }
     if !back {
@@ -200,6 +191,7 @@ fn filled_up(digits: str, many: u64) -> str { "${"0".repeat(many - digits.len())
 /// A number of 64 binary digits for an expression that depends on every part of it, and for a text is that of Symja.
 fn Kernel.structure_hash(mut k: Kernel, t: Term) -> u64 fails { GivenUp } {
     k.count_step()?
+    if k.is_sealed(t) { return k.structure_hash(k.as_call(t))? }
     if k.is_applied(t) {
         let h = stirred(0x13198a2e03707344 ^ k.structure_hash(k.head(t))?)
         for a in k.args(t) { h = stirred(h.wrapping_mul(0x100000001b3) ^ k.structure_hash(a)?) }

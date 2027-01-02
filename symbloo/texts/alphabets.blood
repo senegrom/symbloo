@@ -40,35 +40,76 @@ fn Kernel.from_letter_number(mut k: Kernel, t: Term) -> Option<Term> {
     .Some(k.text(letters[(if n > 0 { n - 1 } else { many + n }).to_u64()]))
 }
 
-/// The place of a character in the alphabet, that of the letter without its marks if it is not in there. What is no letter comes before all letters.
-fn place_in_alphabet(c: u32, letters: [u32]) -> i64 {
-    for i in 0..letters.len { if letters[i] == c { return i.to_i64() } }
-    let bare = without_mark(c)
-    for i in 0..letters.len { if letters[i] == bare { return i.to_i64() } }
-    c.to_i64() - 0x200000
+/// Letters that stand in the alphabet but are sorted as the ones without their marks, and in Dutch `ij` as two.
+const SORTED_AS_OTHERS: [(str, str); 5] = [("Czech Slovak", "á ď é ě í ĺ ľ ň ó ŕ ť ú ů ý"), ("Hungarian", "á é í ó ú"), ("Latvian Lithuanian", "ą ā ę ė ē į ī ų ū"), ("Russian Belarusian", "ё"), ("Dutch", "ij")]
+/// Letters that are sorted as two, where they are not in the alphabet.
+const SORTED_AS_TWO: [(u32, str); 4] = [('ß', "ss"), ('æ', "ae"), ('œ', "oe"), ('þ', "th")]
+/// How the texts of a language are put in order: the place of each letter of its alphabet, where some are several characters. `single` also has the letters that were looked for already, with their own number if they have a mark that the alphabet does not know.
+struct LetterOrder { single: Map<u32, (i64, i64)>, several: Vec<(Vec<u32>, i64)>, last: i64 }
+fn letter_order_of(name: str) -> Option<LetterOrder> {
+    let .Some(letters) = letters_of_language(name) else { return .None }
+    let o = LetterOrder { single: Map.new(), several: [], last: letters.len().to_i64() }
+    for i in 0..letters.len() {
+        if SORTED_AS_OTHERS.any({ r => std.text.split_views(r.0, " ").contains(name) && std.text.split_views(r.1, " ").contains(letters[i]) }) { continue }
+        let cs = characters_in(letters[i])
+        if cs.len() == 1 { o.single.insert(cs[0], (i.to_i64(), 0)) } else { o.several.push((cs, i.to_i64())) }
+        // In Danish and in Norwegian it can be typed in the old way.
+        if letters[i] == "å" && letters.contains("ø") { o.several.push((['a', 'a'], i.to_i64())) }
+    }
+    if name == "Lithuanian" && o.single.get_cloned(0x69u32) is .Some((i, _)) { o.single.insert(0x79u32, (i, 0x79)) }
+    .Some(move o)
 }
-/// A text with the places of its letters, and in small letters.
-struct Spelled { text: str, small: str, places: Vec<i64> }
-fn spelled(text: str, letters: [u32]) -> Spelled { let small = std.text.lower(text); Spelled { places: [place_in_alphabet(c, letters) for c in characters_in(small)], small, text: text.clone() } }
-/// The order of two texts in an alphabet: the case counts only if they are the same otherwise, and then small letters come first.
+/// The place of a small letter in the alphabet, or nothing if neither it nor the one without its marks is in there. What is no letter comes before all letters, and foreign ones behind them.
+fn LetterOrder.place(mut o: LetterOrder, c: u32) -> (i64, i64) {
+    if o.single.get_cloned(c) is .Some(p) { return p }
+    let p = if o.single.get_cloned(without_mark(c)) is .Some((bare, _)) { (bare, c.to_i64()) } else { (if is_any_letter(c) { o.last + c.to_i64() } else { c.to_i64() - 0x200000 }, 0i64) }
+    o.single.insert(c, p)
+    p
+}
+/// What decides about the order of a text, one after the other: the places of its letters, then the marks, blanks and hyphens behind each of them, which is a 0 there, and then which are capital ones.
+struct Spelled { text: str, rows: Vec<Vec<i64>> }
 fn Spelled.order(a: Spelled, b: Spelled) -> Ordering {
-    for i in 0..std.num.min(a.places.len(), b.places.len()) { if a.places[i] != b.places[i] { return a.places[i].cmp(b.places[i]) } }
-    a.places.len().cmp(b.places.len()).then(a.small.cmp(b.small)).then(b.text.cmp(a.text))
+    for r in 0..3u64 {
+        let (x, y) = (a.rows[r].view_of(), b.rows[r].view_of())
+        for i in 0..std.num.min(x.len, y.len) { if x[i] != y[i] { return x[i].cmp(y[i]) } }
+        if x.len != y.len { return x.len.cmp(y.len) }
+    }
+    a.text.cmp(b.text)
 }
-/// `AlphabeticOrder(a, b, language)`: 1 if they are in order, 0 if they are the same, -1 otherwise. `AlphabeticOrder(language)(a, b)` is the same.
-fn Kernel.alphabetic_order(mut k: Kernel, t: Term) -> Option<Term> {
+/// The texts like that, in a language or in English if none is told. Nothing if nobody knows its alphabet, or if one is no text.
+fn Kernel.spelled(k: Kernel, texts: [Term], language: Option<Term>) -> Option<Vec<Spelled>> fails { GivenUp } {
+    if !texts.all({ a => k.is_text(a) }) { return .None }
+    let .Some(o) = letter_order_of(if language is .Some(l) { k.text_of(l).to_owned() } else { "English" }) else { return .None }
+    let all: Vec<Spelled> = []
+    for a in texts {
+        let (cs, places, marks, capitals) = (characters_in(k.text_of(a)), Vec.new<i64>(), Vec.new<i64>(), Vec.new<i64>())
+        // In Turkish `I` is the capital form of `ı`.
+        let small = [if c == 'I' && o.single.contains(0x131) { 0x131 } else { small_form(c) } for c in cs]
+        let i = 0u64
+        while i < cs.len() {
+            if i % 1024 == 0 { k.limits.check()? }
+            let (c, step) = (small[i], 1u64)
+            if is_space(c) || c == '-' || c == 0xad || c >= 0x2010 && c <= 0x2015 || is_mark(c) { marks.push(if is_space(c) { 1 } else if is_mark(c) { c.to_i64() } else { 0x200000 }); i += 1; continue }
+            marks.push(0)
+            if o.several.find_index({ l => l.0.len() <= small.len() - i && small[i..i + l.0.len()] == l.0.view_of() }) is .Some(j) { places.push(o.several[j].1); step = o.several[j].0.len() }
+            else if !o.single.contains(c) && SORTED_AS_TWO.find_index({ r => r.0 == c }) is .Some(j) { for d in characters_in(SORTED_AS_TWO[j].1) { places.push(o.place(d).0) }; marks.push(c.to_i64()) }
+            else { let (p, mark) = o.place(c); places.push(p); if mark != 0 { marks.push(mark) } }
+            capitals.push(if is_capital(cs[i]) { 1 } else { 0 })
+            i += step
+        }
+        all.push(Spelled { text: k.text_of(a).to_owned(), rows: [move places, move marks, move capitals] })
+    }
+    .Some(move all)
+}
+/// `AlphabeticOrder(a, b, language)`: 1 if they are in order, 0 if they are the same, -1 otherwise.
+fn Kernel.alphabetic_order(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let args = k.args(t)
-    if k.what(k.head(t)) == ALPHABETIC_ORDER { if args.len() != 2 || k.len(k.head(t)) > 1 { return .None }; for a in k.args(k.head(t)) { args.push(a) } }
-    if args.len() < 2 || args.len() > 3 || !args.all({ a => k.is_text(a) }) { return .None }
-    let .Some(letters) = k.alphabet_of(if args.len() == 3 { args[2] } else { k.text("English") }) else { return .None }
-    .Some(k.whole(match spelled(k.text_of(args[0]).to_owned(), letters).order(spelled(k.text_of(args[1]).to_owned(), letters)) { .Less => 1, .Equal => 0, .Greater => -1 }))
+    let .Some(both) = k.spelled(args[0..2], if args.len() == 3 { .Some(args[2]) } else { .None })? else { return .None }
+    .Some(k.whole(match both[0].order(both[1]) { .Less => 1, .Equal => 0, .Greater => -1 }))
 }
 fn Kernel.alphabetic_sort(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let texts = k.args(k.arg(t, 0))
-    if k.what(k.arg(t, 0)) != LIST || !texts.all({ a => k.is_text(a) }) { return .None }
-    let .Some(letters) = k.alphabet_of(if k.len(t) == 2 { k.arg(t, 1) } else { k.text("English") }) else { return .None }
-    k.limits.check_terms(texts.len())?
-    let words = [spelled(k.text_of(a).to_owned(), letters) for a in texts]
+    if k.what(k.arg(t, 0)) != LIST { return .None }
+    let .Some(words) = k.spelled(k.args(k.arg(t, 0)), if k.len(t) == 2 { .Some(k.arg(t, 1)) } else { .None })? else { return .None }
     words.sort_by({ a, b => a.order(b) })
     let sorted = [k.text(w.text) for w in words]
     .Some(k.make(LIST, sorted))
@@ -80,7 +121,7 @@ fn Kernel.without_accents(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
     if args.len() != 1 || !k.is_text(args[0]) { return .None }
     let letters = if options[0] is .Some(l) { k.alphabet_of(l) } else { Option.Some(Vec.new<u32>()) }
     let .Some(kept) = letters else { return .None }
-    .Some(k.made_text(text_of_letters(without_marks(characters_in(k.text_of(args[0])), kept)))?)
+    .Some(k.made_text(text_of_letters(k.without_marks(characters_in(k.text_of(args[0])), kept)?))?)
 }
 
 /// The languages with the same alphabet, and its letters.

@@ -16,7 +16,7 @@ fn Kernel.of_texts(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Given
         CHARACTERS if n == 1 => k.characters(t)?
         CHARACTER_RANGE if n == 2 => k.character_range(t)?
         LETTER_Q | DIGIT_Q | UPPER_CASE_Q | LOWER_CASE_Q | PRINTABLE_ASCIIQ if n == 1 => k.letters_are(t)
-        PALINDROME_Q if n > 0 => k.is_palindrome(t)
+        PALINDROME_Q if n > 0 => k.is_palindrome(t)?
         TO_UPPER_CASE | TO_LOWER_CASE if n == 1 => k.in_other_case(t)?
         CAPITALIZE if n == 1 || n == 2 => k.capitalized(t)?
         DECAPITALIZE if n == 1 => k.capitalized(t)?
@@ -26,7 +26,7 @@ fn Kernel.of_texts(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Given
         ALPHABET if n < 2 => k.alphabet(t)
         LETTER_NUMBER if n == 1 || n == 2 => k.letter_number(t)
         FROM_LETTER_NUMBER if n == 1 || n == 2 => k.from_letter_number(t)
-        ALPHABETIC_ORDER => k.alphabetic_order(t)
+        ALPHABETIC_ORDER if n == 2 || n == 3 => k.alphabetic_order(t)?
         ALPHABETIC_SORT if n == 1 || n == 2 => k.alphabetic_sort(t)?
         REMOVE_DIACRITICS if n == 1 || n == 2 => k.without_accents(t)?
         INTEGER_STRING if n >= 1 && n <= 3 => k.integer_text(t)?
@@ -81,11 +81,15 @@ fn Kernel.of_texts(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Given
         XML_TEMPLATE if n > 0 => k.gaps_of_xml(t)?
         TEMPLATE_APPLY if n > 0 => k.apply_template(t)?
 
-        // Bytes, see `bytes`, `wire` and `packed`
+        // Bytes and numbers of one kind, see `bytes`, `numeric`, `wire` and `packed`
         TO_CHARACTER_CODE if n == 1 || n == 2 => k.character_codes(t)?
         FROM_CHARACTER_CODE if n == 1 || n == 2 => k.from_character_codes(t)?
         BYTE_ARRAY if n == 1 => k.make_bytes(t)?
         BYTE_ARRAY_Q if n == 1 => .Some(truth(k.bytes_of(k.arg(t, 0)) is .Some(_)))
+        NUMERIC_ARRAY if n > 0 && n < 4 => k.numeric_array(t)?
+        RAW_ARRAY if n == 2 => .Some(k.make(NUMERIC_ARRAY, [k.arg(t, 1), k.arg(t, 0)]))
+        NUMERIC_ARRAY_Q if n == 1 => .Some(truth(k.numeric_array_in(k.arg(t, 0)) is .Some(_)))
+        NUMERIC_ARRAY_TYPE if n == 1 => k.numeric_kind(k.arg(t, 0))
         STRING_TO_BYTE_ARRAY if n == 1 || n == 2 => k.text_to_bytes(t)?
         BYTE_ARRAY_TO_STRING if n == 1 || n == 2 => k.bytes_to_text(t)?
         BASE_ENCODE | BASE_DECODE if n == 1 || n == 2 => k.bytes_in_base(t)?
