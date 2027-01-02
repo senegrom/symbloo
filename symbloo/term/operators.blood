@@ -17,9 +17,10 @@ const BIND_SPAN: u32 = 305
 const BIND_COMPARISON: u32 = 290
 const BIND_PATTERN: u32 = 150
 const BIND_FUNCTION: u32 = 90
+const BIND_SET: u32 = 40
 
-/// `f@x` and `x//f` are `f(x)` itself, so they have no name.
-const OPERATORS: [Operator; 58] = [
+/// `f@x` and `x//f` are `f(x)` itself and `a~f~b` is `f(a, b)`, so they have no name.
+const OPERATORS: [Operator; 90] = [
     Operator { sign: "::", name: MESSAGE_NAME, bind: 750, place: .Together }
     Operator { sign: "?", name: PATTERN_TEST, bind: 680, place: .Left }
     Operator { sign: "=.", name: UNSET, bind: 670, place: .Behind }
@@ -28,10 +29,13 @@ const OPERATORS: [Operator; 58] = [
     Operator { sign: "++", name: PRE_INCREMENT, bind: 660, place: .Before }
     Operator { sign: "--", name: PRE_DECREMENT, bind: 660, place: .Before }
     Operator { sign: "@*", name: COMPOSITION, bind: 650, place: .Together }
+    Operator { sign: "/*", name: RIGHT_COMPOSITION, bind: 648, place: .Together }
     Operator { sign: "@", name: NOBODY, bind: 640, place: .Right }
+    Operator { sign: "~", name: NOBODY, bind: 630, place: .Left }
     Operator { sign: "/@", name: MAP, bind: 620, place: .Right }
     Operator { sign: "//@", name: MAP_ALL, bind: 620, place: .Right }
     Operator { sign: "@@", name: APPLY, bind: 620, place: .Right }
+    Operator { sign: "@@@", name: MAP_APPLY, bind: 620, place: .Right }
     Operator { sign: "!", name: FACTORIAL, bind: 610, place: .Behind }
     Operator { sign: "!!", name: FACTORIAL2, bind: 610, place: .Behind }
     Operator { sign: "'", name: DERIVATIVE, bind: BIND_DERIVATIVE, place: .Behind }
@@ -56,14 +60,22 @@ const OPERATORS: [Operator; 58] = [
     Operator { sign: "===", name: SAME_Q, bind: 289, place: .Together }
     Operator { sign: "=!=", name: UNSAME_Q, bind: 289, place: .Together }
     Operator { sign: "∈", name: ELEMENT, bind: 250, place: .Together }
+    Operator { sign: "∉", name: NOT_ELEMENT, bind: 250, place: .Together }
     Operator { sign: "!", name: NOT, bind: 230, place: .Before }
     Operator { sign: "&&", name: AND, bind: 225, place: .Together }
+    Operator { sign: "⊼", name: NAND, bind: 225, place: .Together }
+    Operator { sign: "⊻", name: XOR, bind: 220, place: .Together }
     Operator { sign: "||", name: OR, bind: 215, place: .Together }
+    Operator { sign: "⊽", name: NOR, bind: 215, place: .Together }
+    Operator { sign: "⇔", name: EQUIVALENT, bind: 205, place: .Together }
+    Operator { sign: "⇒", name: IMPLIES, bind: 200, place: .Right }
     Operator { sign: "..", name: REPEATED, bind: 170, place: .Behind }
     Operator { sign: "...", name: REPEATED_NULL, bind: 170, place: .Behind }
     Operator { sign: "|", name: ALTERNATIVES, bind: 160, place: .Together }
     Operator { sign: ":", name: PATTERN, bind: BIND_PATTERN, place: .Left }
+    Operator { sign: "~~", name: STRING_EXPRESSION, bind: 135, place: .Together }
     Operator { sign: "/;", name: CONDITION, bind: 130, place: .Left }
+    Operator { sign: "<->", name: TWO_WAY_RULE, bind: 125, place: .Right }
     Operator { sign: "->", name: RULE, bind: 120, place: .Right }
     Operator { sign: ":>", name: RULE_DELAYED, bind: 120, place: .Right }
     Operator { sign: "/.", name: REPLACE_ALL, bind: 110, place: .Left }
@@ -73,10 +85,52 @@ const OPERATORS: [Operator; 58] = [
     Operator { sign: "*=", name: TIMES_BY, bind: 100, place: .Right }
     Operator { sign: "/=", name: DIVIDE_BY, bind: 100, place: .Right }
     Operator { sign: "&", name: FUNCTION, bind: BIND_FUNCTION, place: .Behind }
+    Operator { sign: "|->", name: FUNCTION, bind: BIND_FUNCTION, place: .Right }
+    Operator { sign: "//=", name: APPLY_TO, bind: 75, place: .Right }
     Operator { sign: "//", name: NOBODY, bind: 70, place: .Left }
-    Operator { sign: "=", name: SET, bind: 40, place: .Right }
-    Operator { sign: ":=", name: SET_DELAYED, bind: 40, place: .Right }
-    Operator { sign: "^=", name: UP_SET, bind: 40, place: .Right }
-    Operator { sign: "^:=", name: UP_SET_DELAYED, bind: 40, place: .Right }
+    Operator { sign: "=", name: SET, bind: BIND_SET, place: .Right }
+    Operator { sign: ":=", name: SET_DELAYED, bind: BIND_SET, place: .Right }
+    Operator { sign: "^=", name: UP_SET, bind: BIND_SET, place: .Right }
+    Operator { sign: "^:=", name: UP_SET_DELAYED, bind: BIND_SET, place: .Right }
+    Operator { sign: "/:", name: TAG_SET, bind: BIND_SET, place: .Left }
     Operator { sign: ";", name: COMPOUND_EXPRESSION, bind: 10, place: .Together }
+    // The same with their names, for reading.
+    Operator { sign: "\\[Equal]", name: EQUAL, bind: BIND_COMPARISON, place: .Together }
+    Operator { sign: "\\[NotEqual]", name: UNEQUAL, bind: BIND_COMPARISON, place: .Together }
+    Operator { sign: "\\[LessEqual]", name: LESS_EQUAL, bind: BIND_COMPARISON, place: .Together }
+    Operator { sign: "\\[GreaterEqual]", name: GREATER_EQUAL, bind: BIND_COMPARISON, place: .Together }
+    Operator { sign: "\\[Element]", name: ELEMENT, bind: 250, place: .Together }
+    Operator { sign: "\\[Not]", name: NOT, bind: 230, place: .Before }
+    Operator { sign: "\\[And]", name: AND, bind: 225, place: .Together }
+    Operator { sign: "\\[Or]", name: OR, bind: 215, place: .Together }
+    Operator { sign: "\\[Rule]", name: RULE, bind: 120, place: .Right }
+    Operator { sign: "\\[RuleDelayed]", name: RULE_DELAYED, bind: 120, place: .Right }
+    Operator { sign: "\\[Function]", name: FUNCTION, bind: BIND_FUNCTION, place: .Right }
+    // Signs that nobody sees on most screens, so these are written as calls, see `is_only_read`.
+    Operator { sign: "\u{f3c7}", name: TRANSPOSE, bind: 670, place: .Behind }
+    Operator { sign: "\\[Transpose]", name: TRANSPOSE, bind: 670, place: .Behind }
+    Operator { sign: "\\[Conjugate]", name: CONJUGATE, bind: 670, place: .Behind }
+    Operator { sign: "\\[ConjugateTranspose]", name: CONJUGATE_TRANSPOSE, bind: 670, place: .Behind }
+    Operator { sign: "\u{f3da}", name: TENSOR_PRODUCT, bind: 487, place: .Together }
+    Operator { sign: "\\[TensorProduct]", name: TENSOR_PRODUCT, bind: 487, place: .Together }
+    Operator { sign: "\\[TensorWedge]", name: TENSOR_WEDGE, bind: 488, place: .Together }
 ]
+fn is_only_read(name: u32) -> bool { match name { TRANSPOSE | CONJUGATE | CONJUGATE_TRANSPOSE | TENSOR_PRODUCT | TENSOR_WEDGE => true, _ => false } }
+
+/// The Greek letters by their names, in the order of their numbers, where the one behind Rho is another Sigma.
+const GREEK: [str; 25] = ["Alpha", "Beta", "Gamma", "Delta", "CurlyEpsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda", "Mu", "Nu", "Xi", "Omicron", "Pi", "Rho", "FinalSigma", "Sigma", "Tau", "Upsilon", "CurlyPhi", "Chi", "Psi", "Omega"]
+/// What `\[name]` stands for: a Greek letter, a constant, or for `FormalK` and its like `\[FormalK]` itself, which nobody can give a value. Nothing for any other name.
+fn letter_with_name(name: str) -> Option<str> {
+    if name.starts_with("Formal") && letter_in_name(name[6..]) is .Some(_) { return .Some("\\[$name]") }
+    match name { "Infinity" => .Some("Infinity"), "Degree" => .Some("Degree"), "ExponentialE" => .Some("E"), "ImaginaryI" => .Some("I"), _ => if name.len() > 1 { letter_in_name(name) } else { .None } }
+}
+/// `k` for `K`, `K` for `CapitalK`, and a Greek letter for its name.
+fn letter_in_name(name: str) -> Option<str> {
+    let (large, bare) = (name.starts_with("Capital"), if name.starts_with("Capital") { name[7..].clone() } else { name.clone() })
+    if bare.len() == 1 && std.text.is_ascii_upper(bare.byte(0)) { return .Some(if large { bare } else { std.text.lower(bare) }) }
+    match bare { "Epsilon" if !large => return .Some("ϵ"), "Phi" if !large => return .Some("ϕ"), "CurlyTheta" if !large => return .Some("ϑ"), _ => {} }
+    let .Some(i) = GREEK.find_index({ g => g == bare || g == "Curly$bare" }) else { return .None }
+    let s = ""
+    s.push_scalar((if large { 0x391u32 } else { 0x3b1 }) + i.to_u32())
+    .Some(s)
+}

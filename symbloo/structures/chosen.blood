@@ -1,0 +1,240 @@
+/// Parts of a list that are chosen: the first one that fits, those that are marked in another list, the largest ones, those up to the first that does not fit, all but some. An association goes by its values and keeps its keys.
+// After ListFunctions.java, ListOperatorFunctions.java, SequenceFunctions.java, StructureFunctions.java and MinimalBy.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// Whether `f(x)` is `True`.
+fn Kernel.passes(mut k: Kernel, f: Term, x: Term) -> bool fails { GivenUp } { k.evaluate(k.apply(f, [x]))? == Term.of(TRUE) }
+fn Kernel.not_found(mut k: Kernel) -> Term { let why = k.text("NotFound"); k.make(MISSING, [why]) }
+
+/// `SelectFirst(x, test, other)`, `FirstCase(x, pattern, other, levels)` and `FirstPosition(x, pattern, other, levels)`, which hold their arguments behind the first one. `other` is what there is if nothing fits.
+fn Kernel.first_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, heads) = k.without_option(k.args(t), HEADS)
+    let (name, n) = (k.what(t), args.len())
+    // `{}` behind everything stands for no options.
+    if n > 1 && name == FIRST_CASE && k.what(args[n - 1]) == LIST && k.len(args[n - 1]) == 0 { args.truncate(n - 1); n -= 1 }
+    if n < 2 || n > (if name == SELECT_FIRST { 3 } else { 4 }) || name == SELECT_FIRST && !k.is_applied(args[0]) { return .None }
+    let (x, p) = (args[0], k.evaluate(args[1])?)
+    let found: Option<Term> = if name == SELECT_FIRST { let first: Option<Term> = .None; for a in k.entries(x) { if k.passes(p, a)? { first = .Some(a); break } }; first } else {
+        let .Some(l) = (if n == 4 { k.levels(k.evaluate(args[3])?) } else { Option.Some(if name == FIRST_CASE { Levels { from: 1, to: 1 } } else { Levels { from: 0, to: std.i64.MAX } }) }) else { return .None }
+        if name == FIRST_CASE {
+            let (h, one): (Harvest, Vec<Term>) = (k.harvest(p, l, heads, 1), [])
+            k.collect(x, h, 0, mut one)?
+            if one.is_empty() { .None } else { .Some(one[0]) }
+        } else {
+            let one: Vec<Finding> = []
+            k.search(x, Search { pattern: p, levels: l, heads: heads != .Some(Term.of(FALSE)), most: 1 }, mut [], mut one)?
+            if one.is_empty() { .None } else { .Some(k.way_in_words(x, one[0].way)) }
+        }
+    }
+    .Some(found ?? (if n > 2 { args[2] } else { k.not_found() }))
+}
+
+/// `Pick(x, marks, pattern)`: the parts of `x` that stand where something in `marks` fits, at every level of it. Nothing if `x` is not built like it.
+fn Kernel.pick(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, marks, p) = (k.arg(t, 0), k.arg(t, 1), if k.len(t) == 3 { k.arg(t, 2) } else { Term.of(TRUE) })
+    if k.matches(p, marks)? { return .Some(x) }
+    if !k.is_applied(x) || !k.is_applied(marks) { return .Some(k.make(SEQUENCE, [])) }
+    let .Some(y) = k.picked_by(x, marks, p)? else { k.say("Pick::incomp: ${k.shown(x)} and ${k.shown(marks)} are not built alike."); return .None }
+    .Some(y)
+}
+fn Kernel.picked_by(mut k: Kernel, x: Term, marks: Term, p: Term) -> Option<Term> fails { GivenUp } {
+    if k.len(x) != k.len(marks) { return .None }
+    let all: Vec<Term> = []
+    for i in 0..k.len(x) {
+        k.count_step()?
+        let (a, m) = (k.entry(x, i), k.entry(marks, i))
+        if k.matches(p, m)? { all.push(k.arg(x, i)) } else if k.is_applied(a) && k.is_applied(m) { let .Some(y) = k.picked_by(a, m, p)? else { return .None }; all.push(k.part_with(x, i, y)) }
+    }
+    .Some(k.apply(k.head(x), all))
+}
+
+/// How many are meant by `n` or `UpTo(n)` among as many as there are. Nothing, and a message, if that is no number or if there are not so many.
+fn Kernel.how_many(mut k: Kernel, t: Term, which: Term, there: u64) -> Option<u64> {
+    let up_to = k.what(which) == UP_TO && k.len(which) == 1
+    let .Some(n) = k.count_in(if up_to { k.arg(which, 0) } else { which }) else { k.say("${k.text_of(k.head(t))}::innfup: ${k.shown(which)} is no number of parts."); return .None }
+    if up_to { return .Some(std.num.min(n.to_u64(), there)) }
+    if n.to_u64() > there || n == ENDLESS { k.say("${k.text_of(k.head(t))}::insuff: There are only $there parts."); return .None }
+    .Some(n.to_u64())
+}
+/// The numbers of the keys in order, where equal ones stay as they are: by size, or by `before`, where `before(a, b)` says whether `a` can stand before `b`. Nothing if the size of one is not known.
+fn Kernel.order_by_size(mut k: Kernel, keys: Vec<Term>, before: Option<Term>, down: bool) -> Option<Vec<u64>> fails { GivenUp } {
+    let (order, clear): (Vec<u64>, bool) = ([i for i in 0..keys.len()], true)
+    if before is .None { for a in keys { if k.order_of(a, keys[0])? is .None { return .None } } }
+    order.sort_by({ a, b =>
+        let (i, j) = if down { (b, a) } else { (a, b) }
+        k.count_step()?
+        if before is .Some(p) { k.compare_by(p, keys[i], keys[j])? } else { match k.order_of(keys[i], keys[j])? { .Some(o) => o, .None => { clear = false; Ordering.Equal } } }
+    })?
+    if clear { .Some(order) } else { .None }
+}
+/// `TakeLargest(x, n, before)`, `TakeSmallest`, and with `By` behind their names by what `f` is for the parts. What is no value, as `Missing()` and `Indeterminate`, does not count.
+fn Kernel.take_by_size(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, name) = (k.arg(t, 0), k.what(t))
+    let (by, down) = (name == TAKE_LARGEST_BY || name == TAKE_SMALLEST_BY, name == TAKE_LARGEST || name == TAKE_LARGEST_BY)
+    let at = if by { 2u64 } else { 1 }
+    if !k.is_applied(x) || k.len(t) <= at || k.len(t) > at + 2 { return .None }
+    let there = k.those_at(x, [i for i in 0..k.len(x) if (match k.entry(x, i).at { INDETERMINATE | NULL | NONE => false, _ => true }) && !k.is_missing(k.entry(x, i))])
+    let .Some(n) = k.how_many(t, k.arg(t, at), k.len(there)) else { return .None }
+    let (keys, several, before): (Vec<Term>, bool, Option<Term>) = (k.entries(there), by && k.what(k.arg(t, 1)) == LIST && k.len(k.arg(t, 1)) > 0, if k.len(t) == at + 2 { .Some(k.arg(t, at + 1)) } else { .None })
+    if by { for i in 0..keys.len() { keys[i] = k.sort_key(k.arg(t, 1), keys[i])? } }
+    // For several functions the first one counts that tells two of them apart.
+    let order = k.order_by_size(keys, if several && before is .None { Option.Some(Term.of(ORDER)) } else { before }, down)?
+    if order is .None && !by { order = k.order_by_size(keys, .Some(Term.of(NUMERICAL_ORDER)), down)? }
+    let .Some(all) = order else { k.say("${k.text_of(k.head(t))}::tbnval: It is not known how large the values are."); return .None }
+    .Some(k.those_at(there, all[0..n]))
+}
+/// `MaximalBy(x, f, n, before)` and `MinimalBy`: all parts for which `f` is the largest or the smallest, or the `n` first ones. Here the order is that of `Sort`.
+fn Kernel.extreme_by(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n, down) = (k.arg(t, 0), k.len(t), k.what(t) == MAXIMAL_BY)
+    if !k.is_listed(x) { return .None }
+    if k.len(x) == 0 { return .Some(x) }
+    let keys: Vec<Term> = []
+    for a in k.entries(x) { keys.push(k.sort_key(k.arg(t, 1), a)?) }
+    let .Some(order) = k.order_by_size(keys, .Some(if n == 4 { k.arg(t, 3) } else { Term.of(ORDER) }), down)? else { return .None }
+    if n > 2 { return if k.how_many(t, k.arg(t, 2), k.len(x)) is .Some(m) { .Some(k.those_at(x, order[0..m])) } else { .None } }
+    .Some(k.those_at(x, [i for i in 0..keys.len() if keys[i] == keys[order[0]]]))
+}
+/// `RankedMax(x, n)` and `RankedMin(x, n)`: the `n`th one from the top or from below, and for an `n` below 0 from the other end.
+fn Kernel.ranked(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, .Some(n)) = (k.as_list(k.arg(t, 0)), k.small(k.arg(t, 1))) else { return .None }
+    let many = k.len(x).to_i64()
+    if k.what(x) != LIST || n == 0 || n > many || n < -many { return .None }
+    let .Some(order) = k.order_by_size(k.args(x), .None, k.what(t) == RANKED_MAX)? else { return .None }
+    .Some(k.arg(x, order[(if n > 0 { n - 1 } else { many + n }).to_u64()]))
+}
+/// `PositionLargest(x, n, before)` and `PositionSmallest`: where the largest or the smallest ones stand, or a list of that for each of the `n` largest values.
+fn Kernel.position_of_extreme(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n, largest) = (k.as_list(k.arg(t, 0)), k.len(t), k.what(t) == POSITION_LARGEST)
+    if !k.is_applied(x) { return .None }
+    let some: Option<i64> = if n == 1 || k.arg(t, 1) == Term.of(AUTOMATIC) { .None } else if k.count_in(if k.what(k.arg(t, 1)) == UP_TO && k.len(k.arg(t, 1)) == 1 { k.arg(k.arg(t, 1), 0) } else { k.arg(t, 1) }) is .Some(m) { .Some(m) } else { return .None }
+    let keys = k.args(x)
+    if keys.is_empty() { return .Some(k.make(LIST, [])) }
+    // Those of the same value, the smallest first.
+    let groups: Vec<Vec<u64>> = []
+    if keys.len() == 1 { groups.push([0]) } else if n < 3 {
+        let .Some(order) = k.order_by_size(keys, .None, false)? else { k.say("${k.text_of(k.head(t))}::rvec2: It is not known how large the values are."); return .None }
+        for i in order { if !groups.is_empty() && k.order_of(keys[groups[groups.len() - 1][0]], keys[i])? is .Some(.Equal) { groups[groups.len() - 1].push(i) } else { groups.push([i]) } }
+    } else {
+        for i in 0..keys.len() {
+            let (low, high, here): (u64, u64, Option<u64>) = (0, groups.len(), .None)
+            while low < high && here is .None {
+                let m = (low + high) / 2
+                let .Some(o) = k.small(k.evaluate(k.apply(k.arg(t, 2), [keys[groups[m][0]], keys[i]]))?) else { return .None }
+                if o == 0 { here = .Some(m) } else if o > 0 { low = m + 1 } else { high = m }
+            }
+            if here is .Some(m) { groups[m].push(i) } else { groups.insert(low, [i]) ?? () }
+        }
+    }
+    let lists = [k.make(LIST, [k.whole(i.to_i64() + 1) for i in g]) for g in groups]
+    let .Some(m) = some else { return .Some(lists[if largest { lists.len() - 1 } else { 0 }]) }
+    let all: Vec<Term> = []
+    for i in 0..std.num.min(m.to_u64(), lists.len()) { let g = lists[if largest { lists.len() - 1 - i } else { i }]; all.push(if largest && m != 1 { k.make(REVERSE, [g]) } else { g }) }
+    .Some(k.make(LIST, all))
+}
+/// `Commonest(x, n)`: what occurs most often, or the `n` that do, in the order in which they first occur.
+fn Kernel.commonest(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if !k.is_listed(x) { return .None }
+    let (firsts, many) = k.kinds(k.entries(x), .None, true)?
+    let order = [i for i in 0..firsts.len()]
+    order.sort_by({ a, b => many[b].cmp(many[a]) })
+    if k.len(t) == 1 { return .Some(k.make(LIST, [firsts[i] for i in order if many[i] == many[order[0]]])) }
+    let (which, up_to) = if k.what(k.arg(t, 1)) == UP_TO && k.len(k.arg(t, 1)) == 1 { (k.arg(k.arg(t, 1), 0), true) } else { (k.arg(t, 1), false) }
+    let .Some(n) = k.count_in(which) else { return .None }
+    if !up_to && n.to_u64() > firsts.len() { k.say("Commonest::dstlms: There are only ${firsts.len()} different ones.") }
+    .Some(k.make(LIST, [firsts[i] for i in order[0..std.num.min(n.to_u64(), firsts.len())]]))
+}
+
+/// `TakeWhile(x, test)`, `LengthWhile(x, test)` and `Discard(x, test, most)`
+fn Kernel.as_long_as(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, f, name) = (k.arg(t, 0), k.arg(t, 1), k.what(t))
+    if !k.is_applied(x) { return .None }
+    if name == DISCARD {
+        let (kept, .Some(most)) = (Vec.new<u64>(), if k.len(t) == 3 { k.count_in(k.arg(t, 2)) } else { Option.Some(ENDLESS) }) else { return .None }
+        for i in 0..k.len(x) { if most > 0 && k.passes(f, k.entry(x, i))? { most -= 1 } else { kept.push(i) } }
+        return .Some(k.those_at(x, kept))
+    }
+    let n = 0u64
+    while n < k.len(x) && k.passes(f, k.entry(x, n))? { n += 1 }
+    .Some(if name == TAKE_WHILE { k.those_at(x, [i for i in 0..n]) } else { k.whole(n.to_i64()) })
+}
+/// `DeleteMissing(x, levels, depth)`: without the parts that are missing, or that have something missing in them up to so many levels deeper.
+fn Kernel.delete_missing(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n) = (k.arg(t, 0), k.len(t))
+    if !k.is_listed(x) { return .None }
+    let (.Some(l), .Some(depth)) = (if n > 1 { k.levels(k.arg(t, 1)) } else { Option.Some(Levels { from: 1, to: 1 }) }, if n > 2 { k.count_in(k.arg(t, 2)) } else { Option.Some(0i64) }) else { return .None }
+    if l.from < 0 || l.to < 0 { .None } else { .Some(k.without_missing(x, 1, l, depth)?) }
+}
+fn Kernel.without_missing(mut k: Kernel, x: Term, level: i64, l: Levels, depth: i64) -> Term fails { GivenUp } {
+    k.count_step()?
+    let kept: Vec<Term> = []
+    for i in 0..k.len(x) {
+        let a = k.entry(x, i)
+        if level >= l.from && level <= l.to && k.has_missing(a, depth) { continue }
+        kept.push(if level < l.to && k.is_listed(a) { k.part_with(x, i, k.without_missing(a, level + 1, l, depth)?) } else { k.arg(x, i) })
+    }
+    k.apply(k.head(x), kept)
+}
+fn Kernel.has_missing(k: Kernel, t: Term, depth: i64) -> bool { k.what(t) == MISSING || depth > 0 && k.is_listed(t) && k.entries(t).any({ a => k.has_missing(a, depth - 1) }) }
+/// `DeleteElements(x, parts)` and `DeleteElements(x, n -> parts)`: without these parts, or without the first `n` of each.
+fn Kernel.delete_elements(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, what) = (k.arg(t, 0), k.arg(t, 1))
+    if !k.is_applied(x) || k.is_association(x) { return .None }
+    let (times, parts) = if k.is_any_rule(what) { (k.arg(what, 0), k.arg(what, 1)) } else { (k.make(DIRECTED_INFINITY, [ONE]), what) }
+    if k.what(parts) != LIST || k.what(times) == LIST && k.len(times) < k.len(parts) { return .None }
+    let left: Map<Term, i64> = Map.new()
+    for i in 0..k.len(parts) { let .Some(n) = k.count_in(if k.what(times) == LIST { k.arg(times, i) } else { times }) else { return .None }; left.insert(k.arg(parts, i), n) }
+    let kept: Vec<Term> = []
+    for a in k.args(x) { k.count_step()?; if left.get_cloned(a) is .Some(n) && n > 0 { left.insert(a, if n == ENDLESS { n } else { n - 1 }) } else { kept.push(a) } }
+    .Some(k.apply(k.head(x), kept))
+}
+
+/// Questions about the parts of a list, and sets that are made of several.
+fn Kernel.about_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n, name) = (k.arg(t, 0), k.len(t), k.what(t))
+    match name {
+        DUPLICATE_FREE_Q if k.is_applied(x) => {
+            let (all, ask): (Vec<Term>, Option<Term>) = (k.entries(x), if n == 2 && k.arg(t, 1) != Term.of(SAME_Q) { .Some(k.arg(t, 1)) } else { .None })
+            if ask is .None { return .Some(truth(k.kinds(all, .None, true)?.0.len() == all.len())) }
+            for i in 0..all.len() { for j in i + 1..all.len() { k.count_step()?; if k.are_same_by(ask, all[j], all[i])? { return .Some(Term.of(FALSE)) } } }
+            .Some(Term.of(TRUE))
+        }
+        COUNT_DISTINCT | COUNT_DISTINCT_BY if k.is_applied(x) => { let all: Set<Term> = Set.new(); for a in k.entries(x) { k.count_step()?; let _ = all.insert(if n == 2 { k.evaluate(k.apply(k.arg(t, 1), [a]))? } else { a }) }; .Some(k.whole(all.len().to_i64())) }
+        DELETE_DUPLICATES_BY if k.is_applied(x) => { let (seen, kept): (Set<Term>, Vec<u64>) = (Set.new(), []); for i in 0..k.len(x) { k.count_step()?; if seen.insert(k.sort_key(k.arg(t, 1), k.entry(x, i))?) { kept.push(i) } }; .Some(k.those_at(x, kept)) }
+        ALL_SAME_BY if k.is_listed(x) => {
+            let first: Option<Term> = .None
+            for a in k.entries(x) { let y = k.evaluate(k.apply(k.arg(t, 1), [a]))?; if first is .Some(z) { if !k.is_same(y, z) { return .Some(Term.of(FALSE)) } } else { first = .Some(y) } }
+            .Some(Term.of(TRUE))
+        }
+        ALL_MATCH | ANY_MATCH => {
+            let parts = if n == 3 { let y = k.evaluate(k.make(LEVEL, [x, k.arg(t, 2)]))?; if k.what(y) != LIST { return .None }; k.args(y) } else { k.entries(x) }
+            for a in parts { if k.matches(k.arg(t, 1), a)? != (name == ALL_MATCH) { return .Some(truth(name == ANY_MATCH)) } }
+            .Some(truth(name == ALL_MATCH))
+        }
+        UNIQUE_ELEMENTS if k.what(x) == LIST => {
+            if !k.args(x).all({ a => k.is_applied(a) && !k.is_association(a) }) { return .None }
+            // Of each list what is in none of the others, each once.
+            let (lists, ask, all): (Vec<Term>, Option<Term>, Vec<Term>) = (k.args(x), if n == 2 { .Some(k.arg(t, 1)) } else { .None }, [])
+            for i in 0..lists.len() {
+                let others: Vec<Term> = []
+                for j in 0..lists.len() { if j != i { others.append_move(k.args(lists[j])) } }
+                all.push(k.apply(k.head(lists[i]), k.kinds(k.those_in(k.args(lists[i]), others, ask, false)?, ask)?.0))
+            }
+            .Some(k.make(LIST, all))
+        }
+        _ => .None
+    }
+}
+/// `SymmetricDifference(x, y, ..)`: what is in an odd number of them, in order, with an option `SameTest`.
+fn Kernel.symmetric_difference(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (lists, ask) = k.without_option(k.args(t), SAME_TEST)
+    if lists.is_empty() || !lists.all({ x => k.is_applied(x) }) { return .None }
+    if !lists.all({ x => k.head(x) == k.head(lists[0]) }) { k.say("SymmetricDifference::heads2: The heads are not all the same."); return .None }
+    if lists.len() == 1 && k.what(lists[0]) != LIST { return .Some(lists[0]) }
+    let odd: Vec<Term> = []
+    for i in 0..lists.len() {
+        for a in k.args(lists[i]) { k.count_step()?; let many = 1u64; for j in 0..lists.len() { if j != i && !k.those_in([a], k.args(lists[j]), ask, true)?.is_empty() { many += 1 } }; if many % 2 == 1 { odd.push(a) } }
+    }
+    odd.sort_by({ a, b => k.compare(a, b) })
+    .Some(k.apply(k.head(lists[0]), k.kinds(odd, ask)?.0))
+}

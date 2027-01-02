@@ -1,0 +1,205 @@
+/// The functions of matrices in `lists` with options behind their arguments: everything modulo a number, what counts as 0, and how the matrix is kept. They come here with whatever the table of `lists` has no answer to.
+// After LinearAlgebra.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+fn Kernel.with_matrix_options(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let name = k.what(t)
+    if name == MINORS { return if k.len(t) == 2 && k.small(k.arg(t, 1)) is .Some(m) && m < 0 { .Some(k.make(LIST, [])) } else { .None } }
+    if name == IDENTITY_MATRIX && k.len(t) == 2 && k.arg(t, 1) == Term.of(LIST) { return .Some(k.make(name, [k.arg(t, 0)])) }
+    if name == EIGENVALUES || name == EIGENVECTORS || name == EIGENSYSTEM { if k.as_single_matrix(k.arg(t, 0))? is .Some(m) { let args = k.args(t); args[0] = m; return .Some(k.make(name, args)) } }
+    let .Some((args, options)) = k.options_behind(t, [METHOD, ZERO_TEST, TOLERANCE, MODULUS, TARGET_STRUCTURE]) else { return .None }
+    if args.is_empty() { return .None }
+    if args.len() == k.len(t) { k.say_why_not(t); return .None }
+    let plain = k.make(name, args)
+    if name == IDENTITY_MATRIX || name == DIAGONAL_MATRIX {
+        let .Some(s) = options[4] else { return .None }
+        return match k.text_of(s) { "Dense" => .Some(plain), "Sparse" => .Some(k.as_sparse_array(k.evaluate(plain)?)), _ => .None }
+    }
+    if options[4] is .Some(_) { return .None }
+    if options[3] is .Some(n) && n != ZERO { let .Some(modulus) = k.whole_number(n) else { return .None }; if modulus.sign() <= 0 || modulus.is_one() { return .None }; return k.matrix_modulo(name, args, modulus.clone())? }
+    let decimal = k.has_decimal(k.make(LIST, args))
+    // A way to do it changes nothing in the result, but some are only for certain matrices.
+    if options[0] is .Some(m) {
+        let fits = match k.text_of(m) { "Cholesky" => k.evaluate(k.make(POSITIVE_DEFINITE_MATRIX_Q, [args[0]]))? == Term.of(TRUE), "Banded" => decimal, "Krylov" | "Multifrontal" | "Arnoldi" | "Direct" | "DivisionFreeRowReduction" | "OneStepRowReduction" | "CofactorExpansion" => true, _ => false }
+        if !fits { return .None }
+    }
+    // Zeros among exact numbers are proven, whatever the test is.
+    if options[1] is .Some(ask) && (decimal || !given_is_numeric(k, args[0])) {
+        if name == EIGENVECTORS || name == EIGENSYSTEM { return k.eigenvectors_by_test(name, args, ask)? }
+        return if name == NULL_SPACE || name == ROW_REDUCE { k.rows_by_test(name, args[0], options[1], .None)? } else { .None }
+    }
+    if decimal && options[2] is .Some(part) {
+        if name == NULL_SPACE || name == ROW_REDUCE { return k.rows_by_test(name, args[0], .None, options[2])? }
+        if name != MATRIX_RANK { return .None }
+        let .Some(values) = k.singular_value_list(k.make(SINGULAR_VALUE_LIST, [args[0], k.make(RULE, [Term.of(TOLERANCE), part])]))? else { return .None }
+        return .Some(k.whole(k.args(values).count({ v => k.number_of(v) is .Some(x) && !x.is_zero() }).to_i64()))
+    }
+    .Some(plain)
+}
+/// Why a function of a matrix has no value without options.
+fn Kernel.say_why_not(mut k: Kernel, t: Term) {
+    let (x, name) = (k.arg(t, 0), k.text_of(k.head(t)).to_owned())
+    let square = k.square_in(x) is .Some(_)
+    match k.what(t) {
+        CHARACTERISTIC_POLYNOMIAL | EIGENVALUES | EIGENVECTORS | EIGENSYSTEM if k.what(x) == LIST && !square => k.say("$name::matsq: ${k.shown(x)} is not a square matrix.")
+        EIGENVALUES | EIGENVECTORS | EIGENSYSTEM if square && k.len(t) == 2 => if k.whole_numbers_in(k.arg(t, 1)) is .Some(_) { k.say("$name::takeeigen: There are only ${k.len(x)} eigenvalues, and not ${k.shown(k.arg(t, 1))}.") } else { k.say("$name::seqs: ${k.shown(k.arg(t, 1))} does not say which eigenvalues are wanted.") }
+        TRANSPOSE if k.len(t) == 2 && k.what(x) == LIST => {
+            let (order, depth) = (k.arg(t, 1), k.dimensions(x).len().to_i64())
+            if k.whole_numbers_in(order) is .Some(to) && k.what(order) == LIST && to.all({ n => n > 0 }) {
+                let most = to.fold(0i64, { a, b => std.num.max(a, b) })
+                if to.len().to_i64() != depth { k.say("Transpose::perm: ${k.shown(order)} is no order of $depth indices.") } else if most > depth { k.say("Transpose::perm2: ${k.shown(order)} has more than the $depth indices.") } else if ![n for n in 1..=most].all({ n => to.contains(n) }) { k.say("Transpose::newdims: ${k.shown(order)} leaves out an index.") } else { k.say("Transpose::diagnl: ${k.shown(order)} makes one index of several with different lengths.") }
+            } else { k.say("Transpose::permspec: ${k.shown(order)} is no order of indices.") }
+        }
+        _ => {}
+    }
+}
+
+/// Whether an entry counts as 0: by the test, or because it is not larger than `least`.
+fn Kernel.passes_for_zero(mut k: Kernel, a: Term, ask: Option<Term>, least: f64) -> bool fails { GivenUp } { if ask is .Some(f) { k.evaluate(k.apply(f, [a]))? == Term.of(TRUE) } else { k.near(a)? is .Some(z) && z.size() <= least } }
+/// The reduced rows where a test decides what can be a pivot. What counts as 0 among decimals is 0 from then on.
+fn Kernel.reduced_by_test(mut k: Kernel, given: Vec<Vec<Term>>, ask: Option<Term>, least: f64) -> Reduced fails { GivenUp } {
+    let (rows, pivots, columns, numeric) = (given.clone(), Vec.new<u64>(), given[0].len(), given.all({ r => r.all({ a => k.notes[a.at.to_u64()].numeric }) }))
+    for c in 0..columns {
+        let (at, best, size) = (pivots.len(), rows.len(), 0.0f64)
+        for i in at..rows.len() {
+            if k.passes_for_zero(rows[i][c], ask, least)? { if numeric { rows[i][c] = ZERO }; continue }
+            // Of decimals the largest one, and otherwise the first one.
+            let here = if numeric && k.near(rows[i][c])? is .Some(z) { z.size() } else { 1.0e-300 }
+            if here > size { best = i; size = here }
+        }
+        if best == rows.len() { continue }
+        rows.swap(at, best)
+        let back = k.make(POWER, [rows[at][c], MINUS_ONE])
+        for j in c..columns { rows[at][j] = k.shorter(k.make(TIMES, [rows[at][j], back]))? }
+        for i in 0..rows.len() { let times = rows[i][c]; if i != at && times != ZERO { for j in c..columns { rows[i][j] = k.less_times(rows[i][j], times, rows[at][j])? }; rows[i][c] = ZERO } }
+        pivots.push(c)
+    }
+    Reduced { rows, pivots }
+}
+/// `NullSpace(m)` and `RowReduce(m)` with `ZeroTest -> f`, or with `Tolerance -> t`, where everything up to this part of the largest entry is 0. If the singular values, counted in the same way, say that the steps have missed some vectors, it is those that belong to the smallest singular values.
+fn Kernel.rows_by_test(mut k: Kernel, name: u32, x: Term, ask: Option<Term>, part: Option<Term>) -> Option<Term> fails { GivenUp } {
+    let .Some(given) = k.rows_in(x) else { return .None }
+    let (least, most) = (0.0f64, 0.0f64)
+    if part is .Some(p) { let .Some(z) = k.near(p)? else { return .None }; for r in given { for a in r { let .Some(y) = k.near(a)? else { return .None }; most = std.f64.max(most, y.size()) } }; least = z.re * most }
+    let (exactly, _) = k.with_guard(x)
+    let r = k.reduced_by_test(k.rows_in(exactly) ?? given, ask, least)?
+    if name == NULL_SPACE && part is .Some(p) && k.digital(given)? is .Some(d) {
+        let all = k.singular_digits(d)?
+        let cut = all.s[0].mul(Real.of_f64(least / most) ?? Real.small(0), 60)
+        let rank = all.s.count({ s => s.sign() > 0 && s >= cut })
+        if given[0].len() > rank + (given[0].len() - r.pivots.len()) { return .Some(k.last_singular_vectors(all, rank, d)) }
+    }
+    let value = if name == ROW_REDUCE { k.matrix(r.rows) } else { let all = k.null_space(r, given[0].len()); k.make(LIST, all) }
+    if !k.has_decimal(x) { return .Some(value) }
+    let (rounded, rows) = (k.without_guard(value, true)?, Vec.new<Term>())
+    for r in k.args(rounded) { rows.push(k.make(LIST, [if a == ZERO { k.double(0.0) } else { a } for a in k.args(r)])) }
+    .Some(k.make(LIST, rows))
+}
+/// The vectors `v` from the one at `rank` on, each with its last entry above 0.
+fn Kernel.last_singular_vectors(mut k: Kernel, all: Singular, rank: u64, d: Digital) -> Term {
+    let rows: Vec<Vec<Complex>> = []
+    for v in all.v[rank..] {
+        let last = v.len() - 1
+        while last > 0 && (v[last].is_zero() || v[last].size() < -40) { last -= 1 }
+        let turn = v[last].conjugate().div(Complex.real(v[last].abs(d.w)), d.w)
+        rows.push([z.mul(turn, d.w) for z in v])
+    }
+    k.matrix_from_digits(rows, d, 0)
+}
+/// The null space of a matrix with decimals that is nearly singular, by its singular values: of the vectors that the steps of Gauss find there, which are `found`, the products with the matrix are not as small as they can be. Nothing if they are.
+fn Kernel.singular_null_space(mut k: Kernel, rows: Vec<Vec<Term>>, found: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    if found.is_empty() || !rows.any({ r => r.any({ a => k.has_decimal(a) }) }) { return .None }
+    let (.Some(d), .Some(v)) = (k.digital(rows)?, k.digital([k.args(f) for f in found])?) else { return .None }
+    let good = true
+    for r in d.rows { for x in v.rows { let left = product_of_digits([z.conjugate() for z in r], x, d.w); good = good && (left.is_zero() || left.size() <= size_of_digits(d.rows) + size_of_digits([x.clone()]) + d.cut().size()) } }
+    if good { return .None }
+    let all = k.singular_digits(d)?
+    .Some(k.last_singular_vectors(all, rows[0].len() - found.len(), d))
+}
+/// `Eigenvectors(m, n, ZeroTest -> f)` and `Eigensystem`: eigenvalues whose difference counts as 0 are one, whose vectors are those of the null space with the same test, with zeros for the ones that are missing.
+fn Kernel.eigenvectors_by_test(mut k: Kernel, name: u32, args: Vec<Term>, ask: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(rows), .Some(values), .Some(vectors)) = (k.square_in(args[0]), k.eigenvalues(args[0])?, k.eigenvectors(args[0])?) else { return .None }
+    let (n, group) = (rows.len(), [i for i in 0..rows.len()])
+    for i in 0..n { for j in 0..i { if group[i] != group[j] && k.passes_for_zero(k.evaluate(k.make(PLUS, [values[i], k.make(TIMES, [MINUS_ONE, values[j]])]))?, Option.Some(ask), 0.0)? { let (from, to) = (group[i], group[j]); for l in 0..n { if group[l] == from { group[l] = to } } } } }
+    for first in 0..n {
+        let same = [i for i in 0..n if group[i] == group[first]]
+        if same[0] != first || same.len() < 2 { continue }
+        let less = k.matrix([[if i == j { k.evaluate(k.make(PLUS, [rows[i][j], k.make(TIMES, [MINUS_ONE, values[first]])]))? } else { rows[i][j] } for j in 0..n] for i in 0..n])
+        let .Some(null) = k.rows_by_test(NULL_SPACE, less, Option.Some(ask), .None)? else { return .None }
+        for i in 0..same.len() { vectors[same[i]] = if i < k.len(null) { k.arg(null, i) } else { k.make(LIST, [if k.has_decimal(less) { k.double(0.0) } else { ZERO } for _ in 0..n]) } }
+    }
+    let .Some(places) = k.places_to_take(n.to_i64(), if args.len() > 1 { args[1] } else { Term.of(ALL) }) else { return .None }
+    let some = k.make(LIST, [vectors[i] for i in places])
+    .Some(if name == EIGENVECTORS { some } else { let w = k.make(LIST, [values[i] for i in places]); k.make(LIST, [w, some]) })
+}
+/// The matrix whose eigenvalues are the numbers `w` with `a.x == w*b.x`, for `{a, b}` with a `b` that has an inverse; for `{a}` it is `a`.
+fn Kernel.as_single_matrix(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(x) != LIST || k.len(x) == 0 || k.len(x) > 2 { return .None }
+    let .Some(a) = k.square_in(k.arg(x, 0)) else { return .None }
+    if k.len(x) == 1 { return .Some(k.arg(x, 0)) }
+    let .Some(b) = k.square_in(k.arg(x, 1)) else { return .None }
+    if a.len() != b.len() { return .None }
+    let .Some(back) = k.inverse(k.arg(x, 1))? else { return .None }
+    .Some(k.multiplied(back, k.arg(x, 0))?)
+}
+
+/// The same with the remainders modulo `n` in the place of all numbers. Nothing if a denominator, or a number by which a row would have to be divided, has no inverse there.
+fn Kernel.matrix_modulo(mut k: Kernel, name: u32, args: Vec<Term>, n: Whole) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.remainders_in(args[0], n) else { return .None }
+    let (many, columns) = (rows.len(), rows[0].len())
+    if name == DET || name == INVERSE {
+        if args.len() != 1 || many != columns { return .None }
+        let det = k.evaluate(k.make(DET, [k.matrix_of_wholes(rows)]))?
+        let .Some(d) = k.whole_number(det) else { return .None }
+        let rest = d.modulo(n)
+        if name == DET { return .Some(k.number(.Whole { n: rest })) }
+        let (.Some(back), .Some(other)) = (rest.inverse_mod(n), k.adjugate(k.matrix_of_wholes(rows))?) else { k.say("Inverse::ninv: The determinant has no inverse modulo ${n.to_str()}."); return .None }
+        let .Some(all) = k.remainders_in(other, n) else { return .None }
+        return .Some(k.matrix_of_wholes([[a.mul(back).modulo(n) for a in r] for r in all]))
+    }
+    let right = if name == LINEAR_SOLVE && args.len() == 2 { let b = k.rows_in(args[1]) ?? [[a] for a in k.args_of(args[1], LIST)]; if b.len() != many { return .None }; let .Some(r) = k.remainders_in(k.matrix(b), n) else { return .None }; r } else if args.len() == 1 && name != LINEAR_SOLVE { [Vec.new<Whole>() for _ in rows] } else { return .None }
+    for i in 0..many { rows[i].append_move(right[i].clone()) }
+    let pivots: Vec<u64> = []
+    for c in 0..columns {
+        k.count_step()?
+        let at = pivots.len()
+        let .Some(i) = [i for i in at..many].find_index({ i => rows[i][c].inverse_mod(n) is .Some(_) }) else { if [i for i in at..many].any({ i => !rows[i][c].is_zero() }) { return .None }; continue }
+        rows.swap(at, at + i)
+        let .Some(by) = rows[at][c].inverse_mod(n) else { return .None }
+        rows[at] = [a.mul(by).modulo(n) for a in rows[at]]
+        for j in 0..many { if j != at && !rows[j][c].is_zero() { k.count_step()?; let times = rows[j][c].clone(); rows[j] = [rows[j][l].sub(times.mul(rows[at][l])).modulo(n) for l in 0..rows[j].len()] } }
+        pivots.push(c)
+    }
+    match name {
+        ROW_REDUCE => .Some(k.matrix_of_wholes(rows))
+        MATRIX_RANK => .Some(k.whole(pivots.len().to_i64()))
+        NULL_SPACE => {
+            // One vector for each column without a pivot, the last one first.
+            let all: Vec<Vec<Whole>> = []
+            for c in 0..columns { if !pivots.contains(c) { let v = [Whole.of(if i == c { 1 } else { 0 }) for i in 0..columns]; for i in 0..pivots.len() { v[pivots[i]] = rows[i][c].neg().modulo(n) }; all.push(v) } }
+            all.reverse()
+            .Some(k.matrix_of_wholes(all))
+        }
+        LINEAR_SOLVE => {
+            for r in rows[pivots.len()..] { if r[columns..].to_vec().any({ a => !a.is_zero() }) { k.say("LinearSolve::nosol: The equations contradict each other."); return .None } }
+            let all = [[Whole.of(0) for _ in right[0]] for _ in 0..columns]
+            for i in 0..pivots.len() { all[pivots[i]] = rows[i][columns..].to_vec() }
+            let y = k.matrix_of_wholes(all)
+            .Some(if k.rows_in(args[1]) is .Some(_) { y } else { k.make(LIST, [k.arg(r, 0) for r in k.args(y)]) })
+        }
+        _ => .None
+    }
+}
+fn Kernel.matrix_of_wholes(mut k: Kernel, rows: Vec<Vec<Whole>>) -> Term { k.matrix([[k.number(.Whole { n: a.clone() }) for a in r] for r in rows]) }
+/// The rows of a matrix of fractions as remainders.
+fn Kernel.remainders_in(k: Kernel, x: Term, n: Whole) -> Option<Vec<Vec<Whole>>> {
+    let all: Vec<Vec<Whole>> = []
+    for r in k.rows_in(x)? {
+        let row: Vec<Whole> = []
+        for a in r {
+            match k.number_of(a)? { .Whole { n: v } => row.push(v.modulo(n)), .Fraction { x: q } => row.push(q.numerator().mul(q.denominator().inverse_mod(n)?).modulo(n)), _ => return .None }
+        }
+        all.push(row)
+    }
+    .Some(all)
+}

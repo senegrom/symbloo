@@ -1,0 +1,245 @@
+/// Vectors at right angles, and a matrix as a product of simpler ones: the decompositions of Gram and Schmidt, Cholesky, Gauss, Hessenberg and Schur.
+// After LinearAlgebra.java and MatrixDecompositionFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// As one quotient, and then shorter if that is possible at once.
+fn Kernel.shorter(mut k: Kernel, t: Term) -> Term fails { GivenUp } { k.simplest(k.evaluate(t)?)? }
+/// `f(a, b)` for the product of two vectors: `a.Conjugate(b)` if nobody has given one.
+fn Kernel.product_by(mut k: Kernel, f: Option<Term>, a: Term, b: Term) -> Term fails { GivenUp } {
+    if f is .Some(g) { return k.shorter(k.apply(g, [a, b]))? }
+    k.evaluate(k.make(DOT, [a, k.make(CONJUGATE, [b])]))?
+}
+/// `x-c*y`, part by part if these are lists.
+fn Kernel.less_times(mut k: Kernel, x: Term, c: Term, y: Term) -> Term fails { GivenUp } {
+    if k.what(x) != LIST { return k.shorter(k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, c, y])]))? }
+    let all: Vec<Term> = []
+    for i in 0..k.len(x) { all.push(k.less_times(k.arg(x, i), c, if k.what(y) == LIST { k.arg(y, i) } else { y })?) }
+    k.make(LIST, all)
+}
+/// What is left of each of them without its parts in the directions of those before it, and the squares of the lengths; 0 for one that is made of the others.
+fn Kernel.without_earlier(mut k: Kernel, given: Vec<Term>, f: Option<Term>) -> Vec<(Term, Term)> fails { GivenUp } {
+    let all: Vec<(Term, Term)> = []
+    for a in given {
+        let rest = a
+        // With decimals once more, for after the first time a little is left because of rounding.
+        for _ in 0..(if k.has_decimal(a) { 2u64 } else { 1 }) { for (u, square) in all { if square != ZERO { rest = k.less_times(rest, k.shorter(k.make(TIMES, [k.product_by(f, rest, u)?, k.make(POWER, [square, MINUS_ONE])]))?, u)? } } }
+        let square = k.product_by(f, rest, rest)?
+        let none = if k.number_of(square) is .Some(n) { n.is_zero() || !n.is_exact() && n.size() <= 1.0e-28 * (if k.number_of(k.product_by(f, a, a)?) is .Some(m) { m.size() } else { 1.0 }) } else { k.is_zero(square)? != .No }
+        all.push((rest, if none { ZERO } else { square }))
+    }
+    all
+}
+/// The same with the length 1, as rows; or, if `bare`, only those that are not made of the others.
+fn Kernel.at_right_angles(mut k: Kernel, given: Vec<Vec<Term>>, bare: bool) -> Vec<Vec<Term>> fails { GivenUp } {
+    let all: Vec<Vec<Term>> = []
+    for (u, square) in k.without_earlier([k.make(LIST, r) for r in given], .None)? {
+        if square == ZERO { if !bare { all.push([if k.has_decimal(u) { k.double(0.0) } else { ZERO } for _ in k.args(u)]) }; continue }
+        all.push(k.over_length(u, square)?)
+    }
+    all
+}
+/// The parts of a vector divided by the root of this number.
+fn Kernel.over_length(mut k: Kernel, u: Term, square: Term) -> Vec<Term> fails { GivenUp } {
+    let all: Vec<Term> = []
+    let by = k.evaluate(k.make(POWER, [square, k.fraction(Fraction.small(-1, 2))]))?
+    for a in k.args(u) { all.push(k.evaluate(k.make(TIMES, [a, by]))?) }
+    all
+}
+/// `Orthogonalize({a, b, ..}, f)`: vectors of the length 1 at right angles to each other that make the same space; 0 in the place of one that is made of those before it. `f` is another product of two of them, which need not be lists then.
+fn Kernel.orthogonalize(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [METHOD, TOLERANCE]) else { return .None }
+    let x = args[0]
+    if args.len() > 2 || k.what(x) != LIST { return .None }
+    let way = if options[0] is .Some(m) { k.text_of(m).to_owned() } else { "GramSchmidt" }
+    if ["GramSchmidt", "ModifiedGramSchmidt", "Reorthogonalization", "Householder"].to_vec().all({ m => m != way }) { k.say("Orthogonalize::ornex: $way is no method."); return .None }
+    if args.len() == 2 {
+        let all: Vec<Term> = []
+        for (u, square) in k.without_earlier(k.args(x), .Some(args[1]))? { all.push(k.evaluate(k.make(TIMES, if square == ZERO { [ZERO, u] } else { [k.make(POWER, [square, k.fraction(Fraction.small(-1, 2))]), u] }))?) }
+        return .Some(k.make(LIST, all))
+    }
+    let .Some(rows) = k.rows_in(x) else { return .None }
+    if !k.has_decimal(x) { return .Some(k.matrix(k.at_right_angles(rows, false)?)) }
+    let .Some(d) = k.digital(rows)? else { return .Some(k.matrix(k.at_right_angles(rows, false)?)) }
+    if way == "Householder" && d.rows.len() <= d.rows[0].len() { let (q, _) = k.qr_digits(Digital { rows: [[d.rows[i][j].clone() for i in 0..d.rows.len()] for j in 0..d.rows[0].len()], w: d.w, right: d.right })?; return .Some(k.matrix_from_digits([[z.conjugate() for z in r] for r in q], d, 0)) }
+    let (all, w) = (Vec.new<Vec<Complex>>(), d.w)
+    for r in d.rows {
+        k.count_step()?
+        let (u, first) = (r.clone(), product_of_digits(r, r, w).re)
+        for _ in 0..2u64 { for q in all { let c = product_of_digits(q, u, w); for i in 0..u.len() { u[i] = u[i].sub(c.mul(q[i], w), w) } } }
+        let size = product_of_digits(u, u, w).re
+        // A vector that has lost all but its last digits is made of the others.
+        let cut = d.cut()
+        if size <= first.mul(cut, w).mul(cut, w) { all.push([zero_of_digits() for _ in u]); continue }
+        let by = Complex.real(Real.small(1).div(size.sqrt(w) ?? Real.small(1), w))
+        all.push([z.mul(by, w) for z in u])
+    }
+    .Some(k.matrix_from_digits(all, d, 0))
+}
+/// `Projection(u, v, f)`: the part of `u` in the direction of `v`, or in the space that the rows of a matrix `v` make.
+fn Kernel.projection(mut k: Kernel, u: Term, v: Term, f: Option<Term>) -> Option<Term> fails { GivenUp } {
+    if f is .None || k.what(u) == LIST {
+        if k.what(u) != LIST || k.what(v) != LIST || k.args(u).any({ a => k.what(a) == LIST }) { return .None }
+        if k.len(u) == 0 && k.len(v) == 0 { return .Some(v) }
+        if f is .None && k.rows_in(v) is .Some(rows) && rows[0].len() == k.len(u) {
+            let sum = k.make(LIST, [ZERO for _ in k.args(u)])
+            for (w, square) in k.without_earlier([k.make(LIST, r) for r in rows], .None)? { if square != ZERO { sum = k.less_times(sum, k.shorter(k.make(TIMES, [MINUS_ONE, k.product_by(.None, u, w)?, k.make(POWER, [square, MINUS_ONE])]))?, w)? } }
+            return .Some(sum)
+        }
+        if k.len(u) != k.len(v) { k.say("Projection::length: The vectors ${k.shown(u)} and ${k.shown(v)} have different lengths."); return .None }
+    }
+    let square = k.product_by(f, v, v)?
+    if k.number_of(square) is .Some(n) && n.is_zero() || !k.is_number(square) && k.is_zero(square)? != .No { return .Some(v) }
+    let c = k.evaluate(k.make(TIMES, [k.product_by(f, u, v)?, k.make(POWER, [square, MINUS_ONE])]))?
+    .Some(k.evaluate(k.make(TIMES, [c, v]))?)
+}
+
+/// With a double in it `f` is worked out with forty digits, and only the result is rounded: `t` with all doubles as such numbers, and whether there was one.
+fn Kernel.with_guard(mut k: Kernel, t: Term) -> (Term, bool) {
+    if k.number_of(t) is .Some(n) {
+        let (re, im) = n.to_f64s()
+        return match n { .Double { .. } | .DoubleComplex { .. } => (k.number(.LongComplex { re: with_forty(re), im: with_forty(im) }), true), _ => (t, false) }
+    }
+    if !k.has_decimal(t) { return (t, false) }
+    let (args, found) = (k.args(t), false)
+    for i in 0..args.len() { let (a, there) = k.with_guard(args[i]); args[i] = a; found = found || there }
+    (k.apply(k.head(t), args), found)
+}
+fn with_forty(x: f64) -> Sure { if x == 0.0 { Sure { x: Real.small(0), p: std.f64.INFINITY } } else { Sure.of(Real.of_f64(x) ?? Real.small(0), 40.0) } }
+/// The result with doubles again, and if `all` with a decimal in the place of every number but 0.
+fn Kernel.without_guard(mut k: Kernel, t: Term, all: bool) -> Term fails { GivenUp } {
+    if k.number_of(t) is .Some(n) {
+        if n.is_exact() && (!all || n.is_zero()) { return t }
+        let (a, b) = match n { .Long { x } => (x.x.clone(), Real.small(0)), .LongComplex { re, im } => (re.x.clone(), im.x.clone()), _ => { let (re, im) = n.to_f64s(); (Real.of_f64(re) ?? Real.small(0), Real.of_f64(im) ?? Real.small(0)) } }
+        return k.near_double(a, b)
+    }
+    if !k.is_applied(t) || !all && !k.has_decimal(t) { return t }
+    if k.notes[t.at.to_u64()].numeric && all { return k.decimal(t)? ?? t }
+    // Exponents stay as they are.
+    let args = k.args(t)
+    for i in 0..args.len() { if !(k.is_power(t) && i == 1) { args[i] = k.without_guard(args[i], all && k.what(t) == LIST)? } }
+    k.evaluate(k.apply(k.head(t), args))?
+}
+
+/// `QRDecomposition(m)`: `{q, r}` with `m == ConjugateTranspose(q).r`, where the rows of `q` have the length 1 and stand at right angles, and `r` is 0 below its diagonal. An exact `q` has as many rows as `m` has independent columns, or with `Full` as many as `m` has rows.
+fn Kernel.qr_decomposition(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, full) = (k.arg(t, 0), k.len(t) == 2)
+    let .Some(rows) = k.rows_in(x) else { return .None }
+    let (m, n) = (rows.len(), rows[0].len())
+    if full && (k.arg(t, 1) != Term.of(FULL) || m < n) { return .None }
+    if k.has_decimal(x) && !full && k.digital(rows)? is .Some(d) { let (q, r) = k.qr_digits(d)?; return .Some(k.make(LIST, [k.matrix_from_digits(q, d, 0), k.matrix_from_digits(r, d, size_of_digits(d.rows))])) }
+    let (q, r, done): (Vec<Vec<Term>>, Vec<Vec<Term>>, u64) = ([], [], 0)
+    for (u, square) in k.without_earlier([k.make(LIST, [row[j] for row in rows]) for j in 0..n], .None)? {
+        done += 1
+        if square == ZERO { continue }
+        let unit = k.over_length(k.evaluate(k.make(CONJUGATE, [u]))?, square)?
+        let row = [ZERO for _ in 1..done]
+        for j in done - 1..n { row.push(k.evaluate(k.make(TIMES, [k.product_by(.None, k.make(LIST, [a[j] for a in rows]), u)?, k.make(POWER, [square, k.fraction(Fraction.small(-1, 2))])]))?) }
+        q.push(unit)
+        r.push(row)
+    }
+    if q.is_empty() { q.push([if i == 0 { ONE } else { ZERO } for i in 0..m]); r.push([ZERO for _ in 0..n]) }
+    if full {
+        if q.len() != n { return .None }
+        let turned = [[rows[i][j] for i in 0..m] for j in 0..n]
+        let .Some(reduced) = k.reduced_rows(turned, m)? else { return .None }
+        let rest = k.null_space(reduced, m)
+        q.append_move(k.at_right_angles([k.args(a) for a in rest], true)?)
+        while r.len() < q.len() { r.push([ZERO for _ in 0..n]) }
+    }
+    .Some(k.make(LIST, [k.matrix(q), k.matrix(r)]))
+}
+/// `CholeskyDecomposition(m)`: `u` with `m == ConjugateTranspose(u).u` and 0 below its diagonal. Nothing if `m` is not its own conjugate, turned over, or not positive definite. Letters count as real and as what makes it that.
+fn Kernel.cholesky(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(rows), same) = (k.square_in(x), Sameness { ask: .None, tolerance: .None }) else { return .None }
+    let numeric = given_is_numeric(k, x)
+    if !(k.is_mirrored(HERMITIAN_MATRIX_Q, rows, same)? || !numeric && k.is_mirrored(SYMMETRIC_MATRIX_Q, rows, same)?) { k.say("CholeskyDecomposition::herm: ${k.shown(x)} is not its own conjugate, turned over."); return .None }
+    let (n, u) = (rows.len(), [[ZERO for _ in rows] for _ in rows])
+    for i in 0..n {
+        let parts: Vec<Term> = [rows[i][i]]
+        for r in 0..i { parts.push(k.make(TIMES, [MINUS_ONE, u[r][i], k.make(CONJUGATE, [u[r][i]])])) }
+        let square = k.shorter(k.make(PLUS, parts))?
+        // What is not real in the sum of decimals comes from rounding.
+        if k.number_of(square) is .Some(s) && !s.is_real() && !s.is_exact() { square = k.evaluate(k.make(RE, [square]))? }
+        if numeric && k.sure_sign(square)? != .Some(1) { k.say("CholeskyDecomposition::npdef: ${k.shown(x)} is not positive definite."); return .None }
+        u[i][i] = k.evaluate(k.make(POWER, [square, HALF]))?
+        for j in i + 1..n {
+            let sum: Vec<Term> = [rows[i][j]]
+            for r in 0..i { sum.push(k.make(TIMES, [MINUS_ONE, k.make(CONJUGATE, [u[r][i]]), u[r][j]])) }
+            u[i][j] = k.evaluate(k.make(TIMES, [k.shorter(k.make(PLUS, sum))?, k.make(POWER, [square, k.fraction(Fraction.small(-1, 2))])]))?
+        }
+    }
+    .Some(k.matrix(u))
+}
+/// `LDLDecomposition(m)`: `{l, d}` with `m == l.d.ConjugateTranspose(l)`, where `l` has a diagonal of 1 and 0 above it, and `d` nothing but its diagonal.
+fn Kernel.ldl(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.square_in(x) else { k.say("LDLDecomposition::matsq: ${k.shown(x)} is not a square matrix."); return .None }
+    if !k.is_mirrored(HERMITIAN_MATRIX_Q, rows, Sameness { ask: .None, tolerance: .None })? { k.say("LDLDecomposition::herm: ${k.shown(x)} is not its own conjugate, turned over."); return .None }
+    let (n, l, d) = (rows.len(), [[if i == j { ONE } else { ZERO } for j in 0..rows.len()] for i in 0..rows.len()], Vec.new<Term>())
+    for j in 0..n { for i in j..n {
+        let sum: Vec<Term> = [rows[i][j]]
+        for r in 0..j { sum.push(k.make(TIMES, [MINUS_ONE, l[i][r], k.make(CONJUGATE, [l[j][r]]), d[r]])) }
+        let rest = k.shorter(k.make(PLUS, sum))?
+        if i == j { d.push(rest); continue }
+        // Without a pivot there is only a way on if nothing stands below it.
+        if k.is_zero(d[j])? != .No { if k.is_zero(rest)? == .No { return .None }; continue }
+        l[i][j] = k.shorter(k.make(TIMES, [rest, k.make(POWER, [d[j], MINUS_ONE])]))?
+    } }
+    .Some(k.make(LIST, [k.matrix(l), k.matrix([[if i == j { d[i] } else { ZERO } for j in 0..n] for i in 0..n])]))
+}
+/// `LUDecomposition(m)`: `{l, u, p}`, where `l.u` is `m` with its rows in the order `p`, `l` has a diagonal of 1 and 0 above it, and `u` has 0 below its diagonal. For a matrix that is not square `p` is a matrix, too, with `l.u == p.m`, and a 0 comes last.
+fn Kernel.lu(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(u), decimal) = (k.rows_in(x), k.has_decimal(x)) else { return .None }
+    let (m, n) = (u.len(), u[0].len())
+    let (l, order, r) = ([[if i == j { ONE } else { ZERO } for j in 0..m] for i in 0..m], [i for i in 0..m], 0u64)
+    for c in 0..n {
+        if r == m { break }
+        // The first entry that is not 0, or the largest one of decimals.
+        let (best, size) = (m, 0.0f64)
+        for i in r..m {
+            if k.is_zero(u[i][c])? != .No { u[i][c] = ZERO; continue }
+            let here = if !decimal { 1.0 } else if k.near(u[i][c])? is .Some(z) { z.size() } else { 1.0e-300 }
+            if here > size { best = i; size = here }
+        }
+        if best == m { if m == n { k.say("LUDecomposition::sing: ${k.shown(x)} is singular."); return .None }; continue }
+        if best != r { u.swap(r, best); order.swap(r, best); for j in 0..r { let y = l[r][j]; l[r][j] = l[best][j]; l[best][j] = y } }
+        for i in r + 1..m {
+            if u[i][c] == ZERO { continue }
+            let by = k.shorter(k.make(TIMES, [u[i][c], k.make(POWER, [u[r][c], MINUS_ONE])]))?
+            l[i][r] = by
+            u[i][c] = ZERO
+            for j in c + 1..n { u[i][j] = k.less_times(u[i][j], by, u[r][j])? }
+        }
+        r += 1
+    }
+    if m == n { return .Some(k.make(LIST, [k.matrix(l), k.matrix(u), k.make(LIST, [k.whole(i.to_i64() + 1) for i in order])])) }
+    .Some(k.make(LIST, [k.matrix(l), k.matrix(u), k.matrix([[if j == i { ONE } else { ZERO } for j in 0..m] for i in order]), ZERO]))
+}
+/// `HessenbergDecomposition(m)` and `SchurDecomposition(m)`: `{p, t}` with `m == p.t.ConjugateTranspose(p)`, where the columns of `p` have the length 1 and stand at right angles, and below the diagonal of `t` all is 0 but the next diagonal, or for Schur but one number for two eigenvalues that are not real in a real matrix.
+/// There is no short formula for this, so it takes a matrix with decimals.
+fn Kernel.near_triangular(mut k: Kernel, name: u32, x: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.square_in(x) else { return .None }
+    if !k.has_decimal(x) { k.say("${k.text_of(Term.of(name))}::schurf: The matrix has no decimals."); return .None }
+    let .Some(d) = k.digital(rows)? else { return .None }
+    let (p, h) = if name == SCHUR_DECOMPOSITION { k.schur_digits(d, false)? } else { k.hessenberg_digits(d)? }
+    .Some(k.make(LIST, [k.matrix_from_digits(p, d, 0), k.matrix_from_digits(h, d, size_of_digits(d.rows))]))
+}
+/// The functions that only reckon: with doubles in it a call is worked out with forty digits, and then rounded. An adjugate is made of polynomials, which take fractions.
+fn Kernel.by_guard(mut k: Kernel, given: Term) -> Option<Term> fails { GivenUp } {
+    let (t, doubles) = k.with_guard(given)
+    let (x, name) = (k.arg(t, 0), k.what(t))
+    let decimal = k.has_decimal(x)
+    let value = match name {
+        CHOLESKY_DECOMPOSITION => k.cholesky(x)?
+        LDL_DECOMPOSITION => k.ldl(x)?
+        LU_DECOMPOSITION => k.lu(x)?
+        ADJUGATE => k.adjugate(if decimal { k.matrix([[k.exactly(a) ?? k.rationalized(a) for a in r] for r in k.rows_in(x) ?? []]) } else { x })?
+        PERMANENT => k.permanent(t)?
+        PFAFFIAN_DET => k.pfaffian(x)?
+        _ => Option<Term>.None
+    }
+    let .Some(y) = value else { return .None }
+    if !doubles && !(decimal && name == ADJUGATE) { return .Some(y) }
+    // The order of the rows stays.
+    if name == LU_DECOMPOSITION { let parts = k.args(y); for i in 0..2u64 { parts[i] = k.without_guard(parts[i], true)? }; return .Some(k.make(LIST, parts)) }
+    .Some(k.without_guard(k.evaluate(y)?, true)?)
+}

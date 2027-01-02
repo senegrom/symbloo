@@ -4,11 +4,11 @@ namespace symbloo
 
 /// What they cannot do stays as it was typed, and they say why, unless the time is up.
 fn Kernel.about_equations(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let answer: Option<Term> = k.equations_solved(t) catch { e => { k.limits.check()?; k.say("${k.text_of(k.head(t))}: ${e.why}."); .None } }
+    let answer: Option<Term> = k.equations_solved(t) catch { e => { k.limits.check()?; k.say("${k.text_of(k.head(t))}::nsmet: ${e.why}."); .None } }
     answer
 }
 fn Kernel.equations_solved(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    match k.what(t) { SOLVE | N_SOLVE => k.solve_equations(t)?, ROOTS | N_ROOTS => k.roots(t)?, REDUCE => k.reduce(t)?, _ => k.eliminate_unknowns(t)? }
+    match k.what(t) { SOLVE | N_SOLVE => k.solved_by_assumptions(t)?, ROOTS | N_ROOTS => k.roots(t)?, REDUCE => k.reduce(t)?, _ => k.eliminate_unknowns(t)? }
 }
 /// The sides of all equations and comparisons.
 fn Kernel.both_sides(k: Kernel, t: Term) -> Vec<Term> {
@@ -22,7 +22,13 @@ fn Kernel.both_sides(k: Kernel, t: Term) -> Vec<Term> {
 fn Kernel.unknowns_among(mut k: Kernel, sides: [Term]) -> Vec<Term> fails { GivenUp } {
     let (all, seen): (Vec<(Term, Term)>, Map<Term, bool>) = ([], Map.new())
     for a in sides { k.add_unknowns(a, mut all, mut seen)? }
-    [x.0 for x in all]
+    let found: Vec<Term> = []
+    for (t, _) in all {
+        // Of something with cases they are those inside.
+        let inside: Vec<Term> = if k.inside_cases(t) is .Some(parts) { let own: Vec<Term> = []; for p in parts { own.append_move(k.both_sides(p)) }; k.unknowns_among(own)? } else { [t] }
+        for x in inside { if !is_truth(x) && !found.contains(x) { found.push(x) } }
+    }
+    found
 }
 /// The same in order.
 fn Kernel.all_unknowns(mut k: Kernel, t: Term) -> Vec<Term> fails { GivenUp } { let all = [x for x in k.unknowns_among(k.both_sides(t))? if k.what(x) != DIRECTED_INFINITY]; all.sort_by({ a, b => k.compare(a, b) }); all }
@@ -46,8 +52,11 @@ fn Kernel.with_zeros(mut k: Kernel, t: Term) -> Term {
     match k.what(t) { LIST => { let all = [k.with_zeros(a) for a in k.args(t)]; k.make(LIST, all) }, AND | OR | EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | ELEMENT => t, _ => if is_truth(t) { t } else { k.make(EQUAL, [t, ZERO]) } }
 }
 /// `Solve(equations, unknowns)` and `NSolve`: a list of rules for each solution. Without unknowns all letters are some. Behind them a domain can stand, such as `Reals`, or others that are solved for but not told.
-fn Kernel.solve_equations(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+fn Kernel.solve_equations(mut k: Kernel, asked: Term) -> Option<Term> fails { GivenUp } {
+    let (t, digits) = k.working_precision(asked)?
+    if t != asked { return if digits > 0.0 { k.solved_with_digits(t, digits)? } else if digits == 0.0 { k.solve_equations(t)? } else { .None } }
     let (args, domain) = k.without_domain(k.args(t))
+    args[0] = k.in_and_or(args[0])?
     let (decimal, given) = (k.has_decimal(args[0]), if k.what(t) == N_SOLVE { k.with_zeros(args[0]) } else { args[0] })
     if decimal { given = k.rationalized(given) }
     let told = if args.len() > 1 { k.args_of(args[1], LIST) } else { [] }
@@ -103,7 +112,7 @@ fn Kernel.main_value(mut k: Kernel, s: Solution, name: u32) -> Solution fails { 
             if best is .None || real && was_real && size < least - 1.0e-9 { least = size; was_real = real; best = .Some(Solution { values, conditions: [k.fill(o, at) for o in s.conditions if !(k.what(o) == ELEMENT && k.arg(o, 0) == c)] }) }
         }
         let .Some(one) = best else { continue }
-        let said = "${if name == N_SOLVE { "NSolve" } else { "Solve" }}: There are more solutions, one for each whole number of turns."
+        let said = "${if name == N_SOLVE { "NSolve" } else { "Solve" }}::ifun: There are more solutions, one for each whole number of turns."
         if !k.work.messages.any({ m => m == said }) { k.say(said) }
         return k.main_value(one, name)?
     }
@@ -212,41 +221,11 @@ fn Kernel.without_domain(k: Kernel, move args: Vec<Term>) -> (Vec<Term>, Term) {
     args.truncate(args.len() - 1)
     (args, last)
 }
-/// `Element(x, Integers)`, for a number, and for a list all of whose parts are in there.
-fn Kernel.element_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (x, domain) = (k.arg(t, 0), k.arg(t, 1))
-    if k.what(x) == LIST { return .Some(k.make(AND, [k.make(ELEMENT, [a, domain]) for a in k.args(x)])) }
-    if !k.notes[x.at.to_u64()].numeric || k.is_decimal(x) && domain != Term.of(REALS) { return .None }
-    if domain == Term.of(PRIMES) { return if k.is_in_domain(x, Term.of(INTEGERS))? is .Some(whole) { .Some(if whole { k.make(PRIME_Q, [x]) } else { Term.of(FALSE) }) } else { .None } }
-    if is_domain(domain) && k.is_in_domain(x, domain)? is .Some(yes) { .Some(truth(yes)) } else { .None }
-}
-/// Whether a number is one of `Reals`, `Integers` or `Rationals`. Nothing if nobody knows, as for `Pi+E`, and for something with letters.
-fn Kernel.is_in_domain(mut k: Kernel, v: Term, domain: Term) -> Option<bool> fails { GivenUp } {
-    if domain == Term.of(COMPLEXES) { return .Some(true) }
-    if !k.notes[v.at.to_u64()].numeric { return .None }
-    if domain == Term.of(REALS) {
-        if k.value_with(v, 30)? is .Some(x) { return .Some(!(x.im.x.abs() > x.im.off && x.im.x.size() > x.re.x.size() - CERTAIN)) }
-        // There are functions with doubles for a value, but not with many digits.
-        return if k.near(v)? is .Some(y) && (y.real || y.im.abs() > 4.0 * y.off) { .Some(y.real) } else { .None }
-    }
-    let u = k.simplest(v)?
-    if k.rational(u) is .Some(q) { return .Some(domain == Term.of(RATIONALS) || q.is_whole()) }
-    // Roots in roots can be a fraction that they do not look like. It has to be a short one within the certain digits.
-    let .Some(x) = k.value_with(u, 200)? else { return .None }
-    if !x.im.is_split() && !x.im.is_zero() { return .Some(false) }
-    let (.Some(at), .Some(off)) = (x.re.x.short_fraction(), x.re.off.short_fraction()) else { return if domain == Term.of(INTEGERS) && x.re.x.size() < 0 && !x.can_be_zero() { .Some(false) } else { .None } }
-    let q = k.simplest_between(at.sub(off), at.add(off))?
-    if q.denominator().bits() < 64 && k.is_zero(k.difference(u, k.fraction(q.clone()))?)? != .No { return .Some(domain == Term.of(RATIONALS) || q.is_whole()) }
-    if k.is_made_of_roots(u) || domain == Term.of(INTEGERS) { return .Some(false) }
-    if k.with_coefficient(ONE, u) == Term.of(PI) || k.with_coefficient(ONE, u) == Term.of(EULER) { .Some(false) } else { .None }
-}
 /// What has to hold so that it is in the domain: `True` or `False` for a number.
 fn Kernel.when_in(mut k: Kernel, v: Term, domain: Term) -> Option<Term> fails { GivenUp } {
     if domain == Term.of(REALS) && !k.notes[v.at.to_u64()].numeric { return k.when_real(v)? }
     if k.is_in_domain(v, domain)? is .Some(yes) { .Some(truth(yes)) } else { .None }
 }
-/// Whether there are only numbers, sums, products and powers with fractions as exponents in it.
-fn Kernel.is_made_of_roots(k: Kernel, t: Term) -> bool { k.is_number(t) || match k.what(t) { PLUS | TIMES => k.args(t).all({ a => k.is_made_of_roots(a) }), POWER => k.is_made_of_roots(k.arg(t, 0)) && k.rational(k.arg(t, 1)) is .Some(_), _ => false } }
 /// What has to hold for the letters of an expression, all of them real, so that it is real itself: `True`, or bounds for what stands in its roots, logarithms and arc functions, if these are all that matters for some dozen values. Nothing if there is more to it.
 fn Kernel.when_real(mut k: Kernel, v: Term) -> Option<Term> fails { GivenUp } {
     let (letters, bounds) = (Vec.new<(Term, Term)>(), Vec.new<Term>())
@@ -294,9 +273,9 @@ fn Kernel.roots(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let .Some((p, i, ls)) = k.polynomial_in(if decimal { k.rationalized(side) } else { side }, x)? else { return .None }
     if p.degree(i) == 0 { return .None }
     if k.what(t) == N_ROOTS {
-        let .Some(numbers) = k.numbers_for_zeros(p, i, ls)? else { return .None }
+        let .Some(numbers) = k.numbers_for_zeros(p, i, ls, if k.work.many_digits > 0.0 { k.bits_of_zeros() } else { 60 })? else { return .None }
         let all: Vec<Term> = []
-        for (z, times) in numbers { for _ in 0..times { all.push(k.number(z.to_number())) } }
+        for (z, times) in numbers { for _ in 0..times { all.push(k.number_of_zero(z)) } }
         all.sort_by({ a, b => k.compare(a, b) })
         return .Some(k.make(LIST, all))
     }
@@ -313,11 +292,36 @@ fn Kernel.joined_by(mut k: Kernel, name: u32, all: Vec<Term>) -> Term { if all.i
 /// `Reduce(conditions, unknowns)`: what the unknowns have to be, as `x == 1 || x == 2`. With an order in it, or over `Reals`, a single unknown is looked at along the real numbers, see `reduce.blood`.
 fn Kernel.reduce(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (args, domain) = k.without_domain(k.args(t))
+    if k.has_quantifier(args[0]) {
+        // What stands behind the unknowns is a domain that is not known here.
+        if args.len() > 2 { return .None }
+        let .Some(u) = k.without_quantifiers(args[0], if args.len() < k.len(t) { .Some(domain) } else { .None })? else { return .None }
+        if !k.has_comparison(u) { return .Some(u) }
+        args[0] = u
+    }
+    args[0] = k.in_and_or(args[0])?
     let (e, decimal, real) = (args[0], k.has_decimal(args[0]), domain == Term.of(REALS))
     if args.len() > 2 || is_truth(e) { return if is_truth(e) { .Some(e) } else { .None } }
+    // `Element(x, Integers)` among the conditions says the same as the domain behind them.
+    for (c, set) in [(c, k.arg(c, 1)) for c in k.args_of(e, AND) if k.what(c) == ELEMENT && k.is_name(k.arg(c, 0)) && (k.arg(c, 1) == Term.of(REALS) || k.arg(c, 1) == Term.of(INTEGERS))] {
+        let rest = [a for a in k.args_of(e, AND) if a != c]
+        if domain != Term.of(COMPLEXES) && domain != set || k.all_unknowns(k.joined_by(AND, rest))?.any({ x => x != k.arg(c, 0) }) { break }
+        if rest.is_empty() { return .Some(c) }
+        let found = k.reduce(k.make(REDUCE, [k.joined_by(AND, rest), k.arg(c, 0), set]))?
+        return if found == .Some(Term.of(TRUE)) { .Some(c) } else { found }
+    }
     let all = k.all_unknowns(e)?
     let unknowns = if args.len() == 2 { k.args_of(args[1], LIST) } else { all.clone() }
-    if all.len() == 1 && unknowns == all && (real || domain == Term.of(COMPLEXES) && k.orders_itself(e, all[0])) && k.reduce_on_line(e, all[0], real)? is .Some(u) { return .Some(u) }
+    if domain == Term.of(INTEGERS) && all.len() == 1 && unknowns == all { return k.reduce_to_whole(e, all[0])? }
+    if all.len() == 1 && (unknowns == all || k.has_order(e)) && (real || domain == Term.of(COMPLEXES) && k.orders_itself(e, all[0])) && k.reduce_on_line(e, all[0], real)? is .Some(u) { return .Some(u) }
+    // Several real letters: the cells in which the conditions hold, where the letters that nobody asks for come first.
+    if (k.has_order(e) || real && k.has_part(e, Term.of(UNEQUAL))) && unknowns.all({ x => k.is_name(x) }) && (real || domain == Term.of(COMPLEXES) && k.are_real_in(e, [])? == .Some(true)) {
+        let letters = [x for x in all if !unknowns.contains(x)]
+        for x in unknowns { if all.contains(x) { letters.push(x) } }
+        // Some seconds of work are enough here, and after that it goes on as if there were none.
+        let found = try k.cells_for(e, letters, 100_000)
+        match found { .Ok(answer) => if answer is .Some(u) { return .Some(u) }, .Err(g) => if g.why != TOO_LONG { fail g } }
+    }
     match k.what(e) { UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY => return .Some(e), _ => {} }
     if !real && domain != Term.of(COMPLEXES) { return .None }
     // It is told of the other letters, too, what they have to be.

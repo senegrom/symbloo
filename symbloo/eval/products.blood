@@ -16,6 +16,12 @@ fn Kernel.multiply(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
         }
         i = j
     }
+    // `2.0*^-210*3.0*^-190*5.0*^260` is no 0.
+    if (number.is_zero() || number.is_long()) && args.any({ a => k.is_double(a) }) {
+        let all: Vec<Number> = []
+        for a in args { if k.number_of(a) is .Some(n) { all.push(n.to_owned()) } }
+        if product_of_doubles(all) is .Some(n) { number = n }
+    }
     if infinite { return k.multiply_infinity(number, parts)? }
     if number.is_zero() { return if parts.is_empty() { k.number(move number) } else { ZERO } }
     if k.has_pairs(parts) { parts = k.join_gammas(k.join_functions(move parts))? }

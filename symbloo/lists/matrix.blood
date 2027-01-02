@@ -68,8 +68,10 @@ fn Kernel.multiplied(mut k: Kernel, a: Term, b: Term) -> Term fails { GivenUp } 
 
 fn Kernel.identity(mut k: Kernel, rows: u64, columns: u64) -> Term { k.matrix([[if i == j { ONE } else { ZERO } for j in 0..columns] for i in 0..rows]) }
 /// `IdentityMatrix(n)` and `IdentityMatrix({m, n})`
-fn Kernel.identity_matrix(mut k: Kernel, size: Term) -> Option<Term> fails { GivenUp } {
+fn Kernel.identity_matrix(mut k: Kernel, size: Term, kind: Term) -> Option<Term> fails { GivenUp } {
     let .Some(sizes) = k.whole_numbers_in(size) else { return .None }
+    if kind == Term.of(SPARSE_ARRAY) { return k.sparse_identity(sizes)? }
+    if kind != Term.of(LIST) { return .None }
     if sizes == [0] { return .Some(k.make(LIST, [])) }
     if sizes.is_empty() || sizes.len() > 2 || sizes.any({ n => n < 1 }) { return .None }
     k.limits.check_terms(sizes[0].to_u64().saturating_mul(sizes[sizes.len() - 1].to_u64()))?
@@ -92,15 +94,17 @@ fn Kernel.diagonal_matrix(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
 /// `Transpose(x, {n1, n2, ..})`: what was the index `i` becomes the index `ni`; `{2, 1}` if nothing is said. Of indices that become the same one only the equal values are taken. `Transpose(x, n)` moves every index `n` places further.
 fn Kernel.transpose(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, sizes) = (k.arg(t, 0), k.dimensions(k.arg(t, 0)))
+    if k.is_association(x) { return k.transposed_keys(t) }
     if k.what(x) != LIST { return .None }
+    if k.len(t) == 1 && k.len(x) > 0 && k.args(x).all({ a => k.is_association(a) }) { return .Some(x) }
     // Of empty rows there are no columns, and what has no rows stays.
     if k.len(t) == 1 && !k.args(x).any({ a => k.what(a) == LIST && k.len(a) > 0 }) { return .Some(if k.args(x).any({ a => k.what(a) == LIST }) { k.make(LIST, []) } else { x }) }
     let (to, depth): (Vec<i64>, i64) = ([2, 1], sizes.len().to_i64())
     if k.len(t) == 2 { if k.small(k.arg(t, 1)) is .Some(n) { to = [(i + n % depth + depth) % depth + 1 for i in 0..depth] } else if k.whole_numbers_in(k.arg(t, 1)) is .Some(all) { to = all } else { return .None } }
     let many = to.fold(0i64, { a, b => std.num.max(a, b) })
     if to.len() > sizes.len() || to.any({ n => n < 1 }) || many < 1 || many > to.len().to_i64() || ![n for n in 1..many + 1].all({ n => to.contains(n) }) { return .None }
-    let new = [ENDLESS.to_u64() for _ in 0..many]
-    for i in 0..to.len() { let j = to[i].to_u64() - 1; new[j] = std.num.min(new[j], sizes[i]) }
+    let new = [0u64 for _ in 0..many]
+    for i in 0..to.len() { let j = to[i].to_u64() - 1; if new[j] != 0 && new[j] != sizes[i] { return .None }; new[j] = sizes[i] }
     .Some(k.turned(x, to, new, [])?)
 }
 fn Kernel.turned(mut k: Kernel, x: Term, to: Vec<i64>, sizes: Vec<u64>, at: Vec<u64>) -> Term fails { GivenUp } {
@@ -137,7 +141,9 @@ fn Kernel.cross(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 /// `Norm(x)` of a number and `Norm(v, p)` of a vector: the size, that is the root of the sum of the squares of all sizes, or of their p-th powers; for `Infinity` the largest one.
 fn Kernel.norm(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, p) = (k.arg(t, 0), if k.len(t) == 2 { k.arg(t, 1) } else { TWO })
-    if k.what(x) != LIST { return if k.len(t) == 1 && k.notes[x.at.to_u64()].numeric { .Some(k.make(ABS, [x])) } else { .None } }
+    if k.is_number(p) && p != ONE && k.order_of(p, ONE)? != .Some(.Greater) { return .None }
+    if k.what(x) == DIRECTED_INFINITY { return .Some(k.make(DIRECTED_INFINITY, [ONE])) }
+    if k.what(x) != LIST { return if (k.len(t) == 1 || k.is_number(x)) && k.notes[x.at.to_u64()].numeric { .Some(k.make(ABS, [x])) } else { .None } }
     let entries = k.args(x)
     if k.rows_in(x) is .Some(rows) {
         // The largest sum of the sizes in a column, or in a row.
@@ -157,11 +163,12 @@ fn Kernel.norm(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.what(p) == DIRECTED_INFINITY { return .Some(k.make(MAX, sizes)) }
     if p == ONE { return .Some(k.make(PLUS, sizes)) }
     let e = if k.is_text(p) { TWO } else { p }
-    if k.is_number(e) && (e != TWO && k.order_of(e, ONE)? != .Some(.Greater)) { return .None }
     .Some(k.make(POWER, [k.make(PLUS, [k.make(POWER, [s, e]) for s in sizes]), k.make(POWER, [e, MINUS_ONE])]))
 }
 /// How much longer a matrix can make a vector: the root of the largest eigenvalue of it and its conjugate, turned over.
 fn Kernel.matrix_norm(mut k: Kernel, rows: Vec<Vec<Term>>) -> Option<Term> fails { GivenUp } {
+    // One row or one column makes a vector longer by its own length.
+    if rows.len() == 1 || rows[0].len() == 1 { let all: Vec<Term> = []; for r in rows { for a in r { all.push(k.make(TIMES, [a, k.make(CONJUGATE, [a])])) } }; return .Some(k.make(POWER, [k.make(PLUS, all), HALF])) }
     if !rows.all({ r => r.all({ a => k.notes[a.at.to_u64()].numeric }) }) { return .None }
     let turned = k.matrix([[k.make(CONJUGATE, [r[j]]) for r in rows] for j in 0..rows[0].len()])
     let square = k.evaluate(k.make(DOT, [turned, k.matrix(rows)]))?

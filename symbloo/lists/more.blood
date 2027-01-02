@@ -2,9 +2,9 @@
 namespace symbloo
 
 /// With `a` and `b` for the arguments.
-const BY_FORMULA: [(u32, u64, str); 10] = [
+const BY_FORMULA: [(u32, u64, str); 9] = [
     (CONJUGATE_TRANSPOSE, 1, "Conjugate(Transpose(a))"), (ARRAY_DEPTH, 1, "Length(Dimensions(a))"), (GEOMETRIC_MEAN, 1, "Apply(Times,a)^(1/Length(a))")
-    (HILBERT_MATRIX, 1, "Array(1/(#1+#2-1)&,{a,a})"), (VANDERMONDE_MATRIX, 1, "Map(FoldList(Times,1,ConstantArray(#,Length(a)-1))&,a)")
+    (HILBERT_MATRIX, 1, "Array(1/(#1+#2-1)&,{a,a})")
     (VECTOR_ANGLE, 2, "ArcCos(a.b/(Norm(a)*Norm(b)))"), (EUCLIDIAN_DISTANCE, 2, "Norm(a-b)"), (SQUARED_EUCLIDIAN_DISTANCE, 2, "Total(Abs(a-b)^2)"), (MANHATTAN_DISTANCE, 2, "Norm(a-b,1)"), (CHESSBOARD_DISTANCE, 2, "Norm(a-b,Infinity)")]
 /// The value of such a function, for lists.
 fn Kernel.by_formula(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
@@ -32,7 +32,13 @@ fn Kernel.more_of_lists(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
         for f in k.args(x) { all.push(k.evaluate(k.apply(f, [all[all.len() - 1]]))?) }
         return .Some(k.make(LIST, all))
     }
-    if k.what(t) == SCAN { if n != 2 { return .None }; for a in k.args(y) { let _ = k.evaluate(k.apply(x, [a]))? }; return .Some(Term.of(NULL)) }
+    if k.what(t) == SCAN {
+        let (.Some(l), found) = (if n == 3 { k.levels(y) } else { Option.Some(Levels { from: 1, to: 1 }) }, Vec.new<Finding>()) else { return .None }
+        if n < 2 || n > 3 { return .None }
+        k.search(k.arg(t, 1), Search { pattern: k.make(BLANK, []), levels: l, heads: false }, mut [], mut found)?
+        for f in found { let _ = k.evaluate(k.apply(x, [f.part]))? }
+        return .Some(Term.of(NULL))
+    }
     if !k.is_applied(x) || n < 2 && k.what(t) != PAD_LEFT && k.what(t) != PAD_RIGHT { return .None }
     let (args, head) = (k.args(x), k.head(x))
     match k.what(t) {
@@ -40,20 +46,10 @@ fn Kernel.more_of_lists(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
             let (places, f) = (k.arg(t, 1), if n == 3 { y } else { Term.of(IDENTITY) })
             if k.what(places) == LIST && k.len(places) == 0 { return .Some(places) }
             let all: Vec<Term> = []
-            for w in k.ways_in(places) { let .Some(a) = k.part(x, w) else { return .None }; all.push(if n == 3 { k.apply(f, [a]) } else { a }) }
+            for w in k.ways_in(places) { let .Some(a) = k.part(x, w)? else { return .None }; all.push(if n == 3 { k.apply(f, [a]) } else { a }) }
             .Some(if k.what(places) == LIST && k.what(k.arg(places, 0)) == LIST { k.make(LIST, all) } else { all[0] })
         }
-        REPLACE_PART if n < 4 => {
-            let .Some(rules) = (if n == 3 { let rule: Vec<(Term, Term)> = [(y, k.arg(t, 1))]; Option.Some(rule) } else { k.rules_in(y) }) else { return .None }
-            let ways: Vec<(Vec<Term>, Term)> = []
-            for (places, new) in rules { for w in k.ways_in(places) { ways.push((w.clone(), new)) } }
-            // Where two are about the same part the first one counts, and the one that is about the whole of it before one about something in it.
-            ways.reverse()
-            ways.sort_by({ a, b => b.0.len().cmp(a.0.len()) })
-            // A place that is not there changes nothing, and nobody has to be told.
-            for (w, new) in ways { let said = k.work.messages.len(); if k.with_part(x, w, new) is .Some(z) { x = z } else { k.work.messages.truncate(said) } }
-            .Some(x)
-        }
+        REPLACE_PART => k.parts_replaced(t)?
         PAD_LEFT | PAD_RIGHT => {
             let .Some(sizes) = (if n == 1 { Option.Some([m.to_i64() for m in k.longest_rows(x)]) } else { k.whole_numbers_in(k.arg(t, 1)) }) else { return .None }
             let (more, beside) = (k.args_of(if n > 2 { k.arg(t, 2) } else { ZERO }, LIST), if n == 4 { k.small(y) ?? ENDLESS } else { 0 })
@@ -70,6 +66,63 @@ fn Kernel.more_of_lists(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
         _ => .None
     }
 }
+/// `ReplacePart(x, places -> y)`, `ReplacePart(x, y, places)` and `ReplacePart(x, y, places, from)` with the parts of `y` at the places in the last list. With the option `Heads -> False` a 0 is no place.
+fn Kernel.parts_replaced(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, heads) = k.without_option(k.args(t), HEADS)
+    let (x, n) = (k.arg(t, 0), args.len())
+    if n < 2 || n > 4 { return .None }
+    if n == 4 {
+        let (to, from) = (args[2], args[3])
+        if k.what(to) != LIST || k.what(from) != LIST || k.len(to) != k.len(from) { return .None }
+        for i in 0..k.len(to) { let .Some(z) = k.part(args[1], k.args_of(k.arg(from, i), LIST))? else { return .None }; let .Some(u) = k.with_part(x, k.args_of(k.arg(to, i), LIST), z)? else { return .None }; x = u }
+        return .Some(x)
+    }
+    let .Some(rules) = (if n == 3 { let rule: Vec<(Term, Term)> = [(args[2], args[1])]; Option.Some(rule) } else { k.rules_in(args[1]) }) else { return .None }
+    if rules.any({ r => k.notes[r.0.at.to_u64()].pattern }) { return .Some(k.replaced_where(x, rules, [], [])?) }
+    let ways: Vec<(Vec<Term>, Term)> = []
+    for (places, new) in rules { for w in k.ways_in(places) { if heads != .Some(Term.of(FALSE)) || !w.contains(ZERO) { ways.push((w.clone(), new)) } } }
+    // Where two are about the same part the first one counts, and the one that is about the whole of it before one about something in it.
+    ways.reverse()
+    ways.sort_by({ a, b => b.0.len().cmp(a.0.len()) })
+    // A place that is not there changes nothing, and nobody has to be told.
+    for (w, new) in ways { let said = k.work.messages.len(); if k.with_part(x, w, new)? is .Some(z) { x = z } else if n == 3 { return .None } else { k.work.messages.truncate(said) } }
+    .Some(x)
+}
+/// `x` with another part wherever the way to it fits one of the rules, such as `{i_, j_} /; i < j`, `{2, _}` or `_` for a part of `x` itself. `ahead` is the way counted from the front, `back` the same counted from the end, for a pattern can have a -1 in it.
+fn Kernel.replaced_where(mut k: Kernel, x: Term, rules: Vec<(Term, Term)>, ahead: Vec<Term>, back: Vec<Term>) -> Term fails { GivenUp } {
+    if !k.is_applied(x) { return x }
+    let (parts, n) = (k.entries(x), k.len(x).to_i64())
+    for i in 0..parts.len() {
+        k.count_step()?
+        let (a, b) = (ahead.clone(), back.clone())
+        a.push(if k.is_association(x) { k.make(KEY, [k.arg(k.arg(x, i), 0)]) } else { k.whole(i.to_i64() + 1) })
+        b.push(k.whole(i.to_i64() - n))
+        parts[i] = if k.new_part(rules, a, b)? is .Some(y) { y } else { k.replaced_where(parts[i], rules, a, b)? }
+    }
+    k.with_entries(x, parts)
+}
+/// What the first rule that fits this way says.
+fn Kernel.new_part(mut k: Kernel, rules: [(Term, Term)], ahead: Vec<Term>, back: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    for (left, right) in rules {
+        let places: Vec<Term> = if k.what(left) == LIST && !k.notes[left.at.to_u64()].pattern && k.len(left) > 0 && k.args(left).all({ w => k.what(w) == LIST }) { k.args(left) } else { [left] }
+        for p in places {
+            for mask in k.sides_meant(k.inside(p), ahead.len()) {
+                let way = [if i < 6 && mask >> i & 1 == 1 { back[i] } else { ahead[i] } for i in 0..ahead.len()]
+                if k.made_of(p, right, k.make(LIST, way))? is .Some((y, _)) { return .Some(k.evaluate(y)?) }
+                if way.len() == 1 && k.made_of(p, right, way[0])? is .Some((y, _)) { return .Some(k.evaluate(y)?) }
+            }
+        }
+    }
+    .None
+}
+/// Which numbers of a way with so many of them are counted from the end, as the bits that are 1: those where the pattern has a number below 0, and if it is not clear where that is, as in `{__, -1}`, all possible ones.
+fn Kernel.sides_meant(k: Kernel, p: Term, many: u64) -> Vec<u64> {
+    if !k.has_number_below_0(p) { return [0] }
+    let (fixed, mask) = (k.what(p) == LIST && k.len(p) == many, 0u64)
+    if fixed { for i in 0..std.num.min(many, 6) { if k.small(k.arg(p, i)) is .Some(n) { if n < 0 { mask |= 1 << i } } else if k.has_number_below_0(k.arg(p, i)) { fixed = false } } }
+    if fixed { [mask] } else { [m for m in 0..(1u64 << std.num.min(many, 6))] }
+}
+fn Kernel.has_number_below_0(k: Kernel, t: Term) -> bool { k.small(t) is .Some(n) && n < 0 || k.is_applied(t) && k.parts_of(t).any({ a => k.has_number_below_0(a) }) }
 /// How long the longest list of each level is, as deep as there are only lists.
 fn Kernel.longest_rows(k: Kernel, x: Term) -> Vec<u64> {
     let (sizes, rows): (Vec<u64>, Vec<Term>) = ([], [x])

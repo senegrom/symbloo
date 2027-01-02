@@ -1,0 +1,202 @@
+/// Which digits a real number has in any base, and at which places they stand: `RealDigits`, `NumberDigit`, `MantissaExponent`, `RealExponent`, `BaseForm`.
+// After IntegerFunctions.java, RealDigitsResult.java, Arithmetic.java, NumberSequenceFunctions.java, OutputFunctions.java and ApfloatRounding.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// A number that is not below 0 as somebody reads its digits, and how many of these are known, counted from the first one that is not 0. Of an exact one that is all.
+struct Digited { value: Fraction, known: Option<i64> }
+
+/// How many places it has before the point: `base^(places - 1) <= x < base^places`. For a number above 0.
+fn Fraction.places_in(x: Fraction, base: Whole) -> i64 {
+    let s = ((x.numerator().log2() - x.denominator().log2()) / base.log2()).floor().to_i64()
+    while x >= power_of(base, s) { s += 1 }
+    while x < power_of(base, s - 1) { s -= 1 }
+    s
+}
+fn power_of(base: Whole, n: i64) -> Fraction { Fraction.whole(base.clone()).pow(n.to_i32()) }
+/// How many digits to this base say as much as so many to the base `from`.
+fn digits_instead(n: f64, from: f64, base: Whole) -> f64 { n * from.log2() / base.log2() }
+
+/// The digits at the places from `first` down, where 0 is the one before the point: so many of them, and `Indeterminate` for those below the place `last`.
+fn Kernel.digits_from(mut k: Kernel, x: Fraction, base: Whole, first: i64, many: i64, last: Option<i64>) -> Option<Vec<Term>> fails { GivenUp } {
+    let low = std.num.max(first - many + 1, last ?? std.i64.MIN)
+    k.limits.check_terms(many.to_u64())?
+    let (digits, all): (Vec<Whole>, Vec<Term>) = ([], [])
+    if low <= first {
+        // Places so far away that the number between them and the point would be too long.
+        if low.to_f64().abs() * base.log2() > LONGEST_NUMBER.to_f64() { return .None }
+        x.mul(power_of(base, -low)).floor().push_digits(base, (first - low + 1).to_u64(), mut digits)
+    }
+    for d in digits { all.push(k.big(d)) }
+    while all.len().to_i64() < many { all.push(Term.of(INDETERMINATE)) }
+    .Some(all)
+}
+
+/// `RealDigits(x, base, many, first)`: the digits, and how many of them stand before the point.
+fn Kernel.real_digits(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n) = (k.arg(t, 0), k.len(t))
+    if n == 3 && k.whole_number(k.arg(t, 1)) is .None { return k.digits_in_real_base(x, k.arg(t, 1), k.small(k.arg(t, 2)) ?? 0)? }
+    let .Some(base) = k.base_of(t) else { k.say("${k.text_of(k.head(t))}: The base ${k.shown(k.arg(t, 1))} is not a whole number above 1."); return .None }
+    let (many, first): (Option<i64>, Option<i64>) = (if n > 2 { k.small(k.arg(t, 2)) } else { Option.None }, if n > 3 { k.small(k.arg(t, 3)) } else { Option.None })
+    if n > 2 && (many is .None || many is .Some(m) && m < 0) || n > 3 && first is .None { return .None }
+    k.digits_of_real(t, x, base, many, first)?
+}
+/// `NumberDigit(x, place, base)`: the digit there, for each number and each place in a list.
+fn Kernel.number_digit(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    for i in 0..2u64 { if k.what(k.arg(t, i)) == LIST { let all = [{ let args = k.args(t); args[i] = a; k.make(NUMBER_DIGIT, args) } for a in k.args(k.arg(t, i))]; return .Some(k.make(LIST, all)) } }
+    let base: Option<Whole> = if k.len(t) == 2 { .Some(Whole.of(10)) } else { k.whole_number(k.arg(t, 2)) }
+    let (.Some(b), .Some(place)) = (base, k.small(k.arg(t, 1))) else { return .None }
+    if b < Whole.of(2) { k.say("NumberDigit: The base $b is not a whole number above 1."); return .None }
+    let .Some(all) = k.digits_of_real(t, k.arg(t, 0), b, .Some(1), .Some(place))? else { return .None }
+    .Some(k.arg(k.arg(all, 0), 0))
+}
+fn Kernel.digits_of_real(mut k: Kernel, t: Term, x: Term, base: Whole, many: Option<i64>, first: Option<i64>) -> Option<Term> fails { GivenUp } {
+    if !k.is_number(x) { return k.digits_of_value(t, x, base, many, first)? }
+    if k.rational(x) is .Some(q) && many is .None { return k.digits_with_period(q.abs(), base)? }
+    if x == ZERO && first is .None { let none = k.make(LIST, Vec.filled((many ?? 1).to_u64(), ZERO)); return .Some(k.make(LIST, [none, ZERO])) }
+    if k.number_of(x) is .Some(.Double { x: d }) && d == 0.0 || k.number_of(x) is .Some(.Long { x: s }) && s.x.is_zero() {
+        // Nothing is known of it but how large it can be at most: for a double as large as the half of the smallest one.
+        let twos = if k.number_of(x) is .Some(.Long { x: s }) { -s.p * 3.3219280948873626 } else { -1075.0 }
+        let places = k.whole((twos / base.log2() - 1.0e-9).ceil().to_i64())
+        let digits: Vec<Term> = if many is .Some(m) { Vec.filled(m.to_u64(), Term.of(INDETERMINATE)) } else { [ZERO] }
+        return .Some(k.make(LIST, [k.make(LIST, digits), places]))
+    }
+    let .Some(d) = k.as_digited(x, base, many is .None) else { if k.number_of(x) is .Some(n) && !n.is_real() { k.say("${k.text_of(k.head(t))}: ${k.shown(x)} is not a real number.") }; return .None }
+    k.told_digits(d, base, many ?? d.known ?? 1, first)?
+}
+fn Kernel.told_digits(mut k: Kernel, d: Digited, base: Whole, many: i64, first: Option<i64>) -> Option<Term> fails { GivenUp } {
+    let places = if d.value.is_zero() { 1 } else { d.value.places_in(base) }
+    let from = first ?? places - 1
+    let last: Option<i64> = if d.known is .Some(n) { .Some(places - n) } else { .None }
+    let .Some(digits) = k.digits_from(d.value, base, from, many, last)? else { return .None }
+    .Some(k.make(LIST, [k.make(LIST, digits), k.whole(from + 1)]))
+}
+/// The size of a real number for its digits to a base. Of a decimal the last one that is known is rounded, if `all` are wanted. Nothing for a complex one, and for one whose digits nobody could write down.
+fn Kernel.as_digited(k: Kernel, x: Term, base: Whole, all: bool) -> Option<Digited> {
+    let (ten, large) = (base == Whole.of(10), base > Whole.of(36))
+    match k.number_of(x)? {
+        .Double { x: d } => {
+            let exact = Fraction.of_f64(d.abs())?
+            if ten { let (digits, power) = Real.of_f64(d.abs())?.decimal(16); return .Some(Digited { value: Fraction.whole(Whole.parse(digits) ?? Whole.of(0)).mul(power_of(base, power - 15)), known: .Some(16) }) }
+            let many = digits_instead(53.0, 2.0, base)
+            let known = if large { many.round().to_i64() } else { (many - 1.0e-9).ceil().to_i64() }
+            .Some(Digited { value: if all && !large { exact.add(power_of(base, exact.places_in(base) - known).mul(Fraction.small(1, 2))) } else { exact }, known: .Some(known) })
+        }
+        .Long { x: s } => {
+            if s.x.is_far_out() { return .None }
+            let n = s.digits_shown()
+            if !ten { return .Some(Digited { value: s.x.abs().to_fraction(), known: .Some(std.num.max(digits_instead(n.to_f64(), 10.0, base).to_i64(), 1)) }) }
+            // The binary digits that hold so many decimal ones, and a quarter of the last of these, so that a number whose digits end before that does not lose the last one.
+            let value = s.x.abs().round((n.to_f64() * 3.3219280948873626).ceil().to_i64() + 1).to_fraction()
+            .Some(Digited { value: value.add(power_of(base, value.places_in(base) - n).mul(Fraction.small(1, 4))), known: .Some(n) })
+        }
+        n => if n.to_fraction() is .Some(q) { .Some(Digited { value: q.abs(), known: .None }) } else { .None }
+    }
+}
+/// The digits of an expression without letters. They are cut off and not rounded, but what comes nearer to a place where they all change than eleven more digits can tell is taken for that place.
+fn Kernel.digits_of_value(mut k: Kernel, t: Term, x: Term, base: Whole, many: Option<i64>, first: Option<i64>) -> Option<Term> fails { GivenUp } {
+    let name = k.text_of(k.head(t)).to_owned()
+    if !k.notes[x.at.to_u64()].numeric { return .None }
+    let .Some(about) = k.value_with(x, 60)? else { return .None }
+    if about.can_be_zero() { k.say("$name: $name cannot tell ${k.shown(x)} from 0."); return .None }
+    if !about.is_real() { k.say("$name: ${k.shown(x)} is not a real number."); return .None }
+    if about.re.x.is_far_out() { return .None }
+    // Somebody who does not say how many are wanted gets those of a double.
+    let .Some(m) = many else { let y = k.numeric(x)?; return if k.is_decimal(y) { k.digits_of_real(t, y, base, many, first)? } else { .None } }
+    let size = about.re.x.abs().to_fraction()
+    let wanted = digits_instead((size.places_in(base) - 1 - (first ?? size.places_in(base) - 1) + m).to_f64(), base.to_f64(), Whole.of(10)).ceil().to_i64()
+    let digits = std.num.max(wanted + 11, 16)
+    if digits.to_f64() * 3.33 > LONGEST_NUMBER.to_f64() { return .None }
+    let .Some(z) = k.value_with(x, Real.bits_for(digits + 5))? else { return .None }
+    let value = z.re.x.abs().to_fraction()
+    k.told_digits(Digited { value: value.add(value.mul(power_of(Whole.of(10), 2 - digits))), known: .None }, base, m, first)?
+}
+/// Those of a whole number, or of a fraction with the part that comes again and again as a list at the end: `{{1, {6}}, 0}` for 1/6.
+fn Kernel.digits_with_period(mut k: Kernel, x: Fraction, base: Whole) -> Option<Term> fails { GivenUp } {
+    if x.is_zero() { return .Some(k.make(LIST, [k.make(LIST, [ZERO]), ONE])) }
+    let (places, digits, all): (i64, Vec<Whole>, Vec<Term>) = (x.places_in(base), [], [])
+    if x.is_whole() { x.numerator().push_digits(base, places.to_u64(), mut digits); return .Some(k.make(LIST, [k.list_of(digits), k.whole(places)])) }
+    // A long division from the first digit on. The period begins when all that the denominator has in common with the base is used up, and is over when the rest of its beginning comes again.
+    let rest = x.div(power_of(base, places))
+    let (r, below, before, seen) = (rest.numerator().to_owned(), rest.denominator().to_owned(), 0u64, Vec.new<Whole>())
+    let left = below.clone()
+    while !left.gcd(base).is_one() { left = left.div(left.gcd(base)); before += 1 }
+    let start: Option<Whole> = .None
+    while !r.is_zero() {
+        k.count_step()?
+        if seen.len() % 64 == 0 { k.limits.check_terms(seen.len())? }
+        if seen.len() == before { start = .Some(r.clone()) } else if start is .Some(s) && s == r { break }
+        let (d, next) = r.mul(base).div_rem(below)
+        seen.push(d)
+        r = next
+    }
+    for d in seen[0..std.num.min(before, seen.len())] { all.push(k.big(d)) }
+    if seen.len() > before { all.push(k.list_of(seen[before..])) }
+    .Some(k.make(LIST, [k.make(LIST, all), k.whole(places)]))
+}
+/// The digits to a base that is no whole number, each the largest one that leaves no rest below 0.
+fn Kernel.digits_in_real_base(mut k: Kernel, x: Term, base: Term, many: i64) -> Option<Term> fails { GivenUp } {
+    if many < 1 || !k.notes[x.at.to_u64()].numeric || k.is_decimal(x) || k.near(base)? is .None { return .None }
+    k.limits.check_terms(many.to_u64())?
+    let .Some(about) = k.near(base)? else { return .None }
+    let .Some(size) = k.value_with(x, 1)? else { return .None }
+    if !about.real || about.re <= 1.0 || !size.is_real() || size.re.x.is_far_out() { return .None }
+    let w = (many.to_f64() * std.f64.max(about.re.log2(), 1.0)).to_i64() + std.num.max(size.middle().size(), 0) + 200
+    let (.Some(b), .Some(v)) = (k.value_with(base, w)?, k.value_with(x, w)?) else { return .None }
+    let (rest, b, tiny) = (v.re.x.abs(), b.re.x.clone(), Real.small(1, -130))
+    if rest.is_zero() { return .Some(k.make(LIST, [k.make(LIST, Vec.filled(many.to_u64(), ZERO)), ZERO])) }
+    let places = (rest.log2() / b.log2()).floor().to_i64() + 1
+    let .Some(place) = b.pow(places - 1, w) else { return .None }
+    // The logarithm of a power of the base can be a little too large or too small.
+    if rest.div(place.mul(b, w), w).add(tiny, w) >= Real.small(1) { places += 1; place = place.mul(b, w) } else if rest.div(place, w).add(tiny, w) < Real.small(1) { places -= 1; place = place.div(b, w) }
+    let all: Vec<Term> = []
+    for _ in 0..many {
+        k.count_step()?
+        let d = rest.div(place, w).add(tiny, w).floor()
+        rest = rest.sub(Real.of(d.clone()).mul(place, w), w)
+        if rest.sign() < 0 { rest = Real.small(0) }
+        all.push(k.big(d))
+        place = place.div(b, w)
+    }
+    .Some(k.make(LIST, [k.make(LIST, all), k.whole(places)]))
+}
+
+/// `MantissaExponent(x, b)`: `{m, e}` with `x == m*b^e`, and the size of `m` is from `1/b` up to 1.
+fn Kernel.mantissa_exponent(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, b) = (k.arg(t, 0), if k.len(t) > 1 { k.arg(t, 1) } else { k.whole(10) })
+    if k.sign(k.difference(b, ONE)?)? != .Some(1) { k.say("MantissaExponent: The base ${k.shown(b)} is not a real number above 1."); return .None }
+    if !k.notes[x.at.to_u64()].numeric { return .None }
+    if k.number_of(x) is .Some(n) && n.is_zero() { return .Some(k.make(LIST, [x, ZERO])) }
+    let .Some(z) = k.value_with(x, 90)? else { return .None }
+    if !z.is_real() { k.say("MantissaExponent: ${k.shown(x)} is not a real number."); return .None }
+    let .Some(base) = k.value_with(b, 90)? else { return .None }
+    if z.can_be_zero() || !base.is_real() { return .None }
+    let w = 90 + binary_length(z.re.x.size())
+    let (.Some(above), .Some(below)) = (z.re.x.abs().ln(w), base.re.x.ln(w)) else { return .None }
+    let ratio = above.div(below, w)
+    // What is a power of the base as far as its digits say is taken for one.
+    let whole = ratio.nearest()
+    let sure = if k.number_of(x) is .Some(.Long { x: s }) { std.num.min((s.p * 3.3).to_i64(), 70) } else { 70 }
+    let e = (if ratio.sub(Real.of(whole.clone()), w).mul(below, w).size() < -std.num.max(sure - 4, 1) { whole } else { ratio.floor() }).add(Whole.of(1))
+    let exponent = k.big(e)
+    if k.number_of(x) is .Some(.Double { x: d }) && k.rational(b) is .Some(q) && e.to_i64() is .Some(n) && Fraction.of_f64(d) is .Some(exact) { return .Some(k.make(LIST, [k.double(exact.div(q.pow(n.to_i32())).to_f64()), exponent])) }
+    .Some(k.make(LIST, [k.make(TIMES, [x, k.make(POWER, [b, k.negated(exponent)?])]), exponent]))
+}
+/// `RealExponent(x, b)`: the logarithm of the size of `x`, as a double.
+fn Kernel.real_exponent(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, b) = (k.arg(t, 0), if k.len(t) > 1 { k.arg(t, 1) } else { k.whole(10) })
+    if k.number_of(x) is .Some(n) && n.is_zero() { return .Some(k.make(DIRECTED_INFINITY, [MINUS_ONE])) }
+    if !k.notes[x.at.to_u64()].numeric || k.sign(k.difference(b, ONE)?)? != .Some(1) { return .None }
+    let exact = [k.exactly(a) ?? a for a in [b, k.make(ABS, [x])]]
+    .Some(k.numeric(k.make(LOG, exact))?)
+}
+
+/// `BaseForm(n, base)`: `Subscript("ff", 16)` for 255, where the letters go on behind the digits.
+fn Kernel.in_base(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(n), .Some(base)) = (k.whole_number(k.arg(t, 0)), k.small(k.arg(t, 1))) else { return .None }
+    if base < 2 || base > 36 { return .None }
+    let (digits, text) = (Vec.new<Whole>(), if n.sign() < 0 { "-" } else { "" })
+    k.limits.check_terms(n.length_in(Whole.of(base)))?
+    n.abs().push_digits(Whole.of(base), std.num.max(n.length_in(Whole.of(base)), 1), mut digits)
+    for d in digits { text.push_scalar("0123456789abcdefghijklmnopqrstuvwxyz".decode_char((d.to_i64() ?? 0).to_u64()).c) }
+    .Some(k.make(SUBSCRIPT, [k.text(text), k.arg(t, 1)]))
+}

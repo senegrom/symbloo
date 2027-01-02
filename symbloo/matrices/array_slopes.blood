@@ -1,0 +1,130 @@
+/// Derivatives by a whole array behind a name, as `D(v.v, v)` for a vector, and of products and other functions of arrays by a number, where the order of the factors has to stay.
+// After ArrayDerivative.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `D(y, x)` for a vector, matrix or array `x` behind a name: its sizes are those of `y` and behind them those of `x`. Nothing if no rule fits, and then it stays.
+fn Kernel.slope_by_array(mut k: Kernel, y: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(s) = k.symbol_parts(x) else { return .None }
+    let (sizes, rank, whole, args) = (s.sizes.clone(), s.sizes.len(), s.domain == Term.of(REALS), k.args(y))
+    if !k.has_part(y, x) {
+        let .Some(all) = (if k.holds_array(y) { k.symbolic_sizes(y)? } else { Option<Vec<Term>>.Some([]) }) else { return .None }
+        all.append_move(sizes.clone())
+        return .Some(k.make(SYMBOLIC_ZEROS_ARRAY, [k.make(LIST, all)]))
+    }
+    let listed = k.make(LIST, sizes)
+    if y == x { return .Some(k.make(SYMBOLIC_IDENTITY_ARRAY, [listed])) }
+    match k.what(y) {
+        PLUS => return k.slope_of_sum(args, x, k.symbolic_sizes(y)?)?
+        TIMES => return k.slope_of_scalars(args, x)?
+        // A function of numbers by the chain rule
+        NOBODY | LIST | TR | DET | NORM | TOTAL | MEAN | VARIANCE | STANDARD_DEVIATION => {}
+        _ if k.marks(k.head(y)) & IS_NUMERIC_FUNCTION != 0 => {
+            let all: Vec<Term> = []
+            for i in 0..args.len() { if k.has_part(args[i], x) { if !k.is_scalar(args[i])? { return .None }; let (d, slope) = (k.make(DERIVE, [args[i], x]), k.slope(k.head(y), args, i)?); all.push(k.make(TIMES, [slope, d])) } }
+            return .Some(k.make(PLUS, all))
+        }
+        DOT if rank == 1 => return k.slope_of_chain(args, x, listed)?
+        _ => {}
+    }
+    if args.is_empty() || args[0] != x || args.len() > 2 { return .None }
+    let (one, length) = (args.len() == 1, sizes[0])
+    match k.what(y) {
+        TOTAL if one => .Some(k.slope_of_total(sizes))
+        MEAN if one => { let d = k.slope_of_total(sizes); .Some(k.make(TIMES, [d, k.make(POWER, [length, MINUS_ONE])])) }
+        TR if one && rank > 1 => .Some(if rank == 2 && sizes[0] == sizes[1] { let n = k.make(LIST, [length]); k.make(SYMBOLIC_IDENTITY_ARRAY, [n]) } else { let all = k.make(LIST, [k.whole(i.to_i64() + 1) for i in 0..rank]); k.make(SYMBOLIC_DELTA_PRODUCT_ARRAY, [listed, k.make(LIST, [all])]) })
+        TRANSPOSE if rank > 1 => {
+            let same = k.make(SYMBOLIC_IDENTITY_ARRAY, [listed])
+            if one { return .Some(k.make(TRANSPOSE, [same])) }
+            let to: Vec<i64> = if k.small(args[1]) is .Some(by) { [(i + by % rank.to_i64() + rank.to_i64()) % rank.to_i64() + 1 for i in 0..rank.to_i64()] } else if k.slots_in(args[1], rank) is .Some(some) && some.len() == rank { [i.to_i64() + 1 for i in some] } else { return .None }
+            for i in rank + 1..=2 * rank { to.push(i.to_i64()) }
+            .Some(k.make(TRANSPOSE, [same, k.make(LIST, [k.whole(i) for i in to])]))
+        }
+        // By the formula of Jacobi
+        DET if one && rank == 2 && sizes[0] == sizes[1] => .Some(k.make(TIMES, [y, k.make(TRANSPOSE, [k.make(INVERSE, [x])])]))
+        INVERSE if one && rank == 2 => { let inner = k.make(DOT, [k.make(SYMBOLIC_IDENTITY_ARRAY, [listed]), y]); .Some(k.make(TIMES, [MINUS_ONE, k.make(DOT, [y, k.make(TRANSPOSE, [inner, TWO])])])) }
+        NORM if whole && (one && rank == 1 || !one && rank == 2 && k.text_of(args[1]) == "Frobenius") => .Some(k.make(TIMES, [x, k.make(POWER, [y, MINUS_ONE])]))
+        // What the mean changes falls away, for what is left without it has the sum 0.
+        VARIANCE | STANDARD_DEVIATION if one && whole && rank == 1 => {
+            let formula = if k.what(y) == VARIANCE { "2*(v-Mean(v))/(n-1)" } else { "(v-Mean(v))/((n-1)*StandardDeviation(v))" }
+            .Some(k.formula_of(formula, [(k.name("v"), x), (k.name("n"), length)])?)
+        }
+        _ => .None
+    }
+}
+/// Whether there is a name for an array in it, or an array that is known entry by entry.
+fn Kernel.holds_array(k: Kernel, t: Term) -> bool { k.is_symbolic_array(t) || match k.what(t) { TR | DET | NORM => k.parts_of(t).any({ a => k.holds_array(a) }), _ => false } }
+fn Kernel.is_scalar(mut k: Kernel, t: Term) -> bool fails { GivenUp } { k.symbolic_sizes(t)? is .Some(s) && s.is_empty() }
+/// Each part by itself. A number beside arrays is added to all entries, so its derivative counts for each of them.
+fn Kernel.slope_of_sum(mut k: Kernel, args: Vec<Term>, x: Term, sizes: Option<Vec<Term>>) -> Option<Term> fails { GivenUp } {
+    let all: Vec<Term> = []
+    for a in args {
+        if !k.has_part(a, x) { continue }
+        let d = k.make(DERIVE, [a, x])
+        all.push(if sizes is .Some(s) && !s.is_empty() && k.is_scalar(a)? { k.make(TENSOR_PRODUCT, [k.make(SYMBOLIC_ONES_ARRAY, [k.make(LIST, s)]), d]) } else { d })
+    }
+    .Some(k.make(PLUS, all))
+}
+/// A product of numbers, and one array at the most.
+fn Kernel.slope_of_scalars(mut k: Kernel, args: Vec<Term>, x: Term) -> Option<Term> fails { GivenUp } {
+    let (still, moving) = ([a for a in args if !k.has_part(a, x)], [a for a in args if k.has_part(a, x)])
+    if moving.len() > 1 { for a in moving { if !k.is_scalar(a)? { return .None } } }
+    let all: Vec<Term> = []
+    for i in 0..moving.len() { let factors = still.clone(); for j in 0..moving.len() { factors.push(if i == j { k.make(DERIVE, [moving[j], x]) } else { moving[j] }) }; all.push(k.make(TIMES, factors)) }
+    .Some(k.make(PLUS, all))
+}
+/// `Total` adds along the first index, so each other one of the sum goes along with one of the array.
+fn Kernel.slope_of_total(mut k: Kernel, sizes: Vec<Term>) -> Term {
+    if sizes.len() == 1 { return k.make(SYMBOLIC_ONES_ARRAY, [k.make(LIST, sizes)]) }
+    let all = sizes[1..].to_vec()
+    all.append_move(sizes.clone())
+    let pairs: Vec<Term> = []
+    for i in 1..sizes.len() { pairs.push(k.make(LIST, [k.whole(i.to_i64()), k.whole((sizes.len() + i).to_i64())])) }
+    k.make(SYMBOLIC_DELTA_PRODUCT_ARRAY, [k.make(LIST, all), k.make(LIST, pairs)])
+}
+/// A product `a.b.c` by a vector: one part for each factor in which it occurs. At the end that is replaced by its own derivative, and one at the beginning changes places with the rest, for `v.w` is `w.v`, and `v.m` is `Transpose(m).v`. In the middle there is no such way.
+fn Kernel.slope_of_chain(mut k: Kernel, args: Vec<Term>, x: Term, sizes: Term) -> Option<Term> fails { GivenUp } {
+    let (all, last) = (Vec.new<Term>(), args.len() - 1)
+    for i in 0..args.len() {
+        if !k.has_part(args[i], x) { continue }
+        let .Some(own) = k.symbolic_sizes(args[i])? else { return .None }
+        if i > 0 && i < last || own.len() != 1 { return .None }
+        let slope = if args[i] == x { k.make(SYMBOLIC_IDENTITY_ARRAY, [sizes]) } else { k.evaluate(k.make(DERIVE, [args[i], x]))? }
+        if k.what(slope) == DERIVE || !(k.symbolic_sizes(slope)? is .Some(s) && s.len() == 2) { return .None }
+        if i == last { let factors = args[..last].to_vec(); factors.push(slope); all.push(k.make(DOT, factors)); continue }
+        let rest = if last == 1 { args[1] } else { k.make(DOT, args[1..]) }
+        let .Some(others) = k.symbolic_sizes(rest)? else { return .None }
+        if others.len() > 2 || others.is_empty() { return .None }
+        all.push(k.make(DOT, [if others.len() == 2 { k.make(TRANSPOSE, [rest]) } else { rest }, slope]))
+    }
+    .Some(k.make(PLUS, all))
+}
+
+/// `D(y, x)` by a number `x` for what is made of arrays: in a product one factor after the other, each in its place. Nothing for anything else.
+fn Kernel.slope_of_arrays(mut k: Kernel, y: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let (name, args) = (k.what(y), k.args(y))
+    if args.is_empty() || !k.has_part(y, x) { return .None }
+    let first = k.make(DERIVE, [args[0], x])
+    let only = args.len() == 1 || !args[1..].to_vec().any({ a => k.has_part(a, x) })
+    match name {
+        DOT | TENSOR_PRODUCT => { let all: Vec<Term> = []; for i in 0..args.len() { if k.has_part(args[i], x) { let factors = args.clone(); factors[i] = k.make(DERIVE, [args[i], x]); all.push(k.make(name, factors)) } }; .Some(k.make(PLUS, all)) }
+        INVERSE if args.len() == 1 => .Some(k.make(TIMES, [MINUS_ONE, k.make(DOT, [y, first, y])]))
+        TRANSPOSE | CONJUGATE_TRANSPOSE if only => { args[0] = first; .Some(k.make(name, args)) }
+        TR if args.len() == 1 => .Some(k.make(TR, [first]))
+        TOTAL | MEAN if args.len() == 1 && k.holds_array(args[0]) => .Some(k.make(name, [first]))
+        // The adjugate needs no inverse.
+        DET if args.len() == 1 => .Some(k.make(ARRAY_DOT, [k.make(TRANSPOSE, [k.make(ADJUGATE, [args[0]])]), first, TWO]))
+        MATRIX_POWER if args.len() == 2 && only => {
+            let (n, all) = (k.small(args[1]) ?? 0, Vec.new<Term>())
+            if n < 1 || n > 16 { return .None }
+            for j in 0..n {
+                let factors: Vec<Term> = []
+                if j > 0 { factors.push(if j == 1 { args[0] } else { k.make(MATRIX_POWER, [args[0], k.whole(j)]) }) }
+                factors.push(first)
+                if j < n - 1 { factors.push(if j == n - 2 { args[0] } else { k.make(MATRIX_POWER, [args[0], k.whole(n - 1 - j)]) }) }
+                all.push(if factors.len() == 1 { first } else { k.make(DOT, factors) })
+            }
+            .Some(k.make(PLUS, all))
+        }
+        _ => .None
+    }
+}

@@ -1,0 +1,159 @@
+/// Questions about a matrix: whether it is symmetric, triangular, orthogonal, positive definite and so on, each with the options that say what counts as the same.
+// After PredicateQ.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// What counts as the same here: what `SameTest` is set to says so, or two values that are no farther apart than `Tolerance`. Without both decimals may be off by what rounding makes of them, and anything else is the same if the difference is 0, also if it does not look so.
+struct Sameness { ask: Option<Term>, tolerance: Option<Term> }
+
+/// The arguments without the options behind them, and what each of these options is set to, `None` for `Automatic`. Nothing if there is another option.
+fn Kernel.options_behind(k: Kernel, t: Term, names: [u32]) -> Option<(Vec<Term>, Vec<Option<Term>>)> {
+    let (args, values): (Vec<Term>, Vec<Option<Term>>) = (k.args(t), [Option<Term>.None for _ in names])
+    if !args.is_empty() && k.what(args[args.len() - 1]) == LIST && k.len(args[args.len() - 1]) > 0 && k.args(args[args.len() - 1]).all({ r => k.what(r) == RULE }) { let last = args[args.len() - 1]; args.truncate(args.len() - 1); args.append_move(k.args(last)) }
+    while args.len() > 1 && k.what(args[args.len() - 1]) == RULE && k.len(args[args.len() - 1]) == 2 {
+        let (name, value) = (k.arg(args[args.len() - 1], 0), k.arg(args[args.len() - 1], 1))
+        let .Some(i) = names.to_vec().find_index({ n => Term.of(n) == name || k.is_text(name) && k.text_of(name) == k.text_of(Term.of(n)) }) else { return .None }
+        values[i] = if value == Term.of(AUTOMATIC) { Option.None } else { .Some(value) }
+        args.truncate(args.len() - 1)
+    }
+    .Some((args, values))
+}
+/// Whether `a` and `b` are the same in this sense.
+fn Kernel.are_as_same(mut k: Kernel, s: Sameness, a: Term, b: Term) -> bool fails { GivenUp } {
+    if s.ask is .Some(f) { return k.evaluate(k.apply(f, [a, b]))? == Term.of(TRUE) }
+    if a == b { return true }
+    let d = k.difference(a, b)?
+    if s.tolerance is .Some(most) { return d == ZERO || k.evaluate(k.make(LESS_EQUAL, [k.make(ABS, [d]), most]))? == Term.of(TRUE) }
+    k.is_nothing(d, 1.0)?
+}
+/// Whether it is 0, where a decimal counts as that if it is no larger than what rounding makes of numbers of this size: a hundred times the last digit of a double, or the last two of the right digits.
+fn Kernel.is_nothing(mut k: Kernel, d: Term, size: f64) -> bool fails { GivenUp } {
+    let .Some(n) = k.number_of(d) else { return k.is_zero(d)? != .No }
+    if n.is_exact() { return n.is_zero() }
+    let most = size * 100.0 * UNIT
+    match n { .Long { .. } | .LongComplex { .. } => n.is_zero() || n.size() <= 1.0e-60, _ => n.size() <= most }
+}
+
+/// `SymmetricMatrixQ(m)` and its three relatives, by what has to stand on the other side of the diagonal.
+fn Kernel.is_mirrored(mut k: Kernel, name: u32, rows: Vec<Vec<Term>>, s: Sameness) -> bool fails { GivenUp } {
+    for i in 0..rows.len() {
+        for j in i..rows.len() {
+            let other = match name {
+                HERMITIAN_MATRIX_Q => k.evaluate(k.make(CONJUGATE, [rows[i][j]]))?
+                ANTIHERMITIAN_MATRIX_Q => k.negated(k.make(CONJUGATE, [rows[i][j]]))?
+                ANTISYMMETRIC_MATRIX_Q => k.negated(rows[i][j])?
+                _ => rows[i][j]
+            }
+            if s.ask is .None && s.tolerance is .None && k.is_decimal(other) && k.is_decimal(rows[j][i]) { if k.is_equal(other, rows[j][i])? != .Some(true) { return false }; continue }
+            if !k.are_as_same(s, other, rows[j][i])? { return false }
+        }
+    }
+    true
+}
+/// Whether the rows, or the columns if there are fewer of them, have the length 1 and stand at right angles to each other. With `bare` for one without the other.
+fn Kernel.is_at_right_angles(mut k: Kernel, name: u32, rows: Vec<Vec<Term>>, s: Sameness, bare: bool) -> bool fails { GivenUp } {
+    let m = k.matrix(rows)
+    let turned = k.evaluate(k.make(if name == UNITARY_MATRIX_Q { CONJUGATE_TRANSPOSE } else { TRANSPOSE }, [m]))?
+    let square = k.evaluate(k.make(DOT, if rows.len() >= rows[0].len() { [turned, m] } else { [m, turned] }))?
+    let .Some(products) = k.square_in(square) else { return false }
+    for i in 0..products.len() { for j in 0..products.len() { if !(bare && i == j) && !k.are_as_same(s, products[i][j], if i == j { ONE } else { ZERO })? { return false } } }
+    true
+}
+/// Whether all entries are 0 but those of the diagonals from `low` to `high`, where 0 is the main one and 1 the one above it.
+fn Kernel.is_band(mut k: Kernel, rows: Vec<Vec<Term>>, low: i64, high: i64, s: Sameness) -> bool fails { GivenUp } {
+    let plain = s.ask is .None && s.tolerance is .None
+    for i in 0..rows.len() { for j in 0..rows[i].len() {
+        let (by, a) = (j.to_i64() - i.to_i64(), rows[i][j])
+        if by >= low && by <= high || a == ZERO { continue }
+        // A decimal is as large as it is.
+        if plain && k.number_of(a) is .Some(n) { if n.is_zero() { continue }; return false }
+        if !k.are_as_same(s, a, ZERO)? { return false }
+    } }
+    true
+}
+
+/// How many eigenvalues of a matrix that is its own conjugate, turned over, are above 0, 0, and below it: these are real numbers, so the changes of sign among the coefficients of its characteristic polynomial count them. Nothing if the sign of one of these is not known.
+/// Of a matrix with decimals the numbers themselves are looked at, where what is as small as rounding makes it is 0, if `loose` says so, or what `s` takes for that.
+fn Kernel.signs_of_eigenvalues(mut k: Kernel, rows: Vec<Vec<Term>>, s: Sameness, loose: bool) -> Option<(u64, u64, u64)> fails { GivenUp } {
+    let (m, above, nothing, below) = (k.matrix(rows), 0u64, 0u64, 0u64)
+    if k.has_decimal(m) || s.ask is .Some(_) || s.tolerance is .Some(_) {
+        let (.Some(values), sizes) = (k.eigenvalues(m)?, Vec.new<f64>()) else { return .None }
+        for v in values { let .Some(x) = k.near(v)? else { return .None }; sizes.push(x.re) }
+        let most = sizes.fold(0.0f64, { a, x => std.f64.max(a, x.abs()) })
+        for i in 0..values.len() {
+            let none = sizes[i] == 0.0 || (if s.ask is .Some(_) || s.tolerance is .Some(_) { k.are_as_same(s, values[i], ZERO)? } else { loose && sizes[i].abs() <= 100.0 * UNIT * most })
+            if none { nothing += 1 } else if sizes[i] > 0.0 { above += 1 } else { below += 1 }
+        }
+        return .Some((above, nothing, below))
+    }
+    let .Some(exact) = k.exact_rows(rows)? else { return .None }
+    let (signs, all): (Vec<i64>, Vec<Ratio>) = ([], k.berkowitz(exact)?)
+    for c in all {
+        if c.is_zero() || k.is_hidden_zero(c, exact.ls)? { signs.push(0); continue }
+        let .Some(sign) = k.sure_sign(k.from_ratio(c, exact.ls)?)? else { return .None }
+        signs.push(sign)
+    }
+    while signs[signs.len() - 1] == 0 { signs.truncate(signs.len() - 1); nothing += 1 }
+    let seen = [x for x in signs if x != 0]
+    for i in 1..seen.len() { if seen[i] != seen[i - 1] { above += 1 } }
+    .Some((above, nothing, rows.len() - nothing - above))
+}
+/// `PositiveDefiniteMatrixQ(m)` and its relatives, for a matrix that is its own conjugate, turned over; `IndefiniteMatrixQ(m)` for what is left of any other one if it is added to that.
+fn Kernel.is_definite(mut k: Kernel, name: u32, given: Vec<Vec<Term>>, s: Sameness) -> bool fails { GivenUp } {
+    let rows = given.clone()
+    if name == INDEFINITE_MATRIX_Q {
+        for i in 0..rows.len() { for j in 0..rows.len() { rows[i][j] = k.evaluate(k.make(TIMES, [HALF, k.make(PLUS, [given[i][j], k.make(CONJUGATE, [given[j][i]])])]))? } }
+    } else if !k.is_mirrored(HERMITIAN_MATRIX_Q, rows, s)? { return false }
+    let .Some((above, nothing, below)) = k.signs_of_eigenvalues(rows, s, name != POSITIVE_DEFINITE_MATRIX_Q && name != NEGATIVE_DEFINITE_MATRIX_Q)? else { return false }
+    match name { POSITIVE_DEFINITE_MATRIX_Q => below + nothing == 0, NEGATIVE_DEFINITE_MATRIX_Q => above + nothing == 0, POSITIVE_SEMIDEFINITE_MATRIX_Q => below == 0, NEGATIVE_SEMIDEFINITE_MATRIX_Q => above == 0, _ => above > 0 && below > 0 }
+}
+/// Any of these questions. Nothing if there is something else behind the matrix.
+fn Kernel.ask_matrix(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [SAME_TEST, TOLERANCE, NORMALIZED]) else { return .None }
+    let (name, x, s) = (k.what(t), args[0], Sameness { ask: options[0], tolerance: options[1] })
+    let band = match name { UPPER_TRIANGULAR_MATRIX_Q | LOWER_TRIANGULAR_MATRIX_Q | DIAGONAL_MATRIX_Q => true, _ => false }
+    if args.len() > (if band { 2 } else { 1 }) || options[2] is .Some(_) && name != ORTHOGONAL_MATRIX_Q && name != UNITARY_MATRIX_Q { return .None }
+    let .Some(by) = (if args.len() == 2 { k.small(args[1]) } else { Option.Some(0i64) }) else { return .None }
+    let .Some(rows) = k.rows_in(x) else { return .Some(Term.of(FALSE)) }
+    if band { return .Some(truth(k.is_band(rows, if name == LOWER_TRIANGULAR_MATRIX_Q { std.i64.MIN } else { by }, if name == UPPER_TRIANGULAR_MATRIX_Q { std.i64.MAX } else { by }, s)?)) }
+    if name == ORTHOGONAL_MATRIX_Q || name == UNITARY_MATRIX_Q { return .Some(truth(k.is_at_right_angles(name, rows, s, options[2] == .Some(Term.of(FALSE)))?)) }
+    if rows.len() != rows[0].len() { return .Some(Term.of(FALSE)) }
+    .Some(truth(match name {
+        SQUARE_MATRIX_Q => true
+        SYMMETRIC_MATRIX_Q | ANTISYMMETRIC_MATRIX_Q | HERMITIAN_MATRIX_Q | ANTIHERMITIAN_MATRIX_Q => k.is_mirrored(name, rows, s)?
+        NORMAL_MATRIX_Q => {
+            let turned = k.evaluate(k.make(CONJUGATE_TRANSPOSE, [x]))?
+            let (.Some(a), .Some(b)) = (k.square_in(k.evaluate(k.make(DOT, [x, turned]))?), k.square_in(k.evaluate(k.make(DOT, [turned, x]))?)) else { return .None }
+            for i in 0..a.len() { for j in 0..a.len() { if !k.are_as_same(s, a[i][j], b[i][j])? { return .Some(Term.of(FALSE)) } } }
+            true
+        }
+        _ => k.is_definite(name, rows, s)?
+    }))
+}
+
+/// `ArrayQ(x, pattern, test)`: whether `x` has lists of the same length at every level down to the last one, whether that is as deep as the pattern says, and whether `test` is `True` for everything there.
+fn Kernel.ask_array(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n) = (k.arg(t, 0), k.len(t))
+    let depth = if k.what(x) == LIST { k.dimensions(x).len() } else { 0 }
+    if k.has_list_at(x, depth) { return .Some(Term.of(FALSE)) }
+    if n > 1 && !k.matches(k.arg(t, 1), k.whole(depth.to_i64()))? { return .Some(Term.of(FALSE)) }
+    if n < 3 { return .Some(Term.of(TRUE)) }
+    for a in k.entries_at(x, depth)? { if k.evaluate(k.apply(k.arg(t, 2), [a]))? != Term.of(TRUE) { return .Some(Term.of(FALSE)) } }
+    .Some(Term.of(TRUE))
+}
+/// What stands at this level of lists in lists, one after the other.
+fn Kernel.entries_at(mut k: Kernel, x: Term, depth: u64) -> Vec<Term> fails { GivenUp } {
+    let all: Vec<Term> = [x]
+    for _ in 0..depth { let next: Vec<Term> = []; for a in all { k.count_step()?; next.append_move(k.args(a)) }; all = next }
+    all
+}
+/// `CompositeQ(n)`, also with `GaussianIntegers -> True`
+fn Kernel.is_composite(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [GAUSSIAN_INTEGERS]) else { return .None }
+    if args.len() != 1 { return .None }
+    if options[0] == .Some(Term.of(TRUE)) {
+        let whole = match k.number_of(args[0]) { .Some(.Whole { .. }) => true, .Some(.Complex { re, im }) => re.is_whole() && im.is_whole(), _ => false }
+        if !whole || k.evaluate(k.make(LESS_EQUAL, [k.make(ABS, [args[0]]), ONE]))? == Term.of(TRUE) { return .Some(Term.of(FALSE)) }
+        return .Some(k.make(NOT, [k.make(PRIME_Q, k.args(t))]))
+    }
+    .Some(truth(k.whole_number(args[0]) is .Some(n) && n.abs() > Whole.of(3) && !n.abs().is_prime()))
+}

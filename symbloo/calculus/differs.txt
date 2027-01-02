@@ -220,7 +220,7 @@ Integrate(Sqrt(x^3+1),x)	not found here	Integrate(Sqrt(1+x^3),x)
 Integrate(f'(x)*g(x)+f(x)*g'(x),x)	3.2.0 does not find it	f(x)*g(x)
 Integrate(Abs(x),x)	3.2.0 does not find it	Piecewise({{-x^2/2,x<=0}},x^2/2)
 Integrate(Sign(x),x)	3.2.0 does not find it	Piecewise({{-x,x<=0}},x)
-Integrate(UnitStep(x),x)	3.2.0 does not find it	Piecewise({{0,x<=0}},x)
+Integrate(UnitStep(x),x)	3.2.0 does not find it	x*UnitStep(x)
 Integrate(1.5*x,x)	decimals stay decimals	0.75*x^2
 Integrate(2.0*x^2,x)	decimals stay decimals	0.666667*x^3
 Integrate(x^2.0,x)	decimals stay decimals	0.333333*x^3.0
@@ -296,6 +296,7 @@ Integrate(Abs(x^2-2*x),{x,-10,10})	3.2.0 does not find it	2008/3
 Integrate(Abs(Sin(x)),{x,0,10})	3.2.0 does not find it	7+Cos(10)
 Integrate(UnitStep(x)*E^(-x),{x,-Infinity,Infinity})	3.2.0 does not find it	1
 Integrate(Abs(x),{x,1,-2})	3.2.0 does not find it	-5/2
+Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity})	3.2.0 does not find it	E^(-a)+(1-1/E^a)*UnitStep(-a)
 Integrate(Abs(1/x),{x,-1,1})	it stays, but another form of it	Integrate(1/Abs(x),{x,-1,1})
 Integrate(x-Abs(1/x),{x,-1,1})	it stays, but another form of it	Integrate(x-1/Abs(x),{x,-1,1})
 Integrate(Abs(x)/(x-1/3)^2,{x,-1,1})	it stays, but another form of it	Integrate(Abs(x)/(1/3-x)^2,{x,-1,1})
@@ -322,9 +323,11 @@ Integrate(E^x/(x^2-2*x+1),x)	another form of the same	-E^x/(-1+x)+E*ExpIntegralE
 Integrate(E^(2*x)/(x^2-2*x+1),x)	another form of the same	-E^(2*x)/(-1+x)+2*E^2*ExpIntegralEi(2*(-1+x))
 Integrate(E^x/(6*(3+2*Sqrt(3))-6*(1+Sqrt(3))*x+Sqrt(3)*x^2),x)	not found here	Integrate(E^x/(6*(3+2*Sqrt(3))-6*(1+Sqrt(3))*x+Sqrt(3)*x^2),x)
 Integrate(Tan(Sqrt(x^2+1)),x)	not found here	Integrate(Tan(Sqrt(1+x^2)),x)
-Integrate(t^2*UnitStep(t-2),t)	3.2.0 does not find it	Piecewise({{0,t<=2}},-8/3+t^3/3)
-Integrate(Cos(t)*UnitStep(2-t),t)	3.2.0 does not find it	Piecewise({{Sin(t),t<=2}},Sin(2))
+Integrate(t^2*UnitStep(t-2),t)	3.2.0 does not find it	(-8/3+t^3/3)*UnitStep(-2+t)
+Integrate(Cos(t)*UnitStep(2-t),t)	3.2.0 does not find it	(-Sin(2)+Sin(t))*UnitStep(2-t)
 Integrate(x*Sign(x-2*c),{x,c,5*c})	the sign before	Integrate(-x*Sign(2*c-x),{x,c,5*c})
+Integrate(UnitStep(x-b),{x,0,3*b})	3.2.0 does not find it	b*UnitStep(-b)+2*b*UnitStep(b)
+Integrate(x*UnitStep(x-c),{x,-c,2*c})	3.2.0 does not find it	3/2*c^2*UnitStep(c)
 Integrate((ArcTan(4*x)-ArcTan(5*x))/x,{x,0,Infinity})	not found here	Integrate((ArcTan(4*x)-ArcTan(5*x))/x,{x,0,Infinity})
 Integrate(BesselJ(1,x),x)	3.2.0 does not find it	-BesselJ(0,x)
 Integrate(x^2*(x^2-1)^(1/3)/(2*x^4-5),{x,1,2})	it stays, but another form of it	Integrate((x^2*(-1+x^2)^(1/3))/(-5+2*x^4),{x,1,2})
@@ -900,7 +903,7 @@ Series(ArcSinh(x),{x,I,2})	3.2.0 leaves a function of a series	I*1/2*Pi+(Sqrt(2)
 Series(Sqrt(-1+x),{x,0,2})	the rest begins with the next power	I-I*1/2*x-I*1/8*x^2+O(x)^3
 Series(Sqrt(-1+I*x),{x,0,2})	not found here	Series(Sqrt(-1+I*x),{x,0,2})
 Limit(ExpIntegralEi(-x-2*I),x->Infinity)	not found here	Limit(ExpIntegralEi(-I*2-x),x->Infinity)
-Limit(ExpIntegralEi(-2-I*x),x->0,Direction->"FromAbove")	not found here	Limit(ExpIntegralEi(-2-I*x),x->0,Direction->"FromAbove")
+Limit(ExpIntegralEi(-2-I*x),x->0,Direction->"FromAbove")	not found here	Limit(ExpIntegralEi(-2-I*x),x->0,Direction->FromAbove)
 Limit(CosIntegral(-x-I),x->Infinity)	not found here	Limit(CosIntegral(-I-x),x->Infinity)
 Limit((Log(-2+I*y)-Log(2)+I*Pi)/y,y->0,Direction->"FromBelow")	3.2.0 does not find it	-I*1/2
 Limit(Log(-1+I*x),x->0,Direction->"FromBelow")	3.2.0 is wrong, as numbers say	-I*Pi
@@ -1078,7 +1081,6 @@ Integrate(Abs(x^2-y),{x,-1,1},{y,0,1/2})	3.2.0 does not find it	1/12+2/15*Sqrt(2
 Integrate(x^2+y,{x,0,1},{y,0,x},Assumptions->a>0)	3.2.0 does not find it	5/12
 Integrate(1/(x-y),{x,0,1},{y,0,1})	not found here	Integrate(1/(x-y),{x,0,1},{y,0,1})
 Integrate(x*Boole(x^2+y^2<=1&&x>0),{x,-Infinity,Infinity},{y,-Infinity,Infinity})	3.2.0 does not find it	2/3
-Integrate(Sin(p*x)*Sin(q*x)/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)	it stays, but another form of it	Integrate((Sin(p*x)*Sin(q*x))/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)
 Integrate(Sin(p*x)*Sin(q*x)/x^2,{x,0,Infinity},Assumptions->p>q>0)	3.2.0 does not find it	1/2*Pi*q
 Integrate(1/Sqrt((x-a)*(b-x)),{x,a,b})	3.2.0 divides by 0	Pi
 Integrate(Sqrt(a^2-x^2),{x,-a,a})	3.2.0 does not find it	1/2*a^2*Pi
@@ -1410,7 +1412,6 @@ Integrate(1.5*a*x^2,{x,0,1})	decimals stay decimals	0.5*a
 Series(x^0.5,{x,0,2})	3.2.0 is wrong, as numbers say	Sqrt(x)+O(x)^(5/2)
 Sum(1.5*k,{k,1,n})	another form of the same	1.5*(n/2+n^2/2)
 D(Sin(0.1*x)*x^1.5,{x,2})	another form of the same	0.3*x^0.5*Cos(0.1*x)+(0.75*Sin(0.1*x))/x^0.5-0.01*x^1.5*Sin(0.1*x)
-NIntegrate(x,{x,0,1},WorkingPrecision->20)	not found here	NIntegrate(x,{x,0,1},WorkingPrecision->20)
 NIntegrate(1/x^(1/2),{x,0,1})	3.2.0 does not find it	2.0
 NIntegrate(1/x^(9/10),{x,0,1})	3.2.0 does not find it	10.0
 NIntegrate(1/x^(99/100),{x,0,1})	3.2.0 does not find it	100.0
@@ -1420,9 +1421,9 @@ NIntegrate(1/(x*Log(x)^2),{x,2,Infinity})	3.2.0 does not find it	1.4427
 NIntegrate(1/(x*Log(x)),{x,2,Infinity})	not found here	NIntegrate(1/(x*Log(x)),{x,2,Infinity})
 NIntegrate(Sin(x^2),{x,0,Infinity})	3.2.0 does not find it	0.626657
 NIntegrate(Cos(20*x)/(1+x^2),{x,0,Infinity})	3.2.0 does not find it	3.23765*10^-9
-NIntegrate(10^400*x,{x,0,1})	3.2.0 does not find it	5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-NIntegrate(x^1000,{x,0,10})	3.2.0 does not find it	100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000/1001
-NIntegrate(E^x,{x,0,1000})	3.2.0 does not find it	-1+E^1000
+NIntegrate(10^400*x,{x,0,1})	too large for a double, so it has as many digits as are right then, as in the newest Symja	5.000000000000000*10^399
+NIntegrate(x^1000,{x,0,10})	too large for a double, so it has as many digits as are right then, as in the newest Symja	9.990009990009990*10^997
+NIntegrate(E^x,{x,0,1000})	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.970071114017047*10^434
 NIntegrate(E^(-x),{x,0,10^6})	3.2.0 does not find it	1.0
 NIntegrate(E^(-x),{x,0,10^12})	3.2.0 does not find it	1.0
 NIntegrate(1/Cosh(x-100)^2,{x,-Infinity,Infinity})	3.2.0 is wrong, as numbers say	2.0
@@ -1478,7 +1479,7 @@ Integrate(Abs(x-a),{x,0,1},Assumptions->0<a<1)	3.2.0 does not find it	1/2-a+a^2
 Integrate(Abs(x-b),{x,0,2},Assumptions->b>3)	3.2.0 does not find it	-2+2*b
 Integrate(Max(x,b),{x,0,4*b},Assumptions->b>0)	3.2.0 does not find it	17/2*b^2
 Integrate(UnitStep(x-a)*x,{x,0,1},Assumptions->a>2)	3.2.0 does not find it	0
-Integrate(UnitStep(x-a)*x,{x,0,1},Assumptions->0<a<1)	3.2.0 does not find it	1/2-a^2/2
+Integrate(UnitStep(x-a)*x,{x,0,1},Assumptions->0<a<1)	3.2.0 does not find it	1/2*(1-a^2)
 Integrate(Sign(x-2*b),{x,0,3*b},Assumptions->b>0)	3.2.0 does not find it	-b
 Integrate(Abs(x-b)*Exp(-2*x),{x,0,Infinity},Assumptions->b>0)	3.2.0 does not find it	-1/4+b/2+1/(2*E^(2*b))
 Integrate(Conjugate(z),{z,0,1+I})	it stays, but another form of it	Integrate(Conjugate(z),{z,0,1+I})
@@ -1546,7 +1547,7 @@ Sum(Sqrt(k)-Sqrt(k+1),{k,1,Infinity})	3.2.0 does not find it	-Infinity
 N(Sum(If(PrimeQ(k),1/k^2,0),{k,1,Infinity}))	it stays, but another form of it	N(Sum(If(PrimeQ(k),1/k^2,0),{k,1,Infinity}))
 Sum(1.0*k^2,{k,1,10})	decimals stay decimals	385.0
 Limit(BesselK(1/3,t)*Sqrt(t)*E^t,t->Infinity)	3.2.0 is wrong, as numbers say	Sqrt(Pi/2)
-Grad(x*y,{x,y},"Polar")	not found here	Grad(x*y,{x,y},"Polar")
+Grad(x*y,{x,y},"Polar")	not found here	Grad(x*y,{x,y},Polar)
 Dt(f(x,y))	it stays, but another form of it	Dt(y)*Derivative(0,1)[f][x,y]+Dt(x)*Derivative(1,0)[f][x,y]
 D(If(x>0,x^2,-x),x)	3.2.0 does not find it	If(x>0,2*x,-1)
 D(x->x^2,x)	3.2.0 does not find it	1->2*x
@@ -1655,3 +1656,12 @@ Series(Sqrt(x),{x,2,1})	the rest begins with the next power	Sqrt(2)+(-2+x)/(2*Sq
 Series(Sqrt(x),{x,2,3})	the rest begins with the next power	Sqrt(2)+(-2+x)/(2*Sqrt(2))-(2-x)^2/(16*Sqrt(2))+(-2+x)^3/(64*Sqrt(2))+O(-2+x)^4
 Series(Sqrt(x),{x,a,3})	the rest begins with the next power	Sqrt(a)+(-a+x)/(2*Sqrt(a))-(-a+x)^2/(8*a^(3/2))+(-a+x)^3/(16*a^(5/2))+O(-a+x)^4
 Sum(k*(k+1),{k,0,n})	the same in another order	n/6+n^2/2+n^3/3+1/2*n*(1+n)
+D(Piecewise({{x^2,x<0}},x),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{2*x,x<0},{1,x>0}},Indeterminate)
+D(Piecewise({{x^2,x<0},{x^3,x>0}}),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{2*x,x<0},{0,x==0}},3*x^2)
+Integrate(UnitStep(x-a)*x,{x,0,1})	3.2.0 does not find it	1/2*(1-a^2)*UnitStep(1-a)+1/2*a^2*UnitStep(-a)
+Integrate(E^(-2*t)*HeavisideTheta(3*t-b),t)	3.2.0 does not find it	1/2*(E^(-2/3*b)-1/E^(2*t))*HeavisideTheta(-b+3*t)
+D(Piecewise({{x,x>0},{x^2,x<0}},x^3),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{2*x,x<0},{1,x>0}},Indeterminate)
+D(Piecewise({{x,x>0}},-x),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{-1,x<0},{1,x>0}},Indeterminate)
+D(Piecewise({{x^2,x<0},{x,x>0}}),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{2*x,x<0},{1,x>0}},Indeterminate)
+Product(0.5,{k,1,10})	a 5 at the end is rounded up, as in the newest Symja	0.000976563
+Integrate(Sin(p*x)*Sin(q*x)/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)	given back with its parts worked out, as in the newest Symja	Integrate((Sin(p*x)*Sin(q*x))/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)

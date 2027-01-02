@@ -1,0 +1,458 @@
+HermitianMatrixQ({{1.0, 2.0*I}, {-2.0*I, 1.0}})	so in the tests of the newer Symja	True
+DiagonalMatrixQ({{1.0,1.0*^-20},{0.0,2.0}})	a small number is no 0, unless Tolerance says so	False
+Table(OrthogonalMatrixQ({{1.0,10.0^-k},{0.0,1.0}}),{k,12,15})	so in the tests of the newer Symja	{False,False,True,True}
+Table(PositiveSemidefiniteMatrixQ({{1000.0,0.0},{0.0,-10.0^-k}}),{k,9,12})	so in the tests of the newer Symja	{False,False,True,True}
+Table(IndefiniteMatrixQ({{1.0,0.0},{0.0,-10.0^-k}}),{k,12,15})	so in the tests of the newer Symja	{True,True,False,False}
+CompositeQ({13, 7, 1, 2+2*I}, GaussianIntegers->True)	so in the tests of the newer Symja	{True,False,False,True}
+FourierMatrix(3)	the same value, written differently	{{1/Sqrt(3),1/Sqrt(3),1/Sqrt(3)},{1/Sqrt(3),I*1/2-1/(2*Sqrt(3)),-I*1/2-1/(2*Sqrt(3))},{1/Sqrt(3),-I*1/2-1/(2*Sqrt(3)),I*1/2-1/(2*Sqrt(3))}}
+TensorProduct(2*a,3*b)	written as a call	6*TensorProduct(a,b)
+TensorProduct(a,TensorProduct(b,c))	written as a call	TensorProduct(a,b,c)
+Dimensions(KroneckerProduct(Array(p, {2, 3, 7}), Array(q, {5, 4})))	so in the tests of the newer Symja	{14,15,4}
+Dimensions(KroneckerProduct(Array(p, {2, 1, 3}), Array(q, {1, 4, 2})))	so in the tests of the newer Symja	{2,4,6}
+Orthogonalize({{p, q}}, Dot)	so in the tests of the newer Symja	{{p/Sqrt(p^2+q^2),q/Sqrt(p^2+q^2)}}
+Orthogonalize({{1,x},{x,1}})	the same value, written differently	{{1/Sqrt(1+x*Conjugate(x)),x/Sqrt(1+x*Conjugate(x))},{(-Conjugate(x)+x^2*Conjugate(x))/((1+x*Conjugate(x))*Sqrt((1-x^2-Conjugate(x)^2+x^2*Conjugate(x)^2)/(1+x*Conjugate(x)))),(1-x^2)/((1+x*Conjugate(x))*Sqrt((1-x^2-Conjugate(x)^2+x^2*Conjugate(x)^2)/(1+x*Conjugate(x))))}}
+Orthogonalize({{2.0-3.3*I,3}, {2,7}, {4.0+I,5}})	3.2.0 is wrong, for its first vector has not the length 1	{{0.409187-I*0.675159,0.613781},{-0.20086+I*0.579984,0.77189-I*0.16571},{0.0,0.0}}
+SingularValueDecomposition({{0, 0}, {0, 0}})	so in the tests of the newer Symja	{{{0,1},{1,0}},{{0,0},{0,0}},{{0,1},{1,0}}}
+SingularValueDecomposition({{3/2, 2}, {5/2, 3}})	the same value, written differently	{{{(47+3*Sqrt(205))/(2*Sqrt(3485+243*Sqrt(205))),(47-3*Sqrt(205))/(2*Sqrt(3485-243*Sqrt(205)))},{(69+5*Sqrt(205))/(2*Sqrt(3485+243*Sqrt(205))),(69-5*Sqrt(205))/(2*Sqrt(3485-243*Sqrt(205)))}},{{Sqrt(43+3*Sqrt(205))/2,0},{0,Sqrt(43-3*Sqrt(205))/2}},{{(-3+Sqrt(205))/Sqrt(410-6*Sqrt(205)),(-3-Sqrt(205))/Sqrt(410+6*Sqrt(205))},{7*Sqrt(2/(205-3*Sqrt(205))),7*Sqrt(2/(205+3*Sqrt(205)))}}}
+SingularValueDecomposition({{1.5, 2.0}, {2.5, 3.0}})	the same vectors in another order or with other signs	{{{0.538954,-0.842335},{0.842335,0.538954}},{{4.63555,0.0},{0.0,0.107862}},{{0.628678,0.777666},{0.777666,-0.628678}}}
+SingularValueDecomposition({{2., 1., 0.}, {0., 1., 3.}})	the same vectors in another order or with other signs	{{{0.189108,0.981956},{0.981956,-0.189108}},{{3.19258,0.0,0.0},{0.0,2.19258,0.0}},{{0.118467,0.895708,0.428571},{0.366808,0.361605,-0.857143},{0.922723,-0.258746,0.285714}}}
+SingularValueDecomposition({{1,2},{3,4},{5,6}})	the same value, written differently	{{{(155+Sqrt(8185))/Sqrt(572950+6274*Sqrt(8185)),(155-Sqrt(8185))/Sqrt(572950-6274*Sqrt(8185)),1/Sqrt(6)},{(289+3*Sqrt(8185))/Sqrt(572950+6274*Sqrt(8185)),(289-3*Sqrt(8185))/Sqrt(572950-6274*Sqrt(8185)),-Sqrt(2/3)},{(423+5*Sqrt(8185))/Sqrt(572950+6274*Sqrt(8185)),(423-5*Sqrt(8185))/Sqrt(572950-6274*Sqrt(8185)),1/Sqrt(6)}},{{Sqrt(91/2+Sqrt(8185)/2),0},{0,Sqrt(91/2-Sqrt(8185)/2)},{0,0}},{{(-21+Sqrt(8185))/Sqrt(16370-42*Sqrt(8185)),(-21-Sqrt(8185))/Sqrt(16370+42*Sqrt(8185))},{44*Sqrt(2/(8185-21*Sqrt(8185))),44*Sqrt(2/(8185+21*Sqrt(8185)))}}}
+SingularValueList({{E,1},{1,E}})	so in the tests of the newer Symja	{1+E,-1+E}
+SingularValueList({{5, 0, 0}, {0, 0, 0}, {0, 0, 1}}, 3)	so in the tests of the newer Symja	{5,1,0}
+SingularValueList(HilbertMatrix(8))	3.2.0 is wrong, for these numbers are real	{1.69594,0.298125,0.0262128,0.00146769,0.0000543694,1.29433*10^-6,1.79887*10^-8,1.11154*10^-10}
+SingularValueList({{3., 0.}, {0., 9.*^-14}})	so in the tests of the newer Symja	{3.0,9.*10^-14}
+SingularValueList(Transpose(Join(IdentityMatrix(13),2*IdentityMatrix(13))),1)	so in the tests of the newer Symja	{Sqrt(5)}
+LeastSquares({{3.2, 2.2, 1.2}, {2.1, 7.1, 8.5}, {9.5, 6.7, 3.7}}, {7, 8, 9})	so in the tests of the newer Symja	{73.94988,-174.3795,128.3294}
+LeastSquares({{1, 1}, {1, 2}, {1, 3}}, {7, 7, x})	the same value, written differently	{1/3*(35-2*x),1/2*(-7+x)}
+LeastSquares({{1, 1}, {1, 2}, {1, 3.0}}, {7, 7, 8})	so in the tests of the newer Symja	{6.33333,0.5}
+SingularValueDecomposition({{1,1,1}})	the same vectors in another order or with other signs	{{{1}},{{Sqrt(3),0,0}},{{1/Sqrt(3),-1/Sqrt(2),-1/Sqrt(6)},{1/Sqrt(3),0,Sqrt(2/3)},{1/Sqrt(3),1/Sqrt(2),-1/Sqrt(6)}}}
+QRDecomposition({{1, 2, 3}, {4, 5, 6}})	so in the tests of the newer Symja	{{{1/Sqrt(17),4/Sqrt(17)},{4/Sqrt(17),-1/Sqrt(17)}},{{Sqrt(17),22/Sqrt(17),27/Sqrt(17)},{0,3/Sqrt(17),6/Sqrt(17)}}}
+QRDecomposition({{12, -51, 4}, {6, 167, -68}, {-4, 24, -41}})	so in the tests of the newer Symja	{{{6/7,3/7,-2/7},{-69/175,158/175,6/35},{-58/175,6/175,-33/35}},{{14,21,-14},{0,175,-70},{0,0,35}}}
+QRDecomposition({{1, 0}, {1, 0}})	so in the tests of the newer Symja	{{{1/Sqrt(2),1/Sqrt(2)}},{{Sqrt(2),0}}}
+QRDecomposition({{0, 0, 0}, {0, 0, 0}})	so in the tests of the newer Symja	{{{1,0}},{{0,0,0}}}
+QRDecomposition({{2.0, 1.0}, {0.0, 3.0}})	so in the tests of the newer Symja	{{{1.0,0.0},{0.0,1.0}},{{2.0,1.0},{0.0,3.0}}}
+QRDecomposition({{1.0, 2}, {3, 4}, {5, 6}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{-0.169031,-0.507093,-0.845154},{0.897085,0.276026,-0.345033}},{{-5.91608,-7.43736},{0.0,0.828079}}}
+CholeskyDecomposition({{1,2},{2,1}})	it is not positive definite	CholeskyDecomposition({{1,2},{2,1}})
+LUDecomposition({{1.0,2.0},{3.0,4.0}})	with decimals the largest number of a column comes first, as in the newer Symja	{{{1.0,0},{0.333333,1.0}},{{3.0,4.0},{0,0.666667}},{2,1}}
+LUDecomposition({{a,b},{c,d}})	the same value, written differently	{{{1,0},{c/a,1}},{{a,b},{0,(-b*c+a*d)/a}},{1,2}}
+SchurDecomposition({{1.0,2.0,3.0},{4.0,5.0,6.0},{7.0,8.0,10.0}})	the same value, written differently	{{{0.223513,0.957311,0.183295},{0.503946,0.0474669,-0.86243},{0.834314,-0.285135,0.471823}},{{16.70749,4.75996,-1.15448},{0.0,-0.90574,0.0998731},{0.0,0.0,0.198247}}}
+SchurDecomposition({{0.0,1.0,0.0},{0.0,0.0,1.0},{1.0,0.0,0.0}})	the same value, written differently	{{{0.0671156,0.813733,-0.57735},{-0.738272,-0.348743,-0.57735},{0.671156,-0.464991,-0.57735}},{{-0.5,0.866025,0.0},{-0.866025,-0.5,0.0},{0.0,0.0,1.0}}}
+SchurDecomposition({{0.0,0.0},{0.0,0.0}})	so in the tests of the newer Symja	{{{1.0,0.0},{0.0,1.0}},{{0.0,0.0},{0.0,0.0}}}
+HessenbergDecomposition({{1,2},{3,4}})	only for decimals, as in the newer Symja	HessenbergDecomposition({{1,2},{3,4}})
+MatrixExp({{1, 1}, {0, 1}})	so in the tests of the newer Symja	{{E,E},{0,E}}
+MatrixExp({{0, a}, {b, 0}})	the same value, written differently	{{1/(2*E^Sqrt(a*b))+E^Sqrt(a*b)/2,-a/(2*Sqrt(a*b)*E^Sqrt(a*b))+(a*E^Sqrt(a*b))/(2*Sqrt(a*b))},{-b/(2*Sqrt(a*b)*E^Sqrt(a*b))+(b*E^Sqrt(a*b))/(2*Sqrt(a*b)),1/(2*E^Sqrt(a*b))+E^Sqrt(a*b)/2}}
+MatrixExp({{a,b}, {c,d}})	the same value, written differently	{{((-a+d+Sqrt(a^2+4*b*c-2*a*d+d^2))*E^(1/2*(a+d-Sqrt(a^2+4*b*c-2*a*d+d^2))))/(2*Sqrt(a^2+4*b*c-2*a*d+d^2))+((a-d+Sqrt(a^2+4*b*c-2*a*d+d^2))*E^(1/2*(a+d+Sqrt(a^2+4*b*c-2*a*d+d^2))))/(2*Sqrt(a^2+4*b*c-2*a*d+d^2)),(b*(-E^(a/2+d/2-Sqrt(a^2+4*b*c-2*a*d+d^2)/2)+E^(a/2+d/2+Sqrt(a^2+4*b*c-2*a*d+d^2)/2)))/Sqrt(a^2+4*b*c-2*a*d+d^2)},{(c*(-E^(a/2+d/2-Sqrt(a^2+4*b*c-2*a*d+d^2)/2)+E^(a/2+d/2+Sqrt(a^2+4*b*c-2*a*d+d^2)/2)))/Sqrt(a^2+4*b*c-2*a*d+d^2),((a-d+Sqrt(a^2+4*b*c-2*a*d+d^2))*E^(1/2*(a+d-Sqrt(a^2+4*b*c-2*a*d+d^2))))/(2*Sqrt(a^2+4*b*c-2*a*d+d^2))+((-a+d+Sqrt(a^2+4*b*c-2*a*d+d^2))*E^(1/2*(a+d+Sqrt(a^2+4*b*c-2*a*d+d^2))))/(2*Sqrt(a^2+4*b*c-2*a*d+d^2))}}
+MatrixExp({{2, 0, 0}, {0, 1, -1}, {0, 1, 1}})	the same value, written differently	{{E^2,0,0},{0,E*Cos(1),-E*Sin(1)},{0,E*Sin(1),E*Cos(1)}}
+Chop(MatrixLog(N({{6, 0, 10}, {0, 20, 0}, {-2, 0, 0}})))	so in the tests of the newer Symja	{{2.25359,0,2.51907},{0,2.99573,0},{-0.503815,0,0.742144}}
+MatrixExp({{0.25,y},{0,2}})	so in the tests of the newer Symja	{{1.28403,3.48859*y},{0.0,7.38906}}
+MatrixExp({{2.0,1.0},{1.0*10^(-18),2.0}})	so in the tests of the newer Symja	{{7.38906,7.38906},{7.38906*10^-18,7.38906}}
+Abs(MatrixExp(N({{0,0,1},{1,0,0},{0,1,0}},30))[[1,1]]-N((E+2*E^(-1/2)*Cos(Sqrt(3)/2))/3,30))<10^(-26)	so in the tests of the newer Symja	True
+MatrixExp({{1000.0,1},{0,1}})	3.2.0 has no numbers of that size	{{Infinity,Infinity},{0.0,2.71828}}
+Exponent(MatrixMinimalPolynomial(N(DiagonalMatrix({90,210,330,440,520,650,780})),x),x)	so in the tests of the newer Symja	7
+Eigensystem({{0,t,t}, {t,0,-t}, {t,-t,0}})	so in the tests of the newer Symja	{{-2*t,t,t},{{-1,1,1},{1,0,1},{1,1,0}}}
+Eigensystem({{1,1,0.0}, {1,1,1}, {0.0,1,1}})	the same vectors in another order or with other signs	{{2.41421,1.0,-0.414214},{{0.5,0.707107,0.5},{0.707107,0.0,-0.707107},{0.5,-0.707107,0.5}}}
+Eigensystem({{1,0,0},{-2,1,0},{0,0,1}})	so in the tests of the newer Symja	{{1,1,1},{{0,0,1},{0,1,0},{0,0,0}}}
+MatrixExp({{1,2,3},{2,1,0},{3,0,1}})	the same value, written differently	{{(E+E^(1+2*Sqrt(13)))/(2*E^Sqrt(13)),-E^(1-Sqrt(13))/Sqrt(13)+E^(1+Sqrt(13))/Sqrt(13),-3/2*E^(1-Sqrt(13))/Sqrt(13)+3/2*E^(1+Sqrt(13))/Sqrt(13)},{-E^(1-Sqrt(13))/Sqrt(13)+E^(1+Sqrt(13))/Sqrt(13),9/13*E+2/13*E^(1-Sqrt(13))+2/13*E^(1+Sqrt(13)),3/13*E^(1-Sqrt(13))*(1-E^Sqrt(13))^2},{-3/2*E^(1-Sqrt(13))/Sqrt(13)+3/2*E^(1+Sqrt(13))/Sqrt(13),3/13*E^(1-Sqrt(13))*(1-E^Sqrt(13))^2,4/13*E+9/26*E^(1-Sqrt(13))+9/26*E^(1+Sqrt(13))}}
+MatrixExp({{1,2},{3,4}})	the same value, written differently	{{1/22*(11+Sqrt(33))*E^(1/2*(5-Sqrt(33)))+1/22*(11-Sqrt(33))*E^(1/2*(5+Sqrt(33))),(2*(-E^(5/2-Sqrt(33)/2)+E^(5/2+Sqrt(33)/2)))/Sqrt(33)},{Sqrt(3/11)*(-E^(5/2-Sqrt(33)/2)+E^(5/2+Sqrt(33)/2)),1/22*(11-Sqrt(33))*E^(1/2*(5-Sqrt(33)))+1/22*(11+Sqrt(33))*E^(1/2*(5+Sqrt(33)))}}
+Length(Permanent(Array(c, {6,6})))	so in the tests of the newer Symja	720
+TensorContract(TensorProduct({{1,2},{3,4}},{{5,6},{7,8}}), {{3,2}})	so in the tests of the newer Symja	{{19,22},{43,50}}
+TensorContract({{{a,b,c}},{{d,e,f}},{{g,h,i}}}, {{1,3}})	so in the tests of the newer Symja	{a+e+i}
+ArrayReduce(f,{{1,2,3},{4,5,6}},{2,1})	so in the tests of the newer Symja	f({1,4,2,5,3,6})
+ArrayReduce(f,{{{a,b},{c,d}},{{u,v},{x,y}}},{3,1})	so in the tests of the newer Symja	{f({a,u,b,v}),f({c,x,d,y})}
+ArrayReduce(Total,{5,6,7},1)	so in the tests of the newer Symja	18
+TensorProduct(SymbolicZerosArray({m,n}), a)	written as a call	TensorProduct(SymbolicZerosArray({m,n}),a)
+SymbolicZerosArray({m,n}) + 1	so in the tests of the newer Symja	SymbolicOnesArray({m,n})
+SymbolicOnesArray({m,n}) - 1	so in the tests of the newer Symja	SymbolicZerosArray({m,n})
+Transpose(MatrixSymbol(t,{n,n},Reals,Antisymmetric({1,2})))	so in the tests of the newer Symja	-MatrixSymbol(t,{n,n},Reals,Antisymmetric({1,2}))
+RotationMatrix({{1,I,0},{0,1,I}})	of two vectors it is the turn from the one to the other, and an axis needs a length	{{1/3+I*1/3,-1/3+I*1/3,-1/3+I*2/3},{1/3-I*1/3,1/3-I*2/3,-1/3+I*1/3},{-1/3+I*2/3,1/3-I*1/3,1/3+I*1/3}}
+RotationMatrix({{1,0,0},{-1,0,0}})	so in the tests of the newer Symja	RotationMatrix({{1,0,0},{-1,0,0}})
+RotationMatrix({{1,0,0},{2,0,0}})	of two vectors it is the turn from the one to the other, and an axis needs a length	{{1,0,0},{0,1,0},{0,0,1}}
+RotationMatrix({{1,0},{I,0}})	of two vectors it is the turn from the one to the other, and an axis needs a length	RotationMatrix({{1,0},{I,0}})
+RotationMatrix({{1.,1.},{1.,1.0000001}})	of two vectors it is the turn from the one to the other, and an axis needs a length	{{1.0,-5.*10^-8},{5.*10^-8,1.0}}
+RotationMatrix({{1,1},{1,10000001/10000000}})	of two vectors it is the turn from the one to the other, and an axis needs a length	{{20000001/Sqrt(400000040000002),-1/Sqrt(400000040000002)},{1/Sqrt(400000040000002),20000001/Sqrt(400000040000002)}}
+RotationMatrix({{1,2},{0,0}})	of two vectors it is the turn from the one to the other, and an axis needs a length	RotationMatrix({{1,2},{0,0}})
+RotationMatrix({{1,2},{1,2,3}})	of two vectors it is the turn from the one to the other, and an axis needs a length	RotationMatrix({{1,2},{1,2,3}})
+RotationMatrix({a,b})	of two vectors it is the turn from the one to the other, and an axis needs a length	RotationMatrix({a,b})
+RotationMatrix({{0,0,1},{x,y,z}})	of two vectors it is the turn from the one to the other, and an axis needs a length	{{(x*Conjugate(x)+y*Conjugate(y)-x*Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(x/Sqrt(x*Conjugate(x)+y*Conjugate(y)))+x*Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(z/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2))*Conjugate(x/Sqrt(x*Conjugate(x)+y*Conjugate(y))))/(x*Conjugate(x)+y*Conjugate(y)),(-x*Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(y/Sqrt(x*Conjugate(x)+y*Conjugate(y)))+x*Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(z/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2))*Conjugate(y/Sqrt(x*Conjugate(x)+y*Conjugate(y))))/(x*Conjugate(x)+y*Conjugate(y)),x/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2)},{(-y*Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(x/Sqrt(x*Conjugate(x)+y*Conjugate(y)))+y*Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(z/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2))*Conjugate(x/Sqrt(x*Conjugate(x)+y*Conjugate(y))))/(x*Conjugate(x)+y*Conjugate(y)),(x*Conjugate(x)+y*Conjugate(y)-y*Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(y/Sqrt(x*Conjugate(x)+y*Conjugate(y)))+y*Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(z/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2))*Conjugate(y/Sqrt(x*Conjugate(x)+y*Conjugate(y))))/(x*Conjugate(x)+y*Conjugate(y)),y/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2)},{(-Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(x/Sqrt(x*Conjugate(x)+y*Conjugate(y))))/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2),(-Sqrt(x*Conjugate(x)+y*Conjugate(y))*Conjugate(y/Sqrt(x*Conjugate(x)+y*Conjugate(y))))/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2),z/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2)}}
+RotationMatrix(t,{0,0,0})	so in the tests of the newer Symja	RotationMatrix(t,{0,0,0})
+RotationTransform(t,{1,2})	3.2.0 forgets the point that stays where it is	TransformationFunction({{Cos(t),-Sin(t),1-Cos(t)+2*Sin(t)},{Sin(t),Cos(t),2-2*Cos(t)-Sin(t)},{0,0,1}})
+RotationTransform({{1,0},{0,1}},{1,1})	3.2.0 forgets the point that stays where it is	TransformationFunction({{0,-1,2},{1,0,0},{0,0,1}})
+ScalingTransform({2,3},{1,1})	3.2.0 leaves its own letter s in it	TransformationFunction({{2,0,-1},{0,3,-2},{0,0,1}})
+TransformationFunction({{0,0},{0,0}})[{x}]	nothing can be divided by 0	{Indeterminate}
+ListCorrelate({0.1, 0.2, 0.3}, {1., 2., -5./3, 0.7})	the same value, written differently	{9.06682*10^-17,0.0766667}
+ListCorrelate({1, -3}, {0.3, 0.1})	the same value, written differently	{-2.77556*10^-17}
+ListCorrelate({},{1,2})	nothing has no sums of products	ListCorrelate({},{1,2})
+MeanFilter({},1)	the same value, written differently	MeanFilter({},1)
+ArrayReshape({a,{b,c},{{d}},e},{2,3},x)	the entries of all lists are meant, as in the newer Symja	{{a,b,c},{d,e,x}}
+Ordering({c,a,b,a},-2)	the last places in the same order, as in the newer Symja	{3,1}
+Ordering({c,a,b,a},{2,3})	the last places in the same order, as in the newer Symja	{4,3}
+Ordering({c,a,b,a},7)	the last places in the same order, as in the newer Symja	Ordering({c,a,b,a},7)
+Ordering({2,1,2,1},All,LessEqual)	the last places in the same order, as in the newer Symja	{2,4,1,3}
+GaussianMatrix({1, 4.0*10^9}, {1, 0})*6	so in the tests of the newer Symja	{{1.0,1.0,1.0},{0.0,0.0,0.0},{-1.0,-1.0,-1.0}}
+GaussianMatrix(1,40)[[1]]	the same value, written differently	{1.66429*10^95,1.57772*10^95,1.66429*10^95}
+GaussianMatrix(Pi)[[1]]	the same value, written differently	{0.00155511,0.00422876,0.00841052,0.0110461,0.00841052,0.00422876,0.00155511}
+N(BesselI(1,900)/BesselI(0,900),20)	the same value, written differently	0.99944428995169064901
+N(BesselI(20,900)/BesselI(0,900),20)	the same value, written differently	0.80064577857779531485
+Total(GaborMatrix(1.5, {2}, Pi/2))	the same value, written differently	0.0
+GaborMatrix({2,1},{1,2},0.3)[[1]]	the same value, written differently	{0.0029686,-0.00533312,-0.0146169,0.0127119,-0.000382541}
+Length(CoordinateTransformData())	the same value, written differently	278
+RotationMatrix({{0,0,1},{x,y,z}}).{0,0,1}	of two vectors it is the turn from the one to the other, and an axis needs a length	{x/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2),y/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2),z/Sqrt(Abs(x)^2+Abs(y)^2+Abs(z)^2)}
+SingularValueList({{-1,-2},{-1,1}})	the same value, written differently	{Sqrt(7/2+Sqrt(13)/2),Sqrt(7/2-Sqrt(13)/2)}
+Sqrt(1/2*(7+Sqrt(13)))+1	the same value, written differently	1+Sqrt(7/2+Sqrt(13)/2)
+AntisymmetricMatrixQ({{-3/3}})	3.2.0 does not look at the diagonal, which has to be 0	False
+AntisymmetricMatrixQ({{0,0},{0,a+1}})	3.2.0 does not look at the diagonal, which has to be 0	False
+AntisymmetricMatrixQ({{3/5,4/5},{-4/5,3/5}})	3.2.0 does not look at the diagonal, which has to be 0	False
+AntisymmetricMatrixQ({{3/5}})	3.2.0 does not look at the diagonal, which has to be 0	False
+AntisymmetricMatrixQ({{3}})	3.2.0 does not look at the diagonal, which has to be 0	False
+AntisymmetricMatrixQ({{Cos(t),-Sin(t)},{Sin(t),Cos(t)}})	3.2.0 does not look at the diagonal, which has to be 0	False
+AntisymmetricMatrixQ({{x}})	3.2.0 does not look at the diagonal, which has to be 0	False
+HermitianMatrixQ({{c}})	a letter can be a number that is not real	False
+NegativeDefiniteMatrixQ({{-1,-4,-4},{-4,-3,1},{-4,1,4}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+NegativeDefiniteMatrixQ({{-3,1,-1},{1,-3,-4},{-1,-4,0}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+NegativeDefiniteMatrixQ({{-3,1,2},{1,2,4},{2,4,0}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+NegativeDefiniteMatrixQ({{-4,4,2},{4,4,-3},{2,-3,-1}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+NegativeDefiniteMatrixQ({{1,-1,4},{-1,4,4},{4,4,-1}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+NegativeDefiniteMatrixQ({{1,1,1},{1,3,-2},{1,-2,-3}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+NegativeDefiniteMatrixQ({{2,2,-3},{2,2,4},{-3,4,3}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+NegativeSemidefiniteMatrixQ({{-4,2,-3},{2,0,1},{-3,1,2}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+NegativeSemidefiniteMatrixQ({{4,-2,3},{-2,1,4},{3,4,3}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+NegativeSemidefiniteMatrixQ({{4,1,2},{1,-1,3},{2,3,1}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+PositiveDefiniteMatrixQ({{x}})	a letter can be a number that is not real	False
+PositiveSemidefiniteMatrixQ({{-1,2,-4},{2,-3,-2},{-4,-2,1}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+PositiveSemidefiniteMatrixQ({{-3,1,0},{1,0,4},{0,4,-4}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+PositiveSemidefiniteMatrixQ({{-3,2,-1},{2,1,-3},{-1,-3,2}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+PositiveSemidefiniteMatrixQ({{1,-3,-1},{-3,4,1},{-1,1,-4}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+PositiveSemidefiniteMatrixQ({{2,3,4},{3,2,0},{4,0,-2}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+PositiveSemidefiniteMatrixQ({{3,-2,2},{-2,-1,3},{2,3,-4}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+PositiveSemidefiniteMatrixQ({{3,1,2},{1,4,-3},{2,-3,-2}})	3.2.0 is wrong, as the signs of the eigenvalues show	False
+PositiveSemidefiniteMatrixQ({{b}})	a letter can be a number that is not real	False
+Adjugate({{0}})	3.2.0 has no answer	{{1}}
+Adjugate({{1,x,a+1},{x,1,c},{x,a,a}})	the same value, written differently	{{a-a*c,a+a^2-a*x,-1-a+c*x},{-a*x+c*x,a-x-a*x,-c+x+a*x},{-x+a*x,-a+x^2,1-x^2}}
+Adjugate({{a,-1,x},{b,b,0},{0,c,x}})	the same value, written differently	{{b*x,x+c*x,-b*x},{-b*x,a*x,b*x},{b*c,-a*c,b+a*b}}
+Projection({b,3},{1/5,-5/5})	the same value, written differently	{1/26*(-15+b),5/26*(15-b)}
+Projection({c,x,3},{7/5,3,-3})	the same value, written differently	{7/499*(-45+7*c+15*x),15/499*(-45+7*c+15*x),15/499*(45-7*c-15*x)}
+Projection({x,0,-1},{-2,-2,-2})	the same value, written differently	{1/3*(-1+x),1/3*(-1+x),1/3*(-1+x)}
+TensorProduct({-1,a},x)	written as a call	TensorProduct({-1,a},x)
+TensorProduct({-1/5},x)	written as a call	TensorProduct({-1/5},x)
+TensorProduct({-I,1-3*I,I},x)	written as a call	TensorProduct({-I,1-I*3,I},x)
+TensorProduct({3,-3},x)	written as a call	TensorProduct({3,-3},x)
+TensorProduct({4},x)	written as a call	TensorProduct({4},x)
+TensorProduct({{-2}},x)	written as a call	TensorProduct({{-2}},x)
+TensorProduct({{-I},{-1}},x)	written as a call	TensorProduct({{-I},{-1}},x)
+TensorProduct({{3,0},{-I,-I},{1,-I}},x)	written as a call	TensorProduct({{3,0},{-I,-I},{1,-I}},x)
+TensorProduct({{I,-I}},x)	written as a call	TensorProduct({{I,-I}},x)
+TensorProduct({{x},{c},{-1}},x)	written as a call	TensorProduct({{x},{c},{-1}},x)
+CholeskyDecomposition({{4,2.0},{2,5}})	the same value, written differently	{{2.0,1.0},{0,2.0}}
+CholeskyDecomposition({{a,b},{b,c}})	3.2.0 has no answer	{{Sqrt(a),b/Sqrt(a)},{0,Sqrt((Sqrt(a)*c-b*Conjugate(b/Sqrt(a)))/Sqrt(a))}}
+Eigensystem({{-1,-2},{3,-3}})	the same vectors in another order or with other signs	{{-2+I*Sqrt(5),-2-I*Sqrt(5)},{{1/3*(1+I*Sqrt(5)),1},{1/3*(1-I*Sqrt(5)),1}}}
+Eigensystem({{-1,1},{-3,-1}})	the same vectors in another order or with other signs	{{-1+I*Sqrt(3),-1-I*Sqrt(3)},{{-I/Sqrt(3),1},{I/Sqrt(3),1}}}
+Eigensystem({{-1,2},{-2,-1}})	the same vectors in another order or with other signs	{{-1+I*2,-1-I*2},{{-I,1},{I,1}}}
+Eigensystem({{-1,2},{-4,-1}})	the same vectors in another order or with other signs	{{-1+I*2*Sqrt(2),-1-I*2*Sqrt(2)},{{-I/Sqrt(2),1},{I/Sqrt(2),1}}}
+Eigensystem({{-1,2},{a+1,a}})	the same value, written differently	{{1/2*(-1+a-Sqrt(9+10*a+a^2)),1/2*(-1+a+Sqrt(9+10*a+a^2))},{{(-1-a-Sqrt(9+10*a+a^2))/(2*(1+a)),1},{(-1-a+Sqrt(9+10*a+a^2))/(2*(1+a)),1}}}
+Eigensystem({{-2,-2},{1,-3}})	the same vectors in another order or with other signs	{{1/2*(-5+I*Sqrt(7)),1/2*(-5-I*Sqrt(7))},{{1/2*(1+I*Sqrt(7)),1},{1/2*(1-I*Sqrt(7)),1}}}
+Eigensystem({{-2,1},{-1,-1}})	the same vectors in another order or with other signs	{{1/2*(-3+I*Sqrt(3)),1/2*(-3-I*Sqrt(3))},{{1/2*(1-I*Sqrt(3)),1},{1/2*(1+I*Sqrt(3)),1}}}
+Eigensystem({{-2,3},{-3,-2}})	the same vectors in another order or with other signs	{{-2+I*3,-2-I*3},{{-I,1},{I,1}}}
+Eigensystem({{-3,3},{4,-3}})	the same value, written differently	{{-3-2*Sqrt(3),-3+2*Sqrt(3)},{{-Sqrt(3)/2,1},{Sqrt(3)/2,1}}}
+Eigensystem({{-3,4},{-4,0}})	the same vectors in another order or with other signs	{{1/2*(-3+I*Sqrt(55)),1/2*(-3-I*Sqrt(55))},{{1/8*(3-I*Sqrt(55)),1},{1/8*(3+I*Sqrt(55)),1}}}
+Eigensystem({{-4,-2},{-4,0}})	the same value, written differently	{{2*(-1-Sqrt(3)),2*(-1+Sqrt(3))},{{1/2*(1+Sqrt(3)),1},{1/2*(1-Sqrt(3)),1}}}
+Eigensystem({{0,-1},{0,b}})	the same vectors in another order or with other signs	{{0,b},{{1,0},{-1/b,1}}}
+Eigensystem({{0,-2},{3,1}})	the same vectors in another order or with other signs	{{1/2*(1+I*Sqrt(23)),1/2*(1-I*Sqrt(23))},{{1/6*(-1+I*Sqrt(23)),1},{1/6*(-1-I*Sqrt(23)),1}}}
+Eigensystem({{0,2},{2,2}})	the same value, written differently	{{1+Sqrt(5),1-Sqrt(5)},{{1/2*(-1+Sqrt(5)),1},{1/2*(-1-Sqrt(5)),1}}}
+Eigensystem({{1,-2},{2,1}})	the same vectors in another order or with other signs	{{1+I*2,1-I*2},{{I,1},{-I,1}}}
+Eigensystem({{2,-1},{3,1}})	the same vectors in another order or with other signs	{{1/2*(3+I*Sqrt(11)),1/2*(3-I*Sqrt(11))},{{1/6*(1+I*Sqrt(11)),1},{1/6*(1-I*Sqrt(11)),1}}}
+Eigensystem({{2,-2},{-3,2}})	the same value, written differently	{{2+Sqrt(6),2-Sqrt(6)},{{-Sqrt(2/3),1},{Sqrt(2/3),1}}}
+Eigensystem({{2,3},{x,3}})	the same value, written differently	{{1/2*(5-Sqrt(1+12*x)),1/2*(5+Sqrt(1+12*x))},{{(-1-Sqrt(1+12*x))/(2*x),1},{(-1+Sqrt(1+12*x))/(2*x),1}}}
+Eigensystem({{2,a+1},{x,a+1}})	the same value, written differently	{{1/2*(3+a-Sqrt(1-2*a+a^2+4*x+4*a*x)),1/2*(3+a+Sqrt(1-2*a+a^2+4*x+4*a*x))},{{(1-a-Sqrt(1-2*a+a^2+4*x+4*a*x))/(2*x),1},{(1-a+Sqrt(1-2*a+a^2+4*x+4*a*x))/(2*x),1}}}
+Eigensystem({{3,3},{b,3}})	the same vectors in another order or with other signs	{{3+Sqrt(3)*Sqrt(b),3-Sqrt(3)*Sqrt(b)},{{Sqrt(3)/Sqrt(b),1},{-Sqrt(3)/Sqrt(b),1}}}
+Eigensystem({{4,-1},{-2,2}})	the same value, written differently	{{3+Sqrt(3),3-Sqrt(3)},{{1/2*(-1-Sqrt(3)),1},{1/2*(-1+Sqrt(3)),1}}}
+Eigensystem({{4,-1},{3,3}})	the same vectors in another order or with other signs	{{1/2*(7+I*Sqrt(11)),1/2*(7-I*Sqrt(11))},{{1/6*(1+I*Sqrt(11)),1},{1/6*(1-I*Sqrt(11)),1}}}
+Eigensystem({{4,-3},{-3,-2}})	the same value, written differently	{{1+3*Sqrt(2),1-3*Sqrt(2)},{{-1-Sqrt(2),1},{-1+Sqrt(2),1}}}
+Eigensystem({{4,-3},{1,2}})	the same vectors in another order or with other signs	{{3+I*Sqrt(2),3-I*Sqrt(2)},{{1+I*Sqrt(2),1},{1-I*Sqrt(2),1}}}
+Eigensystem({{a+1,a+1},{0,1}})	the same vectors in another order or with other signs	{{1,1+a},{{-(1+a)/a,1},{1,0}}}
+Eigensystem({{a+1,a+1},{1,-1}})	the same value, written differently	{{1/2*(a-Sqrt(8+8*a+a^2)),1/2*(a+Sqrt(8+8*a+a^2))},{{1/2*(2+a-Sqrt(8+8*a+a^2)),1},{1/2*(2+a+Sqrt(8+8*a+a^2)),1}}}
+Eigensystem({{a,-1},{-1,1}})	the same value, written differently	{{1/2*(1+a-Sqrt(5-2*a+a^2)),1/2*(1+a+Sqrt(5-2*a+a^2))},{{1/2*(1-a+Sqrt(5-2*a+a^2)),1},{1/2*(1-a-Sqrt(5-2*a+a^2)),1}}}
+Eigensystem({{a,2},{b,2}})	the same value, written differently	{{1/2*(2+a-Sqrt(4-4*a+a^2+8*b)),1/2*(2+a+Sqrt(4-4*a+a^2+8*b))},{{(-2+a-Sqrt(4-4*a+a^2+8*b))/(2*b),1},{(-2+a+Sqrt(4-4*a+a^2+8*b))/(2*b),1}}}
+PseudoInverse({{-1,4},{4,-3},{-1,2}}.{{-3,-3,-4},{-2,4,2}})	the same value, written differently	{{-256/3069,-409/6138,-67/3069},{1097/30690,35/6138,79/6138},{-569/30690,-100/3069,-13/6138}}
+PseudoInverse({{-1}})	exact for an exact matrix, as in the newer Symja	{{-1}}
+PseudoInverse({{-2,1},{4,4},{-1,3}}.{{1,0,4},{0,3,0}})	the same value, written differently	{{-63/7225,12/1445,-59/7225},{43/1275,8/255,74/1275},{-252/7225,48/1445,-236/7225}}
+PseudoInverse({{-2,2},{-2,0},{-2,-4}}.{{1,3,2},{-1,-3,-4}})	the same value, written differently	{{-1/35,-9/280,-11/280},{-3/35,-27/280,-33/280},{1/28,1/14,1/7}}
+PseudoInverse({{-2,4,-2},{3,-1,2}})	exact for an exact matrix, as in the newer Symja	{{1/10,11/35},{3/10,8/35},{0,1/7}}
+PseudoInverse({{-2/2},{1/3},{6/2}})	exact for an exact matrix, as in the newer Symja	{{-9/91,3/91,27/91}}
+PseudoInverse({{-3,-1},{4,-3},{4,-4}}.{{3,0,-2},{4,4,2}})	the same value, written differently	{{-923/14847,130/14847,-124/14847},{-76/4949,-59/4949,-96/4949},{1048/44541,-1759/89082,-760/44541}}
+PseudoInverse({{-3,-2},{-1,-4},{3,2}})	exact for an exact matrix, as in the newer Symja	{{-1/5,1/5,1/5},{1/20,-3/10,-1/20}}
+PseudoInverse({{-3,-2},{1,0},{2,-3}}.{{0,0,1},{3,0,1}})	the same value, written differently	{{11/546,-1/42,-34/273},{0,0,0},{-3/14,1/14,1/7}}
+PseudoInverse({{-3,-3},{-2,-2},{-2,-4}}.{{4,4,2},{4,4,-4}})	the same value, written differently	{{-3/104,-1/52,1/48},{-3/104,-1/52,1/48},{-3/26,-1/13,1/6}}
+PseudoInverse({{-3,0},{4,-3},{0,3}}.{{3,4,-1},{-4,-4,-2}})	the same value, written differently	{{2/221,47/4420,-301/13260},{-6/221,4/221,4/221},{21/221,-59/4420,-501/4420}}
+PseudoInverse({{-4,-1},{4,-1},{-2,3}}.{{4,2,3},{-2,1,0}})	the same value, written differently	{{41/981,89/4905,-412/4905},{-163/1962,29/9810,484/4905},{-61/1308,59/6540,139/3270}}
+PseudoInverse({{-4,-3},{4,-1},{-3,3}}.{{-2,2,1},{-1,-2,2}})	the same value, written differently	{{95/2334,-113/7002,-2/1167},{16/1167,112/3501,-58/1167},{-37/778,1/7002,31/1167}}
+PseudoInverse({{-4,1},{2,-2},{1,4}}.{{0,2,0},{-4,0,-3}})	the same value, written differently	{{-4/2125,8/625,-352/10625},{-8/85,1/25,37/850},{-3/2125,6/625,-264/10625}}
+PseudoInverse({{-4,2},{4/3,5/2}})	exact for an exact matrix, as in the newer Symja	{{-15/76,3/19},{2/19,6/19}}
+PseudoInverse({{-4,4},{-6/2,0},{-3/5,1}})	exact for an exact matrix, as in the newer Symja	{{-40/3889,-1275/3889,160/3889},{876/3889,-1245/3889,385/3889}}
+PseudoInverse({{-4},{4}})	exact for an exact matrix, as in the newer Symja	{{-1/8,1/8}}
+PseudoInverse({{-4}})	exact for an exact matrix, as in the newer Symja	{{-1/4}}
+PseudoInverse({{0,3,-1},{0,-3,-2}})	exact for an exact matrix, as in the newer Symja	{{0,0},{2/9,-1/9},{-1/3,-1/3}}
+PseudoInverse({{0,3},{-2,-1},{3,-3}}.{{0,-2,4},{-3,1,-4}})	the same value, written differently	{{-193/2156,225/2156,-12/539},{-223/6468,109/2156,-13/539},{5/539,-17/539,18/539}}
+PseudoInverse({{0,3},{4,-1},{1,1}}.{{-1,3,0},{1,2,-3}})	the same value, written differently	{{297/10235,-427/10235,17/10235},{543/20470,1287/20470,274/10235},{-279/4094,153/4094,-39/2047}}
+PseudoInverse({{0}})	exact for an exact matrix, as in the newer Symja	{{0}}
+PseudoInverse({{1,0},{-2,4},{1,-1}}.{{0,2,3},{4,-3,2}})	the same value, written differently	{{12/203,8/203,4/203},{635/7917,-118/7917,347/7917},{571/2639,110/2639,258/2639}}
+PseudoInverse({{1,1},{-3,-1},{0,-1}}.{{4,2,1},{-4,4,-3}})	the same value, written differently	{{-9/259,-17/259,22/259},{51/1036,-209/5180,-139/2590},{-8/259,-18/1295,69/1295}}
+PseudoInverse({{1,4,-4},{-1,-2,-4}})	exact for an exact matrix, as in the newer Symja	{{1/23,-10/161},{7/46,-47/322},{-2/23,-26/161}}
+PseudoInverse({{1,4},{-2,0},{1,-4}}.{{2,-2,0},{2,2,1}})	the same value, written differently	{{5/72,-1/12,1/72},{-1/72,1/12,-5/72},{1/72,0,-1/72}}
+PseudoInverse({{2,-3},{3,-1},{1,4}}.{{1,-2,2},{2,-3,3}})	the same value, written differently	{{-175/339,-217/339,-16/339},{-53/339,-145/678,-31/678},{53/339,145/678,31/678}}
+PseudoInverse({{2,-3},{3,4},{-1,3}}.{{1,-4,-2},{-3,1,3}})	the same value, written differently	{{86/10741,-415/10741,-139/10741},{-3363/107410,-7127/107410,657/53705},{-1699/107410,1829/107410,811/53705}}
+PseudoInverse({{2,-3},{3,4},{4,3}}.{{-2,-4,-3},{-1,3,3}})	the same value, written differently	{{1287/125780,-1466/31445,-5679/125780},{-3671/125780,28/31445,-1393/125780},{-369/12578,93/6289,45/12578}}
+PseudoInverse({{2,-4},{1,0},{1,1}}.{{-3,0,-1},{2,-4,0}})	the same value, written differently	{{-77/2173,-401/4346,-563/4346},{64/2173,-172/2173,-274/2173},{-15/2173,-191/4346,-279/4346}}
+PseudoInverse({{2},{-2},{-4/2}})	exact for an exact matrix, as in the newer Symja	{{1/6,-1/6,-1/6}}
+PseudoInverse({{3,-1,-2/5},{1,2,0},{5/4,-3,-3}})	exact for an exact matrix, as in the newer Symja	{{15/47,9/94,-2/47},{-15/94,85/188,1/47},{55/188,-155/376,-35/94}}
+PseudoInverse({{3,-2,0},{-4,2,-1},{-2/3,1/3,-2}})	exact for an exact matrix, as in the newer Symja	{{-1,-12/11,6/11},{-2,-18/11,9/11},{0,1/11,-6/11}}
+PseudoInverse({{3,-2,2}})	exact for an exact matrix, as in the newer Symja	{{3/17},{-2/17},{2/17}}
+PseudoInverse({{3,-2},{1,-3},{-3,4}}.{{4,3,0},{3,0,-2}})	the same value, written differently	{{279/3982,-758/9955,303/19910},{171/3982,-3/1991,-117/3982},{-17/1991,492/9955,-361/9955}}
+PseudoInverse({{3,-3},{-3,4},{-1,3}}.{{0,4,4},{3,-3,-3}})	the same value, written differently	{{5/28,-1/420,41/140},{3/56,-3/280,19/280},{3/56,-3/280,19/280}}
+PseudoInverse({{3,4},{4,2},{-3,-3}}.{{-2,-3,0},{-3,3,-1}})	the same value, written differently	{{-421/17255,-283/17255,135/6902},{1431/17255,-2112/17255,-45/3451},{-55/3451,45/3451,39/6902}}
+PseudoInverse({{3},{0}})	exact for an exact matrix, as in the newer Symja	{{1/3,0}}
+PseudoInverse({{4,-3/2}})	exact for an exact matrix, as in the newer Symja	{{16/73},{-6/73}}
+PseudoInverse({{4,-4},{0,1},{-3,1}}.{{4,1,-4},{-1,2,0}})	the same value, written differently	{{528/14329,-283/14329,170/14329},{-1668/14329,1871/14329,-2491/14329},{272/14329,-580/14329,956/14329}}
+PseudoInverse({{4,-4},{0,2},{2,-4}}.{{-1,-2,-2},{-3,2,2}})	the same value, written differently	{{-1/9,-11/72,7/72},{-1/18,-13/288,5/288},{-1/18,-13/288,5/288}}
+PseudoInverse({{4,-4},{3,-4},{-2,-3}}.{{4,1,4},{3,4,0}})	the same value, written differently	{{2972/401145,14/80229,-12281/401145},{-6212/401145,-1433/80229,-9424/401145},{9392/401145,1340/80229,-6416/401145}}
+PseudoInverse({{4,0},{-4,-1},{4,-3}}.{{0,-1,-3},{-4,-1,3}})	the same value, written differently	{{-20/637,37/637,31/637},{-121/5096,24/637,23/1274},{-123/5096,33/1274,-12/637}}
+PseudoInverse({{4,1},{-1,2},{-1,2}}.{{-1,2,-2},{2,3,-2}})	the same value, written differently	{{-40/801,137/1602,137/1602},{31/801,17/801,17/801},{-38/801,5/801,5/801}}
+PseudoInverse({{4,2},{2,0},{-2,-1}}.{{-1,1,-4},{1,-1,3}})	the same value, written differently	{{4/5,-5/4,-2/5},{-4/5,5/4,2/5},{-2/5,1/2,1/5}}
+PseudoInverse({{4,2},{3,0},{4,-2}}.{{-1,0,-4},{-1,1,3}})	the same value, written differently	{{-125/902,-1/41,199/2706},{291/3608,1/82,-521/10824},{37/3608,-1/82,-463/10824}}
+PseudoInverse({{4,3,4},{-6/5,-2,4},{-4/3,1,3}})	exact for an exact matrix, as in the newer Symja	{{15/91,15/182,-30/91},{1/35,-2/7,12/35},{29/455,12/91,33/455}}
+PseudoInverse({{6/2,-7/4},{-4,-4/2},{2,2}})	exact for an exact matrix, as in the newer Symja	{{60/367,-41/367,23/734},{-284/1101,-124/1101,178/1101}}
+QRDecomposition({{-1,-2},{-3,4}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{-1/Sqrt(10),-3/Sqrt(10)},{-3/Sqrt(10),1/Sqrt(10)}},{{Sqrt(10),-Sqrt(10)},{0,Sqrt(10)}}}
+QRDecomposition({{-1,-3/2},{2,3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{-1/Sqrt(5),2/Sqrt(5)}},{{Sqrt(5),3/2*Sqrt(5)}}}
+QRDecomposition({{-1,-4+3*I},{-I,0}})	3.2.0 has no answer	{{{-1/Sqrt(2),I/Sqrt(2)},{(-4/5-I*3/5)/Sqrt(2),(3/5-I*4/5)/Sqrt(2)}},{{Sqrt(2),(4-I*3)/Sqrt(2)},{0,5/Sqrt(2)}}}
+QRDecomposition({{-1,2,4},{4,1,-4}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{-1/Sqrt(17),4/Sqrt(17)},{4/Sqrt(17),1/Sqrt(17)}},{{Sqrt(17),2/Sqrt(17),-20/Sqrt(17)},{0,9/Sqrt(17),12/Sqrt(17)}}}
+QRDecomposition({{-1,7/4},{2/2,4}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{-1/Sqrt(2),1/Sqrt(2)},{1/Sqrt(2),1/Sqrt(2)}},{{Sqrt(2),9/4*1/Sqrt(2)},{0,23/4*1/Sqrt(2)}}}
+QRDecomposition({{-2,4},{2,3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{-1/Sqrt(2),1/Sqrt(2)},{1/Sqrt(2),1/Sqrt(2)}},{{2*Sqrt(2),-1/Sqrt(2)},{0,7/Sqrt(2)}}}
+QRDecomposition({{-3},{4}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{-3/5,4/5}},{{5}}}
+QRDecomposition({{-4,-4/3},{-2,-2/5}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{-2/Sqrt(5),-1/Sqrt(5)},{-1/Sqrt(5),2/Sqrt(5)}},{{2*Sqrt(5),46/15*1/Sqrt(5)},{0,8/15*1/Sqrt(5)}}}
+QRDecomposition({{-4,3},{2,4},{3,1}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{-4/Sqrt(29),2/Sqrt(29),3/Sqrt(29)},{83/Sqrt(21837),118/Sqrt(21837),32/Sqrt(21837)}},{{Sqrt(29),-1/Sqrt(29)},{0,Sqrt(753/29)}}}
+QRDecomposition({{-4-3*I,-I},{-4+3*I,1}})	3.2.0 has no answer	{{{(-4/5+I*3/5)/Sqrt(2),(-4/5-I*3/5)/Sqrt(2)},{-1/10+I*7/10,7/10-I*1/10}},{{5*Sqrt(2),(-1/5+I*1/5)/Sqrt(2)},{0,7/5}}}
+QRDecomposition({{-I,2},{-I,-2+1*I}})	3.2.0 has no answer	{{{I/Sqrt(2),I/Sqrt(2)},{(4+I)/Sqrt(34),(-4-I)/Sqrt(34)}},{{Sqrt(2),-1/Sqrt(2)},{0,Sqrt(17/2)}}}
+QRDecomposition({{0,4},{-2,0},{-4,3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{0,-1/Sqrt(5),-2/Sqrt(5)},{4*Sqrt(5/89),-6/Sqrt(445),3/Sqrt(445)}},{{2*Sqrt(5),-6/Sqrt(5)},{0,Sqrt(89/5)}}}
+QRDecomposition({{0,c},{3,c}})	3.2.0 has no answer	{{{0,1},{Conjugate(c)/Sqrt(c*Conjugate(c)),0}},{{3,c},{0,(c*Conjugate(c))/Sqrt(c*Conjugate(c))}}}
+QRDecomposition({{0},{3},{-3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{0,1/Sqrt(2),-1/Sqrt(2)}},{{3*Sqrt(2)}}}
+QRDecomposition({{1,-1},{-2,-3},{1,-3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1/Sqrt(6),-Sqrt(2/3),1/Sqrt(6)},{-4/Sqrt(165),-7/Sqrt(165),-2*Sqrt(5/33)}},{{Sqrt(6),Sqrt(2/3)},{0,Sqrt(55/3)}}}
+QRDecomposition({{1,-1},{c,x}})	3.2.0 has no answer	{{{1/Sqrt(1+c*Conjugate(c)),Conjugate(c)/Sqrt(1+c*Conjugate(c))},{(-c*Conjugate(c)-c*Conjugate(x))/((1+c*Conjugate(c))*Sqrt((c*Conjugate(c)+x*Conjugate(c)+c*Conjugate(x)+x*Conjugate(x))/(1+c*Conjugate(c)))),(Conjugate(c)+Conjugate(x))/((1+c*Conjugate(c))*Sqrt((c*Conjugate(c)+x*Conjugate(c)+c*Conjugate(x)+x*Conjugate(x))/(1+c*Conjugate(c))))}},{{Sqrt(1+c*Conjugate(c)),(-1+x*Conjugate(c))/Sqrt(1+c*Conjugate(c))},{0,(c*Conjugate(c)+x*Conjugate(c)+c*Conjugate(x)+x*Conjugate(x))/((1+c*Conjugate(c))*Sqrt((c*Conjugate(c)+x*Conjugate(c)+c*Conjugate(x)+x*Conjugate(x))/(1+c*Conjugate(c))))}}}
+QRDecomposition({{1,-3},{-2,-4}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1/Sqrt(5),-2/Sqrt(5)},{-2/Sqrt(5),-1/Sqrt(5)}},{{Sqrt(5),Sqrt(5)},{0,2*Sqrt(5)}}}
+QRDecomposition({{1,0},{3,-1},{4,4}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1/Sqrt(26),3/Sqrt(26),2*Sqrt(2/13)},{-1/Sqrt(42),-5/Sqrt(42),2*Sqrt(2/21)}},{{Sqrt(26),Sqrt(13/2)},{0,Sqrt(21/2)}}}
+QRDecomposition({{1,2},{0,-2}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1,0},{0,-1}},{{1,2},{0,2}}}
+QRDecomposition({{1,2},{2,3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1/Sqrt(5),2/Sqrt(5)},{2/Sqrt(5),-1/Sqrt(5)}},{{Sqrt(5),8/Sqrt(5)},{0,1/Sqrt(5)}}}
+QRDecomposition({{2,-1},{-1,-2}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{2/Sqrt(5),-1/Sqrt(5)},{-1/Sqrt(5),-2/Sqrt(5)}},{{Sqrt(5),0},{0,Sqrt(5)}}}
+QRDecomposition({{2,-2},{-3,-2}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{2/Sqrt(13),-3/Sqrt(13)},{-3/Sqrt(13),-2/Sqrt(13)}},{{Sqrt(13),2/Sqrt(13)},{0,10/Sqrt(13)}}}
+QRDecomposition({{2,-3,-2},{-1,-1,-2},{0,0,2}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{2/Sqrt(5),-1/Sqrt(5),0},{-1/Sqrt(5),-2/Sqrt(5),0},{0,0,1}},{{Sqrt(5),-Sqrt(5),-2/Sqrt(5)},{0,Sqrt(5),6/Sqrt(5)},{0,0,2}}}
+QRDecomposition({{2,-4,2},{3,4,-2}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{2/Sqrt(13),3/Sqrt(13)},{-3/Sqrt(13),2/Sqrt(13)}},{{Sqrt(13),4/Sqrt(13),-2/Sqrt(13)},{0,20/Sqrt(13),-10/Sqrt(13)}}}
+QRDecomposition({{2,1,1},{-3,-3,-1}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{2/Sqrt(13),-3/Sqrt(13)},{-3/Sqrt(13),-2/Sqrt(13)}},{{Sqrt(13),11/Sqrt(13),5/Sqrt(13)},{0,3/Sqrt(13),-1/Sqrt(13)}}}
+QRDecomposition({{2,c},{a,1}})	3.2.0 has no answer	{{{2/Sqrt(4+a*Conjugate(a)),Conjugate(a)/Sqrt(4+a*Conjugate(a))},{(-2*a+a*Conjugate(a*c))/((4+a*Conjugate(a))*Sqrt((4-2*a*c-2*Conjugate(a*c)+a*c*Conjugate(a*c))/(4+a*Conjugate(a)))),(2*(2-Conjugate(a*c)))/((4+a*Conjugate(a))*Sqrt((4-2*a*c-2*Conjugate(a*c)+a*c*Conjugate(a*c))/(4+a*Conjugate(a))))}},{{Sqrt(4+a*Conjugate(a)),(2*c+Conjugate(a))/Sqrt(4+a*Conjugate(a))},{0,(4-2*a*c-2*Conjugate(a*c)+a*c*Conjugate(a*c))/((4+a*Conjugate(a))*Sqrt((4-2*a*c-2*Conjugate(a*c)+a*c*Conjugate(a*c))/(4+a*Conjugate(a))))}}}
+QRDecomposition({{2},{3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{2/Sqrt(13),3/Sqrt(13)}},{{Sqrt(13)}}}
+QRDecomposition({{3,-1},{-1,a}})	3.2.0 has no answer	{{{3/Sqrt(10),-1/Sqrt(10)},{(-1+3*Conjugate(a))/(Sqrt(10)*Sqrt(1-3*a-3*Conjugate(a)+9*a*Conjugate(a))),(3*(-1+3*Conjugate(a)))/(Sqrt(10)*Sqrt(1-3*a-3*Conjugate(a)+9*a*Conjugate(a)))}},{{Sqrt(10),(-3-a)/Sqrt(10)},{0,Sqrt(1-3*a-3*Conjugate(a)+9*a*Conjugate(a))/Sqrt(10)}}}
+QRDecomposition({{3,0}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1}},{{3,0}}}
+QRDecomposition({{3,3},{3,-1}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1/Sqrt(2),1/Sqrt(2)},{1/Sqrt(2),-1/Sqrt(2)}},{{3*Sqrt(2),Sqrt(2)},{0,2*Sqrt(2)}}}
+QRDecomposition({{3,a},{-1,3}})	3.2.0 has no answer	{{{3/Sqrt(10),-1/Sqrt(10)},{(9+Conjugate(a))/(Sqrt(10)*Sqrt(81+9*a+9*Conjugate(a)+a*Conjugate(a))),(3*(9+Conjugate(a)))/(Sqrt(10)*Sqrt(81+9*a+9*Conjugate(a)+a*Conjugate(a)))}},{{Sqrt(10),(3*(-1+a))/Sqrt(10)},{0,Sqrt(81+9*a+9*Conjugate(a)+a*Conjugate(a))/Sqrt(10)}}}
+QRDecomposition({{3,c},{c,c}})	3.2.0 has no answer	{{{3/Sqrt(9+c*Conjugate(c)),Conjugate(c)/Sqrt(9+c*Conjugate(c))},{(-3*c*Conjugate(c)+c*Conjugate(c)^2)/((9+c*Conjugate(c))*Sqrt((9*c*Conjugate(c)-3*c^2*Conjugate(c)-3*c*Conjugate(c)^2+c^2*Conjugate(c)^2)/(9+c*Conjugate(c)))),(3*(3*Conjugate(c)-Conjugate(c)^2))/((9+c*Conjugate(c))*Sqrt((9*c*Conjugate(c)-3*c^2*Conjugate(c)-3*c*Conjugate(c)^2+c^2*Conjugate(c)^2)/(9+c*Conjugate(c))))}},{{Sqrt(9+c*Conjugate(c)),(3*c+c*Conjugate(c))/Sqrt(9+c*Conjugate(c))},{0,(9*c*Conjugate(c)-3*c^2*Conjugate(c)-3*c*Conjugate(c)^2+c^2*Conjugate(c)^2)/((9+c*Conjugate(c))*Sqrt((9*c*Conjugate(c)-3*c^2*Conjugate(c)-3*c*Conjugate(c)^2+c^2*Conjugate(c)^2)/(9+c*Conjugate(c))))}}}
+QRDecomposition({{4,-2},{-4,0}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1/Sqrt(2),-1/Sqrt(2)},{-1/Sqrt(2),-1/Sqrt(2)}},{{4*Sqrt(2),-Sqrt(2)},{0,Sqrt(2)}}}
+QRDecomposition({{4,-3},{-2,-3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{2/Sqrt(5),-1/Sqrt(5)},{-1/Sqrt(5),-2/Sqrt(5)}},{{2*Sqrt(5),-3/Sqrt(5)},{0,9/Sqrt(5)}}}
+QRDecomposition({{4,-3},{-4,2}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1/Sqrt(2),-1/Sqrt(2)},{-1/Sqrt(2),-1/Sqrt(2)}},{{4*Sqrt(2),-5/Sqrt(2)},{0,1/Sqrt(2)}}}
+QRDecomposition({{4,-4},{2,0}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{2/Sqrt(5),1/Sqrt(5)},{-1/Sqrt(5),2/Sqrt(5)}},{{2*Sqrt(5),-8/Sqrt(5)},{0,4/Sqrt(5)}}}
+QRDecomposition({{4,2,3},{-1,3,0}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{4/Sqrt(17),-1/Sqrt(17)},{1/Sqrt(17),4/Sqrt(17)}},{{Sqrt(17),5/Sqrt(17),12/Sqrt(17)},{0,14/Sqrt(17),3/Sqrt(17)}}}
+QRDecomposition({{4,3},{4,4}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1/Sqrt(2),1/Sqrt(2)},{-1/Sqrt(2),1/Sqrt(2)}},{{4*Sqrt(2),7/Sqrt(2)},{0,1/Sqrt(2)}}}
+QRDecomposition({{4,3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1}},{{4,3}}}
+QRDecomposition({{4/2,-3},{-3,-7/3}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{2/Sqrt(13),-3/Sqrt(13)},{-3/Sqrt(13),-2/Sqrt(13)}},{{Sqrt(13),1/Sqrt(13)},{0,41/3*1/Sqrt(13)}}}
+QRDecomposition({{4}})	with no number below 0 on the diagonal, and only as many rows as are needed, as in the newer Symja	{{{1}},{{4}}}
+QRDecomposition({{a,-1},{c,c}})	3.2.0 has no answer	{{{Conjugate(a)/Sqrt(a*Conjugate(a)+c*Conjugate(c)),Conjugate(c)/Sqrt(a*Conjugate(a)+c*Conjugate(c))},{(-c*Conjugate(c)-c*Conjugate(a*c))/((a*Conjugate(a)+c*Conjugate(c))*Sqrt((c*Conjugate(c)+a*c*Conjugate(c)+c*Conjugate(a*c)+a*c*Conjugate(a*c))/(a*Conjugate(a)+c*Conjugate(c)))),(a*Conjugate(c)+a*Conjugate(a*c))/((a*Conjugate(a)+c*Conjugate(c))*Sqrt((c*Conjugate(c)+a*c*Conjugate(c)+c*Conjugate(a*c)+a*c*Conjugate(a*c))/(a*Conjugate(a)+c*Conjugate(c))))}},{{Sqrt(a*Conjugate(a)+c*Conjugate(c)),(-Conjugate(a)+c*Conjugate(c))/Sqrt(a*Conjugate(a)+c*Conjugate(c))},{0,(c*Conjugate(c)+a*c*Conjugate(c)+c*Conjugate(a*c)+a*c*Conjugate(a*c))/((a*Conjugate(a)+c*Conjugate(c))*Sqrt((c*Conjugate(c)+a*c*Conjugate(c)+c*Conjugate(a*c)+a*c*Conjugate(a*c))/(a*Conjugate(a)+c*Conjugate(c))))}}}
+QRDecomposition({{c,0},{0,2}})	3.2.0 has no answer	{{{Conjugate(c)/Sqrt(c*Conjugate(c)),0},{0,1}},{{(c*Conjugate(c))/Sqrt(c*Conjugate(c)),0},{0,2}}}
+SingularValueList({{-1,1},{2,-1},{-4,-2}})	the same value, written differently	{Sqrt(27/2+5/2*Sqrt(13)),Sqrt(27/2-5/2*Sqrt(13))}
+SingularValueList({{-1,1},{4,3}})	the same value, written differently	{Sqrt(27/2+Sqrt(533)/2),Sqrt(27/2-Sqrt(533)/2)}
+SingularValueList({{-1,2},{-4,4}})	the same value, written differently	{Sqrt(37/2+3/2*Sqrt(145)),Sqrt(37/2-3/2*Sqrt(145))}
+SingularValueList({{-1,2},{0,-1}})	the same value, written differently	{Sqrt(3+2*Sqrt(2)),Sqrt(3-2*Sqrt(2))}
+SingularValueList({{-1,3},{1,3},{-4,2}})	the same value, written differently	{Sqrt(20+2*Sqrt(17)),Sqrt(20-2*Sqrt(17))}
+SingularValueList({{-3,-1},{-2,3}})	the same value, written differently	{Sqrt(23/2+3/2*Sqrt(5)),Sqrt(23/2-3/2*Sqrt(5))}
+SingularValueList({{-3,1},{-3,-2}})	the same value, written differently	{Sqrt(23/2+Sqrt(205)/2),Sqrt(23/2-Sqrt(205)/2)}
+SingularValueList({{-4,-1},{-4,-3}})	the same value, written differently	{Sqrt(21+Sqrt(377)),Sqrt(21-Sqrt(377))}
+SingularValueList({{-4,-1},{2,4}})	the same value, written differently	{Sqrt(37/2+3/2*Sqrt(65)),Sqrt(37/2-3/2*Sqrt(65))}
+SingularValueList({{-4,-3},{-2,-2}})	the same value, written differently	{Sqrt(33/2+Sqrt(1073)/2),Sqrt(33/2-Sqrt(1073)/2)}
+SingularValueList({{-4,0},{1,1}})	the same value, written differently	{Sqrt(9+Sqrt(65)),Sqrt(9-Sqrt(65))}
+SingularValueList({{0,-3},{0,-4},{3,2}})	the same value, written differently	{Sqrt(19+2*Sqrt(34)),Sqrt(19-2*Sqrt(34))}
+SingularValueList({{0,-4},{-1,-4}})	the same value, written differently	{Sqrt(33/2+5/2*Sqrt(41)),Sqrt(33/2-5/2*Sqrt(41))}
+SingularValueList({{0,4},{-4,-1}})	the same value, written differently	{Sqrt(33/2+Sqrt(65)/2),Sqrt(33/2-Sqrt(65)/2)}
+SingularValueList({{1,-1},{2,1}})	the same value, written differently	{Sqrt(7/2+Sqrt(13)/2),Sqrt(7/2-Sqrt(13)/2)}
+SingularValueList({{1,-3},{4,1}})	the same value, written differently	{Sqrt(27/2+Sqrt(53)/2),Sqrt(27/2-Sqrt(53)/2)}
+SingularValueList({{1,-4},{2,1}})	the same value, written differently	{Sqrt(11+2*Sqrt(10)),Sqrt(11-2*Sqrt(10))}
+SingularValueList({{1,1},{-1,-2}})	the same value, written differently	{Sqrt(7/2+3/2*Sqrt(5)),Sqrt(7/2-3/2*Sqrt(5))}
+SingularValueList({{2,-2},{-1,-2},{3,0}})	the same value, written differently	{Sqrt(11+Sqrt(13)),Sqrt(11-Sqrt(13))}
+SingularValueList({{2,3},{-4,-1}})	the same value, written differently	{Sqrt(15+5*Sqrt(5)),Sqrt(15-5*Sqrt(5))}
+SingularValueList({{2,4},{-2,-1}})	the same value, written differently	{Sqrt(25/2+Sqrt(481)/2),Sqrt(25/2-Sqrt(481)/2)}
+SingularValueList({{2,4},{-3,-1}})	the same value, written differently	{Sqrt(15+5*Sqrt(5)),Sqrt(15-5*Sqrt(5))}
+SingularValueList({{3,-3},{4,2}})	the same value, written differently	{Sqrt(19+Sqrt(37)),Sqrt(19-Sqrt(37))}
+SingularValueList({{3,-4},{-4,0}})	the same value, written differently	{Sqrt(41/2+3/2*Sqrt(73)),Sqrt(41/2-3/2*Sqrt(73))}
+SingularValueList({{3,3},{2,4}})	the same value, written differently	{Sqrt(19+5*Sqrt(13)),Sqrt(19-5*Sqrt(13))}
+SingularValueList({{3,4},{4,0}})	the same value, written differently	{Sqrt(41/2+3/2*Sqrt(73)),Sqrt(41/2-3/2*Sqrt(73))}
+SingularValueList({{4,1},{2,0}})	the same value, written differently	{Sqrt(21/2+5/2*Sqrt(17)),Sqrt(21/2-5/2*Sqrt(17))}
+SingularValueList({{4,2},{-4,-4}})	the same value, written differently	{Sqrt(26+6*Sqrt(17)),Sqrt(26-6*Sqrt(17))}
+SingularValueList({{4,4},{-4,-1}})	the same value, written differently	{Sqrt(49/2+5/2*Sqrt(73)),Sqrt(49/2-5/2*Sqrt(73))}
+LeastSquares({{-0.7,-2.7},{4.5,4.1},{4,0.0}},{-1.5,0,1.5})	written with as many digits as other decimals	{0.185551,0.0114475}
+LeastSquares({{-0.7,5.0},{1.9,0.4},{-3.3,-2.6}},{-2.7,-4.4,2})	written with as many digits as other decimals	{-0.669947,-0.518406}
+LeastSquares({{-1,-4.2},{-3.6,-1.4},{0.3,-3.1}},{0.9,3.5,3.3})	written with as many digits as other decimals	{-0.610161,-0.473795}
+LeastSquares({{-1,-4.6},{0.9,1.3},{1.2,0.9}},{-4,2.0,-1})	written with as many digits as other decimals	{-0.962516,1.1282}
+LeastSquares({{-1.8,-1},{3.7,-1.6},{3,4.9}},{-1.3,-1,-4.8})	written with as many digits as other decimals	{-0.358806,-0.610222}
+LeastSquares({{-2,-2.7},{-2.3,-1.8},{1.5,0}},{-4,2.1,-1.4})	written with as many digits as other decimals	{-1.82608,2.32106}
+LeastSquares({{-2,4},{-2,1.4},{4.0,-4.3}},{1.3,4,-2.8})	written with as many digits as other decimals	{-1.70804,-0.685463}
+LeastSquares({{-2.0,-1.7},{-0.2,-1.0},{-4.2,1}},{-3.9,3.5,-4.7})	written with as many digits as other decimals	{1.23331,-0.169737}
+LeastSquares({{-2.5,3},{0.4,4.5},{4,3.7}},{-0.4,3.5,-3.8})	written with as many digits as other decimals	{-0.630024,0.144928}
+LeastSquares({{-2.8,-0.5},{-0.5,-1},{-1.6,-4.8}},{-3,-3,4})	written with as many digits as other decimals	{1.35305,-1.13883}
+LeastSquares({{-3,-2},{-1.7,-2.0},{-2.1,4.3}},{-3.0,-1,2})	written with as many digits as other decimals	{0.38467,0.621279}
+LeastSquares({{-3,4},{2.0,-3},{-3.4,0}},{-4.1,4,-2.0})	written with as many digits as other decimals	{0.573448,-0.723117}
+LeastSquares({{-3.5,-2.2},{1,1.1},{-1.8,-2}},{-1,-4.5,1})	written with as many digits as other decimals	{2.57094,-3.64474}
+LeastSquares({{-4,-0.1},{4.0,-3},{-4,-3}},{-3.0,-3.9,3})	written with as many digits as other decimals	{-0.326449,0.173825}
+LeastSquares({{-4,2},{-3.5,4},{0.5,0.2}},{-2.2,4,-4})	written with as many digits as other decimals	{1.00767,1.64012}
+LeastSquares({{-4.0,-0.9},{-2,-4.0},{3.0,-1.7}},{0.8,-4,-1.7})	written with as many digits as other decimals	{-0.234411,0.999679}
+LeastSquares({{-4.4,4.9},{3,-0.0},{0.5,-3}},{2.8,5.0,-1})	written with as many digits as other decimals	{1.10874,1.28105}
+LeastSquares({{-4.5,0.1},{-2.5,-4.9},{-3,-3.4}},{-0.5,-4,1})	written with as many digits as other decimals	{-0.0336097,0.474688}
+LeastSquares({{0,-1.7},{1.6,2.1},{-0.2,-3.1}},{1.7,-4.6,4.8})	written with as many digits as other decimals	{-1.12068,-1.35835}
+LeastSquares({{0,3},{-1.6,-1},{4,2.1}},{-1.4,-1,-0.8})	written with as many digits as other decimals	{0.153742,-0.445345}
+LeastSquares({{0.7,-2.1},{-0.4,1.2},{1.5,4}},{-1,2,-3})	written with as many digits as other decimals	{-2.1448,0.0542986}
+LeastSquares({{1,1.7},{-1.9,3},{3,2}},{-4.7,4,-0.3})	written with as many digits as other decimals	{-1.02028,0.343018}
+LeastSquares({{1,3},{-2.8,3},{-2,1.8}},{3.0,-2,-3})	written with as many digits as other decimals	{1.50481,0.524636}
+LeastSquares({{1.1,3.1},{-4,2.0},{-1.3,-3}},{0.5,-1.8,4.8})	written with as many digits as other decimals	{0.0533922,-0.725925}
+LeastSquares({{2,-2.7},{3.1,-0.9},{-4.3,-3}},{-1.7,2.0,0.9})	written with as many digits as other decimals	{-0.035542,0.0150528}
+LeastSquares({{2,-3.2},{4.9,4.9},{4.1,1}},{-2.8,0.7,2})	written with as many digits as other decimals	{-0.0900696,0.4637}
+LeastSquares({{2,0},{-5.0,0},{-1,4.1}},{0.0,3.9,2.5})	written with as many digits as other decimals	{-0.672414,0.445753}
+LeastSquares({{3,-4.7},{4,1.9},{-2.0,-4.1}},{-1.1,-3.7,-4.5})	written with as many digits as other decimals	{-0.337462,0.403756}
+LeastSquares({{3.0,-1.1},{-1.1,-4},{-1.0,-1.6}},{3,5.0,3})	written with as many digits as other decimals	{0.400104,-1.47599}
+LeastSquares({{3.2,2.6},{-3.9,0.5},{0,-1.2}},{3.4,3,3.4})	written with as many digits as other decimals	{-0.268262,0.943057}
+LeastSquares({{3.5,0},{-4,-2.7},{-4.5,2.1}},{-4.4,-1.6,-2})	written with as many digits as other decimals	{-0.000286408,0.0102895}
+LeastSquares({{4,-1.4},{-3,-2.8},{2.8,-3}},{3.0,-2,1.6})	written with as many digits as other decimals	{0.688672,0.0242854}
+LeastSquares({{4.3,-4},{0.8,4.7},{1,0.8}},{-0.4,2.1,1.3})	written with as many digits as other decimals	{0.333824,0.431953}
+MatrixExp({{-1,-2,-3},{2,-0.7,3.7},{-3,2,3.9}})	a real matrix has real exponentials	{{62.82623,-76.63221,-202.4644},{-46.03376,56.38744,149.1582},{-120.6871,146.932,388.5923}}
+MatrixExp({{0.2,-1,0.6},{0.3,0.9,-4.9},{-4.4,-1.0,3.1}})	a real matrix has real exponentials	{{-16.02969,-1.88776,14.24489},{48.40586,1.22333,-34.06483},{-24.73001,2.81116,11.46264}}
+MatrixExp({{0.9,-2.3,-2.2},{-4,1.9,4.6},{-3.9,-0.5,-1}})	a real matrix has real exponentials	{{133.1425,-69.23981,-91.69644},{-216.6817,112.8102,149.438},{-61.91249,31.88905,42.4936}}
+MatrixExp({{1.5,4.5,-4.2},{1.0,-3.9,-1.3},{4.2,-2.6,-0.1}})	a real matrix has real exponentials	{{-2.74035,-2.59902,2.75582},{-0.353498,-0.590997,0.721433},{-2.51576,0.667265,-1.72201}}
+MatrixExp({{3.1,3,3.4},{2,-0.2,0.9},{-2.3,-2.5,2}})	a real matrix has real exponentials	{{-18.58689,-15.08586,2.01384},{-6.58804,-5.63848,3.53796},{-4.42336,1.73633,-26.35347}}
+PseudoInverse({{-0.8,2}})	the same value, written differently	{{-0.172414},{0.431034}}
+PseudoInverse({{-1.9},{2.0},{-1.9}})	the same value, written differently	{{-0.16934,0.178253,-0.16934}}
+PseudoInverse({{-2.0,-2.6}})	the same value, written differently	{{-0.185874},{-0.241636}}
+PseudoInverse({{-2.4,2,2.4},{3.5,3.6,-2}})	the same value, written differently	{{-0.11766,0.0956536},{0.191739,0.16263},{0.139225,-0.0398716}}
+PseudoInverse({{-3,-0.9,0},{-3,0.3,2.6},{-2,3.1,-3.5}})	the same value, written differently	{{-0.21973,-0.0759768,-0.0564399},{-0.378678,0.253256,0.188133},{-0.209841,0.267728,-0.0868307}}
+PseudoInverse({{-3.5}})	the same value, written differently	{{-0.285714}}
+PseudoInverse({{-3.7,4,4.5},{-0.2,-0.0,-3.6},{-0.6,-2.6,2}})	the same value, written differently	{{-0.198255,-0.417267,-0.305007},{0.0542235,-0.099551,-0.301195},{0.0110141,-0.254596,0.0169448}}
+PseudoInverse({{-3.7},{-4.8},{-1}})	the same value, written differently	{{-0.0980652,-0.12722,-0.0265041}}
+PseudoInverse({{-4.8,-2,-4},{-3,3.4,-4.7}})	the same value, written differently	{{-0.110231,-0.00210767},{-0.153737,0.174881},{-0.0408537,-0.0849112}}
+PseudoInverse({{0,3.8},{4,3.7}})	the same value, written differently	{{-0.243421,0.25},{0.263158,0.0}}
+PseudoInverse({{0,5.0,0.9},{3.5,4.9,-2}})	the same value, written differently	{{-0.151674,0.172454},{0.171948,0.0247585},{0.155843,-0.137547}}
+PseudoInverse({{0.5,4.3},{-3,0.7},{3.8,4.5}})	the same value, written differently	{{-0.0852124,-0.204168,0.113185},{0.146862,0.107099,0.0652277}}
+PseudoInverse({{0.6,2,-1},{-2.6,3.7,-0.1},{4.9,-4,1}})	the same value, written differently	{{0.236899,0.143575,0.251256},{0.151472,0.394831,0.190955},{-0.554917,0.875808,0.532663}}
+PseudoInverse({{1,2.0},{0,-3.4}})	the same value, written differently	{{1.0,0.588235},{0.0,-0.294118}}
+PseudoInverse({{1.1,2,2},{-2,-0.7,-0.4}})	the same value, written differently	{{-0.157032,-0.578697},{0.265059,0.100271},{0.321309,0.218013}}
+PseudoInverse({{2.1},{-0.8},{2}})	the same value, written differently	{{0.232044,-0.0883978,0.220994}}
+PseudoInverse({{3.6,1},{-2.7,1.1}})	the same value, written differently	{{0.165165,-0.15015},{0.405405,0.540541}}
+PseudoInverse({{3.7,-0.1},{3.3,-1.8}})	the same value, written differently	{{0.28436,-0.0157978},{0.521327,-0.584518}}
+PseudoInverse({{4}})	exact for an exact matrix, as in the newer Symja	{{1/4}}
+MatrixExp({{-1,1,0},{0,-1,1},{0,0,-1}}*t)	3.2.0 has no answer	{{E^(-t),t/E^t,t^2/(2*E^t)},{0,E^(-t),t/E^t},{0,0,E^(-t)}}
+MatrixExp({{-1,1},{0,-1}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{1/E,1/E},{0,1/E}}
+MatrixExp({{-1,1},{0,-3}})	the same value, written differently	{{1/E,(-1+E^2)/(2*E^3)},{0,1/E^3}}
+MatrixExp({{-1,3},{0,4}})	the same value, written differently	{{1/E,3/5*(-1+E^5)/E},{0,E^4}}
+MatrixExp({{-1,3},{0,4}}*t)	the same value, written differently	{{E^(-t),3/5*(-1+E^(5*t))/E^t},{0,E^(4*t)}}
+MatrixExp({{-1,4},{0,-1}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^(-t),(4*t)/E^t},{0,E^(-t)}}
+MatrixExp({{-2,-1},{0,-4}})	the same value, written differently	{{1/E^2,1/(2*E^4)-1/(2*E^2)},{0,1/E^4}}
+MatrixExp({{-2,-1},{0,1}}*t)	the same value, written differently	{{E^(-2*t),1/(3*E^(2*t))-E^t/3},{0,E^t}}
+MatrixExp({{-2,-2},{0,-3}}*t)	the same value, written differently	{{E^(-2*t),(2*(1-E^t))/E^(3*t)},{0,E^(-3*t)}}
+MatrixExp({{-2,1},{0,3}})	the same value, written differently	{{1/E^2,(-1+E^5)/(5*E^2)},{0,E^3}}
+MatrixExp({{-2,3},{0,0}})	the same value, written differently	{{1/E^2,3/2-3/2*1/E^2},{0,1}}
+MatrixExp({{-4,-3},{0,0}})	the same value, written differently	{{1/E^4,-3/4+3/4*1/E^4},{0,1}}
+MatrixExp({{-4,-3},{0,3}})	the same value, written differently	{{1/E^4,3/7*1/E^4-3/7*E^3},{0,E^3}}
+MatrixExp({{-4,-4},{0,4}}*t)	the same value, written differently	{{E^(-4*t),1/(2*E^(4*t))-E^(4*t)/2},{0,E^(4*t)}}
+MatrixExp({{0,-1},{0,-4}}*t)	the same value, written differently	{{1,-1/4+1/(4*E^(4*t))},{0,E^(-4*t)}}
+MatrixExp({{0,1,0},{0,0,1},{0,0,0}})	3.2.0 has no answer	{{1,1,1/2},{0,1,1},{0,0,1}}
+MatrixExp({{0,1,0},{0,0,1},{0,0,0}}*t)	3.2.0 has no answer	{{1,t,t^2/2},{0,1,t},{0,0,1}}
+MatrixExp({{0,1/2},{1/2,0}})	the same value, written differently	{{(1+E)/(2*Sqrt(E)),(-1+E)/(2*Sqrt(E))},{(-1+E)/(2*Sqrt(E)),(1+E)/(2*Sqrt(E))}}
+MatrixExp({{0,1/2},{1/2,0}}*t)	the same value, written differently	{{(1+E^t)/(2*E^(t/2)),(-1+E^t)/(2*E^(t/2))},{(-1+E^t)/(2*E^(t/2)),(1+E^t)/(2*E^(t/2))}}
+MatrixExp({{0,2},{2,0}})	the same value, written differently	{{(1+E^4)/(2*E^2),(-1+E^4)/(2*E^2)},{(-1+E^4)/(2*E^2),(1+E^4)/(2*E^2)}}
+MatrixExp({{0,2},{2,0}}*t)	the same value, written differently	{{(1+E^(4*t))/(2*E^(2*t)),(-1+E^(4*t))/(2*E^(2*t))},{(-1+E^(4*t))/(2*E^(2*t)),(1+E^(4*t))/(2*E^(2*t))}}
+MatrixExp({{0,3},{0,2}}*t)	the same value, written differently	{{1,-3/2+3/2*E^(2*t)},{0,E^(2*t)}}
+MatrixExp({{1,-1},{0,1}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E,-E},{0,E}}
+MatrixExp({{1,-2},{0,1}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^t,-2*E^t*t},{0,E^t}}
+MatrixExp({{1,-4},{0,1}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^t,-4*E^t*t},{0,E^t}}
+MatrixExp({{1,0},{0,1}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^t,0},{0,E^t}}
+MatrixExp({{1,1,0},{0,1,1},{0,0,1}})	3.2.0 has no answer	{{E,E,E/2},{0,E,E},{0,0,E}}
+MatrixExp({{1,1,0},{0,1,1},{0,0,1}}*t)	3.2.0 has no answer	{{E^t,E^t*t,1/2*E^t*t^2},{0,E^t,E^t*t},{0,0,E^t}}
+MatrixExp({{1,1},{0,1}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E,E},{0,E}}
+MatrixExp({{1,2},{2,4}}*t)	the same value, written differently	{{4/5+E^(5*t)/5,-2/5+2/5*E^(5*t)},{-2/5+2/5*E^(5*t),1/5+4/5*E^(5*t)}}
+MatrixExp({{1/2,-1},{0,1/2}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{Sqrt(E),-Sqrt(E)},{0,Sqrt(E)}}
+MatrixExp({{1/2,-4},{0,1/2}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^(t/2),-4*E^(t/2)*t},{0,E^(t/2)}}
+MatrixExp({{1/2,1,0},{0,1/2,1},{0,0,1/2}}*t)	3.2.0 has no answer	{{E^(t/2),E^(t/2)*t,1/2*E^(t/2)*t^2},{0,E^(t/2),E^(t/2)*t},{0,0,E^(t/2)}}
+MatrixExp({{1/2,1},{0,1/2}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{Sqrt(E),Sqrt(E)},{0,Sqrt(E)}}
+MatrixExp({{1/2,2},{0,1/2}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^(t/2),2*E^(t/2)*t},{0,E^(t/2)}}
+MatrixExp({{1/2,4},{0,1/2}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{Sqrt(E),4*Sqrt(E)},{0,Sqrt(E)}}
+MatrixExp({{2,-1},{0,2}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^(2*t),-E^(2*t)*t},{0,E^(2*t)}}
+MatrixExp({{2,-2},{0,2}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^2,-2*E^2},{0,E^2}}
+MatrixExp({{2,-4},{0,2}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^(2*t),-4*E^(2*t)*t},{0,E^(2*t)}}
+MatrixExp({{2,0},{0,2}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^2,0},{0,E^2}}
+MatrixExp({{2,0},{0,2}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^(2*t),0},{0,E^(2*t)}}
+MatrixExp({{2,1,0},{0,2,1},{0,0,2}}*t)	3.2.0 has no answer	{{E^(2*t),E^(2*t)*t,1/2*E^(2*t)*t^2},{0,E^(2*t),E^(2*t)*t},{0,0,E^(2*t)}}
+MatrixExp({{2,2},{0,-4}}*t)	the same value, written differently	{{E^(2*t),(-1+E^(6*t))/(3*E^(4*t))},{0,E^(-4*t)}}
+MatrixExp({{2,2},{0,2}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^2,2*E^2},{0,E^2}}
+MatrixExp({{2,3},{0,2}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^(2*t),3*E^(2*t)*t},{0,E^(2*t)}}
+MatrixExp({{2,3},{0,4}}*t)	the same value, written differently	{{E^(2*t),-3/2*E^(2*t)+3/2*E^(4*t)},{0,E^(4*t)}}
+MatrixExp({{2,4},{0,2}})	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^2,4*E^2},{0,E^2}}
+MatrixExp({{3,-1},{0,3}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^(3*t),-E^(3*t)*t},{0,E^(3*t)}}
+MatrixExp({{4,3},{0,3}}*t)	the same value, written differently	{{E^(4*t),3*E^(3*t)*(-1+E^t)},{0,E^(3*t)}}
+MatrixExp({{4,4},{0,3}})	the same value, written differently	{{E^4,4*(-1+E)*E^3},{0,E^3}}
+MatrixExp({{a,1,0},{0,a,1},{0,0,a}})	3.2.0 has no answer	{{E^a,E^a,E^a/2},{0,E^a,E^a},{0,0,E^a}}
+MatrixExp({{a,1,0},{0,a,1},{0,0,a}}*t)	3.2.0 has no answer	{{E^(a*t),E^(a*t)*t,1/2*E^(a*t)*t^2},{0,E^(a*t),E^(a*t)*t},{0,0,E^(a*t)}}
+MatrixExp({{a,3},{0,a}}*t)	3.2.0 divides by 0 if an eigenvalue occurs twice	{{E^(a*t),3*E^(a*t)*t},{0,E^(a*t)}}
+HodgeDual({{0,-1,-3},{-(-1),0,0},{-(-3),-(0),0}})	3.2.0 has no answer	{0,3,-1}
+HodgeDual({{0,-1,1},{-(-1),0,1},{-(1),-(1),0}})	3.2.0 has no answer	{1,-1,-1}
+HodgeDual({{0,-3,-4},{-(-3),0,2},{-(-4),-(2),0}})	3.2.0 has no answer	{2,4,-3}
+HodgeDual({{0,-4,3},{-(-4),0,-3},{-(3),-(-3),0}})	3.2.0 has no answer	{-3,-3,-4}
+HodgeDual({{0,0,-1},{-(0),0,2},{-(-1),-(2),0}})	3.2.0 has no answer	{2,1,0}
+HodgeDual({{0,0,-3},{-(0),0,3},{-(-3),-(3),0}})	3.2.0 has no answer	{3,3,0}
+HodgeDual({{0,0,3},{-(0),0,-1},{-(3),-(-1),0}})	3.2.0 has no answer	{-1,-3,0}
+HodgeDual({{0,1,-2},{-(1),0,3},{-(-2),-(3),0}})	3.2.0 has no answer	{3,2,1}
+HodgeDual({{0,1,-3},{-(1),0,-2},{-(-3),-(-2),0}})	3.2.0 has no answer	{-2,3,1}
+HodgeDual({{0,4,-2},{-(4),0,0},{-(-2),-(0),0}})	3.2.0 has no answer	{0,2,4}
+TensorContract({{{-1,1},{x,a+1}},{{1,0},{-1,1}}},{{1,2}})	3.2.0 adds along the third index as well	{-2,2}
+TensorContract({{{-1,2},{3,-4}},{{0,-3},{-2,2}}},{{1,2}})	3.2.0 adds along the third index as well	{-3,4}
+TensorContract({{{-1,3},{1,-2}},{{4,-4},{4,-4}}},{{1,2}})	3.2.0 adds along the third index as well	{3,-1}
+TensorContract({{{-2,2},{-2,-3}},{{3,1},{-3,-4}}},{{1,2}})	3.2.0 adds along the third index as well	{-5,-2}
+TensorContract({{{-3,-1},{3,3}},{{1,4},{-3,3}}},{{1,2}})	3.2.0 adds along the third index as well	{-6,2}
+TensorContract({{{-4,1},{2,0}},{{-2,-1},{0,4}}},{{1,2}})	3.2.0 adds along the third index as well	{-4,5}
+TensorContract({{{-4,3},{0,-1}},{{-3,3},{4,-1}}},{{1,2}})	3.2.0 adds along the third index as well	{0,2}
+TensorContract({{{2,a},{0,-1}},{{0,a},{c,-1}}},{{1,2}})	3.2.0 adds along the third index as well	{2+c,-1+a}
+TensorContract({{{2,a},{3,1}},{{a,c},{c,0}}},{{1,2}})	3.2.0 adds along the third index as well	{2+c,a}
+TensorContract({{{2,c},{a,a}},{{b,-1},{3,1}}},{{1,2}})	3.2.0 adds along the third index as well	{5,1+c}
+TensorContract({{{3,1},{-2,-1}},{{-3,-3},{-3,3}}},{{1,2}})	3.2.0 adds along the third index as well	{0,4}
+TensorContract({{{3,c},{-1,x}},{{1,a},{a,0}}},{{1,2}})	3.2.0 adds along the third index as well	{3+a,c}
+TensorContract({{{4,-3},{1,-2}},{{0,1},{4,1}}},{{1,2}})	3.2.0 adds along the third index as well	{8,-2}
+TensorContract({{{4,2},{-3,-2}},{{-4,-4},{2,3}}},{{1,2}})	3.2.0 adds along the third index as well	{6,5}
+TensorContract({{{b,-1},{3,a}},{{b,x},{b,1}}},{{1,2}})	3.2.0 adds along the third index as well	{2*b,0}
+TensorContract({{{b,b},{b,a+1}},{{b,3},{x,1}}},{{1,2}})	3.2.0 adds along the third index as well	{b+x,1+b}
+TensorDimensions(5)	3.2.0 has no answer	{}
+TensorSymmetry({{-I,-I},{I,-I}})	the same value, written differently	{}
+RotationTransform(Pi/3).RotationTransform(t)	the same value, written differently	TransformationFunction({{1/2*(Cos(t)-Sqrt(3)*Sin(t)),1/2*(-Sqrt(3)*Cos(t)-Sin(t)),0},{1/2*(Sqrt(3)*Cos(t)+Sin(t)),1/2*(Cos(t)-Sqrt(3)*Sin(t)),0},{0,0,1}})
+RotationTransform(Pi/3)[{-3,-2}]	the same value, written differently	{1/2*(-3+2*Sqrt(3)),1/2*(-2-3*Sqrt(3))}
+RotationTransform(Pi/3)[{-3,-3}]	the same value, written differently	{3/2*(-1+Sqrt(3)),3/2*(-1-Sqrt(3))}
+RotationTransform(Pi/3)[{-4,1}]	the same value, written differently	{1/2*(-4-Sqrt(3)),1/2*(1-4*Sqrt(3))}
+RotationTransform(Pi/3)[{2,a}]	the same value, written differently	{1/2*(2-Sqrt(3)*a),1/2*(2*Sqrt(3)+a)}
+RotationTransform(t).RotationTransform(t)	the same value, written differently	TransformationFunction({{Cos(t)^2-Sin(t)^2,-2*Cos(t)*Sin(t),0},{2*Cos(t)*Sin(t),Cos(t)^2-Sin(t)^2,0},{0,0,1}})
+RotationTransform(t)[{-2,-4}]	the same value, written differently	{2*(-Cos(t)+2*Sin(t)),-2*(2*Cos(t)+Sin(t))}
+RotationTransform(t)[{2,-2}]	the same value, written differently	{2*(Cos(t)+Sin(t)),2*(-Cos(t)+Sin(t))}
+ScalingTransform({a+1,x})[{2,4}]	3.2.0 leaves its own letter s in it	{2*(1+a),4*x}
+ScalingTransform({b,a+1})[{-4,4}]	3.2.0 leaves its own letter s in it	{-4*b,4*(1+a)}
+ShearingTransform(t,{1,0},{0,1})[{2,4}]	the same value, written differently	{2*(1+2*Tan(t)),4}
+ShearingTransform(t,{1,0},{0,1})[{3,3}]	the same value, written differently	{3*(1+Tan(t)),3}
+ListConvolve({-1,2,-1},{-3,-1})	3.2.0 has no answer	{}
+ListConvolve({-3},{-1.6,3.1,3,4.3,0.4})	the same value, written differently	{4.8,-9.3,-9.0,-12.9,-1.2}
+ListConvolve({-4,1},{1,3,2.7,2.8})	the same value, written differently	{-11.0,-7.8,-8.5}
+ListConvolve({2,x,0},{-2.6,1.5})	3.2.0 has no answer	{}
+ListConvolve({x,c},{-3.9,-3.0,-1.0})	the same value, written differently	{-3.9*c-3.0*x,-3.0*c-1.0*x}
+ListCorrelate({-1,-2,4},{2,2})	3.2.0 has no answer	{}
+Ordering({-1,a,a,a,3,2,a+1,x},-2)	the last places in the same order, as in the newer Symja	{7,8}
+Ordering({0,2,a,-1,c,0},-2)	the last places in the same order, as in the newer Symja	{3,5}
+Ordering({1,0-2*I,I,4-2*I,I,I,-I,4+3*I})	the last places in the same order, as in the newer Symja	{7,3,5,6,2,1,4,8}
+Ordering({1-1*I,-I,-3,-3-1*I,2+2*I,I},-2)	the last places in the same order, as in the newer Symja	{1,5}
+Ordering({2,1,-4},-2)	the last places in the same order, as in the newer Symja	{2,1}
+Ordering({2,1,2,4,0/2},-2)	the last places in the same order, as in the newer Symja	{3,4}
+Ordering({4,2,0,-3,-1,2,4,4},-2)	the last places in the same order, as in the newer Symja	{7,8}
+Ordering({I,-I,-I,I,4-2*I},-2)	the last places in the same order, as in the newer Symja	{4,5}

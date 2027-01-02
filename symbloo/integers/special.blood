@@ -3,10 +3,10 @@
 namespace symbloo
 
 /// What is known by heart, in the language of the library. The first rule that fits counts.
-const KNOWN_VALUES: [str; 223] = [
+const KNOWN_VALUES: [str; 230] = [
     "Gamma(1,z_)->E^(-z)", "Gamma(0,0)->Infinity", "Gamma(a_,0)->Gamma(a)/;Re(a)>0", "Gamma(a_,0)->ComplexInfinity/;Re(a)<0", "Gamma(a_?NumberQ,0)->Indeterminate", "Gamma(Infinity,Infinity)->Indeterminate"
     "Gamma(a_,Infinity)->0"
-    "Gamma(1/2,z_?NumericQ)->Sqrt(Pi)*Erfc(Sqrt(z))", "Gamma(-1/2,z_?NumericQ)->2/(E^z*Sqrt(z))-2*Sqrt(Pi)*Erfc(Sqrt(z))", "Gamma(a_,z_,z_)->0", "Gamma(a_,0,Infinity)->Gamma(a)/;a>0", "Gamma(a_,0,_)->ComplexInfinity/;a<0"
+    "Gamma(1/2,z_?NumericQ)->Sqrt(Pi)*Erfc(Sqrt(z))", "Gamma(-1/2,z_?NumericQ)->2/(E^z*Sqrt(z))-2*Sqrt(Pi)*Erfc(Sqrt(z))", "Gamma(a_,z_,z_)->0", "Gamma(0,0,z_)->If(NumericQ(z),Infinity,ComplexInfinity)", "Gamma(0,z_,0)->If(NumericQ(z),-Infinity,ComplexInfinity)", "Gamma(a_,0,Infinity)->Gamma(a)/;a>0", "Gamma(a_,0,_)->ComplexInfinity/;a<0"
     "Gamma(a_,_,0)->ComplexInfinity/;a<0", "Gamma(a_,z_,0)->Gamma(a,z)-Gamma(a)/;a>0", "Gamma(a_,0,z_)->Gamma(a)-Gamma(a,z)/;a>0", "Gamma(a_,z_,Infinity)->Gamma(a,z)", "Gamma(a_,Infinity,z_)->-Gamma(a,z)", "Gamma(Infinity)->Infinity"
     "Gamma(-Infinity)->Indeterminate", "Gamma(I*Infinity)->0", "Gamma(-I*Infinity)->0", "Gamma(ComplexInfinity)->Indeterminate"
     "Factorial(Infinity)->Infinity", "Factorial(-Infinity)->Indeterminate", "Factorial(I*Infinity)->0", "Factorial(-I*Infinity)->0", "Factorial(ComplexInfinity)->Indeterminate"
@@ -40,7 +40,7 @@ const KNOWN_VALUES: [str; 223] = [
     "SinhIntegral(ComplexInfinity)->Indeterminate", "SinhIntegral(I*Infinity)->I*Pi/2", "SinhIntegral(Infinity)->Infinity"
     "FresnelC(ComplexInfinity)->Indeterminate", "FresnelC(I*Infinity)->I/2", "FresnelC(Infinity)->1/2"
     "FresnelS(ComplexInfinity)->Indeterminate", "FresnelS(I*Infinity)->-I/2", "FresnelS(Infinity)->1/2"
-    "ExpIntegralE(0,z_)->1/(E^z*z)", "ExpIntegralE(n_?NumberQ,0)->If(Re(n)>1,1/(n-1),ComplexInfinity)/;Re(n)!=1||n==1"
+    "ExpIntegralE(0,z_)->1/(E^z*z)", "ExpIntegralE(n_?NumberQ,0)->If(Re(n)>1,1/(n-1),If(Re(n)==1&&n!=1,Indeterminate,ComplexInfinity))"
     "CosIntegral(0)->-Infinity", "CosIntegral(Infinity)->0", "CosIntegral(-Infinity)->I*Pi", "CosIntegral(ComplexInfinity)->Indeterminate", "CosIntegral(DirectedInfinity(_))->Infinity"
     "CoshIntegral(0)->-Infinity", "CoshIntegral(I*Infinity)->I*Pi/2", "CoshIntegral(-I*Infinity)->-I*Pi/2", "CoshIntegral(ComplexInfinity)->Indeterminate"
     "CoshIntegral(DirectedInfinity(_))->Infinity"
@@ -53,8 +53,8 @@ const KNOWN_VALUES: [str; 223] = [
     "EllipticE(n_.*Pi,m_)->2*n*EllipticE(m)/;IntegerQ(2*n)", "EllipticE(z_+n_.*Pi,m_)->EllipticE(z,m)+2*n*EllipticE(m)/;IntegerQ(n)"
     "EllipticF(0,_)->0", "EllipticF(z_,0)->z", "EllipticF(z_,1)->Log(Sec(z)+Tan(z))/;-Pi/2<z<Pi/2", "EllipticF(z_,1)->ComplexInfinity/;z<=-Pi/2||z>=Pi/2", "EllipticF(_,DirectedInfinity(_))->0"
     "EllipticF(n_.*Pi,m_)->2*n*EllipticK(m)/;IntegerQ(2*n)", "EllipticF(z_+n_.*Pi,m_)->EllipticF(z,m)+2*n*EllipticK(m)/;IntegerQ(n)"
-    "EllipticPi(0,m_)->EllipticK(m)", "EllipticPi(1,_)->ComplexInfinity", "EllipticPi(n_,0)->Pi/(2*Sqrt(1-n))", "EllipticPi(n_,1)->Infinity/Sign(1-n)", "EllipticPi(n_,n_)->EllipticE(n)/(1-n)"
-    "EllipticPi(0,z_,m_)->EllipticF(z,m)", "EllipticPi(n_,Pi/2,m_)->EllipticPi(n,m)", "EllipticPi(_,0,_)->0"
+    "EllipticPi(0,m_)->EllipticK(m)", "EllipticPi(1,_)->ComplexInfinity", "EllipticPi(DirectedInfinity(_),_)->0", "EllipticPi(_,DirectedInfinity(_))->0", "EllipticPi(n_,0)->Pi/(2*Sqrt(1-n))", "EllipticPi(n_,1)->Infinity/Sign(1-n)", "EllipticPi(n_,n_)->EllipticE(n)/(1-n)"
+    "EllipticPi(0,z_,m_)->EllipticF(z,m)", "EllipticPi(n_,Pi/2,m_)->EllipticPi(n,m)", "EllipticPi(1,z_,_)->ComplexInfinity/;z<=-Pi/2||z>=Pi/2", "EllipticPi(_,z_,1)->ComplexInfinity/;z<=-Pi/2||z>=Pi/2", "EllipticPi(_,0,_)->0"
     "LegendreP(_,1)->1", "LegendreP(n_?NumberQ,-1)->ComplexInfinity/;!IntegerQ(n)", "LegendreP(n_?NumericQ,0)->Sqrt(Pi)/(Gamma(1/2-n/2)*Gamma(1+n/2))", "LegendreP(n_,0,x_)->LegendreP(n,x)"
     "LegendreP(n_,0,1|2|3,x_)->LegendreP(n,x)", "LegendreP(-1/2,x_)->2*EllipticK((1-x)/2)/Pi"
     "ChebyshevT(n_,0)->Cos(n*Pi/2)", "ChebyshevT(1/2,x_)->Cos(ArcCos(x)/2)", "ChebyshevT(-1/2,x_)->Cos(ArcCos(x)/2)"
@@ -64,7 +64,7 @@ const KNOWN_VALUES: [str; 223] = [
     "GegenbauerC(n_Integer,s_?NumberQ,x_)->If(IntegerQ(2*s)&&n+2*s<=0,-(-1)^(2*s)*GegenbauerC(-n-2*s,s,x),0)/;n<0"
     "GegenbauerC(n_,s_,-1)->If(s<1/2,Cos(Pi*(n+s))*Sec(Pi*s)*Gamma(2*s+n)/(Gamma(2*s)*Gamma(1+n)),ComplexInfinity)/;NumberQ(n)&&NumberQ(s)&&Im(s)==0"
     "GegenbauerC(1/2,x_)->4*Sqrt((1+x)/2)", "GegenbauerC(n_,s_,1)->Gamma(2*s+n)/(Gamma(2*s)*Gamma(1+n))/;NumberQ(n)&&NumberQ(s)"
-    "GegenbauerC(n_,s_,0)->2^n*Sqrt(Pi)*Gamma(n/2+s)/(Gamma((1-n)/2)*Gamma(1+n)*Gamma(s))/;NumberQ(n)&&NumberQ(s)", "GegenbauerC(_,0,_)->0", "GegenbauerC(n_,1/2,x_)->LegendreP(n,x)"
+    "GegenbauerC(n_,s_,0)->2^n*Sqrt(Pi)*Gamma(n/2+s)/(Gamma((1-n)/2)*Gamma(1+n)*Gamma(s))/;NumberQ(n)&&NumberQ(s)", "GegenbauerC(_,0,_)->0", "GegenbauerC(n_?NumberQ,s_Integer,_)->0/;s<0&&!IntegerQ(n)", "GegenbauerC(n_,1/2,x_)->LegendreP(n,x)"
     "GegenbauerC(n_,1,x_)->ChebyshevU(n,x)", "BesselJ(0,0)->1", "BesselI(0,0)->1", "BesselJ(v_,0)->If(Re(v)>0,0,If(Re(v)<0,ComplexInfinity,Indeterminate))/;NumberQ(v)&&Im(v)!=0"
     "BesselI(v_,0)->If(Re(v)>0,0,If(Re(v)<0,ComplexInfinity,Indeterminate))/;NumberQ(v)&&Im(v)!=0", "BesselY(0,0)->-Infinity", "BesselY(_?NumberQ,Infinity)->0"
     "BesselK(0,0)->Infinity", "BesselK(_?NumberQ,Infinity)->0"
@@ -221,6 +221,7 @@ fn Kernel.kronecker(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (first, clear) = (if k.what(t) == DISCRETE_DELTA || args.len() == 1 { ZERO } else { args[0] }, true)
     for a in args {
         let same = k.is_equal(a, first)?
+        if same is .None && k.sign_or_zero(k.difference(a, first)?)? == .Some(0) { same = .Some(true) }
         if same == .Some(false) { return .Some(ZERO) }
         clear = clear && same is .Some(_)
     }

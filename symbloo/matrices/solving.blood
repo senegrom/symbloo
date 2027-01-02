@@ -1,0 +1,194 @@
+/// Permanents and Pfaffians, equations whose unknown is a matrix, and what is left of an inverse matrix where there is none.
+// After Permanent.java, MatrixDecompositionFunctions.java and LinearAlgebra.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `Permanent(m, Modulus -> n)`: the determinant without its signs. Row by row, for each choice of columns that the rows so far have taken the sum of their products; a column that has a 0 is not taken, so a matrix with many of them takes few steps.
+fn Kernel.permanent(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [METHOD, MODULUS]) else { return .None }
+    if args.len() != 1 { return .None }
+    if options[0] is .Some(m) && ["Glynn", "Ryser", "MixedCoefficient", "MemoizedExpansion"].to_vec().all({ w => w != k.text_of(m) }) { k.say("Permanent::method: ${k.shown(m)} is no method."); return .None }
+    if args[0] == k.make(LIST, []) { return .Some(ZERO) }
+    let .Some(rows) = k.square_in(args[0]) else { return .None }
+    if rows.len() > 63 { return .None }
+    let numbers = rows.all({ r => r.all({ a => k.is_number(a) }) })
+    let now: Map<u64, Term> = Map.new()
+    now.insert(0, ONE)
+    for r in rows {
+        let sums: Map<u64, Vec<Term>> = Map.new()
+        for (taken, value) in now.entries() {
+            for j in 0..r.len() {
+                if r[j] == ZERO || taken >> j & 1 == 1 { continue }
+                k.count_step()?
+                let product = if numbers { k.product_of_cells(value, r[j])? } else { k.expanded(k.make(TIMES, [value, r[j]]))? }
+                let place = taken | 1u64 << j
+                let some = sums.get_cloned(place) ?? []
+                some.push(product)
+                sums.insert(place, some)
+            }
+        }
+        now = Map.new()
+        for (place, some) in sums.entries() { let sum = if numbers { k.sum_of_cells(some)? } else { k.evaluate(k.make(PLUS, some))? }; now.insert(place, sum) }
+    }
+    let all = now.get_cloned((1u64 << rows.len()) - 1) ?? ZERO
+    .Some(if options[1] is .Some(n) && n != ZERO { k.make(MOD, [all, n]) } else { all })
+}
+/// `PfaffianDet(m)` of a matrix with `m[i, j] == -m[j, i]`: its square is the determinant.
+fn Kernel.pfaffian(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(a) = k.square_in(x) else { return .None }
+    let n = a.len()
+    if !k.is_mirrored(ANTISYMMETRIC_MATRIX_Q, a, Sameness { ask: .None, tolerance: .None })? { return .None }
+    if n % 2 == 1 { return .Some(ZERO) }
+    let (factors, minus): (Vec<Term>, bool) = ([], false)
+    for p in 0..n / 2 {
+        let r = 2 * p
+        let .Some(c) = [j for j in r + 1..n].find_index({ j => a[r][j] != ZERO }) else { return .Some(ZERO) }
+        if c > 0 { let c = r + 1 + c; a.swap(r + 1, c); for i in 0..n { a[i].swap(r + 1, c) }; minus = !minus }
+        let pivot = a[r][r + 1]
+        if k.is_zero(pivot)? != .No { return .None }
+        factors.push(pivot)
+        for i in r + 2..n { for j in r + 2..n { a[i][j] = k.shorter(k.make(PLUS, [a[i][j], k.make(TIMES, [k.make(PLUS, [k.make(TIMES, [a[r + 1][i], a[r][j]]), k.make(TIMES, [MINUS_ONE, a[r][i], a[r + 1][j]])]), k.make(POWER, [pivot, MINUS_ONE])])]))? } }
+    }
+    if minus { factors.push(MINUS_ONE) }
+    .Some(k.expanded(k.cancelled(k.evaluate(k.make(TIMES, factors))?)?)?)
+}
+/// `DrazinInverse(m)`: the inverse on the part of the space that no power of `m` makes smaller, and 0 on the rest.
+fn Kernel.drazin_inverse(mut k: Kernel, m: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.square_in(m) else { return .None }
+    if k.has_decimal(m) && k.digital(rows)? is .Some(d) { return .Some(k.drazin_by_digits(d)?) }
+    let (n, power, rank, index) = (rows.len(), k.identity(rows.len(), rows.len()), rows.len(), 0i64)
+    while true {
+        let next = k.multiplied(power, m)?
+        let .Some(r) = k.reduced_rows(k.rows_in(next) ?? [], n)? else { return .None }
+        if r.pivots.len() == rank { break }
+        rank = r.pivots.len()
+        power = next
+        index += 1
+    }
+    if index == 0 { return k.inverse(m)? }
+    let .Some(high) = k.matrix_power(m, 2 * index + 1)? else { return .None }
+    let .Some(middle) = k.pseudo_inverse(k.make(PSEUDO_INVERSE, [high]))? else { return .None }
+    .Some(k.multiplied(k.multiplied(power, middle)?, power)?)
+}
+
+/// The same for decimals. How many singular values of a power are not 0 is its rank.
+fn Kernel.drazin_by_digits(mut k: Kernel, d: Digital) -> Term fails { GivenUp } {
+    let (now, power, rank, index) = (d.rows.clone(), unit_digits(d.rows.len()), d.rows.len(), 0i64)
+    while true {
+        let values = k.singular_digits(Digital { rows: now.clone(), w: d.w, right: d.right })?.s
+        let left = values.count({ v => v.sign() > 0 && v >= values[0].mul(d.cut(), 60) })
+        if left == rank { break }
+        rank = left
+        power = now.clone()
+        now = k.times_digits(now, d.rows, d.w)?
+        index += 1
+    }
+    let high = power.clone()
+    for _ in 0..=index { high = k.times_digits(high, d.rows, d.w)? }
+    let middle = k.pseudo_inverse_digits(Digital { rows: high, w: d.w, right: d.right }, d.cut())?
+    let all = k.times_digits(k.times_digits(power, middle, d.w)?, power, d.w)?
+    k.matrix_from_digits(all, d, size_of_digits(all))
+}
+
+/// The polynomials that say all about a matrix but the letters in which it is written, each one a divisor of the next: what all determinants with one row and column less have in common is left out of `det(x-m)`, and so on.
+fn Kernel.invariant_factors(mut k: Kernel, rows: Vec<Vec<Term>>, x: Term) -> Option<Vec<Term>> fails { GivenUp } {
+    let (n, less) = (rows.len(), [[if i == j { k.evaluate(k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, rows[i][j]])]))? } else { k.negated(rows[i][j])? } for j in 0..rows.len()] for i in 0..rows.len()])
+    let .Some(ls) = k.letters_of([k.matrix_entries(less)])? else { return .None }
+    if !ls.roots.is_empty() { return .None }
+    let (.Some(letter), .Some(whole)) = (ls.find(x), k.determinant(less)?) else { return .None }
+    let .Some(last) = k.to_ratio(whole, ls)? else { return .None }
+    let (now, all): (Poly, Vec<Term>) = (last.numerator().to_owned(), [])
+    for gone in 1..=n {
+        let common = Poly.zero(ls.len())
+        if gone == n { common = Poly.number(Whole.of(1), ls.len()) } else {
+            k.limits.check_terms(how_many_choices(n, n - gone).saturating_mul(how_many_choices(n, n - gone)))?
+            let some = choices(n, n - gone)
+            for r in some { for c in some {
+                if !common.is_zero() && common.degree(letter) == 0 { continue }
+                let .Some(d) = k.determinant([[less[i][j] for j in c] for i in r])? else { return .None }
+                let .Some(y) = k.to_ratio(d, ls)? else { return .None }
+                common = common.gcd(y.numerator(), k.limits)?
+            } }
+        }
+        if common.degree(letter) == 0 { common = Poly.number(Whole.of(1), ls.len()) }
+        all.push(k.from_ratio(Ratio.of(now.clone(), common.clone(), k.limits)?, ls)?)
+        if common.is_number() { break }
+        now = common
+    }
+    all.reverse()
+    .Some(all)
+}
+fn Kernel.matrix_entries(mut k: Kernel, rows: Vec<Vec<Term>>) -> Term { let all: Vec<Term> = []; for r in rows { all.append_move(r.clone()) }; k.make(PLUS, all) }
+/// `FrobeniusReduce(m)`: for each of these polynomials the matrix that `CompanionMatrix` gives.
+fn Kernel.frobenius_form(mut k: Kernel, m: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(rows), x) = (k.square_in(m), k.name("x ")) else { return .None }
+    if k.has_decimal(m) { return .None }
+    let (.Some(factors), blocks) = (k.invariant_factors(rows, x)?, Vec.new<Term>()) else { return .None }
+    for f in factors { let .Some(b) = k.companion([f, x])? else { continue }; let parts: Vec<Term> = []; for r in k.args(b) { let line: Vec<Term> = []; for a in k.args(r) { line.push(k.shorter(a)?) }; parts.push(k.make(LIST, line)) }; blocks.push(k.make(LIST, parts)) }
+    .Some(k.make(BLOCK_DIAGONAL_MATRIX, [k.make(LIST, blocks)]))
+}
+/// `DiagonalizableMatrixQ(m)`: whether no zero of the minimal polynomial occurs twice, for letters that have nothing to do with each other.
+fn Kernel.is_diagonalizable(mut k: Kernel, m: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(rows), x) = (k.square_in(m), k.name("x ")) else { return .Some(Term.of(FALSE)) }
+    let .Some(f) = k.minimal_polynomial_of(k.matrix([[k.exactly(a) ?? k.rationalized(a) for a in r] for r in rows]), x)? else { return .None }
+    let .Some((p, i, ls)) = k.polynomial_in(f, x)? else { return .None }
+    let slope = p.derivative(i)
+    let common = if ls.roots.is_empty() { Option.Some(p.gcd(slope, k.limits)?) } else { ls.common_with_roots(p, slope, k.limits)? }
+    let .Some(c) = common else { return .None }
+    .Some(truth(c.degree(i) == 0))
+}
+
+/// `LyapunovSolve(a, b, c)`: an `x` with `a.x+x.b == c`, and `DiscreteLyapunovSolve(a, b, c)` with `a.x.b-x == c`, where `b` is `a`, conjugated and turned over, if there are only two. The columns of `x`, one below the other, are the unknowns of linear equations.
+fn Kernel.lyapunov(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (a, c) = (k.arg(t, 0), k.arg(t, k.len(t) - 1))
+    let b = if k.len(t) == 3 { k.arg(t, 1) } else { k.evaluate(k.make(CONJUGATE_TRANSPOSE, [a]))? }
+    let (.Some(ar), .Some(br), .Some(cr)) = (k.square_in(a), k.square_in(b), k.rows_in(c)) else { return .None }
+    let (m, n) = (cr.len(), cr[0].len())
+    if ar.len() != m || br.len() != n { return .None }
+    k.limits.check_terms((m * n).saturating_mul(m * n))?
+    let (rows, right): (Vec<Vec<Term>>, Vec<Term>) = ([], [])
+    for j in 0..n { for i in 0..m {
+        let row = Vec.filled(m * n, ZERO)
+        // The entry `i, j` of both products, where `x[r, s]` is the unknown `s*m+r`.
+        if k.what(t) == LYAPUNOV_SOLVE {
+            for r in 0..m { row[j * m + r] = ar[i][r] }
+            for s in 0..n { row[s * m + i] = k.evaluate(k.make(PLUS, [row[s * m + i], br[s][j]]))? }
+        } else {
+            for s in 0..n { for r in 0..m { row[s * m + r] = k.evaluate(k.make(TIMES, [ar[i][r], br[s][j]]))? } }
+            row[j * m + i] = k.evaluate(k.make(PLUS, [row[j * m + i], MINUS_ONE]))?
+        }
+        rows.push(row)
+        right.push(cr[i][j])
+    } }
+    let .Some(x) = k.linear_solve(k.matrix(rows), k.make(LIST, right))? else { return .None }
+    .Some(k.matrix([[k.arg(x, j * m + i) for j in 0..n] for i in 0..m]))
+}
+/// `RiccatiSolve({a, b}, {q, r})`: the `x` with `a'.x+x.a-x.b.Inverse(r).b'.x+q == 0` for which `a-b.Inverse(r).b'.x` has only eigenvalues on the left side. Its columns come from the eigenvectors of a matrix of twice the size that belong to these.
+fn Kernel.riccati(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, y) = (k.arg(t, 0), k.arg(t, 1))
+    if k.what(x) != LIST || k.what(y) != LIST || k.len(x) != 2 || k.len(y) != 2 { return .None }
+    let (.Some(a), .Some(b), .Some(q), .Some(r)) = (k.square_in(k.arg(x, 0)), k.rows_in(k.arg(x, 1)), k.square_in(k.arg(y, 0)), k.square_in(k.arg(y, 1))) else { return .None }
+    let n = a.len()
+    if b.len() != n || q.len() != n || r.len() != b[0].len() { return .None }
+    let whole = k.formula_of("ArrayFlatten({{a,-b.Inverse(r).ConjugateTranspose(b)},{-q,-ConjugateTranspose(a)}})", [(k.name("a"), k.arg(x, 0)), (k.name("b"), k.arg(x, 1)), (k.name("q"), k.arg(y, 0)), (k.name("r"), k.arg(y, 1))])?
+    let (.Some(values), .Some(vectors)) = (k.eigenvalues(whole)?, k.eigenvectors(whole)?) else { return .None }
+    let (above, below): (Vec<Vec<Term>>, Vec<Vec<Term>>) = ([], [])
+    for i in 0..values.len() {
+        let .Some(v) = k.near(values[i])? else { return .None }
+        if v.re < 0.0 && !k.args(vectors[i]).all({ u => u == ZERO }) { above.push(k.args(vectors[i])[..n].to_vec()); below.push(k.args(vectors[i])[n..].to_vec()) }
+    }
+    if above.len() != n { return .None }
+    let .Some(inverse) = k.inverse(k.matrix([[v[i] for v in above] for i in 0..n]))? else { return .None }
+    let .Some(rows) = k.rows_in(k.multiplied(k.matrix([[v[i] for v in below] for i in 0..n]), inverse)?) else { return .None }
+    let all: Vec<Vec<Term>> = []
+    for row in rows {
+        let line: Vec<Term> = []
+        for e in row {
+            // It is real, and the other part only looks as if it were not 0, or is left from rounding.
+            let (re, im) = k.sides(k.shorter(e)?, [])?
+            if !k.is_decimal(e) && k.is_zero(im)? == .No { return .None }
+            line.push(k.shorter(re)?)
+        }
+        all.push(line)
+    }
+    .Some(k.matrix(all))
+}

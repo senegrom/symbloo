@@ -1,0 +1,91 @@
+/// Characters that are typed by their numbers or names behind a backslash.
+namespace symbloo
+
+/// The character that the backslash at `at` and what stands behind it mean in a typed text, and how many bytes they take: `\n`, `\"`, `\007` in the base 8, `\.41`, `\:03b4`, `\|01f601` in the base 16, and `\[Alpha]`. Nothing if nobody knows a character of that name. Of any other character only the
+/// backslash goes.
+fn escape_in(text: str, at: u64) -> Option<(u32, u64)> {
+    if at + 1 >= text.len() { return .Some(('\\', 1)) }
+    let c = text.decode_char(at + 1)
+    let many: u64 = match c.c { '.' => 2, ':' => 4, '|' => 6, _ => 0 }
+    if many > 0 && number_typed(text, at + 2, many, 16) is .Some(n) && std.text.Char.check(n) is .Some(_) { return .Some((n, many + 2)) }
+    if number_typed(text, at + 1, 3, 8) is .Some(n) { return .Some((n, 4)) }
+    if c.c == '[' && (try text.find_from("]", at)) is .Ok(end) && end < at + 40 { return if character_with_name(text[at + 2..end]) is .Some(n) { .Some((n, end + 1 - at)) } else { .None } }
+    let plain: u32 = match c.c { 'n' => '\n', 't' => '\t', 'r' => '\r', 'b' => 8, 'f' => 12, _ => c.c }
+    .Some((plain, 1 + c.len))
+}
+/// The number with exactly so many digits at a place.
+fn number_typed(text: str, at: u64, many: u64, base: u32) -> Option<u32> {
+    if at + many > text.len() { return .None }
+    let n = 0u32
+    for i in 0..many { let .Some(d) = digit_of(text.byte(at + i).to_u32(), base) else { return .None }; n = n * base + d }
+    .Some(n)
+}
+fn character_with_name(name: str) -> Option<u32> {
+    for line in NAMED_LETTERS { let words = std.text.split_views(line, " "); for i in 0..words.len() / 2 { if words[2 * i] == name { return number_typed(words[2 * i + 1], 0, words[2 * i + 1].len(), 16) } } }
+    .None
+}
+/// `CharacterName("α")` is `"Alpha"`, and a list of names for several characters.
+fn Kernel.character_name(mut k: Kernel, t: Term) -> Option<Term> {
+    if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
+    let x = k.arg(t, 0)
+    if k.len(t) == 2 && k.text_of(k.arg(t, 1)) != "LongName" { return .None }
+    let cs: Vec<u32> = if k.is_text(x) { characters_in(k.text_of(x)) } else if k.small(x) is .Some(n) && n >= 0 && n < 0x110000 { [n.to_u32()] } else { [] }
+    let names: Vec<Term> = []
+    for c in cs {
+        let sign = std.text.from_scalar(std.text.ascii_upper(std.num.min(c, 127).to_u8()).to_u32())
+        let name = if is_digit(c) { "Digit${std.text.split("Zero One Two Three Four Five Six Seven Eight Nine", " ")[(c - '0').to_u64()]}" } else if c >= 'A' && c <= 'Z' { "LatinCapitalLetter$sign" } else if c >= 'a' && c <= 'z' { "LatinSmallLetter$sign" } else { name_of_letter(c) ?? return .None }
+        names.push(k.text(name))
+    }
+    match names.len() { 0 => .None, 1 => .Some(names[0]), _ => .Some(k.make(LIST, names)) }
+}
+fn name_of_letter(c: u32) -> Option<str> {
+    for line in NAMED_LETTERS { let words = std.text.split(line, " "); for i in 0..words.len() / 2 { if number_typed(words[2 * i + 1], 0, words[2 * i + 1].len(), 16) == .Some(c) { return .Some(words[2 * i].clone()) } } }
+    .None
+}
+
+/// `SyntaxQ(text)`, whether it can be read, and `SyntaxLength(text)`, up to which character. More than all of them says that the end comes too early.
+fn Kernel.syntax_of(mut k: Kernel, t: Term) -> Option<Term> {
+    let x = k.arg(t, 0)
+    if !k.is_text(x) { k.say("${name_of(k.what(t))}::string: A text is expected instead of ${k.shown(x)}."); return .None }
+    let text = k.text_of(x).to_owned()
+    let (fits, at, all) = (!text.is_empty(), text.len(), text.char_count().to_i64())
+    let _ = k.read(text) catch { Unreadable { at: place, why } => { fits = false; if why != "the text has no end" { at = place; if at == text.len() { all += 2 } }; ZERO } }
+    .Some(if k.what(t) == SYNTAX_Q { truth(fits) } else { k.whole(if at < text.len() { text[0..text.floor_char_boundary(at)].char_count().to_i64() } else { all }) })
+}
+/// `Precedence(Plus)`: how tightly the operator binds that a name is typed as, 670 for any other name, and 1000 for what is no name.
+fn Kernel.precedence(mut k: Kernel, t: Term) -> Term {
+    let (x, bind) = (k.arg(t, 0), 670u32)
+    if !k.is_name(x) { return k.double(1000.0) }
+    // Some are said to bind otherwise than they are read.
+    for (name, other) in TOLD_TO_BIND { if x == Term.of(name) { return k.double(other.to_f64()) } }
+    for o in OPERATORS { if x == Term.of(o.name) { bind = std.num.min(bind, o.bind) } }
+    k.double(bind.to_f64())
+}
+const TOLD_TO_BIND: [(u32, u32); 16] = [
+    (AND, 215), (OPTIONAL, 140), (BLANK, 730), (SLOT, 740), (SLOT_SEQUENCE, 740), (COMPLEX, 310), (SAME_Q, 290), (UNSAME_Q, 290), (SUM, 320), (LIMIT, 320), (DERIVE, 550), (COMPOSITION, 650), (PLUS, 310), (DERIVATIVE, 670), (MESSAGE_NAME, 750), (PATTERN_TEST, 680)
+]
+
+/// Names, and the numbers of their characters in the base 16. Some have only a private one, as `\[ExponentialE]`.
+const NAMED_LETTERS: [str; 21] = [
+    "CapitalAlpha 391 Alpha 3b1 CapitalBeta 392 Beta 3b2 CapitalGamma 393 Gamma 3b3 CapitalDelta 394 Delta 3b4 CapitalEpsilon 395 Epsilon 3f5 CurlyEpsilon 3b5 CapitalZeta 396 Zeta 3b6"
+    "CapitalEta 397 Eta 3b7 CapitalTheta 398 Theta 3b8 CapitalIota 399 Iota 3b9 CapitalKappa 39a Kappa 3ba CapitalLambda 39b Lambda 3bb CapitalMu 39c Mu 3bc CapitalNu 39d Nu 3bd"
+    "CapitalXi 39e Xi 3be CapitalOmicron 39f Omicron 3bf CapitalPi 3a0 Pi 3c0 CapitalRho 3a1 Rho 3c1 CapitalSigma 3a3 Sigma 3c3 CapitalTau 3a4 Tau 3c4 CapitalUpsilon 3a5 Upsilon 3c5"
+    "CapitalPhi 3a6 Phi 3d5 CurlyPhi 3c6 CapitalChi 3a7 Chi 3c7 CapitalPsi 3a8 Psi 3c8 CapitalOmega 3a9 Omega 3c9 CurlyTheta 3d1 CurlyPi 3d6 CurlyRho 3f1 CurlyKappa 3f0 FinalSigma 3c2"
+    "CurlyCapitalUpsilon 3d2 Digamma 3dd Stigma 3db Koppa 3df Sampi 3e1 AGrave e0 CapitalAGrave c0 AAcute e1 CapitalAAcute c1 AHat e2 CapitalAHat c2 ADoubleDot e4 CapitalADoubleDot c4"
+    "ATilde e3 CapitalATilde c3 EGrave e8 CapitalEGrave c8 EAcute e9 CapitalEAcute c9 EHat ea CapitalEHat ca EDoubleDot eb CapitalEDoubleDot cb IGrave ec CapitalIGrave cc IAcute ed"
+    "CapitalIAcute cd IHat ee CapitalIHat ce IDoubleDot ef CapitalIDoubleDot cf OGrave f2 CapitalOGrave d2 OAcute f3 CapitalOAcute d3 OHat f4 CapitalOHat d4 ODoubleDot f6"
+    "CapitalODoubleDot d6 OTilde f5 CapitalOTilde d5 UGrave f9 CapitalUGrave d9 UAcute fa CapitalUAcute da UHat fb CapitalUHat db UDoubleDot fc CapitalUDoubleDot dc YAcute fd"
+    "CapitalYAcute dd YDoubleDot ff NTilde f1 CapitalNTilde d1 CCedilla e7 CapitalCCedilla c7 ARing e5 CapitalARing c5 AE e6 CapitalAE c6 OSlash f8 CapitalOSlash d8 Eth f0 CapitalEth d0"
+    "Thorn fe CapitalThorn de SZ df Infinity 221e Degree b0 ExponentialE f74d ImaginaryI f74e ImaginaryJ f74f DifferentialD f74c CapitalDifferentialD f74b Element 2208 NotElement 2209"
+    "LessEqual 2264 GreaterEqual 2265 NotEqual 2260 And 2227 Or 2228 Not ac Implies f523 Equivalent 29e6 Xor 22bb Nand 22bc Nor 22bd ForAll 2200 Exists 2203 NotExists 2204 Integral 222b"
+    "Sum 2211 Product 220f PartialD 2202 Del 2207 Sqrt 221a Times d7 Divide f7 PlusMinus b1 MinusPlus 2213 CenterDot b7 CirclePlus 2295 CircleMinus 2296 CircleTimes 2297 CircleDot 2299"
+    "SmallCircle 2218 Star 22c6 Wedge 22c0 Vee 22c1 Union 22c3 Intersection 22c2 Subset 2282 Superset 2283 SubsetEqual 2286 SupersetEqual 2287 EmptySet 2205 Equal f431 Congruent 2261"
+    "Tilde 223c TildeTilde 2248 TildeEqual 2243 TildeFullEqual 2245 Proportional 221d Rule f522 RuleDelayed f51f Function f4a1 RightArrow 2192 LeftArrow 2190 UpArrow 2191 DownArrow 2193"
+    "LeftRightArrow 2194 DoubleRightArrow 21d2 DoubleLeftArrow 21d0 DoubleLeftRightArrow 21d4 Euro 20ac Sterling a3 Yen a5 Cent a2 Copyright a9 RegisteredTrademark ae Trademark 2122"
+    "Section a7 Paragraph b6 Bullet 2022 Ellipsis 2026 Dagger 2020 DoubleDagger 2021 Dash 2013 LongDash 2014 Prime 2032 DoublePrime 2033 Angle 2220 HBar 210f Aleph 2135 Micro b5"
+    "Angstrom 212b DownExclamation a1 DownQuestion bf LeftGuillemet ab RightGuillemet bb OpenCurlyQuote 2018 CloseCurlyQuote 2019 OpenCurlyDoubleQuote 201c CloseCurlyDoubleQuote 201d"
+    "NonBreakingSpace a0 NewLine a RawTab 9 RawReturn d RawEscape 1b ShortUpArrow f52a Application f530 LeftFloor 230a RightFloor 230b LeftCeiling 2308 RightCeiling 2309 RawSpace 20"
+    "RawExclamation 21 RawDoubleQuote 22 RawNumberSign 23 RawDollar 24 RawPercent 25 RawAmpersand 26 RawQuote 27 RawLeftParenthesis 28 RawRightParenthesis 29 RawStar 2a RawPlus 2b"
+    "RawComma 2c RawDash 2d RawDot 2e RawSlash 2f RawColon 3a RawSemicolon 3b RawLess 3c RawEqual 3d RawGreater 3e RawQuestion 3f RawAt 40 RawLeftBracket 5b RawBackslash 5c"
+    "RawRightBracket 5d RawWedge 5e RawUnderscore 5f RawBackquote 60 RawLeftBrace 7b RawVerticalBar 7c RawRightBrace 7d RawTilde 7e"
+]

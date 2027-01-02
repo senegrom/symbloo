@@ -43,7 +43,7 @@ fn Kernel.divided(mut k: Kernel, p: Term, q: Term, x: Term) -> Option<(Term, Ter
     .Some((k.decimal_beside(k.from_ratio_by(above, m.x, m.ls)?, m.ls)?, k.decimal_beside(k.from_ratio_by(rest, m.x, m.ls)?, m.ls)?))
 }
 /// A number that came of decimals as one.
-fn Kernel.decimal_beside(mut k: Kernel, t: Term, ls: Letters) -> Term fails { GivenUp } { if ls.one is .Some(_) && k.is_number(t) && t != ZERO { k.evaluate(k.make(TIMES, [k.double(1.0), t]))? } else { t } }
+fn Kernel.decimal_beside(mut k: Kernel, t: Term, ls: Letters) -> Term fails { GivenUp } { if ls.one is .Some(_) && k.is_number(t) && t != ZERO { k.evaluate(k.make(TIMES, [k.decimal_one(), t]))? } else { t } }
 /// As a polynomial in one letter. A coefficient that is divided by a single term is taken apart: `-1/a^2+b/a+(1+a)*x`.
 fn Kernel.from_ratio_by(mut k: Kernel, x: Ratio, letter: u64, ls: Letters) -> Term fails { GivenUp } {
     let terms: Vec<Term> = []

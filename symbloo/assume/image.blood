@@ -1,0 +1,244 @@
+/// Which values a function of one real number has (`FunctionRange`), whether it only rises or falls, or only bends to one side (`FunctionMonotonicity`, `FunctionConvexity`), and after which step it repeats itself (`FunctionPeriod`).
+// How the answers are told follows FunctionRange.java and FunctionMonotonicity.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The values between two others, with them or without them. Nothing at an end stands for infinity.
+@derive(Copy) struct ValueSpan { low: Option<Term>, with_low: bool, high: Option<Term>, with_high: bool }
+
+/// `FunctionRange(f, x, y)`: what has to hold for `y` so that there is a real `x` for which `f` is `y`.
+fn Kernel.function_range(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (given, x, y) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2))
+    if !k.is_variable(x) || !k.is_variable(y) { return .None }
+    let (typed, when) = k.function_and_condition(given)
+    if k.what(typed) == LIST { return .None }
+    if !k.has_part(typed, x) { return .Some(if k.what(typed) == DIRECTED_INFINITY { Term.of(FALSE) } else { k.make(EQUAL, [y, typed]) }) }
+    let (f, decimal) = (k.rationalized(typed), k.has_decimal(typed))
+    if (k.what(f) == FLOOR || k.what(f) == CEILING || k.what(f) == ROUND) && k.arg(f, 0) == x && when == Term.of(TRUE) { return .Some(k.make(ELEMENT, [y, Term.of(INTEGERS)])) }
+    let .Some(all) = k.spans_where(when, x)? else { return .None }
+    let .Some(spans) = k.values_within(k.evaluate(f)?, x, all)? else { return .None }
+    // Somebody who only looks at numbers must not find a value outside.
+    if !k.holds_all_values(f, x, when, spans)? { return .None }
+    let parts: Vec<Term> = []
+    for s in spans {
+        let now = s
+        if decimal { for (end, high) in [(s.low, false), (s.high, true)] { if end is .Some(e) && k.near(e)? is .Some(z) { let d: Option<Term> = .Some(k.double(z.re)); if high { now.high = d } else { now.low = d } } } }
+        parts.push(k.lies_between(now, y))
+    }
+    .Some(k.evaluate(k.joined_by(OR, parts))?)
+}
+/// That `x` lies in a span: `a<x<=b`, `x>=a` and so on.
+fn Kernel.lies_between(mut k: Kernel, s: ValueSpan, x: Term) -> Term {
+    let (from, to) = (if s.with_low { GREATER_EQUAL } else { GREATER }, if s.with_high { LESS_EQUAL } else { LESS })
+    match (s.low, s.high) {
+        (.None, .None) => Term.of(TRUE)
+        (.Some(a), .None) => k.make(from, [x, a])
+        (.None, .Some(b)) => k.make(to, [x, b])
+        (.Some(a), .Some(b)) => if a == b { k.make(EQUAL, [x, a]) } else { let both = k.make(AND, [k.make(from, [x, a]), k.make(to, [x, b])]); k.in_chains(both) }
+    }
+}
+/// The numbers for which a condition on a real `x` holds.
+fn Kernel.spans_where(mut k: Kernel, when: Term, x: Term) -> Option<Vec<ValueSpan>> fails { GivenUp } {
+    if when == Term.of(TRUE) { return .Some([ValueSpan { low: .None, with_low: false, high: .None, with_high: false }]) }
+    let .Some(Line { places, holds }) = k.along_line(when, x, true)? else { return .None }
+    let (all, n, i) = (Vec.new<ValueSpan>(), places.len(), 0u64)
+    while i <= 2 * n {
+        if !holds[i] { i += 1; continue }
+        let end = i
+        while end < 2 * n && holds[end + 1] { end += 1 }
+        // At an odd number a place itself is the first one or the last one that belongs to it.
+        all.push(ValueSpan { low: if i == 0 { .None } else { .Some(places[(i - 1) / 2]) }, with_low: i % 2 == 1, high: if end == 2 * n { .None } else { .Some(places[end / 2]) }, with_high: end % 2 == 1 })
+        i = end + 1
+    }
+    .Some(all)
+}
+/// The values of `f` for an `x` in these spans, as far as it is real there.
+fn Kernel.values_within(mut k: Kernel, f: Term, x: Term, spans: Vec<ValueSpan>) -> Option<Vec<ValueSpan>> fails { GivenUp } {
+    k.count_step()?
+    if f == x { return .Some(spans.clone()) }
+    // Of a function of a function first the values of that inside: `E^Sin(x)` is `E^x` for an `x` from -1 to 1.
+    let args = k.args(f)
+    let own = [i for i in 0..args.len() if k.has_part(args[i], x)]
+    if own.len() == 1 && args[own[0]] != x {
+        let .Some(inner) = k.values_within(args[own[0]], x, spans)? else { return .None }
+        args[own[0]] = x
+        return k.values_within(k.evaluate(k.apply(k.head(f), args))?, x, inner)?
+    }
+    if k.has_cases(f) || k.has_part(f, Term.of(ABS)) || k.has_part(f, Term.of(SIGN)) { return k.values_in_cases(f, x, spans)? }
+    let all: Vec<ValueSpan> = []
+    for s in spans { let .Some(some) = k.values_between(f, x, s)? else { return .None }; all.append_move(some) }
+    if all.is_empty() { .None } else { k.joined_spans(all)? }
+}
+/// The same for a function that has cases when all of it is written in them: the values of each where its condition holds.
+fn Kernel.values_in_cases(mut k: Kernel, f: Term, x: Term, spans: [ValueSpan]) -> Option<Vec<ValueSpan>> fails { GivenUp } {
+    let (real, defined): (Facts, Vec<Term>) = (k.facts_in(k.make(ELEMENT, [x, Term.of(REALS)]))?, [])
+    let .Some((rows, rest)) = k.rows_of(k.piecewise_expanded(f, real, true)?) else { return .None }
+    if !k.add_places_of(f, [x], .Defined, false, mut defined)? { return .None }
+    defined.push(k.joined_by(OR, [k.lies_between(s, x) for s in spans]))
+    let all: Vec<ValueSpan> = []
+    for i in 0..rows.len() + 1 {
+        let value = if i < rows.len() { rows[i].0 } else { rest }
+        let when = [d for d in defined]
+        if i < rows.len() { when.push(rows[i].1); defined.push(k.make(NOT, [rows[i].1])) }
+        let .Some(own) = k.spans_where(k.joined_by(AND, when), x)? else { return .None }
+        if own.is_empty() { continue }
+        if k.has_part(value, x) { let .Some(some) = k.values_within(value, x, own)? else { return .None }; all.append_move(some); continue }
+        if !k.is_real_constant(value)? { return .None }
+        all.push(ValueSpan { low: .Some(value), with_low: true, high: .Some(value), with_high: true })
+    }
+    k.joined_spans(all)?
+}
+/// The values for an `x` in one span: between its ends, its jumps and the places where its slope is 0 it goes straight from one limit to the other. Nothing if not all of these places are known.
+fn Kernel.values_between(mut k: Kernel, f: Term, x: Term, given: ValueSpan) -> Option<Vec<ValueSpan>> fails { GivenUp } {
+    // One that repeats itself has all of its values within one step.
+    let (within, waves) = (given, false)
+    if k.period_of(f, x)? is .Some(p) {
+        waves = true
+        let short = given.low is .Some(a) && given.high is .Some(b) && k.order_on_line(k.difference(b, a)?, p)? is .Some(.Less)
+        if !short { within = ValueSpan { low: .Some(ZERO), with_low: true, high: .Some(p), with_high: true } }
+    }
+    if within.low is .Some(a) && within.high == .Some(a) { let v = k.with_value(f, x, a)?; return if k.is_real_constant(v)? { .Some([ValueSpan { low: .Some(v), with_low: true, high: .Some(v), with_high: true }]) } else { .Some([]) } }
+    let (defined, jumps): (Vec<Term>, Vec<Term>) = ([k.lies_between(within, x)], [])
+    if !k.add_places_of(f, [x], .Defined, false, mut defined)? || !k.add_places_of(f, [x], .Breaks, false, mut jumps)? { return .None }
+    let (all, places, slope): (Term, Vec<Term>, Term) = (k.evaluate(k.joined_by(AND, defined))?, [], k.evaluate(k.make(DERIVE, [f, x]))?)
+    if k.has_part(slope, Term.of(DERIVATIVE)) || k.has_part(slope, Term.of(DERIVE)) { return .None }
+    // The places where its slope is 0 or has no value, and where the function may jump.
+    if !k.add_zeros_within(slope, x, within, mut places)? || !k.add_places_of(slope, [x], .Singular, false, mut jumps)? { return .None }
+    for j in jumps { if waves { if j != Term.of(FALSE) { return .None } } else if !k.add_places(j, x, mut places)? { return .None } }
+    let marks = [k.make(OR, [k.make(GREATER_EQUAL, [x, p]), k.make(LESS, [x, p])]) for p in places]
+    marks.push(all)
+    let .Some(Line { places: ends, holds }) = k.along_line(k.make(AND, marks), x, true)? else { return .None }
+    let (spans, n): (Vec<ValueSpan>, u64) = ([], ends.len())
+    for i in 0..2 * n + 1 {
+        if !holds[i] { continue }
+        if i % 2 == 1 { let v = k.with_value(f, x, ends[i / 2])?; if !k.is_finite(v) { return .None }; spans.push(ValueSpan { low: .Some(v), with_low: true, high: .Some(v), with_high: true }); continue }
+        // From the limit at one end to that at the other one, without both.
+        let limits: Vec<Term> = []
+        for (beyond, at, side) in [(i == 0, i / 2, -1i64), (i == 2 * n, i / 2 + 1, 1)] {
+            let .Some(l) = k.limit_to(f, x, if beyond { k.make(DIRECTED_INFINITY, [k.whole(side)]) } else { ends[at - 1] }, side)? else { return .None }
+            if l == Term.of(INDETERMINATE) { return .None }
+            limits.push(l)
+        }
+        let .Some(o) = k.order_on_line(limits[0], limits[1])? else { return .None }
+        // The same at both ends of a range without a place where it turns: it does not change.
+        if o is .Equal { spans.push(ValueSpan { low: .Some(limits[0]), with_low: true, high: .Some(limits[0]), with_high: true }); continue }
+        let (low, high) = if o is .Less { (limits[0], limits[1]) } else { (limits[1], limits[0]) }
+        spans.push(ValueSpan { low: if k.what(low) == DIRECTED_INFINITY { .None } else { .Some(low) }, with_low: false, high: if k.what(high) == DIRECTED_INFINITY { .None } else { .Some(high) }, with_high: false })
+    }
+    .Some(spans)
+}
+/// The zeros of a function for an `x` in a span. False if nobody finds them all.
+fn Kernel.add_zeros_within(mut k: Kernel, t: Term, x: Term, s: ValueSpan, mut places: Vec<Term>) -> bool fails { GivenUp } {
+    if !k.has_part(t, x) { return true }
+    let parts: Vec<Term> = [k.make(EQUAL, [t, ZERO])]
+    if s.low is .Some(a) && s.high is .Some(b) { parts.push(k.make(LESS_EQUAL, [a, x, b])) }
+    let .Some(found) = k.solutions_of(k.joined_by(AND, parts), [x], Wanted { numeric: false, real: true })? else { return false }
+    for family in found { for one in k.every_period(family)? {
+        if !one.conditions.is_empty() || one.values.len() != 1 { return false }
+        let at = one.values[0].1
+        if k.is_in_domain(at, Term.of(REALS))? == .Some(false) { continue }
+        if !k.is_real_constant(at)? { return false }
+        places.push(at)
+    } }
+    true
+}
+/// These spans in order, and those that meet as one. Nothing if their order is not known.
+fn Kernel.joined_spans(mut k: Kernel, given: Vec<ValueSpan>) -> Option<Vec<ValueSpan>> fails { GivenUp } {
+    let (left, all, clear): (Vec<ValueSpan>, Vec<ValueSpan>, bool) = (given.clone(), [], true)
+    left.sort_by({ a, b => match (a.low, b.low) { (.None, .None) => Ordering.Equal, (.None, _) => Ordering.Less, (_, .None) => Ordering.Greater, (.Some(p), .Some(q)) => match k.order_on_line(p, q)? { .Some(.Equal) => b.with_low.cmp(a.with_low), .Some(o) => o, .None => { clear = false; Ordering.Equal } } } })?
+    for s in left {
+        let n = all.len()
+        if n == 0 { all.push(s); continue }
+        let last = all[n - 1]
+        let meets = match (last.high, s.low) { (.Some(p), .Some(q)) => match k.order_on_line(p, q)? { .Some(.Greater) => true, .Some(.Equal) => last.with_high || s.with_low, .Some(.Less) => false, .None => { clear = false; false } }, _ => true }
+        if !meets { all.push(s); continue }
+        match (last.high, s.high) {
+            (.None, _) => {}
+            (_, .None) => { all[n - 1].high = .None; all[n - 1].with_high = false }
+            (.Some(p), .Some(q)) => match k.order_on_line(p, q)? { .Some(.Less) => { all[n - 1].high = .Some(q); all[n - 1].with_high = s.with_high }, .Some(.Equal) => all[n - 1].with_high = last.with_high || s.with_high, .Some(.Greater) => {}, .None => clear = false }
+        }
+    }
+    if clear && !all.is_empty() { .Some(all) } else { .None }
+}
+/// Whether the values of `f` at many numbers lie in these spans.
+fn Kernel.holds_all_values(mut k: Kernel, f: Term, x: Term, when: Term, spans: [ValueSpan]) -> bool fails { GivenUp } {
+    for i in 0..120i64 {
+        // Near 0, and farther and farther out on both sides.
+        let at = Fraction.small((i * 37 % 120 - 60) * (1 + i % 7), 11 + i % 5)
+        if k.evaluate(k.fill(when, [(x, k.fraction(at.clone()))]))? == Term.of(FALSE) { continue }
+        let .Some(v) = k.value_with(f, 40, [(x, k.fraction(at))], 400)? else { continue }
+        if !v.im.is_zero() && !v.im.is_split() { continue }
+        let (z, inside) = (v.re.x.to_f64(), false)
+        for s in spans {
+            let (low, high): (Option<Near>, Option<Near>) = (if s.low is .Some(a) { k.near(a)? } else { .None }, if s.high is .Some(b) { k.near(b)? } else { .None })
+            let slack = 1.0e-9 * (1.0 + z.abs())
+            inside = inside || !(low is .Some(p) && z < p.re - slack) && !(high is .Some(q) && z > q.re + slack)
+        }
+        if !inside { return false }
+    }
+    true
+}
+
+/// The smallest step after which `f` has the same value again for every `x`, as far as it goes through angles of `x`. Nothing if it does not.
+fn Kernel.period_of(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let all: Vec<Term> = []
+    if !k.add_periods(f, x, mut all)? || all.is_empty() { return .None }
+    let whole = all[0]
+    for p in all[1..] {
+        // A common multiple of both, if their quotient is a fraction.
+        let .Some(q) = k.rational(k.evaluate(k.make(TIMES, [p, k.make(POWER, [whole, MINUS_ONE])]))?) else { return .None }
+        whole = k.evaluate(k.multiple(whole, Fraction.whole(q.numerator().to_owned())))?
+    }
+    // It can begin anew before that, as `Sin(x)*Cos(x)*Cos(2*x)` does after Pi/2.
+    for n in [2i64, 3, 5, 7] { for _ in 0..8u64 {
+        let part = k.evaluate(k.multiple(whole, Fraction.small(1, n)))?
+        if k.is_zero(k.difference(k.with_value(f, x, k.make(PLUS, [x, part]))?, f)?)? != .Yes { break }
+        whole = part
+    } }
+    .Some(whole)
+}
+/// Collects the steps after which the waves in `t` begin anew. False if `x` stands outside of them.
+fn Kernel.add_periods(mut k: Kernel, t: Term, x: Term, mut all: Vec<Term>) -> bool fails { GivenUp } {
+    if !k.has_part(t, x) { return true }
+    k.count_step()?
+    let turn: Option<Term> = match k.what(t) {
+        SIN | COS | SEC | CSC if k.len(t) == 1 => .Some(k.make(TIMES, [TWO, Term.of(PI)])), TAN | COT if k.len(t) == 1 => .Some(Term.of(PI)), SAWTOOTH_WAVE | SQUARE_WAVE | TRIANGLE_WAVE if k.len(t) == 1 => .Some(ONE)
+        // `E^(I*x)` goes round like a sine, and `E^x` does not.
+        POWER if k.arg(t, 0) == Term.of(EULER) => .Some(k.make(TIMES, [TWO, Term.of(PI), I])), _ => .None
+    }
+    if turn is .Some(p) && k.linear_slope(k.arg(t, k.len(t) - 1), x)? is .Some(c) {
+        let way = k.evaluate(k.make(TIMES, [p, k.make(POWER, [c, MINUS_ONE])]))?
+        if !k.is_real_constant(way)? { return false }
+        let step = k.evaluate(k.make(ABS, [way]))?
+        if !all.contains(step) { all.push(step) }
+        return true
+    }
+    if k.len(t) == 0 || k.has_part(k.head(t), x) { return false }
+    for a in k.args(t) { if !k.add_periods(a, x, mut all)? { return false } }
+    true
+}
+/// `FunctionPeriod(f, x)`, 0 for a function that does not repeat itself as far as that is known.
+fn Kernel.function_period(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (f, x) = (k.arg(t, 0), k.arg(t, 1))
+    if !k.is_variable(x) { return .None }
+    // Of what is always the same no step is the smallest one.
+    if !k.has_part(f, x) || k.is_zero(k.evaluate(k.make(DERIVE, [f, x]))?)? == .Yes { .Some(ZERO) } else { k.period_of(f, x)? }
+}
+
+/// `FunctionMonotonicity(f, x)`: 1 if it nowhere falls, -1 if it nowhere rises, 0 if it is constant, and `Indeterminate` if it does both; `FunctionConvexity` in the same way for how it bends. With `StrictInequalities->True` a constant does not count.
+fn Kernel.only_one_way(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (strict, args) = (false, Vec.new<Term>())
+    for a in k.args(t) { if k.is_rule(a) { if k.what(k.arg(a, 0)) == NOBODY && k.text_of(k.arg(a, 0)) == "strictinequalities" { strict = k.arg(a, 1) == Term.of(TRUE) } } else { args.push(a) } }
+    if args.len() < 2 || args.len() > 3 || args.len() == 3 && args[2] != Term.of(REALS) || !k.is_variable(args[1]) { return .None }
+    let ((f, when), x) = (k.function_and_condition(args[0]), args[1])
+    // It has to be one piece without jumps, or the slope says nothing about the whole: `1/x` falls on both sides of 0, but not from one to the other.
+    if !(k.spans_where(when, x)? is .Some(spans) && spans.len() == 1) || k.is_continuous(f, when, [x], false)? != .Some(true) { return .None }
+    // A corner can turn to the other side: `(x^2)^(1/3)` bends down on both sides of 0, but not there.
+    if k.what(t) == FUNCTION_CONVEXITY && k.is_continuous(k.evaluate(k.make(DERIVE, [f, x]))?, when, [x], false)? != .Some(true) { return .None }
+    let slope = k.evaluate(k.make(DERIVE, [f, if k.what(t) == FUNCTION_CONVEXITY { k.make(LIST, [x, TWO]) } else { x }]))?
+    if slope == ZERO { return .Some(if strict { Term.of(INDETERMINATE) } else { ZERO }) }
+    if k.has_part(slope, Term.of(DERIVE)) || k.has_part(slope, Term.of(DERIVATIVE)) { return .None }
+    let all = k.make(AND, [k.make(ELEMENT, [x, Term.of(REALS)]), when])
+    if k.reach_of(slope, k.facts_in(all)?)? is .Some(r) { if r.is_above(true) { return .Some(ONE) }; if r.is_below(true) { return .Some(MINUS_ONE) } }
+    let (up, down) = (k.can_hold(k.evaluate(k.make(GREATER, [slope, ZERO]))?, when, [x], false)?, k.can_hold(k.evaluate(k.make(LESS, [slope, ZERO]))?, when, [x], false)?)
+    match (up, down) { (.Some(true), .Some(true)) => .Some(Term.of(INDETERMINATE)), (.Some(true), .Some(false)) => .Some(ONE), (.Some(false), .Some(true)) => .Some(MINUS_ONE), _ => .None }
+}
