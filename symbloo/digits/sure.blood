@@ -3,7 +3,7 @@
 // The rules are those of ApfloatSignificance.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
 namespace symbloo
 
-/// `x`, of which `p` decimal digits are right: its relative error is 10^-p. If `x` is 0 that is the absolute one. What is exact has an endless `p`.
+/// `x`, of which `p` decimal digits are right: its relative error is 10^-p. If `x` is 0 that is the absolute one. What is exact has an endless `p`; it only stays in a complex number, and is a whole one.
 pub struct Sure { pub x: Real, pub p: f64 }
 
 /// No number has more right digits than this, if it is not exact.
@@ -23,6 +23,8 @@ fn Sure.of(x: Real, p: f64) -> Sure {
     let right = std.f64.min(p, MOST_RIGHT)
     Sure { x: x.round(bits_for_right(right)), p: right }
 }
+/// With no fewer and no more right digits than that, if there are any.
+fn Sure.within(s: Sure, least: f64, most: f64) -> Sure { if s.x.is_zero() || s.p == std.f64.INFINITY { s.clone() } else { Sure { x: s.x.clone(), p: std.num.clamp(s.p, least, most) } } }
 /// By its absolute error, 10^-a.
 fn Sure.with_accuracy(x: Real, a: f64) -> Sure { Sure.of(x, if x.is_zero() { a } else { a + x.log10() }) }
 fn Sure.accuracy(s: Sure) -> f64 { if s.x.is_zero() { s.p } else { s.p - s.x.log10() } }
@@ -33,9 +35,9 @@ fn Sure.add(a: Sure, b: Sure) -> Sure {
     if a.is_exactly_0() { return b.clone() }
     if b.is_exactly_0() { return a.clone() }
     let off = both_errors(a.accuracy(), b.accuracy())
-    // As many digits as the larger one has, for the smaller one begins further behind.
-    let most = std.f64.max(if a.p == std.f64.INFINITY { 0.0 } else { a.p }, if b.p == std.f64.INFINITY { 0.0 } else { b.p })
-    Sure.with_accuracy(a.x.add(b.x, bits_for_right(most) + 64), off)
+    // Down to the last place that is right. Beside an exact number that is far behind the digits of the other one: `10^60+1.5`5` has 65 of them.
+    let first = std.f64.max(if a.x.is_zero() { -off } else { a.x.log10() }, if b.x.is_zero() { -off } else { b.x.log10() })
+    Sure.with_accuracy(a.x.add(b.x, bits_for_right(first + off) + 30), off)
 }
 fn Sure.mul(a: Sure, b: Sure) -> Sure {
     if a.is_exactly_0() || b.is_exactly_0() { return Sure { x: Real.small(0), p: std.f64.INFINITY } }
@@ -50,31 +52,36 @@ fn Sure.mul(a: Sure, b: Sure) -> Sure {
 /// 1 / a. Of something that can be 0 it can be anything.
 fn Sure.inverse(a: Sure) -> Sure { if a.x.is_zero() { Sure { x: Real.small(0), p: -1.0e9 } } else { Sure.of(Real.small(1).div(a.x, bits_for_right(a.p)), a.p) } }
 
+/// How many decimal digits are written: those that are right, and at least one.
+fn Sure.digits_shown(s: Sure) -> i64 { std.num.clamp(s.p, 1.0, 1.0e8).round().to_i64() }
 /// As many decimal digits as are right, without the zeros at the end, and the power of ten of the first one.
 fn Sure.digits(s: Sure) -> (str, i64) {
-    let (text, power) = s.x.abs().decimal(std.num.max(std.num.clamp(s.p, 1.0, 1.0e8).round().to_i64(), 1))
+    let (text, power) = s.x.abs().decimal(s.digits_shown())
     let n = text.len()
     while n > 1 && text.byte(n - 1) == '0' { n -= 1 }
     (text[0..n].clone(), power)
 }
-/// `3.14159265358979323846264338328`, without a point if it is a whole number. Beyond as many places as it has digits it has a power of ten: `1.5*10^-40`.
+/// `3.14159265358979323846264338328`, without a point if it is a whole number. Beyond as many places as it has digits it has a power of ten and all its digits: `1.5000*10^-40`.
 fn Sure.to_text(s: Sure) -> str {
-    if s.x.is_zero() { return if s.p == std.f64.INFINITY { "0" } else { "0.0*10^${-s.p.trunc().to_i64()}" } }
+    if s.p == std.f64.INFINITY { return "${s.x.floor()}" }
+    if s.x.is_zero() { return "0.0*10^${(-s.p).ceil().to_i64()}" }
     let (digits, power) = s.digits()
-    let (sign, most) = (if s.x.sign() < 0 { "-" } else { "" }, std.num.max(std.num.clamp(s.p, 1.0, 1.0e8).round().to_i64(), 1))
-    if power + 1 < -most || power + 1 > most { return "$sign${digits[0..1]}.${if digits.len() > 1 { digits[1..].clone() } else { "0" }}*10^$power" }
+    let (sign, most) = (if s.x.sign() < 0 { "-" } else { "" }, s.digits_shown())
+    if power + 1 < -most || power + 1 > most { let more = "${digits[1..]}${"0".repeat((most - digits.len().to_i64()).to_u64())}"; return "$sign${digits[0..1]}.${if more.is_empty() { "0" } else { more }}*10^$power" }
     if power < 0 { return "${sign}0.${"0".repeat((-power - 1).to_u64())}$digits" }
     let n = power.to_u64() + 1
     "$sign${if digits.len() <= n { "$digits${"0".repeat(n - digits.len())}" } else { "${digits[0..n]}.${digits[n..]}" }}"
 }
 /// As it is typed: ``3.5`20``, ``1.5`19.699*^-40``, and ``0``18.2`` for a 0 that is off by 10^-18.2.
 fn Sure.to_input(s: Sure) -> str {
-    if s.x.is_zero() { return if s.p == std.f64.INFINITY { "0" } else { "0``${mark_text(s.p)}" } }
+    if s.p == std.f64.INFINITY { return "${s.x.floor()}" }
+    if s.x.is_zero() { return "0``${mark_text(s.p)}" }
     let (digits, power) = s.digits()
     "${if s.x.sign() < 0 { "-" } else { "" }}${digits[0..1]}${if digits.len() > 1 { ".${digits[1..]}" } else { "" }}`${mark_text(s.p)}${if power == 0 { "" } else { "*^$power" }}"
 }
-/// `20` and `19.699`: a precision with at most six digits.
+/// `20` and `19.699`: a precision with at most six digits, but for that of a double.
 fn mark_text(p: f64) -> str {
+    if p == DIGITS_OF_A_DOUBLE { return "15.954589770191003" }
     if (p - p.round()).abs() < 1.0e-9 { return "${p.round().to_i64()}" }
     let text = (Real.of_f64(p) ?? Real.small(0)).to_text(6)
     if !text.contains(".") || text.contains("e") { return text }

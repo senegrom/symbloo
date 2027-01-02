@@ -4652,7 +4652,7 @@ JacobiMatrix({x*y,x+y},{x,y})	{{y,x},{1,1}}
 JacobiMatrix({x*y,x+y},{x,2})	{{y,D(x*y,2)},{1,D(x+y,2)}}
 Grad(x^2,{x,x})	{2*x,2*x}
 Dt(f(x,y))	Dt(f(x,y))
-Dt(a*x^2,x,Constants->{a})	Dt(a*x^2,x,constants->{a})
+Dt(a*x^2,x,Constants->{a})	Dt(a*x^2,x,Constants->{a})
 Dt(Sin(x*y),{x,2})	Dt(Sin(x*y),{x,2})
 D(x^2,{x,1.5})	D(x^2,{x,1.5})
 D({x,x^2},x)	{1,2*x}

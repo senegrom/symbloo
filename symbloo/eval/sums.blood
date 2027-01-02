@@ -73,4 +73,4 @@ fn Kernel.add_infinity(mut k: Kernel, parts: [Term]) -> Term {
     ways.append_move(move left)
     k.in_order(PLUS, move ways)
 }
-fn Kernel.say_indeterminate(mut k: Kernel, t: Term) { k.say("Infinity: Indeterminate expression ${k.shown(t)} encountered.") }
+fn Kernel.say_indeterminate(mut k: Kernel, t: Term) { k.say("Infinity::indet: Indeterminate expression ${k.shown(t)} encountered.") }

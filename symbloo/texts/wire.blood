@@ -1,0 +1,178 @@
+/// Expressions as bytes, in the form WXF that the Wolfram Language reads and writes: `BinarySerialize` and `BinaryDeserialize`. Behind `8:`, or `8C:` if the rest is compressed, stands for each part a letter that says what it is, and then the part itself.
+// After WL.java and WXFVarint.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The bytes of an expression.
+fn Kernel.serialized(mut k: Kernel, t: Term) -> Vec<u8> fails { GivenUp } { let out: Vec<u8> = ['8', ':']; k.put_on_wire(t, mut out)?; out }
+fn put_length(n: u64, mut out: Vec<u8>) { let rest = n; while rest >= 128 { out.push((rest & 127 | 128).to_u8()); rest >>= 7 }; out.push(rest.to_u8()) }
+/// The lowest `many` bytes of a number, the lowest one first.
+fn put_low_bytes(x: u64, many: u64, mut out: Vec<u8>) { for i in 0..many { out.push((x >> 8 * i & 255).to_u8()) } }
+fn put_wire_text(letter: u8, text: str, mut out: Vec<u8>) { let bytes: [u8] = text; out.push(letter); put_length(bytes.len, mut out); for b in bytes { out.push(b) } }
+fn Kernel.put_on_wire(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp } {
+    k.count_step()?
+    if out.len() > 100_000_000 { fail GivenUp { why: TOO_LONG } }
+    if k.is_text(t) { put_wire_text('S', k.text_of(t), mut out); return }
+    if k.number_of(t) is .Some(x) { let y = x.to_owned(); k.put_number_on_wire(y, mut out)?; return }
+    if k.is_name(t) { put_wire_text('s', if t.at < KNOWN { k.text_of(t).to_owned() } else { "Global`${k.text_of(t)}" }, mut out); return }
+    if k.bytes_of(t) is .Some(bytes) { out.push('B'); put_length(bytes.len(), mut out); out.append_move(move bytes); return }
+    if k.sparse_in(t) is .Some(s) { k.put_lists_packed(k.sparse_as_call(s), mut out)?; return }
+    let args = k.args(t)
+    if k.what(t) == ASSOCIATION && args.all({ r => (k.what(r) == RULE || k.what(r) == RULE_DELAYED) && k.len(r) == 2 }) {
+        out.push('A')
+        put_length(args.len(), mut out)
+        for r in args { out.push(if k.what(r) == RULE { '-' } else { ':' }); for a in k.args(r) { k.put_on_wire(a, mut out)? } }
+        return
+    }
+    out.push('f')
+    put_length(args.len(), mut out)
+    k.put_on_wire(k.head(t), mut out)?
+    for a in args { k.put_on_wire(a, mut out)? }
+}
+/// The call for a sparse array, in which the whole numbers in lists, or in lists of equally long lists, stand one behind the other, all with as many bytes as the largest one needs.
+fn Kernel.put_lists_packed(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp } {
+    if k.what(t) != LIST && k.what(t) != SPARSE_ARRAY { k.put_on_wire(t, mut out)?; return }
+    let sizes = if k.what(t) == LIST { k.dimensions(t) } else { [] }
+    let numbers = [k.small(a) for a in k.entries_below(t, sizes.len())]
+    if sizes.is_empty() || numbers.is_empty() || numbers.any({ n => n is .None }) {
+        out.push('f')
+        put_length(k.len(t), mut out)
+        k.put_on_wire(k.head(t), mut out)?
+        for a in k.args(t) { k.put_lists_packed(a, mut out)? }
+        return
+    }
+    let kind = numbers.fold(0u8, { b, n => let i = n ?? 0; std.num.max(b, if i >= -128 && i < 128 { 0 } else if i >= -32768 && i < 32768 { 1 } else if i >= -2147483648 && i < 2147483648 { 2 } else { 3 }) })
+    for b in [193u8, kind] { out.push(b) }
+    put_length(sizes.len(), mut out)
+    for n in sizes { put_length(n, mut out) }
+    for n in numbers { k.count_step()?; put_low_bytes((n ?? 0).to_u64(), 1 << kind.to_u64(), mut out) }
+}
+fn Kernel.put_number_on_wire(mut k: Kernel, x: Number, mut out: Vec<u8>) fails { GivenUp } {
+    let parts: (u32, Number, Number) = match x {
+        .Whole { n } => {
+            let .Some(i) = n.to_i64() else { put_wire_text('I', "$n", mut out); return }
+            let (letter, many): (u8, u64) = if i >= -128 && i < 128 { ('C', 1) } else if i >= -32768 && i < 32768 { ('j', 2) } else if i >= -2147483648 && i < 2147483648 { ('i', 4) } else { ('L', 8) }
+            out.push(letter)
+            put_low_bytes(i.to_u64(), many, mut out)
+            return
+        }
+        .Double { x: d } => { out.push('r'); put_low_bytes(d.to_bits(), 8, mut out); return }
+        .Long { x: d } => { put_wire_text('R', d.to_input(), mut out); return }
+        .Fraction { x: q } => (RATIONAL, .Whole { n: q.numerator().to_owned() }, .Whole { n: q.denominator().to_owned() })
+        .Complex { re, im } => (COMPLEX, .Fraction { x: re.clone() }, .Fraction { x: im.clone() })
+        .DoubleComplex { re, im } => (COMPLEX, .Double { x: re }, .Double { x: im })
+        .LongComplex { re, im } => (COMPLEX, .Long { x: re.clone() }, .Long { x: im.clone() })
+    }
+    out.push('f')
+    out.push(2)
+    for part in [Term.of(parts.0), k.number(parts.1.clone()), k.number(parts.2.clone())] { k.put_on_wire(part, mut out)? }
+}
+
+/// What is read from some bytes: where the next part begins.
+struct Wire { bytes: Vec<u8>, at: u64 = 0, depth: u64 = 0 }
+@derive(Copy) struct BrokenWire {}
+fn Wire.byte(mut w: Wire) -> u8 fails { BrokenWire } { if w.at >= w.bytes.len() { fail BrokenWire {} }; w.at += 1; w.bytes[w.at - 1] }
+fn Wire.length(mut w: Wire) -> u64 fails { BrokenWire } {
+    let (n, shift) = (0u64, 0u64)
+    while true { let b = w.byte()?; if shift > 28 { fail BrokenWire {} }; n |= (b & 127).to_u64() << shift; shift += 7; if b < 128 { return n } }
+    0
+}
+fn Wire.low_bytes(mut w: Wire, many: u64) -> u64 fails { BrokenWire } { let x = 0u64; for i in 0..many { x |= w.byte()?.to_u64() << 8 * i }; x }
+fn Wire.signed(mut w: Wire, many: u64) -> i64 fails { BrokenWire } { let (x, rest) = (w.low_bytes(many)?, 64 - 8 * many); (x << rest).to_i64() >> rest.to_i64() }
+fn Wire.some_bytes(mut w: Wire) -> Vec<u8> fails { BrokenWire } { let n = w.length()?; if n > w.bytes.len() - w.at { fail BrokenWire {} }; w.at += n; w.bytes[w.at - n..w.at].to_vec() }
+fn Wire.text(mut w: Wire) -> str fails { BrokenWire } { let bytes = w.some_bytes()?; std.text.from_utf8_slice(bytes) catch { _ => fail BrokenWire {} } }
+
+/// The expression that some bytes stand for, or nothing if they stand for none.
+fn Kernel.deserialized(mut k: Kernel, bytes: [u8]) -> Option<Term> fails { GivenUp } {
+    let w = Wire { bytes: bytes.to_vec() }
+    if bytes.len < 3 || bytes[0] != '8' { return .None }
+    w.at = 2
+    if bytes[1] == 'C' && bytes[2] == ':' { let .Some(all) = unpacked(bytes[3..]) else { return .None }; w = Wire { bytes: all } } else if bytes[1] != ':' { return .None }
+    let read = try { k.read_wire(mut w)? } catch { BrokenWire {} => return .None, _ => ? }
+    if w.at == w.bytes.len() { .Some(read) } else { .None }
+}
+fn Kernel.read_wire(mut k: Kernel, mut w: Wire) -> Term fails { BrokenWire, GivenUp } {
+    k.count_step()?
+    w.depth += 1
+    if w.depth > 500 { fail BrokenWire {} }
+    let letter = w.byte()?
+    let value = match letter {
+        'C' => k.whole(w.signed(1)?)
+        'j' => k.whole(w.signed(2)?)
+        'i' => k.whole(w.signed(4)?)
+        'L' => k.whole(w.signed(8)?)
+        'r' => k.double(std.f64.from_bits(w.low_bytes(8)?))
+        'I' => { let n = Whole.parse(w.text()?) catch { _ => fail BrokenWire {} }; k.number(.Whole { n }) }
+        'R' => { let u = k.read(w.text()?) catch { _ => fail BrokenWire {} }; if !k.is_number(u) { fail BrokenWire {} }; u }
+        'S' => { let text = w.text()?; k.text(text) }
+        's' => { let name = w.text()?; k.name_on_wire(name) }
+        'B' => { let bytes = w.some_bytes()?; k.byte_array(bytes)? }
+        'f' => {
+            let many = w.length()?
+            // Each part has at least two bytes.
+            if many > w.bytes.len() { fail BrokenWire {} }
+            let (head, args) = (k.read_wire(mut w)?, Vec.new<Term>())
+            for _ in 0..many { args.push(k.read_wire(mut w)?) }
+            k.call_on_wire(head, args)
+        }
+        'A' => {
+            let (many, rules) = (w.length()?, Vec.new<Term>())
+            if many > w.bytes.len() { fail BrokenWire {} }
+            for _ in 0..many { let sign = w.byte()?; if sign != '-' && sign != ':' { fail BrokenWire {} }; let both = [k.read_wire(mut w)?, k.read_wire(mut w)?]; rules.push(k.make(if sign == '-' { RULE } else { RULE_DELAYED }, both)) }
+            k.make(ASSOCIATION, rules)
+        }
+        193 | 194 => {
+            let (numbers, kind) = k.read_wire_array(mut w)?
+            if letter == 194 { k.make(NUMERIC_ARRAY, [numbers, k.text(kind)]) } else if kind.starts_with("U") { fail BrokenWire {} } else { numbers }
+        }
+        _ => fail BrokenWire {}
+    }
+    w.depth -= 1
+    value
+}
+/// `Rational(2, 3)` and `Complex(0, 1)` are numbers.
+fn Kernel.call_on_wire(mut k: Kernel, head: Term, args: [Term]) -> Term { k.call(head, args) }
+fn Kernel.name_on_wire(mut k: Kernel, name: str) -> Term {
+    let bare = if name.starts_with("Global`") { name[7..].clone() } else if name.starts_with("System`") { name[7..].clone() } else { name.clone() }
+    // Symja has small letters in them.
+    if bare.char_count() > 1 && (try KNOWN_NAMES.binary_search_by({ row => letter_order(row.0, bare) })) is .Ok(i) && (KNOWN_NAMES[i].0 == bare || std.text.lower(bare) == bare) { Term.of(i.to_u32()) } else { k.name(bare) }
+}
+/// A list of lists of numbers that all have the same form, and its name: 0 to 3 for whole ones with 1 to 8 bytes, 16 to 19 for those without a sign, 34 and 35 for decimals, and 51 and 52 for complex ones.
+fn Kernel.read_wire_array(mut k: Kernel, mut w: Wire) -> (Term, str) fails { BrokenWire, GivenUp } {
+    let (kind, levels, sizes) = (w.byte()?, w.length()?, Vec.new<u64>())
+    let form: (u64, u8) = match kind { 0 | 16 => (1, kind / 16), 1 | 17 => (2, kind / 16), 2 | 18 => (4, kind / 16), 3 | 19 => (8, kind / 16), 34 => (4, 2), 35 => (8, 2), 51 => (4, 3), 52 => (8, 3), _ => fail BrokenWire {} }
+    let name = "${std.text.split("Integer UnsignedInteger Real ComplexReal", " ")[form.1.to_u64()]}${8 * form.0}"
+    if levels == 0 || levels > 100 { fail BrokenWire {} }
+    for _ in 0..levels { sizes.push(w.length()?) }
+    (k.read_numbers(mut w, form, sizes)?, name)
+}
+/// Numbers of so many bytes that are whole with a sign (0) or without one (1), decimals (2), or complex (3), in lists of these sizes.
+fn Kernel.read_numbers(mut k: Kernel, mut w: Wire, form: (u64, u8), sizes: [u64]) -> Term fails { BrokenWire, GivenUp } {
+    let ((many, shape), all) = (form, 1u64)
+    for n in sizes { all = all.saturating_mul(n) }
+    if all.saturating_mul(if shape == 3 { 2 * many } else { many }) > w.bytes.len() - w.at { fail BrokenWire {} }
+    k.limits.check_terms(all)?
+    let row: Vec<Term> = []
+    for _ in 0..all {
+        row.push(match shape { 0 => k.whole(w.signed(many)?), 1 => k.number(.Whole { n: Whole.of_u64(w.low_bytes(many)?) }), 2 => k.double(w.decimal(many)?), _ => { let re = w.decimal(many)?; k.number(.DoubleComplex { re, im: w.decimal(many)? }) } })
+    }
+    // From the innermost lists to the whole.
+    for level in 0..sizes.len {
+        let (n, many_rows, rows) = (sizes[sizes.len - 1 - level], 1u64, Vec.new<Term>())
+        for m in sizes[0..sizes.len - 1 - level] { many_rows = many_rows.saturating_mul(m) }
+        k.limits.check_terms(many_rows)?
+        for i in 0..many_rows { rows.push(k.make(LIST, row[i * n..(i + 1) * n])) }
+        row = rows
+    }
+    row[0]
+}
+fn Wire.decimal(mut w: Wire, many: u64) -> f64 fails { BrokenWire } { if many == 8 { std.f64.from_bits(w.low_bytes(8)?) } else { std.f32.from_bits(w.low_bytes(4)?.to_u32()).to_f64() } }
+
+/// `BinarySerialize(x)`, with `PerformanceGoal->"Size"` compressed, and `BinaryDeserialize(bytes)`.
+fn Kernel.binary_form(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(t) == BINARY_DESERIALIZE { return if k.bytes_of(k.arg(t, 0)) is .Some(bytes) { k.deserialized(bytes)? } else { .None } }
+    let (args, options) = k.text_options(t, [PERFORMANCE_GOAL], 1)
+    if args.len() != 1 { return .None }
+    let bytes = k.serialized(args[0])?
+    if options[0] is .Some(goal) && k.text_of(goal) == "Size" { let small: Vec<u8> = ['8', 'C', ':']; small.append_move(packed(bytes[2..])); bytes = small }
+    .Some(k.byte_array(bytes)?)
+}

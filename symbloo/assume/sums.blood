@@ -1,0 +1,144 @@
+/// Between which numbers a sum lies, by other sums of which that is known: from `a<b`, `b<c` and `c<3` follows `a<3`, and from `x>1` and `y>=2*x` follows `x*y>2`.
+/// The best bound is the one that a sum of multiples of what is known has in common with it, which is a linear programme.
+namespace symbloo
+
+/// Which numbers the sum `t` can be by what is known of sums, of products of them, and of its squares. Nothing if none of that helps.
+fn Kernel.bounds_by_sums(mut k: Kernel, t: LinearForm, f: Facts) -> Option<Reach> fails { GivenUp } {
+    let (bent, near) = (t.of.any({ c => k.is_bent(c.0) }), f.sums.any({ s => s.form.of.any({ c => t.of.any({ d => d.0 == c.0 }) }) }))
+    if f.carefree || !bent && !near || t.of.len() > 40 || f.sums.len() > 20 { return .None }
+    let (found, both): (Option<Reach>, Vec<LinearForm>) = (.None, [t.clone(), t.times(Fraction.small(-1))])
+    // Its least value, and its largest one as the least one of what it is with a minus
+    if bent { for i in 0..both.len() {
+        let least = k.least_by_squares(both[i], f)?
+        // Without a multiple of something above 0 it can have a better bound: `(x-1)^2+(y-2)^2` is above 3/2 inside of a circle around 0.
+        for s in f.sums { if s.form.of.any({ c => k.is_bent(c.0) }) { for n in [1i64, 2, 4, 6, 8, 10, 12, 16, 24, 32, 64] {
+            if k.least_by_squares(both[i].with_multiple(s.form, Fraction.small(-n, 8)), f)? is .Some(q) && !(least is .Some(p) && p >= q) { least = .Some(q) }
+        } } }
+        if least is .Some(q) { found = .Some((found ?? Reach.real()).both(if i == 0 { Reach.above(q, true) } else { Reach.below(q.neg(), true) })) }
+    } }
+    let given = k.sums_for(t, f, bent)?
+    if given.is_empty() { return found }
+    for i in 0..both.len() {
+        let .Some((q, also)) = k.least_of(both[i], given)? else { continue }
+        let r = if i == 0 { Reach.above(q, also) } else { Reach.below(q.neg(), also) }
+        found = .Some(if found is .Some(s) { s.both(r) } else { r })
+    }
+    found
+}
+/// A product or a power, which is no multiple of a letter.
+fn Kernel.is_bent(k: Kernel, t: Term) -> bool { k.what(t) == TIMES || k.what(t) == POWER }
+/// The known sums for a bound of `t`: those that were typed, with `products` also what comes from multiplying two of them, and the bounds of everything that stands in these.
+fn Kernel.sums_for(mut k: Kernel, t: LinearForm, f: Facts, products: bool) -> Vec<KnownSum> fails { GivenUp } {
+    let all = f.sums.clone()
+    if products {
+        let (letters, some): (Vec<Term>, Vec<KnownSum>) = ([], [])
+        for c in t.of { for a in k.args_of(c.0, TIMES) { let (x, e) = k.base_and_exponent(a); for y in [a, x] { if (y == a || k.small(e) is .Some(_)) && !letters.contains(y) { letters.push(y) } } } }
+        for s in f.sums {
+            some.push(s.clone())
+            // What is 0 is still that times any letter, so `a^2-b^2` is 0 if `a+b` is.
+            let minus = s.form.times(Fraction.small(-1))
+            if f.sums.any({ o => o.also && s.also && o.form.plus == minus.plus && o.form.of.len() == minus.of.len() && o.form.of.all({ c => minus.before(c.0) == c.1 }) }) {
+                for x in letters { all.push(KnownSum { form: k.linear_form(k.evaluate(k.make(TIMES, [x, k.from_linear_form(s.form)?]))?)?, also: true }) }
+            }
+        }
+        for x in letters { some.append_move(k.bounds_as_sums(x, f)?) }
+        for i in 0..some.len() { for j in 0..i + 1 {
+            if some.len() > 12 { continue }
+            let form = k.linear_form(k.evaluate(k.make(TIMES, [k.from_linear_form(some[i].form)?, k.from_linear_form(some[j].form)?]))?)?
+            // One in which much is new does not help, and takes long.
+            let new = 0u64
+            for c in form.of { if k.is_bent(c.0) && t.before(c.0).is_zero() { new += 1 } }
+            if new < 2 { all.push(KnownSum { form, also: some[i].also || some[j].also }) }
+        } }
+    }
+    let parts: Vec<Term> = []
+    for c in t.of { if !parts.contains(c.0) { parts.push(c.0) } }
+    for s in all { for c in s.form.of { if !parts.contains(c.0) { parts.push(c.0) } } }
+    for x in parts { all.append_move(k.bounds_as_sums(x, f)?) }
+    all
+}
+/// The bounds of one expression as such sums: `x-1` and `3-x` for an `x` between 1 and 3.
+fn Kernel.bounds_as_sums(mut k: Kernel, x: Term, f: Facts) -> Vec<KnownSum> fails { GivenUp } {
+    let .Some(r) = k.reach_by_parts(x, f)? else { return [] }
+    let (all, n): (Vec<KnownSum>, u64) = ([], r.all.len())
+    if n == 0 { return [] }
+    if r.all[0].low is .Some(q) { all.push(KnownSum { form: LinearForm { of: [(x, Fraction.small(1))], plus: q.neg() }, also: r.all[0].with_low }) }
+    if r.all[n - 1].high is .Some(q) { all.push(KnownSum { form: LinearForm { of: [(x, Fraction.small(-1))], plus: q.clone() }, also: r.all[n - 1].with_high }) }
+    all
+}
+
+/// The least value of a sum of squares, products and multiples of real letters, whatever these are: 1 for `x^2-2*x+2`. Nothing if there is none, or if it is something else.
+fn Kernel.least_by_squares(mut k: Kernel, t: LinearForm, f: Facts) -> Option<Fraction> fails { GivenUp } {
+    let (letters, cells): (Vec<Term>, Vec<(u64, u64, Fraction)>) = ([], [])
+    for (x, c) in t.of {
+        let two: Vec<Term> = []
+        for a in k.args_of(x, TIMES) { let (b, e) = k.base_and_exponent(a); if k.small(e) == .Some(2) { two.push(b); two.push(b) } else { two.push(a) } }
+        if two.len() > 2 { return .None }
+        let at: Vec<u64> = []
+        for y in two { if !letters.contains(y) { if k.reach_by_parts(y, f)? is .None { return .None }; letters.push(y) }; at.push(letters.find_index({ z => z == y }) ?? 0) }
+        cells.push((at[0], if at.len() == 2 { at[1] } else { std.u64.MAX }, c.clone()))
+    }
+    let n = letters.len()
+    if n > 12 { return .None }
+    // The last row and column are for the number 1.
+    let m: Vec<Vec<Fraction>> = [[Fraction.small(0) for _ in 0..n + 1] for _ in 0..n + 1]
+    for (i, other, c) in cells {
+        let (j, half) = (std.num.min(other, n), c.mul(Fraction.small(1, 2)))
+        m[i][j] = m[i][j].add(half)
+        m[j][i] = m[j][i].add(half)
+    }
+    m[n][n] = t.plus.clone()
+    // The squares are completed one after the other.
+    for i in 0..n {
+        k.count_step()?
+        let d = m[i][i].clone()
+        if d.sign() < 0 || d.is_zero() && m[i].any({ c => !c.is_zero() }) { return .None }
+        if d.is_zero() { continue }
+        for r in i + 1..n + 1 { let by = m[r][i].div(d); for c in i..n + 1 { let less = m[i][c].mul(by); m[r][c] = m[r][c].sub(less) } }
+    }
+    .Some(m[n][n].clone())
+}
+
+/// The least number that `t` can be if all these sums are above 0, or some also 0, and whether it can be that number. By the simplex method: `t` is a number and a sum of multiples of them, none below 0, where the number is as large as it can be.
+fn Kernel.least_of(mut k: Kernel, t: LinearForm, given: Vec<KnownSum>) -> Option<(Fraction, bool)> fails { GivenUp } {
+    let parts: Vec<Term> = [c.0 for c in t.of]
+    for s in given { for c in s.form.of { if !parts.contains(c.0) { parts.push(c.0) } } }
+    let (rows, many, zero) = (parts.len(), given.len(), Fraction.small(0))
+    // A row for each expression: what stands before it in each of the sums, and in the last column before it in `t`. Each row begins with a helper of its own, `many + row`.
+    let (m, basis): (Vec<Vec<Fraction>>, Vec<u64>) = ([], [many + i for i in 0..rows])
+    for x in parts {
+        let (row, q) = ([s.form.before(x) for s in given], t.before(x))
+        row.push(q.clone())
+        m.push(if q.sign() < 0 { [c.neg() for c in row] } else { row })
+    }
+    // What one more of each sum brings: fewer helpers first, then a larger number, then something above 0. In the last column stands what is reached.
+    let gain: [Vec<Fraction>; 3] = [[], [], []]
+    for j in 0..many + 1 {
+        let sum = zero.clone()
+        for i in 0..rows { sum = sum.add(m[i][j]) }
+        gain[0].push(sum)
+        gain[1].push(if j < many { given[j].form.plus.neg() } else { zero.clone() })
+        gain[2].push(Fraction.small(if j < many && !given[j].also { 1 } else { 0 }))
+    }
+    while true {
+        k.count_step()?
+        let best = [j for j in 0..many].find_index({ j => gain[0][j].sign() > 0 || gain[0][j].is_zero() && (gain[1][j].sign() > 0 || gain[1][j].is_zero() && gain[2][j].sign() > 0) })
+        let .Some(j) = best else { break }
+        let leaving: Option<u64> = .None
+        for i in 0..rows {
+            if m[i][j].sign() <= 0 { continue }
+            let .Some(l) = leaving else { leaving = .Some(i); continue }
+            let (a, b) = (m[i][many].mul(m[l][j]), m[l][many].mul(m[i][j]))
+            if a < b || a == b && basis[i] < basis[l] { leaving = .Some(i) }
+        }
+        // Without an end: what is known contradicts itself.
+        let .Some(l) = leaving else { return .None }
+        let d = m[l][j].inverse()
+        for c in 0..many + 1 { m[l][c] = m[l][c].mul(d) }
+        for i in 0..rows { if i != l && !m[i][j].is_zero() { let by = m[i][j].clone(); for c in 0..many + 1 { if !m[l][c].is_zero() { m[i][c] = m[i][c].sub(m[l][c].mul(by)) } } } }
+        for w in 0..3u64 { if !gain[w][j].is_zero() { let by = gain[w][j].clone(); for c in 0..many + 1 { if !m[l][c].is_zero() { gain[w][c] = gain[w][c].sub(m[l][c].mul(by)) } } } }
+        basis[l] = j
+    }
+    if !gain[0][many].is_zero() { return .None }
+    .Some((t.plus.sub(gain[1][many]), gain[2][many].is_zero()))
+}

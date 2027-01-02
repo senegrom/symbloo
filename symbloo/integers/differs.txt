@@ -1,7 +1,7 @@
 Mod(7+3*I,2)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	-1-I
 Mod(7+3*I,2+I)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	1
 Mod(3,Infinity)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	3
-Mod(-3,Infinity)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	Mod(-3,Infinity)
+Mod(-3,Infinity)	what is finite is all that is left over, as in the newer Symja	-3
 Quotient(Infinity,3)	what is finite is nothing beside infinity	Infinity
 Quotient(3,Infinity)	what is finite is nothing beside infinity	0
 Divisible(Pi,2)	it is no whole multiple, and that is certain	False
@@ -145,14 +145,14 @@ BesselK(5/2,3)	one polynomial for each function, as in the newer Symja, and not 
 {LegendreP(5/3,-1), LegendreP(5/2,-1), LegendreP(-9/4,-1)}	it is infinite there	{ComplexInfinity,ComplexInfinity,ComplexInfinity}
 {LegendreP(5/3,2,-1), LegendreP(4,3/4,-1), LegendreP(5/3,-2/3,-1.0)}	it is infinite there	{LegendreP(5/3,2,-1),LegendreP(4,3/4,-1),LegendreP(5/3,-2/3,-1.0)}
 {LegendreP(-1/2,-1), LegendreP(-0.5,-1.0), LegendreP(3*I,-1)}	it is infinite there	{ComplexInfinity,ComplexInfinity,ComplexInfinity}
-{Gamma(0,0,3), Gamma(0,0,0.7*I), Gamma(0,0.0,2.5), Gamma(0,Pi,0)}	more values are known here	{Gamma(0,0,3),Gamma(0,0,I*0.7),Gamma(0,0.0,2.5),Gamma(0,Pi,0)}
-{Gamma(0,0,y), Gamma(0,0,0)}	more values are known here	{Gamma(0,0,y),0}
+{Gamma(0,0,3), Gamma(0,0,0.7*I), Gamma(0,0.0,2.5), Gamma(0,Pi,0)}	so in the tests of the newer Symja	{Infinity,Infinity,Infinity,-Infinity}
+{Gamma(0,0,y), Gamma(0,0,0)}	so in the tests of the newer Symja	{ComplexInfinity,0}
 {ExpIntegralE(1,0), ExpIntegralE(1,0.0), ExpIntegralE(3,0.0)}	so in the tests of the newer Symja	{ComplexInfinity,ComplexInfinity,0.5}
 IntegerPartitions(8, {2, Infinity, 2})	so in the tests of the newer Symja	{{7,1},{6,2},{5,3},{5,1,1,1},{4,4},{4,2,1,1},{3,3,1,1},{3,2,2,1},{3,1,1,1,1,1},{2,2,2,2},{2,2,1,1,1,1},{1,1,1,1,1,1,1,1}}
 IntegerPartitions(5, {3, Infinity})	so in the tests of the newer Symja	{{3,1,1},{2,2,1},{2,1,1,1},{1,1,1,1,1}}
 IntegerPartitions(1,7,{-1,-2,3})	the largest part first, in whatever order they were given	{{3,3,3,-2,-2,-2,-2},{3,3,-1,-1,-1,-1,-1},{3,3,-1,-1,-1,-2},{3,3,-1,-2,-2},{3,-1,-1},{3,-2}}
 IntegerPartitions(9, {5, 1, -2})	so in the tests of the newer Symja	{{9},{7,1,1},{6,2,1},{5,3,1},{5,2,2},{5,1,1,1,1},{4,4,1},{4,3,2},{4,2,1,1,1},{3,3,3},{3,3,1,1,1},{3,2,2,1,1},{2,2,2,2,1}}
-{IntegerPartitions(7, All, 3), IntegerPartitions(7, All, 7/3)}	also from one length to another, and with given parts	{{{3,3,1},{3,2,2},{3,2,1,1},{3,1,1,1,1},{2,2,2,1},{2,2,1,1,1},{2,1,1,1,1,1},{1,1,1,1,1,1,1}},IntegerPartitions(7,All,7/3)}
+{IntegerPartitions(7, All, 3), IntegerPartitions(7, All, 7/3)}	so in the tests of the newer Symja	{{{3,3,1},{3,2,2},{3,2,1,1},{3,1,1,1,1},{2,2,2,1},{2,2,1,1,1},{2,1,1,1,1,1},{1,1,1,1,1,1,1}},{{2,2,2,1},{2,2,1,1,1},{2,1,1,1,1,1},{1,1,1,1,1,1,1}}}
 IntegerPartitions(7, All, {3, 1, 2})	the largest part first, in whatever order they were given	{{3,3,1},{3,2,2},{3,2,1,1},{3,1,1,1,1},{2,2,2,1},{2,2,1,1,1},{2,1,1,1,1,1},{1,1,1,1,1,1,1}}
 IntegerPartitions(7, All, {1/2, 3}, 3)	so in the tests of the newer Symja	{{3,3,1/2,1/2},{3,1/2,1/2,1/2,1/2,1/2,1/2,1/2,1/2},{1/2,1/2,1/2,1/2,1/2,1/2,1/2,1/2,1/2,1/2,1/2,1/2,1/2,1/2}}
 {IntegerPartitions(7, All, All, {1, -1, 4}), IntegerPartitions(7, All, All, None)}	none of the places is asked for, so it stays	{{{7},{4,3},{3,2,2},{2,2,1,1,1}},IntegerPartitions(7,All,All,None)}
@@ -272,16 +272,16 @@ Length(Permutations({a, a, b, c}, {0, 3}))	so in the tests of the newer Symja	23
 {Abs(InverseErfc(2.0*^-16)/5.81389 - 1) < 10^-4, InverseErfc(2 - 2.0^-52) == -InverseErfc(2.0^-52)}	so in the tests of the newer Symja	{True,True}
 ContinuedFraction(1/3+Sqrt(6)/4)	so in the tests of the newer Symja	{0,1,{17,2,2,1,1,4}}
 ContinuedFraction(Sqrt(5/7))	so in the tests of the newer Symja	{0,1,{5,2}}
-ContinuedFraction(3/(2-Sqrt(5)))	the numbers that come again and again are a list	{{-12,-1,-2,-2,-2,-1}}
+ContinuedFraction(3/(2-Sqrt(5)))	the numbers that come again and again are a list, and something stands before it, as in the newer Symja	{-12,{-1,-2,-2,-2,-1,-12}}
 ContinuedFraction(-(1/3+Sqrt(6)/4))	so in the tests of the newer Symja	{0,-1,{-17,-2,-2,-1,-1,-4}}
-ContinuedFraction(GoldenRatio^3)	the numbers that come again and again are a list	{{4}}
+ContinuedFraction(GoldenRatio^3)	the numbers that come again and again are a list, and something stands before it, as in the newer Symja	{4,{4}}
 ContinuedFraction(1/GoldenRatio^2)	the numbers that come again and again are a list	{0,2,{1}}
 ContinuedFraction(Sqrt(3+2*Sqrt(2)))	a root in a root is not taken apart	ContinuedFraction(Sqrt(3+2*Sqrt(2)))
 ContinuedFraction(Pi^3)	so in the tests of the newer Symja	ContinuedFraction(Pi^3)
 ContinuedFraction(3^(1/4)+2)	so in the tests of the newer Symja	ContinuedFraction(2+3^(1/4))
-ContinuedFraction(Sqrt(3.0))	as many as belong to all numbers that are rounded to this double	{1,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,1,1}
-ContinuedFraction(Sqrt(5.0))	as many as belong to all numbers that are rounded to this double	{2,4,4,4,4,4,4,4,4,4,4,4,4,2}
-ContinuedFraction(3.0*10^200)	as many as belong to all numbers that are rounded to this double	{299999999999999990919936663753108497842350982636507087944725252851040545306662226602589015214118755604082537247921647224546407203104835453918155123141719633613070773200369945433545439918501386564665344}
+ContinuedFraction(Sqrt(3.0))	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{1,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1,2,1}
+ContinuedFraction(Sqrt(5.0))	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{2,4,4,4,4,4,4,4,4,4,4,4,4}
+ContinuedFraction(3.0*10^200)	not even the first term is certain, as in the newer Symja	ContinuedFraction(3.*10^200)
 SquareFreeQ(x*y^3, x)	the other letters are numbers then, as in the newer Symja	True
 SquareFreeQ(x^3*y, x)	the other letters are numbers then, as in the newer Symja	False
 SquareFreeQ((x+y)^2*z, x)	the other letters are numbers then, as in the newer Symja	False
@@ -329,7 +329,7 @@ JacobiSymbol(2,4)	so in the tests of the newer Symja	0
 {KroneckerDelta(10^20,10^20+1),KroneckerDelta(10^20,10^20)}	so in the tests of the newer Symja	{0,1}
 {KroneckerDelta(1/3,1/3+10^-30),KroneckerDelta(2^60+I,2^60+1+I)}	so in the tests of the newer Symja	{0,0}
 {KroneckerDelta(Sqrt(2),Sqrt(2)+10^-20),KroneckerDelta(I*Pi,I*Pi+10^-20)}	so in the tests of the newer Symja	{0,0}
-KroneckerDelta(Sqrt(2)+Sqrt(3),Sqrt(5+2*Sqrt(6)))	what may be 0 and does not look like it is not taken for anything else	KroneckerDelta(Sqrt(2)+Sqrt(3),Sqrt(5+2*Sqrt(6)))
+KroneckerDelta(Sqrt(2)+Sqrt(3),Sqrt(5+2*Sqrt(6)))	so in the tests of the newer Symja	1
 {KroneckerDelta(0.1+0.2,3/10),KroneckerDelta(10^17,1.0*10^17)}	so in the tests of the newer Symja	{1,1}
 Mod(7+3*I, 2)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	-1-I
 Mod(7, 2+I)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	-I
@@ -413,7 +413,7 @@ Mod(7.5, -2., 1.)	so in the tests of the newer Symja	-0.5
 GCD(5/2+I,6)	it is turned until it is above 0 or lies between there and I	1/2
 LCM(5/2+I,6)	so in the tests of the newer Symja	30+I*12
 Mod(7,Infinity)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	7
-Mod(-7,Infinity)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	Mod(-7,Infinity)
+Mod(-7,Infinity)	what is finite is all that is left over, as in the newer Symja	-7
 Quotient(E,I,1)	so in the tests of the newer Symja	-I*2
 QuotientRemainder(2 + 3*I, Sqrt(3))	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	{1+I*2,2+I*3+(-1-I*2)*Sqrt(3)}
 PowerMod(3, 1/2, -11)	the least root, for any number that is not made of primes of a or r alone	PowerMod(3,1/2,-11)
@@ -424,7 +424,7 @@ PowerMod(3, 1/2, -11)	the least root, for any number that is not made of primes 
 {Quotient(Pi,2,1),Quotient(9*Sqrt(2),Sqrt(2),2*Sqrt(2))}	so in the tests of the newer Symja	{1,7}
 {Quotient(Infinity,2),Quotient(Infinity,-2),Quotient(-Infinity,Pi),Quotient(Infinity,a)}	so in the tests of the newer Symja	{Infinity,-Infinity,-Infinity,Quotient(Infinity,a)}
 {Quotient(7,Infinity),Quotient(Sqrt(3),Infinity),Quotient(a,Infinity),QuotientRemainder(Infinity,3)}	so in the tests of the newer Symja	{0,0,Quotient(a,Infinity),QuotientRemainder(Infinity,3)}
-{Quotient(Pi,Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)),1),Quotient(1,Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)))}	what may be 0 and does not look like it is not taken for anything else	{Quotient(Pi,Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)),1),Quotient(1,Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)))}
+{Quotient(Pi,Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)),1),Quotient(1,Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)))}	so in the tests of the newer Symja	{ComplexInfinity,ComplexInfinity}
 QuotientRemainder(Pi,Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)))	so in the tests of the newer Symja	QuotientRemainder(Pi,Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)))
 {Quotient(1-Pi^(-1000),1),Quotient(1+Pi^(-1000),1),Quotient(Sqrt(2)+Sqrt(3),Sqrt(5+2*Sqrt(6)))}	with as many digits as it takes	{0,1,1}
 {KroneckerDelta(0.1+0.2,0.3), KroneckerDelta(1,1.), KroneckerDelta(1,2), KroneckerDelta(0.3,0.4)}	so in the tests of the newer Symja	{1,1,0,0}
@@ -433,7 +433,7 @@ SquareFreeQ(x^2 y^2 - 2 x y + 1)	so in the tests of the newer Symja	False
 SquareFreeQ(x + y + z)	so in the tests of the newer Symja	True
 DigitCount(100200, 10, 0, 8)	so in the tests of the newer Symja	6
 DigitCount(987654, 10, {9, 4}, 3)	of so many digits, as in the newer Symja	{0,1}
-Mod(a, Infinity)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	Mod(a,Infinity)
+Mod(a, Infinity)	what is finite is all that is left over, as in the newer Symja	a
 Mod(Infinity, 6, 1)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	Indeterminate
 Gamma(Infinity, Infinity)	no value for both at once, as in the newer Symja	Indeterminate
 Gamma(3*I, 0)	so in the tests of the newer Symja	Indeterminate
@@ -622,7 +622,7 @@ PowerMod(10,1/3,65519^3)	the least root, for any number that is not made of prim
 PowerMod(2,1/2,7)	the least root, for any number that is not made of primes of a or r alone	3
 PowerMod(4,1/2,10^9)	the least root, for any number that is not made of primes of a or r alone	2
 ContinuedFraction(3.14159)	as many as belong to all numbers that are rounded to this double	{3,7,15,1,25,1,7,4}
-ContinuedFraction(GoldenRatio)	the numbers that come again and again are a list	{{1}}
+ContinuedFraction(GoldenRatio)	the numbers that come again and again are a list, and something stands before it, as in the newer Symja	{1,{1}}
 ContinuedFraction(1/(1+Sqrt(2)))	the numbers that come again and again are a list	{0,{2}}
 FromContinuedFraction({a/b,{1,2,13}})	one fraction for the whole, as in the tests of the newer Symja	1/3*(-19+Sqrt(442))+a/b
 FromContinuedFraction({a,{1}})	one fraction for the whole, as in the tests of the newer Symja	1/2*(-1+Sqrt(5))+a
@@ -664,7 +664,7 @@ Cyclotomic(12,x+1)	a sum stays one, as in the newer Symja	1-(1+x)^2+(1+x)^4
 DigitCount(100200,10,0,8)	of so many digits, as in the newer Symja	6
 CatalanNumber(-1.0)	as for -1	-1.0
 ExpIntegralE(1,0)	it is infinite there	ComplexInfinity
-Mod(a,Infinity)	the quotient is the whole number that is the nearest, as for Gaussian numbers, and a half goes to the even one	Mod(a,Infinity)
+Mod(a,Infinity)	what is finite is all that is left over, as in the newer Symja	a
 NextPrime({-12,40},{2,-2})	a list threads over the other one	{-7,31}
 EllipticE(Pi,q)	each half turn adds twice the complete one, as in the newer Symja	2*EllipticE(q)
 EllipticE(-3*Pi/2,1/3)	each half turn adds twice the complete one, as in the newer Symja	-3*EllipticE(1/3)
@@ -673,7 +673,7 @@ EllipticE(0.5,2.0)	so in the tests of the newer Symja	0.456992
 EllipticE(1.0,2.0)	written differently	0.59907+I*0.0931129
 EllipticF(4.0,0.5)	written differently	4.61952
 EllipticF(1+I,0.5)	written differently	0.804237+I*1.16274
-EllipticPi(1.5,0.3)	written differently	-0.211839-I*2.48365
+EllipticPi(1.5,0.3)	the value between both sides, as in the newer Symja	-0.211839
 EllipticPi(0.5,1.2,0.3+I)	written differently	1.45429+I*0.310297
 EllipticPi(n,0,m)	it is odd in the angle	0
 EllipticPi(n,-z,m)	it is odd in the angle	-EllipticPi(n,z,m)
@@ -731,7 +731,7 @@ CosIntegral(1.0*^300)	3.2.0 takes what is small for 0	-8.17882*10^-301
 Gamma(-2,1.0*^-100)	3.2.0 takes what is small for 0	5.*10^199
 ProductLog(1.0*^300)	written differently	684.2472
 HarmonicNumber(1.0*^-300)	3.2.0 takes what is small for 0	1.64493*10^-300
-ContinuedFraction(N(Pi))	as many as belong to all numbers that are rounded to this double	{3,7,15,1,292,1,1,1,2,1,3,1,14,3}
+ContinuedFraction(N(Pi))	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{3,7,15,1,292,1,1,1,2,1,3,1,14}
 LegendreP(3,-4,x)	3.2.0 has a wrong value there, or none	((1-x)^2*(16+29*x+20*x^2+5*x^3))/(1680*(1+x)^2)
 LegendreP(1,-2,1/3)	3.2.0 has a wrong value there, or none	7/36
 DigitCount(12,2,1,9)	of so many digits, as in the newer Symja	2
@@ -1094,3 +1094,26 @@ EllipticE(1.4,0.44)	written differently	1.25196
 EllipticF(-1.48,0.5293)	written differently	-1.74759
 EllipticF(1.2289,0.7891)	written differently	1.53354
 EllipticE(-0.4893,-0.0441)	written differently	-0.49012
+ContinuedFraction(1+Sqrt(2))	the numbers that come again and again are a list, and something stands before it, as in the newer Symja	{2,{2}}
+ContinuedFraction((1+Sqrt(5))/2)	the numbers that come again and again are a list, and something stands before it, as in the newer Symja	{1,{1}}
+ContinuedFraction(3.245)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{3,4,12}
+ContinuedFraction(0.753)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0,1,3,20,1,1,2}
+{ExpIntegralE(1-2*I,0), ExpIntegralE(-2*I,0), ExpIntegralE(3+I,0)}	so in the tests of the newer Symja	{Indeterminate,ComplexInfinity,2/5-I*1/5}
+HarmonicNumber(3, 1, t)	so in the tests of the newer Symja	t+t^2/2+t^3/3
+HarmonicNumber(2, 2, 3)	so in the tests of the newer Symja	21/4
+HarmonicNumber(m, 3, 1)	so in the tests of the newer Symja	HarmonicNumber(m,3)
+HarmonicNumber(0, 2, w)	so in the tests of the newer Symja	0
+ContinuedFraction(0.3)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0,3}
+ContinuedFraction(-0.753)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0,-1,-3,-20,-1,-1,-2}
+ContinuedFraction(2+Sqrt(7))	the numbers that come again and again are a list, and something stands before it, as in the newer Symja	{4,{1,1,1,4}}
+ContinuedFraction(-(2+Sqrt(10))/3)	the numbers that come again and again are a list, and something stands before it, as in the newer Symja	{-1,{-1,-2,-1}}
+ContinuedFraction(0.625)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0,1,1,1}
+ContinuedFraction(-0.625)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0,-1,-1,-1}
+ContinuedFraction(0.375)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0,2,1}
+{FactorInteger(360, 10^20), FactorInteger(-360, 10^20)}	so in the tests of the newer Symja	{{{2,3},{3,2},{5,1}},{{-1,1},{2,3},{3,2},{5,1}}}
+{GegenbauerC(-3/2,-2,x),GegenbauerC(5/3,-1,1/4),GegenbauerC(2*I,-4,y)}	so in the tests of the newer Symja	{0,0,0}
+ContinuedFraction(0.5)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0}
+ContinuedFraction(0.25)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0}
+ContinuedFraction(0.1)	the terms that belong to all numbers that are rounded to this one, as in the newer Symja	{0}
+HarmonicNumber(3,1,t)	so in the tests of the newer Symja	t+t^2/2+t^3/3
+Quotient(-3,Infinity)	a finite number is less than all of it, as in the newer Symja	0

@@ -2,11 +2,12 @@
 # In which table of built-in functions each of them stands is found out from the tables, so it has to run again when a function has come to one.
 import pathlib, re
 
-MARKS = ['Flat', 'Orderless', 'OneIdentity', 'Listable', 'NumericFunction', 'HoldFirst', 'HoldRest', 'HoldAllComplete', 'SequenceHold', 'NHoldFirst', 'NHoldRest', 'Constant']
+MARKS = ['Flat', 'Orderless', 'OneIdentity', 'Listable', 'NumericFunction', 'HoldFirst', 'HoldRest', 'HoldAllComplete', 'SequenceHold', 'NHoldFirst', 'NHoldRest', 'Constant', 'Protected', 'ReadProtected', 'Locked', 'Temporary']
 BOTH = {'HoldAll': ['HoldFirst', 'HoldRest'], 'NHoldAll': ['NHoldFirst', 'NHoldRest']}
 
 def upper(name):
-    """LogGamma -> LOG_GAMMA, as Blood writes its constants."""
+    """LogGamma -> LOG_GAMMA, as Blood writes its constants, and $Context -> THE_CONTEXT."""
+    if name[0] == '$': return 'THE_' + upper(name[1:])
     out = ''
     for i, c in enumerate(name):
         if i and c.isupper() and (name[i - 1].islower() or name[i - 1].isdigit() or i + 1 < len(name) and name[i + 1].islower()): out += '_'
@@ -34,12 +35,13 @@ for r in rows:
     marks = 0
     for m in r[1:]:
         for x in BOTH.get(m, [m]): marks |= 1 << MARKS.index(x)
-    out.append(f'    ("{r[0]}", {marks}),')
+    out.append(f'    ("{r[0].replace("$", "$$")}", {marks}),')
 out += [']', '']
-# A table is a function of the kernel with these arguments; the names before the arrow of each of its lines stand in it, each name in one table only.
-tables, place = [], {}
+# A table is a function of the kernel with these arguments that eval/built_in.blood names in capitals; the names before the arrow of each of its lines stand in it, each name in one table only.
+tables, place, asked = [], {}, pathlib.Path('symbloo/eval/built_in.blood').read_text(encoding='utf-8')
 for path in sorted(pathlib.Path('symbloo').glob('*/*.blood')):
     for name, body in re.findall(r'(?ms)^fn Kernel\.(\w+)\(mut k: Kernel, t: Term, n: u64\) -> Option<Term> fails \{ GivenUp \} \{\n    match k\.what\(t\) \{\n(.*?)^\}', path.read_text(encoding='utf-8')):
+        if not re.search(rf'\b{name.upper()}\b', asked): continue
         tables.append(name.upper())
         for line in re.findall(r'(?m)^ {8}([A-Z]\w*(?:\s*\|\s*[A-Z]\w*)*)\s*(?:if\b|=>)', body):
             for one in re.findall(r'\w+', line):
