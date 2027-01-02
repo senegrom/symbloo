@@ -1,0 +1,230 @@
+/// A window that goes along an array: sums of products with a second array (correlation and convolution), what a function says of the entries around each one, and where an array has its peaks.
+// After FilterFunctions.java and ArrayFilterFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The array as one of this depth, whose entries can be lists again. Nothing if it is not so deep.
+fn Kernel.cells_down_to(mut k: Kernel, x: Term, depth: u64) -> Option<CellArray> fails { GivenUp } {
+    if k.what(x) != LIST { return .None }
+    let sizes = k.dimensions(x)
+    if sizes.len() < depth || depth == 0 { return .None }
+    sizes.truncate(depth)
+    .Some(CellArray { cells: k.entries_at(x, depth)?, sizes })
+}
+
+/// `ListCorrelate(a, x, {from, to}, outside, times, plus)`: for each place of `a` on `x` the sum of the products of what lies on each other, from the place where `a[from]` lies on the first entry of `x` to that where `a[to]` lies on the last one; without places wherever all of `a` lies on `x`.
+/// Outside of `x` is `x` once more, or another array again and again, or always the same value, or for `{}` nothing. Places from the end are below 0. `ListConvolve` does the same with `a` turned round. Two other functions can stand for the product and the sum.
+fn Kernel.correlate(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let args = k.args(t)
+    let .Some(a) = k.cells_of(args[0])? else { return .None }
+    let depth = a.sizes.len()
+    let .Some(x) = k.cells_down_to(args[1], depth)? else { return .None }
+    if a.cells.is_empty() { return .None }
+    let turned = k.what(t) == LIST_CONVOLVE
+    let .Some((from, to)) = (if n > 2 { k.places_on(args[2], depth) } else { Option.Some(if turned { (Vec.filled(depth, -1i64), Vec.filled(depth, 1i64)) } else { (Vec.filled(depth, 1i64), Vec.filled(depth, -1i64)) }) }) else { return .None }
+    let outside = k.outside_of(if n > 3 { args[3] } else { args[1] }, depth)?
+    // Where in `x` the first entry of `a` lies for the first result, or for a convolution the last one.
+    let (first, sizes): (Vec<i64>, Vec<u64>) = ([], [])
+    for d in 0..depth {
+        let (m, last) = (a.sizes[d].to_i64(), x.sizes[d].to_i64())
+        // The place from the left, of a turned `a` in the turned one.
+        let (l, r) = (place_from_left(from[d], m, turned), place_from_left(to[d], m, turned))
+        let many = last.saturating_sub(r).saturating_add(l)
+        if many <= 0 { return .Some(k.array_from(CellArray { sizes: [if i < d { sizes[i] } else { 0 } for i in 0..=d], cells: [] })) }
+        first.push(1 - l)
+        sizes.push(many.to_u64())
+    }
+    let all = k.count_cells(sizes)?
+    let (steps, own, shifts, at) = (steps_of_sizes(x.sizes), Vec.filled(depth, 0u64), Vec.new<Vec<i64>>(), Vec.filled(depth, 0u64))
+    for _ in a.cells { shifts.push([first[d] + (if turned { a.sizes[d] - 1 - own[d] } else { own[d] }).to_i64() for d in 0..depth]); let _ = next_place(mut own, a.sizes) }
+    let (times, plus): (Option<Term>, Option<Term>) = (if n > 4 { .Some(args[4]) } else { .None }, if n > 5 { .Some(args[5]) } else { .None })
+    // With a decimal in it all is reckoned at once with many digits.
+    let numbers: Option<Digital> = if n <= 4 && k.has_decimal(t) { k.digital([a.cells.clone(), x.cells.clone(), outside.cells.clone()])? } else { .None }
+    let (least, cells) = (if numbers is .Some(d) { size_of_digits([d.rows[0].clone()]) + size_of_digits([d.rows[1].clone(), d.rows[2].clone()]) - d.w + 40 } else { 0 }, Vec.new<Term>())
+    for _ in 0..all {
+        k.count_step()?
+        let (parts, sum): (Vec<Term>, Complex) = ([], zero_of_digits())
+        let whole: Number = .Whole { n: Whole.of(0) }
+        for i in 0..a.cells.len() {
+            // Whether the entry is one of `x`, or which one of what is outside.
+            let (inside, place) = (true, 0u64)
+            for d in 0..depth { let p = at[d].to_i64() + shifts[i][d]; if p < 0 || p >= x.sizes[d].to_i64() { inside = false; break }; place += p.to_u64() * steps[d] }
+            if !inside {
+                if outside.cells.is_empty() { continue }
+                place = 0
+                for d in 0..outside.sizes.len() { let m = outside.sizes[d].to_i64(); place = place * outside.sizes[d] + ((at[d].to_i64() + shifts[i][d]) % m + m).to_u64() % outside.sizes[d] }
+            }
+            if numbers is .Some(d) { sum = sum.add(d.rows[0][i].mul(d.rows[if inside { 1u64 } else { 2 }][place], d.w), d.w); if i % 16 == 15 { k.count_step()? }; continue }
+            let y = if inside { x.cells[place] } else { outside.cells[place] }
+            if times is .Some(f) { parts.push(k.apply(f, [a.cells[i], y])) } else if k.number_of(a.cells[i]) is .Some(p) && k.number_of(y) is .Some(q) { whole = whole.add(p.mul(q)); if i % 16 == 15 { k.count_step()? } } else { parts.push(k.product_of_cells(a.cells[i], y)?) }
+        }
+        cells.push(if numbers is .Some(d) { k.entry_of_digits(sum, d.right, least) } else if plus is .Some(f) { k.evaluate(k.apply(f, parts))? } else { if times is .None { parts.push(k.number(whole.clone())) }; if parts.len() == 1 && times is .None { parts[0] } else { k.evaluate(k.make(PLUS, parts))? } })
+        let _ = next_place(mut at, sizes)
+    }
+    .Some(k.array_from(CellArray { sizes, cells }))
+}
+fn place_from_left(p: i64, size: i64, turned: bool) -> i64 { let q = if p < 0 { size + 1 + p } else { p }; if turned { size + 1 - q } else { q } }
+/// From where to where `k`, `{k, l}` or `{{k1, k2, ..}, {l1, l2, ..}}` goes, for each level. None of them can be 0.
+fn Kernel.places_on(k: Kernel, t: Term, depth: u64) -> Option<(Vec<i64>, Vec<i64>)> {
+    let pair: Vec<Term> = if k.what(t) == LIST { k.args(t) } else { [t, t] }
+    if pair.len() != 2 { return .None }
+    let both: Vec<Vec<i64>> = []
+    for p in pair { let places = if k.what(p) == LIST { k.whole_numbers_in(p)? } else { Vec.filled(depth, k.small(p)?) }; if places.len() != depth || places.any({ a => a == 0 || a.abs() > 1 << 40 }) { return .None }; both.push(places) }
+    .Some((both[0].clone(), both[1].clone()))
+}
+/// What is outside: an array of this depth, or a single value, or for `{}` no entry at all.
+fn Kernel.outside_of(mut k: Kernel, t: Term, depth: u64) -> CellArray fails { GivenUp } {
+    if k.what(t) == LIST && k.len(t) == 0 { return CellArray { sizes: [], cells: [] } }
+    k.cells_down_to(t, depth)? ?? CellArray { sizes: [], cells: [t] }
+}
+
+/// `MeanFilter(x, r)` and its relatives: the mean, or what the name says, of the entries of a list or a matrix at most `r` places from each one; at the edge there are fewer. `{r1, r2}` are the places up and down, and to the left and the right.
+fn Kernel.around_each(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, x, by) = (k.what(t), k.arg(t, 0), k.arg(t, 1))
+    if k.what(x) != LIST { return .None }
+    let .Some(a) = k.cells_down_to(x, k.dimensions(x).len())? else { return .None }
+    let depth = a.sizes.len()
+    if depth != 1 && depth != 2 || a.cells.is_empty() { k.say("${k.text_of(k.head(t))}::zznotimpl: Only for lists and matrices."); return .None }
+    let radii: Vec<u64> = []
+    for r in (if k.what(by) == LIST { k.args(by) } else { [by for _ in 0..depth] }) { if k.small(r) is .Some(i) { radii.push(i.unsigned_abs()) } else { return .None } }
+    if radii.len() != depth { k.say("${k.text_of(k.head(t))}::ndims: ${k.shown(by)} has not one number for each level."); return .None }
+    if name == MEDIAN_FILTER { for c in a.cells { if !(k.near(c)? is .Some(v) && v.real) { return .None } } }
+    if name == STANDARD_DEVIATION_FILTER && (by == ZERO || a.cells.len() < 2) { k.say("StandardDeviationFilter::stdone: One entry has no standard deviation."); return .None }
+    let (rows, columns) = (if depth == 2 { a.sizes[0] } else { 1 }, a.sizes[depth - 1])
+    let (up, side, cells) = (if depth == 2 { radii[0] } else { 0 }, radii[depth - 1], Vec.new<Term>())
+    for i in 0..rows { for j in 0..columns {
+        let block: Vec<Term> = []
+        for r in i.saturating_sub(up)..std.num.min(rows, i.saturating_add(up).saturating_add(1)) { for c in j.saturating_sub(side)..std.num.min(columns, j.saturating_add(side).saturating_add(1)) { block.push(a.cells[r * columns + c]) } }
+        for _ in 0..=block.len() / 32 { k.count_step()? }
+        cells.push(k.evaluate(k.said_of(name, block))?)
+    } }
+    .Some(k.array_from(CellArray { sizes: a.sizes.clone(), cells }))
+}
+fn Kernel.said_of(mut k: Kernel, name: u32, block: Vec<Term>) -> Term {
+    let list = k.make(LIST, block)
+    match name {
+        MIN_FILTER => k.make(MIN, block),
+        MAX_FILTER => k.make(MAX, block),
+        RANGE_FILTER => k.make(PLUS, [k.make(MAX, block), k.make(TIMES, [MINUS_ONE, k.make(MIN, block)])]),
+        // The sum of `p*Log(1/p)` for the part `p` that each entry has.
+        ENTROPY_FILTER => {
+            let counts: Map<Term, i64> = Map.new()
+            for b in block { counts.insert(b, (counts.get_cloned(b) ?? 0) + 1) }
+            let (all, parts) = (block.len().to_i64(), Vec.new<Term>())
+            for b in block { if counts.remove(b) is .Some(c) { parts.push(k.make(TIMES, [k.fraction(Fraction.small(c, all)), k.make(LOG, [k.fraction(Fraction.small(all, c))])])) } }
+            k.make(PLUS, parts)
+        }
+        MEAN_FILTER => k.make(MEAN, [list]),
+        MEDIAN_FILTER => k.make(MEDIAN, [list]),
+        GEOMETRIC_MEAN_FILTER => k.make(GEOMETRIC_MEAN, [list]),
+        _ => k.make(STANDARD_DEVIATION, [list])
+    }
+}
+/// `ArrayFilter(f, x, r)`: `f` of the block that reaches `r` places from each entry on all sides. Behind the edge are the entries of the edge.
+fn Kernel.array_filter(mut k: Kernel, f: Term, x: Term, by: Term) -> Option<Term> fails { GivenUp } {
+    let radii: Vec<i64> = if k.what(by) == LIST { k.whole_numbers_in(by) ?? [-1] } else { [k.small(by) ?? -1 for _ in k.dimensions(x)] }
+    if k.what(x) != LIST || radii.is_empty() || radii.any({ r => r < 0 || r > 1 << 30 }) { return .None }
+    let .Some(a) = k.cells_down_to(x, radii.len())? else { return .None }
+    let (sizes, steps, at, cells) = ([(2 * r + 1).to_u64() for r in radii], steps_of_sizes(a.sizes), Vec.filled(radii.len(), 0u64), Vec.new<Term>())
+    let many = k.count_cells(sizes)?
+    for _ in a.cells {
+        let (own, block) = (Vec.filled(radii.len(), 0u64), Vec.new<Term>())
+        for i in 0..many {
+            if i % 16 == 0 { k.count_step()? }
+            let place = 0u64
+            for d in 0..radii.len() { place += std.num.min((at[d] + own[d]).saturating_sub(radii[d].to_u64()), a.sizes[d] - 1) * steps[d] }
+            block.push(a.cells[place])
+            let _ = next_place(mut own, sizes)
+        }
+        cells.push(k.evaluate(k.apply(f, [k.array_from(CellArray { sizes: sizes.clone(), cells: block })]))?)
+        let _ = next_place(mut at, a.sizes)
+    }
+    .Some(k.array_from(CellArray { sizes: a.sizes.clone(), cells }))
+}
+
+/// `ArrayComponents(x, level, rules)`: 1, 2, 3 .. for the entries in the order in which they come, the same for the same, and 0 for 0. Rules give some of them their own numbers, which no other one gets.
+fn Kernel.numbered_entries(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let (x, numbers, taken) = (k.arg(t, 0), Map.new<Term, Term>(), Map.new<i64, bool>())
+    let depth = if n > 1 && k.small(k.arg(t, 1)) is .Some(d) { d } else if n < 2 || k.arg(t, 1) == Term.of(INFINITY) { std.i64.MAX } else { 0 }
+    if k.what(x) != LIST || depth < 1 { return .None }
+    numbers.insert(ZERO, ZERO)
+    if n > 2 { for r in (if k.what(k.arg(t, 2)) == LIST { k.args(k.arg(t, 2)) } else { [k.arg(t, 2) for _ in 0..1] }) { if k.what(r) != RULE { return .None }; numbers.insert(k.arg(r, 0), k.arg(r, 1)) } }
+    for (_, v) in numbers.entries() { if k.small(v) is .Some(i) { taken.insert(i, true) } }
+    let next = 1i64
+    .Some(k.numbered(x, depth, mut numbers, taken, mut next)?)
+}
+fn Kernel.numbered(mut k: Kernel, x: Term, depth: i64, mut numbers: Map<Term, Term>, taken: Map<i64, bool>, mut next: i64) -> Term fails { GivenUp } {
+    k.count_step()?
+    if depth > 0 && k.what(x) == LIST { let all: Vec<Term> = []; for a in k.args(x) { all.push(k.numbered(a, depth - 1, mut numbers, taken, mut next)?) }; return k.make(LIST, all) }
+    if numbers.get_cloned(x) is .Some(v) { return v }
+    while taken.contains(next) { next += 1 }
+    let v = k.whole(next)
+    next += 1
+    numbers.insert(x, v)
+    v
+}
+/// `MaxDetect(x)`: 1 for the entries that belong to a peak, 0 for the others. Equal neighbours are one peak if none of their other neighbours, also across, is larger.
+fn Kernel.peaks(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(a) = k.cells_of(k.arg(t, 0))? else { return .None }
+    let depth = a.sizes.len()
+    if depth == 0 || a.cells.is_empty() || depth > 8 { return .None }
+    for c in a.cells { if !(k.near(c)? is .Some(v) && v.real) { return .None } }
+    let (steps, seen, marks, up) = (steps_of_sizes(a.sizes), Vec.filled(a.cells.len(), false), Vec.filled(a.cells.len(), ZERO), k.what(t) == MAX_DETECT)
+    for start in 0..a.cells.len() {
+        if seen[start] { continue }
+        let (zone, peak, i): (Vec<u64>, bool, u64) = ([start], true, 0)
+        seen[start] = true
+        while i < zone.len() {
+            k.count_step()?
+            let way = Vec.filled(depth, 0u64)
+            while true {
+                // One place less, as many or more for each index, if that is inside.
+                let (place, inside) = (0u64, true)
+                for d in 0..depth { let p = zone[i] / steps[d] % a.sizes[d] + way[d]; if p == 0 || p > a.sizes[d] { inside = false } else { place += (p - 1) * steps[d] } }
+                if inside && !(place == zone[i]) {
+                    match k.order_of(a.cells[place], a.cells[zone[i]])? {
+                        .Some(.Greater) => if up { peak = false },
+                        .Some(.Less) => if !up { peak = false },
+                        _ => if !seen[place] { seen[place] = true; zone.push(place) }
+                    }
+                }
+                if !next_place(mut way, Vec.filled(depth, 3u64)) { break }
+            }
+            i += 1
+        }
+        if peak { for p in zone { marks[p] = ONE } }
+    }
+    .Some(k.array_from(CellArray { sizes: a.sizes.clone(), cells: marks }))
+}
+
+/// `ArrayResample(x, n)`: the array with `n` entries on each level, or `{n1, n2, ..}`; `Scaled(s)` means `s` times as many steps from one to the next. The first and the last ones stay, and between them lies what is on the line, or the nearest one.
+fn Kernel.array_resample(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [RESAMPLING]) else { return .None }
+    if args.len() != 2 || k.what(args[0]) != LIST { return .None }
+    let nearest = options[0] is .Some(w) && k.text_of(w) == "Nearest"
+    if !nearest && options[0] is .Some(w) && k.text_of(w) != "Linear" { return .None }
+    let (sizes, by, all) = (k.dimensions(args[0]), args[1], Vec.new<i64>())
+    if k.what(by) == LIST && k.len(by) != sizes.len() { return .None }
+    for d in 0..sizes.len() {
+        let want = if k.what(by) == LIST { k.arg(by, d) } else { by }
+        let many = if k.text_of(k.head(want)) == "Scaled" && k.len(want) == 1 && k.near(k.arg(want, 0))? is .Some(s) && s.size() < 1.0e9 { ((sizes[d] - 1).to_f64() * s.re).round().to_i64() + 1 } else { k.small(want) ?? 0 }
+        if many < 2 || sizes[d] < 2 { k.say("ArrayResample::dim: Each level needs at least two entries."); return .None }
+        all.push(many)
+    }
+    let _ = k.count_cells([n.to_u64() for n in all])?
+    .Some(k.resampled_rows(if k.has_decimal(args[0]) { k.evaluate(k.make(NUMERIC, [args[0]]))? } else { args[0] }, all, nearest)?)
+}
+fn Kernel.resampled_rows(mut k: Kernel, x: Term, sizes: [i64], nearest: bool) -> Term fails { GivenUp } {
+    if sizes.len == 0 { return x }
+    let (rows, last, all) = (k.args(x), sizes[0] - 1, Vec.new<Term>())
+    for i in 0..sizes[0] {
+        k.count_step()?
+        let at = i * (rows.len().to_i64() - 1)
+        let (p, rest) = ((at / last).to_u64(), at % last)
+        let y = if rest == 0 || nearest && 2 * rest < last { rows[p] } else if nearest && 2 * rest > last { rows[p + 1] } else {
+            let part = k.fraction(Fraction.small(rest, last))
+            k.evaluate(k.make(PLUS, [k.make(TIMES, [part, rows[p + 1]]), k.make(TIMES, [k.fraction(Fraction.small(last - rest, last)), rows[p]])]))?
+        }
+        all.push(k.resampled_rows(y, sizes[1..], nearest)?)
+    }
+    k.make(LIST, all)
+}

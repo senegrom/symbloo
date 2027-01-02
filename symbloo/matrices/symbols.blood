@@ -1,0 +1,312 @@
+/// Names for whole arrays, `MatrixSymbol(a, {m, n})` and its relatives, and arrays of which only the size is a letter, `SymbolicIdentityArray({n})` and its relatives: how large an expression made of these is, what becomes of products and sums with them, and the same entry by entry.
+// After SymbolicArrayFunctions.java, SymbolicArrayUtil.java, MatrixSymbol.java, VectorSymbol.java and ArraySymbol.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// What is said about the array behind a name: its sizes, in which domain its entries lie, and its symmetry.
+struct SymbolParts { sizes: Vec<Term>, domain: Term, symmetry: Option<Term> }
+fn Kernel.symbol_parts(k: Kernel, t: Term) -> Option<SymbolParts> {
+    let (name, n) = (k.what(t), k.len(t))
+    if name != MATRIX_SYMBOL && name != VECTOR_SYMBOL && name != ARRAY_SYMBOL || n < 2 { return .None }
+    let (sizes, domain, symmetry): (Vec<Term>, Term, Option<Term>) = (k.args_of(k.arg(t, 1), LIST), Term.of(COMPLEXES), .None)
+    for a in k.args(t)[2..] { if k.is_name(a) { domain = a } else { symmetry = .Some(a) } }
+    .Some(SymbolParts { sizes, domain, symmetry })
+}
+/// The same for a plain name of which it is assumed that it is an array: `Element(a, Matrices({m, n}, Reals))`.
+fn Kernel.assumed_array(k: Kernel, t: Term) -> Option<SymbolParts> {
+    if !k.is_name(t) { return .None }
+    // As it was set, for to work it out means to ask for this again.
+    let assumed = k.names[THE_ASSUMPTIONS.to_u64()].meaning.value?
+    for a in k.args_of(assumed, if k.what(assumed) == LIST { LIST } else { AND }) {
+        if k.what(a) == ELEMENT && k.len(a) == 2 && k.args_of(k.arg(a, 0), ALTERNATIVES).contains(t) && k.parts_of_domain(k.arg(a, 1)) is .Some(s) { return .Some(s) }
+    }
+    .None
+}
+/// What `Vectors(n)`, `Matrices({m, n})` or `Arrays({l, m, n})` say of an array.
+fn Kernel.parts_of_domain(k: Kernel, t: Term) -> Option<SymbolParts> {
+    let n = k.len(t)
+    if !is_domain_of_arrays(k.what(t)) || n == 0 || k.what(t) != VECTORS && k.what(k.arg(t, 0)) != LIST { return .None }
+    .Some(SymbolParts { sizes: k.args_of(k.arg(t, 0), LIST), domain: if n > 1 { k.arg(t, 1) } else { Term.of(COMPLEXES) }, symmetry: if n > 2 && k.len(k.arg(t, 2)) > 0 { Option.Some(k.arg(t, 2)) } else { Option.None } })
+}
+fn is_domain_of_arrays(name: u32) -> bool { name == VECTORS || name == MATRICES || name == ARRAYS }
+/// The domains themselves with all that is left out: entries that can be any numbers, and no symmetry.
+fn Kernel.domain_of_arrays(mut k: Kernel, t: Term, n: u64) -> Option<Term> {
+    let (name, args, none) = (k.what(t), k.args(t), k.make(LIST, []))
+    let x = args[0]
+    if name == VECTORS {
+        if k.what(x) == LIST && k.len(x) != 1 { k.say("Vectors::rankl: ${k.shown(x)} is not one length."); return .None }
+        let size = if k.what(x) == LIST { k.arg(x, 0) } else { x }
+        if k.is_number(size) && !(k.small(size) is .Some(m) && m > 0) { k.say("Vectors::nodim: ${k.shown(size)} is no length."); return .None }
+        return if n == 1 { .Some(k.make(name, [size, Term.of(COMPLEXES)])) } else if size != x { .Some(k.make(name, [size, args[1]])) } else { .None }
+    }
+    if name == MATRICES {
+        if k.small(x) is .Some(m) && m > 0 { let two = k.make(LIST, [x, x]); args[0] = two; return .Some(k.make(name, args)) }
+        if k.what(x) != LIST || k.len(x) != 2 { k.say("Matrices::rankl: ${k.shown(x)} are not two lengths."); return .None }
+    }
+    if n == 1 { return if k.is_applied(x) { .Some(k.make(name, [x, Term.of(COMPLEXES), none])) } else { .None } }
+    if n == 2 && domain_of(args[1]) is .Some(_) { return .Some(k.make(name, [x, args[1], none])) }
+    if n == 2 && name == MATRICES && k.is_applied(args[1]) { return .Some(k.make(name, [x, Term.of(COMPLEXES), args[1]])) }
+    if n == 2 && name == MATRICES { k.say("Matrices::symm: ${k.shown(args[1])} is no symmetry.") }
+    .None
+}
+/// `Element(x, Matrices({m, n}, Reals))` and its relatives, and `Element(Indexed(a, {i, j}), Reals)` for an array behind a name. Nothing if that is not known.
+fn Kernel.element_of_arrays(mut k: Kernel, x: Term, domain: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(x) == INDEXED && k.len(x) == 2 && k.symbol_parts(k.arg(x, 0)) is .Some(own) { return if is_part_of_domain(own.domain, domain) { .Some(Term.of(TRUE)) } else { .None } }
+    let (.Some(wanted), .Some(sizes)) = (k.parts_of_domain(domain), k.symbolic_sizes(x)?) else { return .None }
+    if sizes.len() != wanted.sizes.len() { return .Some(Term.of(FALSE)) }
+    for i in 0..sizes.len() { if sizes[i] != wanted.sizes[i] { return if k.is_number(sizes[i]) && k.is_number(wanted.sizes[i]) { .Some(Term.of(FALSE)) } else { .None } } }
+    if k.what(x) == LIST {
+        if wanted.symmetry is .Some(s) { let .Some(y) = k.symmetrize(x, s)? else { return .None }; let same = k.evaluate(k.make(EQUAL, [x, y]))?; if same != Term.of(TRUE) { return if same == Term.of(FALSE) { .Some(same) } else { .None } } }
+        let .Some(a) = k.cells_of(x)? else { return .None }
+        return .Some(k.evaluate(k.make(ELEMENT, [k.make(ALTERNATIVES, a.cells), wanted.domain]))?)
+    }
+    // The entries of the other ones are 0 and 1. What is assumed of a name stays as it is, for it is asked for later.
+    if is_constant_array(k.what(x)) { return if wanted.symmetry is .None { .Some(Term.of(TRUE)) } else { .None } }
+    if k.symbol_parts(x) is .Some(s) && s.symmetry == wanted.symmetry && is_part_of_domain(s.domain, wanted.domain) { .Some(Term.of(TRUE)) } else { .None }
+}
+/// Whether all numbers of one domain are in the other one as well.
+fn is_part_of_domain(a: Term, b: Term) -> bool { a == b || b == Term.of(COMPLEXES) || domain_of(a) is .Some((x, _)) && domain_of(b) is .Some((y, 0)) && x & y == y }
+/// The call in the form in which equal ones look the same: the sizes as a list, two for a matrix, and nothing about the entries if they can be any numbers.
+fn Kernel.array_symbol(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    if n < 2 || n > 4 { return .None }
+    let args = k.args(t)
+    for i in 1..n { args[i] = k.evaluate(args[i])? }
+    if k.what(args[1]) != LIST { args[1] = k.make(LIST, Vec.filled(if k.what(t) == MATRIX_SYMBOL { 2 } else { 1 }, args[1])) }
+    let many = k.len(args[1])
+    if many == 0 || k.what(t) == MATRIX_SYMBOL && many != 2 || k.what(t) == VECTOR_SYMBOL && many != 1 { return .None }
+    // A vector of `n` is written without brackets.
+    if k.what(t) == VECTOR_SYMBOL { args[1] = k.arg(args[1], 0) }
+    if n == 4 && (args[3] == k.make(LIST, []) || args[3] == Term.of(NONE)) { args.truncate(3) }
+    if args.len() == 3 && args[2] == Term.of(COMPLEXES) { args.truncate(2) }
+    .Some(k.apply(k.head(t), args))
+}
+fn is_constant_array(name: u32) -> bool { match name { SYMBOLIC_ZEROS_ARRAY | SYMBOLIC_ONES_ARRAY | SYMBOLIC_IDENTITY_ARRAY | SYMBOLIC_DELTA_PRODUCT_ARRAY => true, _ => false } }
+/// Whether it is one of these arrays, or something made of one that is an array as well.
+fn Kernel.is_symbolic_array(k: Kernel, t: Term, depth: u64 = 0) -> bool {
+    match k.what(t) {
+        MATRIX_SYMBOL | VECTOR_SYMBOL | ARRAY_SYMBOL | SYMBOLIC_ZEROS_ARRAY | SYMBOLIC_ONES_ARRAY | SYMBOLIC_IDENTITY_ARRAY | SYMBOLIC_DELTA_PRODUCT_ARRAY => true
+        NOBODY | LIST | TR | DET | NORM => false
+        _ => depth < 20 && k.parts_of(t).any({ a => k.is_symbolic_array(a, depth + 1) })
+    }
+}
+
+/// How long an array is in each direction, as far as that follows from what it is made of; no sizes for a number. Nothing if it is not known, as for a name.
+fn Kernel.symbolic_sizes(mut k: Kernel, t: Term) -> Option<Vec<Term>> fails { GivenUp } {
+    k.count_step()?
+    k.go_down()?
+    let value = try k.sizes_of_call(t)
+    k.work.depth -= 1
+    value?
+}
+fn Kernel.sizes_of_call(mut k: Kernel, t: Term) -> Option<Vec<Term>> fails { GivenUp } {
+    if k.notes[t.at.to_u64()].numeric { return .Some([]) }
+    if k.symbol_parts(t) is .Some(s) { return .Some(s.sizes.clone()) }
+    if k.assumed_array(t) is .Some(s) { return .Some(s.sizes.clone()) }
+    let (name, args) = (k.what(t), k.args(t))
+    match name {
+        LIST => return .Some([k.whole(n.to_i64()) for n in k.dimensions(t)])
+        MATRIX_SYMBOL | VECTOR_SYMBOL | ARRAY_SYMBOL => return .None
+        SYMBOLIC_ZEROS_ARRAY | SYMBOLIC_ONES_ARRAY | SYMBOLIC_DELTA_PRODUCT_ARRAY if !args.is_empty() => return .Some(k.args_of(args[0], LIST))
+        SYMBOLIC_IDENTITY_ARRAY if args.len() == 1 => { let all = k.args_of(args[0], LIST); all.append_move(k.args_of(args[0], LIST)); return .Some(all) }
+        DOT if !args.is_empty() => {
+            let .Some(all) = k.symbolic_sizes(args[0])? else { return .None }
+            for a in args[1..] { let .Some(next) = k.joined_sizes(all, k.symbolic_sizes(a)?, 1) else { return .None }; all = next }
+            return .Some(all)
+        }
+        ARRAY_DOT if args.len() == 3 && k.small(args[2]) is .Some(_) => { let .Some(a) = k.symbolic_sizes(args[0])? else { return .None }; return k.joined_sizes(a, k.symbolic_sizes(args[1])?, std.num.max(k.small(args[2]) ?? 0, 0).to_u64()) }
+        TENSOR_PRODUCT => { let all: Vec<Term> = []; for a in args { let .Some(s) = k.symbolic_sizes(a)? else { return .None }; all.append_move(s.clone()) }; return .Some(all) }
+        TRANSPOSE | CONJUGATE_TRANSPOSE | TENSOR_TRANSPOSE if args.len() == 1 || args.len() == 2 => {
+            let .Some(s) = k.symbolic_sizes(args[0])? else { return .None }
+            let n = s.len()
+            if n < 2 { return .None }
+            let to: Vec<u64> = [if i == 0 { 1 } else if i == 1 { 0 } else { i } for i in 0..n]
+            if args.len() == 2 { if k.small(args[1]) is .Some(by) { to = [((i + by % n.to_i64() + n.to_i64()) % n.to_i64()).to_u64() for i in 0..n.to_i64()] } else if k.slots_in(args[1], n) is .Some(some) && some.len() == n { to = some } else { return .None } }
+            let all = s.clone()
+            for i in 0..n { all[to[i]] = s[i] }
+            return .Some(all)
+        }
+        INVERSE | PSEUDO_INVERSE | ADJUGATE | MATRIX_EXP | MATRIX_POWER if !args.is_empty() => { let s = k.symbolic_sizes(args[0])?; return if s is .Some(two) && two.len() == 2 && two[0] == two[1] { s } else { .None } }
+        TR | DET | NORM if !args.is_empty() => return if k.symbolic_sizes(args[0])? is .Some(_) { .Some([]) } else { .None }
+        TOTAL | MEAN | VARIANCE | STANDARD_DEVIATION if args.len() == 1 => { let .Some(s) = k.symbolic_sizes(args[0])? else { return .None }; return if s.is_empty() { .None } else { .Some(s[1..].to_vec()) } }
+        UNIT_VECTOR if args.len() == 2 => return .Some([args[0]])
+        INDEXED if args.len() == 2 => return if k.symbolic_sizes(args[0])? is .Some(s) && s.len() == k.len(args[1]) { .Some([]) } else { .None }
+        _ => {}
+    }
+    if name == NOBODY || k.marks(k.head(t)) & IS_LISTABLE == 0 { return .None }
+    // Entry by entry, where all arrays have to be equally large.
+    let all: Vec<Term> = []
+    for a in args { let .Some(s) = k.symbolic_sizes(a)? else { return .None }; if s.is_empty() { continue }; if all.is_empty() { all = s.clone() } else if all != s { return .None } }
+    .Some(all)
+}
+/// The sizes of a product in which the last `many` indices of the first array go along with the first ones of the second.
+fn Kernel.joined_sizes(k: Kernel, a: Vec<Term>, other: Option<Vec<Term>>, many: u64) -> Option<Vec<Term>> {
+    let b = other?
+    if a.len() < many || b.len() < many || a[a.len() - many..].to_vec() != b[..many].to_vec() { return .None }
+    let all = a[..a.len() - many].to_vec()
+    all.append_move(b[many..].to_vec())
+    .Some(all)
+}
+/// `TensorDimensions(x)` and `TensorRank(x)`
+fn Kernel.ask_sizes(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, _)) = k.options_behind(t, [ASSUMPTIONS]) else { return .None }
+    let x = args[0]
+    if args.len() > 1 { return .None }
+    if k.what(t) == TENSOR_RANK && k.len(x) == 1 && (k.what(x) == MATRIX_SYMBOL || k.what(x) == VECTOR_SYMBOL) { return .Some(if k.what(x) == MATRIX_SYMBOL { TWO } else { ONE }) }
+    let .Some(s) = k.symbolic_sizes(x)? else { return .None }
+    .Some(if k.what(t) == TENSOR_RANK { k.whole(s.len().to_i64()) } else { k.make(LIST, s) })
+}
+/// A size as a number, if all are.
+fn Kernel.known_sizes(k: Kernel, sizes: [Term]) -> Option<Vec<u64>> { let all: Vec<u64> = []; for s in sizes { let n = k.small(s)?; if n < 0 { return .None }; all.push(n.to_u64()) }; .Some(all) }
+
+/// The array behind one of the four that are known entry by entry. Nothing if a size is a letter.
+fn Kernel.constant_array_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, .Some(listed)) = (k.what(t), k.symbolic_sizes(t)?) else { return .None }
+    let .Some(sizes) = k.known_sizes(listed) else { return .None }
+    let (many, groups) = (k.count_cells(sizes)?, Vec.new<Vec<u64>>())
+    let half = sizes.len() / 2
+    if name == SYMBOLIC_IDENTITY_ARRAY { for i in 0..half { groups.push([i, half + i]) } }
+    if name == SYMBOLIC_DELTA_PRODUCT_ARRAY { if k.len(t) != 2 || k.what(k.arg(t, 1)) != LIST { return .None }; for g in k.args(k.arg(t, 1)) { let .Some(some) = k.slots_in(g, sizes.len()) else { return .None }; groups.push(some) } }
+    let (cells, at) = (Vec.new<Term>(), Vec.filled(sizes.len(), 0u64))
+    if name == SYMBOLIC_ZEROS_ARRAY || name == SYMBOLIC_ONES_ARRAY { cells = Vec.filled(many, if name == SYMBOLIC_ONES_ARRAY { ONE } else { ZERO }) } else { for _ in 0..many { cells.push(if groups.all({ g => g.all({ i => at[i] == at[g[0]] }) }) { ONE } else { ZERO }); let _ = next_place(mut at, sizes) } }
+    .Some(k.array_from(CellArray { sizes, cells }))
+}
+/// `Indexed(x, {i, j})` for an array that is known entry by entry.
+fn Kernel.indexed_entry(mut k: Kernel, t: Term) -> Option<Term> {
+    let (x, at) = (k.arg(t, 0), k.args_of(k.arg(t, 1), LIST))
+    let (name, half) = (k.what(x), at.len() / 2)
+    if !is_constant_array(name) || k.len(x) == 0 { return .None }
+    let sizes = k.args_of(k.arg(x, 0), LIST)
+    if at.len() != sizes.len() * (if name == SYMBOLIC_IDENTITY_ARRAY { 2 } else { 1 }) { return .None }
+    match name {
+        SYMBOLIC_ZEROS_ARRAY => .Some(ZERO)
+        SYMBOLIC_ONES_ARRAY => .Some(ONE)
+        SYMBOLIC_IDENTITY_ARRAY => .Some(k.make(TIMES, [k.make(KRONECKER_DELTA, [at[i], at[half + i]]) for i in 0..half]))
+        _ => { let all: Vec<Term> = []; if k.len(x) != 2 { return .None }; for g in k.args(k.arg(x, 1)) { let .Some(some) = k.slots_in(g, at.len()) else { return .None }; all.push(k.make(KRONECKER_DELTA, [at[i] for i in some])) }; .Some(k.make(TIMES, all)) }
+    }
+}
+/// `ComponentExpand(x, a)`: every array behind a name whose sizes are numbers is written as its entries, also where it is only assumed that the name is an array.
+fn Kernel.component_expanded(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    k.count_step()?
+    if is_constant_array(k.what(t)) { return k.constant_array_of(t)? ?? t }
+    if (if k.symbol_parts(t) is .Some(s) { Option.Some(s) } else { k.assumed_array(t) }) is .Some(s) {
+        let .Some(sizes) = k.known_sizes(s.sizes) else { return t }
+        let (many, at, cells) = (k.count_cells(sizes)?, Vec.filled(sizes.len(), 0u64), Vec.new<Term>())
+        for _ in 0..many { cells.push(k.make(INDEXED, [t, k.make(LIST, [k.whole(i.to_i64() + 1) for i in at])])); let _ = next_place(mut at, sizes) }
+        return k.array_from(CellArray { sizes, cells })
+    }
+    if !k.is_applied(t) { return t }
+    let args = [k.component_expanded(a)? for a in k.args(t)]
+    k.evaluate(k.apply(k.head(t), args))?
+}
+
+/// Sums, products and powers with an array of zeros or ones, or with one that is 1 or 0 everywhere: entry by entry.
+fn Kernel.has_constant_array(k: Kernel, t: Term) -> bool { k.parts_of(t).any({ a => is_constant_array(k.what(a)) }) }
+fn Kernel.reckon_with_arrays(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    if k.joined_arrays(t)? is .Some(y) { return y }
+    match k.what(t) { PLUS => k.add_up(t)?, TIMES => k.multiply(t)?, _ => k.raise(t)? }
+}
+fn Kernel.joined_arrays(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, name) = (k.args(t), k.what(t))
+    if name == POWER { return if args.len() == 2 && is_constant_array(k.what(args[0])) && k.small(args[1]) is .Some(n) && n > 0 { .Some(args[0]) } else { .None } }
+    let .Some(i) = args.find_index({ a => match k.what(a) { SYMBOLIC_ZEROS_ARRAY | SYMBOLIC_ONES_ARRAY => true, _ => false } }) else { return .None }
+    let (x, rest) = (args[i], args.clone())
+    let _ = rest.try_remove(i)
+    let .Some(sizes) = k.symbolic_sizes(x)? else { return .None }
+    let zeros = k.what(x) == SYMBOLIC_ZEROS_ARRAY
+    for j in 0..rest.len() {
+        let .Some(s) = k.symbolic_sizes(rest[j])? else { continue }
+        if !s.is_empty() && s == sizes {
+            // Another array of the same size: zeros add nothing, and ones change nothing in a product.
+            if name == PLUS && zeros || name == TIMES && !zeros { return .Some(k.make(name, rest)) }
+            if name == TIMES { return .Some(x) }
+        }
+        if name == PLUS && k.is_number(rest[j]) && rest.len() == 1 {
+            // A number beside it stands for an array of that number.
+            let sum = k.evaluate(k.make(PLUS, [if zeros { ZERO } else { ONE }, rest[j]]))?
+            if sum == ZERO || sum == ONE { return .Some(k.make(if sum == ZERO { SYMBOLIC_ZEROS_ARRAY } else { SYMBOLIC_ONES_ARRAY }, [k.arg(x, 0)])) }
+        }
+        if name == TIMES && zeros && s.is_empty() && !k.has_part(rest[j], Term.of(DIRECTED_INFINITY)) { let _ = rest.try_remove(j); rest.push(x); return .Some(k.make(TIMES, rest)) }
+    }
+    .None
+}
+/// The matrices of `lists`, and what has no answer there: products of maps, names for arrays, and options behind the arguments.
+fn Kernel.of_all_matrices(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let value = k.of_matrices(t, n)?
+    if value is .Some(_) || n == 0 { return value }
+    if k.what(t) == DOT && k.parts_of(t).any({ a => k.what(a) == TRANSFORMATION_FUNCTION }) { return k.joined_maps(t)? }
+    if k.of_array_symbols(t)? is .Some(y) { .Some(y) } else { k.with_matrix_options(t)? }
+}
+/// What a function of matrices makes of names for arrays and of the four constant ones, for which it has no entries.
+fn Kernel.of_array_symbols(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, name) = (k.args(t), k.what(t))
+    if args.is_empty() || !args.any({ a => k.is_symbolic_array(a) }) { return .None }
+    let (x, kind) = (args[0], k.what(args[0]))
+    let (parts, zeros) = (k.symbol_parts(x), k.symbolic_sizes(x)?)
+    let sizes = zeros ?? []
+    let square = sizes.len() == 2 && sizes[0] == sizes[1]
+    match name {
+        DOT => {
+            for i in 0..args.len() - 1 {
+                let (.Some(a), .Some(b)) = (k.symbolic_sizes(args[i])?, k.symbolic_sizes(args[i + 1])?) else { continue }
+                let .Some(both) = k.joined_sizes(a, Option.Some(b), 1) else { continue }
+                let one: Option<Term> = if k.is_plain_identity(args[i]) { .Some(args[i + 1]) } else if k.is_plain_identity(args[i + 1]) { .Some(args[i]) } else if k.what(args[i]) == SYMBOLIC_ZEROS_ARRAY || k.what(args[i + 1]) == SYMBOLIC_ZEROS_ARRAY { .Some(k.make(SYMBOLIC_ZEROS_ARRAY, [k.make(LIST, both)])) } else { .None }
+                if one is .Some(y) { args[i] = y; let _ = args.try_remove(i + 1); return .Some(k.make(DOT, args)) }
+            }
+            .None
+        }
+        TRANSPOSE | CONJUGATE_TRANSPOSE => {
+            if sizes.len() < 2 { return .None }
+            let plain = args.len() == 1 || k.what(args[1]) == LIST && k.slots_in(args[1], sizes.len()) is .Some(to) && to.len() == sizes.len() && [i for i in 0..to.len()].all({ i => to[i] == (if i < 2 { 1 - i } else { i }) })
+            if args.len() == 2 && k.what(args[1]) == LIST && k.slots_in(args[1], sizes.len()) is .Some(to) && [i for i in 0..to.len()].all({ i => to[i] == i }) { return .Some(x) }
+            if !plain { return .None }
+            if parts is .Some(s) {
+                let real = match s.domain.at { REALS | INTEGERS | RATIONALS => true, _ => false }
+                if name == CONJUGATE_TRANSPOSE { return if real { .Some(k.make(TRANSPOSE, [x])) } else { .None } }
+                if s.symmetry is .Some(y) && k.len(y) == 1 && k.slots_in(k.arg(y, 0), sizes.len()) is .Some(free) && free.contains(0) && free.contains(1) { return if k.what(y) == SYMMETRIC { .Some(x) } else if k.what(y) == ANTISYMMETRIC { .Some(k.make(TIMES, [MINUS_ONE, x])) } else { .None } }
+                return .None
+            }
+            if kind == SYMBOLIC_ZEROS_ARRAY || kind == SYMBOLIC_ONES_ARRAY { let turned = sizes.clone(); turned.swap(0, 1); return .Some(k.make(kind, [k.make(LIST, turned)])) }
+            if k.is_plain_identity(x) { .Some(x) } else { .None }
+        }
+        CONJUGATE => if is_constant_array(kind) || parts is .Some(s) && (match s.domain.at { REALS | INTEGERS | RATIONALS => true, _ => false }) { .Some(x) } else { .None }
+        INVERSE if k.is_plain_identity(x) => .Some(x)
+        DET if k.is_plain_identity(x) => .Some(ONE)
+        DET if square && kind == SYMBOLIC_ZEROS_ARRAY => .Some(ZERO)
+        TR if args.len() == 1 && square => if k.is_plain_identity(x) || kind == SYMBOLIC_ONES_ARRAY { .Some(sizes[0]) } else if kind == SYMBOLIC_ZEROS_ARRAY { .Some(ZERO) } else { .None }
+        MATRIX_POWER if args.len() == 2 && square => {
+            let .Some(n) = k.small(args[1]) else { return .None }
+            if n == 0 { .Some(k.make(SYMBOLIC_IDENTITY_ARRAY, [k.make(LIST, [sizes[0]])])) } else if n == 1 || n > 1 && (k.is_plain_identity(x) || kind == SYMBOLIC_ZEROS_ARRAY) { .Some(x) } else { .None }
+        }
+        TENSOR_PRODUCT => {
+            let (all, zero, ones): (Vec<Term>, bool, bool) = ([], false, true)
+            for a in args { let .Some(s) = k.symbolic_sizes(a)? else { return .None }; all.append_move(s.clone()); zero = zero || k.what(a) == SYMBOLIC_ZEROS_ARRAY; ones = ones && k.what(a) == SYMBOLIC_ONES_ARRAY }
+            if zero || ones { .Some(k.make(if zero { SYMBOLIC_ZEROS_ARRAY } else { SYMBOLIC_ONES_ARRAY }, [k.make(LIST, all)])) } else { .None }
+        }
+        _ => .None
+    }
+}
+/// Whether it is the identity of products of matrices, `SymbolicIdentityArray({n})`.
+fn Kernel.is_plain_identity(k: Kernel, t: Term) -> bool { k.what(t) == SYMBOLIC_IDENTITY_ARRAY && k.len(t) == 1 && k.len(k.arg(t, 0)) == 1 }
+/// `ArrayDot(a, b, n)`: the product in which the last `n` indices of `a` go along with the first ones of `b`.
+fn Kernel.array_dot(mut k: Kernel, t: Term, count: u64) -> Option<Term> fails { GivenUp } {
+    let (a, b, n) = (k.arg(t, 0), k.arg(t, 1), if count == 3 { k.small(k.arg(t, 2)) ?? -1 } else { 1 })
+    if n < 0 { return .None }
+    if n == 0 { return .Some(k.make(TENSOR_PRODUCT, [a, b])) }
+    if k.what(a) == LIST && k.what(b) == LIST {
+        let (.Some(x), .Some(y)) = (k.cells_of(a)?, k.cells_of(b)?) else { return .None }
+        let (p, q, many) = (x.sizes.len(), y.sizes.len(), n.to_u64())
+        if many > p || many > q || x.sizes[p - many..].to_vec() != y.sizes[..many].to_vec() { return .None }
+        // With the joined indices as one it is a product of matrices.
+        let (left, inner) = (k.with_joined_indices(x, [[i for i in 0..p - many], [i for i in p - many..p]])?, k.with_joined_indices(y, [[i for i in 0..many], [i for i in many..q]])?)
+        let (rows, along, columns, cells) = (left.sizes[0], left.sizes[1], inner.sizes[1], Vec.new<Term>())
+        for r in 0..rows { for c in 0..columns { let terms: Vec<Term> = []; for i in 0..along { terms.push(k.product_of_cells(left.cells[r * along + i], inner.cells[i * columns + c])?) }; cells.push(k.sum_of_cells(terms)?) } }
+        let sizes = x.sizes[..p - many].to_vec()
+        sizes.append_move(y.sizes[many..].to_vec())
+        return .Some(k.array_from(CellArray { sizes, cells }))
+    }
+    if n == 1 { return .Some(k.make(DOT, [a, b])) }
+    let .Some(first) = k.symbolic_sizes(a)? else { return .None }
+    let .Some(sizes) = k.joined_sizes(first, k.symbolic_sizes(b)?, n.to_u64()) else { return .None }
+    if k.what(a) == SYMBOLIC_IDENTITY_ARRAY && first.len() == 2 * n.to_u64() { return .Some(b) }
+    if k.what(b) == SYMBOLIC_IDENTITY_ARRAY && k.len(k.arg(b, 0)) == n.to_u64() { return .Some(a) }
+    if k.what(a) == SYMBOLIC_ZEROS_ARRAY || k.what(b) == SYMBOLIC_ZEROS_ARRAY { .Some(k.make(SYMBOLIC_ZEROS_ARRAY, [k.make(LIST, sizes)])) } else { .None }
+}

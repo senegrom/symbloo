@@ -1,0 +1,195 @@
+/// Coordinates: from and to those of a circle and of a sphere, and the charts that have a name, with what they have to do with the usual coordinates.
+// After VectorAnalysisFunctions.java, LinearAlgebra.java and CoordinateCharts.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `ToPolarCoordinates({x, y})` and its relatives, for a point or for lists of points.
+fn Kernel.other_coordinates(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, x) = (k.what(t), k.arg(t, 0))
+    if k.what(x) != LIST { return .None }
+    let .Some(p) = k.vector_in(x) else { return .Some(k.make(LIST, [k.make(name, [a]) for a in k.args(x)])) }
+    let (space, from) = (p.len() == 3, name == FROM_POLAR_COORDINATES || name == FROM_SPHERICAL_COORDINATES)
+    let text = match name {
+        TO_POLAR_COORDINATES if p.len() == 2 => "{Sqrt(x^2+y^2),ArcTan(x,y)}",
+        TO_POLAR_COORDINATES if space => "{Sqrt(x^2+y^2+z^2),ArcCos(x/Sqrt(x^2+y^2+z^2)),ArcTan(y,z)}",
+        TO_SPHERICAL_COORDINATES if space => "{Sqrt(x^2+y^2+z^2),ArcTan(z,Sqrt(x^2+y^2)),ArcTan(x,y)}",
+        FROM_POLAR_COORDINATES if p.len() == 2 => "{x*Cos(y),x*Sin(y)}",
+        FROM_POLAR_COORDINATES if space => "{x*Cos(y),x*Cos(z)*Sin(y),x*Sin(z)*Sin(y)}",
+        FROM_SPHERICAL_COORDINATES if space => "{x*Cos(z)*Sin(y),x*Sin(z)*Sin(y),x*Cos(y)}",
+        _ => return .None
+    }
+    let names = [(k.name(["x", "y", "z"][i]), p[i]) for i in 0..p.len()]
+    // A distance above 0, an angle from above `-Pi` to `Pi` around the circle, and one between 0 and `Pi` from the axis of a sphere.
+    if from && k.formula_of(if space { "x<=0||y<=0||y>=Pi||z<=-Pi||z>Pi" } else { "x<=0||y<=-Pi||y>Pi" }, names)? == Term.of(TRUE) { k.say("${k.text_of(k.head(t))}::bdpt: ${k.shown(x)} are no such coordinates."); return .None }
+    .Some(k.formula_of(text, names)?)
+}
+
+struct Chart { name: str, size: u64, parameters: Vec<Term>, formula: str }
+/// The name of a chart, that by which it is sorted, how many coordinates `u, v, w, z` it has, its usual parameters, which are `p, q, r, s` in the formula, and the usual coordinates of a point.
+const CHARTS: [(str, str, u64, str, str); 30] = [
+    ("Cartesian", "Cartesian", 1, "{}", "{u}"),
+    ("Bipolar", "Bipolar", 2, "{a}", "{(p*Sinh(v))/(-Cos(u)+Cosh(v)),(p*Sin(u))/(-Cos(u)+Cosh(v))}"),
+    ("Cartesian", "Cartesian", 2, "{}", "{u,v}"),
+    ("Confocal", "Confocal", 2, "{\u{3b1},\u{3b2}}", "{Sqrt((p+u)*(p+v)/(p-q)),Sqrt((q+u)*(q+v)/(q-p))}"),
+    ("Elliptic", "Elliptic", 2, "{a}", "{p*Cos(v)*Cosh(u),p*Sin(v)*Sinh(u)}"),
+    ("Polar", "Hyperspherical", 2, "{}", "{Cos(v)*u,Sin(v)*u}"),
+    ("PlanarParabolic", "PlanarParabolic", 2, "{}", "{1/2*(u^2-v^2),u*v}"),
+    ("BipolarCylindrical", "BipolarCylindrical", 3, "{a}", "{(p*Sinh(v))/(-Cos(u)+Cosh(v)),(p*Sin(u))/(-Cos(u)+Cosh(v)),w}"),
+    ("Bispherical", "Bispherical", 3, "{a}", "{(p*Cos(w)*Sin(u))/(-Cos(u)+Cosh(v)),(p*Sin(u)*Sin(w))/(-Cos(u)+Cosh(v)),(p*Sinh(v))/(-Cos(u)+Cosh(v))}"),
+    ("Cartesian", "Cartesian", 3, "{}", "{u,v,w}"),
+    ("CircularParabolic", "CircularParabolic", 3, "{}", "{u*v*Cos(w),u*v*Sin(w),1/2*(u^2-v^2)}"),
+    ("Confocal", "Confocal", 3, "{\u{3b1},\u{3b2},\u{3b3}}", "{Sqrt((p+u)*(p+v)*(p+w)/((p-q)*(p-r))),Sqrt((q+u)*(q+v)*(q+w)/((q-p)*(q-r))),Sqrt((r+u)*(r+v)*(r+w)/((r-p)*(r-q)))}"),
+    ("ConfocalParaboloidal", "ConfocalParaboloidal", 3, "{\u{3b1},\u{3b2}}", "{Sqrt((p-u)*(p-v)*(p-w)/(q-p)),Sqrt((q-u)*(q-v)*(q-w)/(p-q)),1/2*(p+q-u-v-w)}"),
+    ("Conical", "Conical", 3, "{b,c}", "{(u*Sqrt(((q^2-v^2)*(q^2-w^2))/(q^2-p^2)))/q,(u*Sqrt(((v^2-p^2)*(p^2-w^2))/(q^2-p^2)))/p,(u*v*w)/(p*q)}"),
+    ("Cylindrical", "Cylindrical", 3, "{}", "{Cos(v)*u,Sin(v)*u,w}"),
+    ("EllipticCylindrical", "EllipticCylindrical", 3, "{a}", "{p*Cos(v)*Cosh(u),p*Sin(v)*Sinh(u),w}"),
+    ("Hyperspherical", "Hyperspherical", 3, "{}", "{u*Cos(v),u*Sin(v)*Cos(w),u*Sin(v)*Sin(w)}"),
+    ("OblateSpheroidal", "OblateSpheroidal", 3, "{a}", "{p*Cos(w)*Cosh(u)*Sin(v),p*Cosh(u)*Sin(v)*Sin(w),p*Cos(v)*Sinh(u)}"),
+    ("ParabolicCylindrical", "ParabolicCylindrical", 3, "{}", "{1/2*(u^2-v^2),u*v,w}"),
+    ("ProlateSpheroidal", "ProlateSpheroidal", 3, "{a}", "{p*Cos(w)*Sin(v)*Sinh(u),p*Sin(v)*Sin(w)*Sinh(u),p*Cos(v)*Cosh(u)}"),
+    ("Spherical", "Spherical", 3, "{}", "{Cos(w)*Sin(v)*u,Sin(v)*Sin(w)*u,Cos(v)*u}"),
+    ("Toroidal", "Toroidal", 3, "{a}", "{(p*Cos(w)*Sinh(u))/(-Cos(v)+Cosh(u)),(p*Sin(w)*Sinh(u))/(-Cos(v)+Cosh(u)),(p*Sin(v))/(-Cos(v)+Cosh(u))}"),
+    ("Confocal", "Confocal", 4, "{Subscript(\u{3b1},1),Subscript(\u{3b1},2),Subscript(\u{3b1},3),Subscript(\u{3b1},4)}", "{Sqrt((p+u)*(p+v)*(p+w)*(p+z)/((p-q)*(p-r)*(p-s))),Sqrt((q+u)*(q+v)*(q+w)*(q+z)/((q-p)*(q-r)*(q-s))),Sqrt((r+u)*(r+v)*(r+w)*(r+z)/((r-p)*(r-q)*(r-s))),Sqrt((s+u)*(s+v)*(s+w)*(s+z)/((s-p)*(s-q)*(s-r)))}"),
+    ("Hyperspherical", "Hyperspherical", 4, "{}", "{u*Cos(v),u*Sin(v)*Cos(w),u*Sin(v)*Sin(w)*Cos(z),u*Sin(v)*Sin(w)*Sin(z)}"),
+    // Those of the spheres have no formula.
+    ("Standard", "Standard", 1, "{}", ""), ("Stereographic", "Stereographic", 1, "{}", ""), ("Standard", "Standard", 2, "{}", ""), ("Stereographic", "Stereographic", 2, "{}", ""), ("Standard", "Standard", 3, "{}", ""), ("Stereographic", "Stereographic", 3, "{}", "")
+]
+/// A formula of this file with values for its letters, not worked out.
+fn Kernel.filled_formula(mut k: Kernel, text: str, names: [(Term, Term)]) -> Term fails { GivenUp } { let t = k.read(text) catch { e => fail GivenUp { why: e.why.clone() } }; k.fill(t, names) }
+fn Kernel.metric_of_charts(mut k: Kernel, flat: bool) -> Term fails { GivenUp } { if flat { k.text("Euclidean") } else { k.filled_formula("{\"Sphere\",{R}}", [])? } }
+/// The chart of this name with these values for its parameters, or with the usual ones. Nothing if there is none. The usual coordinates are there in any number.
+fn Kernel.chart_of(mut k: Kernel, name: Term, values: Option<Vec<Term>>, metric: Term, size: u64) -> Option<Chart> fails { GivenUp } {
+    let flat = metric == k.metric_of_charts(true)?
+    if !flat && metric != k.metric_of_charts(false)? { return .None }
+    for (own, order, n, parameters, formula) in CHARTS {
+        if own != k.text_of(name) || n != size || flat != !formula.is_empty() { continue }
+        let usual = k.args(k.filled_formula(parameters, [])?)
+        let given = if values is .Some(v) { v.clone() } else { usual.clone() }
+        if given.len() != usual.len() { return .None }
+        return .Some(Chart { name: own.clone(), size, parameters: given, formula: formula.clone() })
+    }
+    if flat && k.text_of(name) == "Cartesian" && !(values is .Some(v) && !v.is_empty()) { .Some(Chart { name: "Cartesian", size, parameters: [], formula: "" }) } else { .None }
+}
+/// What the point `p` of the one chart is in the other one, not worked out. Nothing if that is not known.
+fn Kernel.to_other_chart(mut k: Kernel, a: Chart, b: Chart, p: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    if a.name == b.name && a.parameters == b.parameters { return .Some(k.make(LIST, p)) }
+    let text = match (a.name, b.name) {
+        ("Spherical", "Cylindrical") => "{u*Sin(v),w,u*Cos(v)}",
+        ("Cylindrical", "Spherical") => "{Sqrt(u^2+w^2),ArcTan(w,u),v}",
+        ("Cartesian", "Polar") => "{Sqrt(u^2+v^2),ArcTan(u,v)}",
+        ("Cartesian", "Spherical") => "{Sqrt(u^2+v^2+w^2),ArcTan(w,Sqrt(u^2+v^2)),ArcTan(u,v)}",
+        ("Cartesian", "Cylindrical") => "{Sqrt(u^2+v^2),ArcTan(u,v),w}",
+        (_, "Cartesian") => a.formula,
+        _ => ""
+    }
+    if text.is_empty() { return .None }
+    let names = [(k.name(["u", "v", "w", "z"][i]), p[i]) for i in 0..std.num.min(p.len(), 4)]
+    for i in 0..a.parameters.len() { names.push((k.name(["p", "q", "r", "s"][i]), a.parameters[i])) }
+    .Some(k.filled_formula(text, names)?)
+}
+/// The matrix of the derivatives of the point in the other chart by letters for the coordinates in the one.
+fn Kernel.slopes_of_charts(mut k: Kernel, a: Chart, b: Chart, letters: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    let .Some(p) = k.to_other_chart(a, b, letters)? else { return .None }
+    .Some(k.evaluate(k.make(DERIVE, [p, k.make(LIST, [k.make(LIST, letters)])]))?)
+}
+/// The directions in which each coordinate of a chart grows, with the length 1, as the columns of a matrix. Nothing if they are not at right angles.
+fn Kernel.directions_of_chart(mut k: Kernel, a: Chart, letters: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    let .Some(usual) = k.chart_of(k.text("Cartesian"), .None, k.metric_of_charts(true)?, a.size)? else { return .None }
+    let .Some(m) = k.slopes_of_charts(a, usual, letters)? else { return .None }
+    let .Some(rows) = k.rows_in(k.evaluate(k.make(TRANSPOSE, [m]))?) else { return .None }
+    let all: Vec<Vec<Term>> = []
+    for i in 0..rows.len() {
+        for j in 0..i { if k.is_zero(k.simplified(k.make(DOT, [k.make(LIST, rows[i]), k.make(LIST, rows[j])]))?)? == .No { return .None } }
+        // Where the coordinates are usual the length is not below 0.
+        let length = k.power_expanded(k.make(POWER, [k.simplified(k.make(DOT, [k.make(LIST, rows[i]), k.make(LIST, rows[i])]))?, HALF]), Facts { carefree: true })?
+        let row: Vec<Term> = []
+        for c in rows[i] { row.push(k.simplified(k.make(TIMES, [c, k.make(POWER, [length, MINUS_ONE])]))?) }
+        all.push(row)
+    }
+    .Some(k.evaluate(k.make(TRANSPOSE, [k.matrix(all)]))?)
+}
+/// `CoordinateTransformData(a->b, what, p)`: what the named chart `a` has to do with `b`, at the point `p` or as a function of it: where a point is in the other one (`"Mapping"`), the derivatives of that, and how the directions are turned. Without arguments all pairs of charts with the same space.
+fn Kernel.about_charts(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    if n == 0 { return .Some(k.all_pairs_of_charts()?) }
+    let known = ["InverseMappingJacobian", "Mapping", "MappingJacobian", "MappingJacobianDeterminant", "OrthonormalBasisRotation", "StandardName"]
+    if n == 1 { return if k.text_of(k.arg(t, 0)) == "Properties" && k.is_text(k.arg(t, 0)) { .Some(k.make(LIST, [k.text(w) for w in known])) } else { .None } }
+    let (pair, what, metric, size) = (k.arg(t, 0), k.text_of(k.arg(t, 1)).to_owned(), k.metric_of_charts(true)?, 0u64)
+    let full = k.what(pair) == LIST && k.len(pair) == 3
+    if full { metric = k.arg(pair, 1); size = (k.small(k.arg(pair, 2)) ?? 0).unsigned_abs(); pair = k.arg(pair, 0) }
+    if k.what(pair) != RULE || !k.is_text(k.arg(t, 1)) { return .None }
+    let named: Vec<(Term, Option<Vec<Term>>)> = []
+    for i in 0..2u64 {
+        let c = k.arg(pair, i)
+        if k.is_text(c) { named.push((c, .None)) } else if k.what(c) == LIST && k.len(c) == 2 && k.is_text(k.arg(c, 0)) {
+            if full { if k.what(k.arg(c, 1)) != LIST { return .None }; named.push((k.arg(c, 0), .Some(k.args(k.arg(c, 1))))); continue }
+            // In the short form the number of coordinates can stand there.
+            let m = k.small(k.arg(c, 1)) ?? 0
+            if m < 1 || size != 0 && size != m.to_u64() { return .None }
+            size = m.to_u64()
+            named.push((k.arg(c, 0), .None))
+        } else { return .None }
+    }
+    // A name that stands for only one number of coordinates tells it, and a point has its own.
+    if !full { for (c, _) in named { let all = [m for (own, _, m, _, formula) in CHARTS if own == k.text_of(c) && !formula.is_empty()]; if all.len() == 1 { if size != 0 && size != all[0] { return .None }; size = all[0] } } }
+    if size == 0 && n == 3 && k.vector_in(k.arg(t, 2)) is .Some(p) { size = p.len() }
+    if size == 0 { k.say("CoordinateTransformData::dim: It is not clear how many coordinates there are."); return .None }
+    k.limits.check_terms(size)?
+    let (.Some(a), .Some(b)) = (k.chart_of(named[0].0, named[0].1, metric, size)?, k.chart_of(named[1].0, named[1].1, metric, size)?) else { return .None }
+    let point: Vec<Term> = if n == 3 { k.vector_in(k.arg(t, 2)) ?? [] } else { [k.make(PART, [k.make(SLOT, [ONE]), k.whole(i.to_i64() + 1)]) for i in 0..size] }
+    if point.len() != size { return .None }
+    if n == 2 && what == "Properties" { return .Some(k.make(LIST, [k.text(w) for w in known])) }
+    if n == 2 && what == "StandardName" { return .Some(k.make(LIST, [pair, metric, k.whole(size.to_i64())])) }
+    let letters = [k.fresh_name(k.name("u")) for _ in point]
+    let found: Option<Term> = match what {
+        "Mapping" => k.to_other_chart(a, b, point)?
+        "MappingJacobian" | "MappingJacobianDeterminant" | "InverseMappingJacobian" => {
+            let .Some(m) = k.slopes_of_charts(a, b, letters)? else { return .None }
+            if what == "MappingJacobian" { return .Some(k.at_point(m, letters, point, n)) }
+            let det = k.simplified(k.without_squares_of_sines(k.make(DET, [m]))?)?
+            .Some(if what == "InverseMappingJacobian" { k.simplified(k.make(TIMES, [k.without_squares_of_sines(k.make(ADJUGATE, [m]))?, k.make(POWER, [det, MINUS_ONE])]))? } else { det })
+        }
+        "OrthonormalBasisRotation" => {
+            // At the same point, which has other coordinates in the other chart.
+            let (.Some(m), .Some(l), .Some(p)) = (k.directions_of_chart(a, letters)?, k.directions_of_chart(b, letters)?, k.to_other_chart(a, b, letters)?) else { return .None }
+            let turned = k.make(DOT, [k.make(TRANSPOSE, [m]), k.fill(l, [(letters[i], k.arg(p, i)) for i in 0..size])])
+            .Some(k.simplified(k.formula_of("ReplaceAll(m,{Cos(ArcTan(a_,b_)):>a/Sqrt(a^2+b^2),Sin(ArcTan(a_,b_)):>b/Sqrt(a^2+b^2)})", [(k.name("m"), k.evaluate(turned)?)])?)?)
+        }
+        _ => .None
+    }
+    let .Some(y) = found else { return .None }
+    .Some(k.at_point(y, letters, point, n))
+}
+/// With the coordinates of the point in the place of the letters, and as a function if no point was told.
+fn Kernel.at_point(mut k: Kernel, t: Term, letters: Vec<Term>, point: Vec<Term>, n: u64) -> Term { let value = k.fill(t, [(letters[i], point[i]) for i in 0..point.len()]); if n == 3 { value } else { k.make(FUNCTION, [value]) } }
+/// A sum of products in which no sine stands twice, so that `Sin(x)^2+Cos(x)^2` is 1 wherever it is hidden.
+fn Kernel.without_squares_of_sines(mut k: Kernel, t: Term) -> Term fails { GivenUp } { k.formula_of("FixedPoint(Expand(ReplaceAll(#,Sin(a_)^n_/;n>=2:>(1-Cos(a)^2)*Sin(a)^(n-2)))&,Expand(m))", [(k.name("m"), k.evaluate(t)?)])? }
+/// `{a->b, metric, size}` for each two charts of the same space, `{"Bipolar", {a}}` with the usual letters. A letter that both of them have is `a(1)` in the second one.
+fn Kernel.all_pairs_of_charts(mut k: Kernel) -> Term fails { GivenUp } {
+    let (order, all) = ([i for i in 0..CHARTS.len], Vec.new<Term>())
+    order.sort_by({ i, j => CHARTS[i].4.is_empty().cmp(CHARTS[j].4.is_empty()).then(CHARTS[i].1.cmp(CHARTS[j].1)).then(CHARTS[i].2.cmp(CHARTS[j].2)) })
+    for i in order { for j in order {
+        let (a, b) = (CHARTS[i], CHARTS[j])
+        if a.2 != b.2 || a.4.is_empty() != b.4.is_empty() { continue }
+        let own = k.args(k.filled_formula(a.3, [])?)
+        let other = [if own.contains(p) { k.apply(p, [ONE]) } else { p } for p in k.args(k.filled_formula(b.3, [])?)]
+        let (from, to) = (k.text(a.0), k.text(b.0))
+        if !own.is_empty() { from = k.make(LIST, [from, k.make(LIST, own)]) }
+        if !other.is_empty() { to = k.make(LIST, [to, k.make(LIST, other)]) }
+        all.push(k.make(LIST, [k.make(RULE, [from, to]), k.metric_of_charts(!a.4.is_empty())?, k.whole(a.2.to_i64())]))
+    } }
+    k.make(LIST, all)
+}
+
+/// `DiffusionPDETerm({u, {x, y, ..}}, c)`: `-Div(c.Grad(u))` that is not worked out, with a matrix `c` or with a number for all directions. 0 if `u` has none of the letters.
+fn Kernel.diffusion_term(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if k.what(x) != LIST || k.len(x) != 2 { return .None }
+    let (u, place, c) = (k.arg(x, 0), k.arg(x, 1), if n > 1 { k.arg(t, 1) } else { ONE })
+    let letters: Vec<Term> = if k.what(place) == LIST { k.args(place) } else { [place] }
+    if letters.is_empty() || !letters.all({ a => k.is_name(a) && k.owner(a) is .Some(_) }) { return .None }
+    if !letters.any({ a => k.has_part(u, a) }) { return .Some(ZERO) }
+    let size = letters.len()
+    if k.what(place) != LIST || k.what(c) == LIST && !(k.square_in(c) is .Some(m) && m.len() == size) { return .None }
+    let matrix = k.evaluate(k.make(TIMES, [MINUS_ONE, if k.what(c) == LIST { c } else { k.matrix([[if i == j { c } else { ZERO } for j in 0..size] for i in 0..size]) }]))?
+    let (grad, div) = (k.make(INACTIVE, [Term.of(GRAD)]), k.make(INACTIVE, [Term.of(DIV)]))
+    .Some(k.apply(div, [k.make(DOT, [matrix, k.apply(grad, [u, place])]), place]))
+}

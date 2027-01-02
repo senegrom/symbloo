@@ -20,7 +20,7 @@ const BIND_FUNCTION: u32 = 90
 const BIND_SET: u32 = 40
 
 /// `f@x` and `x//f` are `f(x)` itself and `a~f~b` is `f(a, b)`, so they have no name.
-const OPERATORS: [Operator; 83] = [
+const OPERATORS: [Operator; 90] = [
     Operator { sign: "::", name: MESSAGE_NAME, bind: 750, place: .Together }
     Operator { sign: "?", name: PATTERN_TEST, bind: 680, place: .Left }
     Operator { sign: "=.", name: UNSET, bind: 670, place: .Behind }
@@ -106,7 +106,16 @@ const OPERATORS: [Operator; 83] = [
     Operator { sign: "\\[Rule]", name: RULE, bind: 120, place: .Right }
     Operator { sign: "\\[RuleDelayed]", name: RULE_DELAYED, bind: 120, place: .Right }
     Operator { sign: "\\[Function]", name: FUNCTION, bind: BIND_FUNCTION, place: .Right }
+    // Signs that nobody sees on most screens, so these are written as calls, see `is_only_read`.
+    Operator { sign: "\u{f3c7}", name: TRANSPOSE, bind: 670, place: .Behind }
+    Operator { sign: "\\[Transpose]", name: TRANSPOSE, bind: 670, place: .Behind }
+    Operator { sign: "\\[Conjugate]", name: CONJUGATE, bind: 670, place: .Behind }
+    Operator { sign: "\\[ConjugateTranspose]", name: CONJUGATE_TRANSPOSE, bind: 670, place: .Behind }
+    Operator { sign: "\u{f3da}", name: TENSOR_PRODUCT, bind: 487, place: .Together }
+    Operator { sign: "\\[TensorProduct]", name: TENSOR_PRODUCT, bind: 487, place: .Together }
+    Operator { sign: "\\[TensorWedge]", name: TENSOR_WEDGE, bind: 488, place: .Together }
 ]
+fn is_only_read(name: u32) -> bool { match name { TRANSPOSE | CONJUGATE | CONJUGATE_TRANSPOSE | TENSOR_PRODUCT | TENSOR_WEDGE => true, _ => false } }
 
 /// The Greek letters by their names, in the order of their numbers, where the one behind Rho is another Sigma.
 const GREEK: [str; 25] = ["Alpha", "Beta", "Gamma", "Delta", "CurlyEpsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda", "Mu", "Nu", "Xi", "Omicron", "Pi", "Rho", "FinalSigma", "Sigma", "Tau", "Upsilon", "CurlyPhi", "Chi", "Psi", "Omega"]

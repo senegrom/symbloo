@@ -143,6 +143,7 @@ fn Kernel.is_open(k: Kernel, t: Term) -> bool { k.what(t) == BLANK && k.len(t) =
 /// The operator to write `t` with, if there is one. `Plus(a)` and `Minus(a)` have none, for `+a` and `-a` are something else when they are read, and Symja does not write `x|->a` for `Function(x, a)`.
 fn Kernel.operator_for(k: Kernel, t: Term) -> Option<Operator> {
     let (name, many) = (k.what(t), k.len(t))
+    if is_only_read(name) { return .None }
     for o in OPERATORS {
         if o.name == name && name != NOBODY && name != DERIVATIVE && name != TAG_SET && (name != FUNCTION || many == 1) && (match o.place { .Before | .Behind => many == 1 && name != PLUS && name != MINUS, .Left | .Right => many == 2, .Together => many == 2 || many > 2 && name != SUBTRACT }) { return .Some(o.clone()) }
     }

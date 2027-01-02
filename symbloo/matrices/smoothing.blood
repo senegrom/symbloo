@@ -1,0 +1,306 @@
+/// Filters that weigh what lies around each entry of a list or a matrix of numbers. The bell curve of most of them is the discrete one of T. Lindeberg, `e^-t*BesselI(k, t)` with the variance `t`, which is for whole places what the curve of Gauss is for all. Behind an edge the entries of the edge are repeated, and all results are decimals.
+// After FilterFunctions.java and LocalFilterFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// How far a range `r` or `{r, s}` reaches, with halves rounded up, and the square of its standard deviation `s`, which is `r/2` if it is not told, with `w` binary digits.
+fn Kernel.range_of_bell(mut k: Kernel, t: Term, w: i64) -> Option<(u64, Real)> fails { GivenUp } {
+    let pair = k.what(t) == LIST && k.len(t) == 2
+    k.radius_and_square(if pair { k.arg(t, 0) } else { t }, if pair { Option.Some(k.arg(t, 1)) } else { Option.None }, w)?
+}
+fn Kernel.radius_and_square(mut k: Kernel, r: Term, s: Option<Term>, w: i64) -> Option<(u64, Real)> fails { GivenUp } {
+    let .Some(far) = k.near(r)? else { return .None }
+    let .Some(z) = k.value_with(s ?? r, w)? else { return .None }
+    let size = z.middle().re.round(w)
+    if !far.real || far.re < 0.0 || far.re > 1.0e9 || !z.is_real() || size.sign() < 0 { return .None }
+    let square = size.mul(size, w)
+    .Some(((far.re + 0.5).floor().to_u64(), if s is .Some(_) { square } else { square.shift(-2) }))
+}
+/// `e^-t*BesselI(i, t)` for `i` from 0 to `r`, but for one factor that they have in common.
+fn Kernel.heights_of_bell(mut k: Kernel, t: Real, r: u64, w: i64) -> Vec<Real> fails { GivenUp } {
+    k.limits.check_terms(r)?
+    let all: Vec<Real> = [Real.small(if i == 0 { 1 } else { 0 }) for i in 0..=r]
+    if t.is_zero() { return all }
+    let (x, n) = (t.to_f64(), r.to_f64())
+    if x > 1.0e6 && n * n <= 2.0 * x {
+        // H. Hankel's series for a large variance, whose terms become smaller and smaller for so few places.
+        for i in 0..=r {
+            let (four, sum, part, m) = (4 * (i * i).to_i64(), Real.small(1), Real.small(1), 1i64)
+            while part.size() > -w { k.count_step()?; part = part.mul(Real.small((2 * m - 1) * (2 * m - 1) - four), w).div(t.mul(Real.small(8 * m), w), w); sum = sum.add(part, w); m += 1 }
+            all[i] = sum
+        }
+        return all
+    }
+    // J. C. P. Miller's way: `I(m-1) = I(m+1)+2*m/t*I(m)` downwards from where it is as good as nothing beside the last one that is wanted.
+    let top = r + 1
+    while 2.0 * (fall_of_bell(top.to_f64(), x) - fall_of_bell(n, x)) < 0.7 * w.to_f64() + 10.0 { top += 1 + (top - r) / 4 }
+    let (above, now, by) = (Real.small(0), Real.small(1), Real.small(2).div(t, w))
+    for i in 0..top {
+        if i % 8 == 0 { k.count_step()? }
+        let m = top - i
+        let below = above.add(now.mul(by, w).mul(Real.small(m.to_i64()), w), w)
+        if m <= r + 1 { all[m - 1] = below.clone() }
+        above = now
+        now = below
+    }
+    all
+}
+/// About `-ln(BesselI(m, t))`.
+fn fall_of_bell(m: f64, t: f64) -> f64 { m * (m / t + (m / t * (m / t) + 1.0).sqrt()).ln() - (m * m + t * t).sqrt() }
+/// The weights from `-r` to `r`, which add up to 1.
+fn Kernel.bell_weights(mut k: Kernel, t: Real, r: u64, w: i64) -> Vec<Real> fails { GivenUp } {
+    let all = mirrored_weights(k.heights_of_bell(t, r, w)?)
+    let sum = sum_of_weights(all, w)
+    [a.div(sum, w) for a in all]
+}
+fn mirrored_weights(half: Vec<Real>) -> Vec<Real> { let r = half.len() - 1; [half[if i < r { r - i } else { i - r }].clone() for i in 0..=2 * r] }
+fn sum_of_weights(all: Vec<Real>, w: i64) -> Real { all.fold(Real.small(0), { s, a => s.add(a, w) }) }
+/// The sum of the weights times the `n`-th power of their places, counted from the middle.
+fn moment_of_weights(all: Vec<Real>, n: u64, w: i64) -> Real {
+    let (sum, r) = (Real.small(0), all.len().to_i64() / 2)
+    for i in 0..all.len() { sum = sum.add(all[i].mul(Real.small(i.to_i64() - r).power(n, w), w), w) }
+    sum
+}
+/// The `n`-th difference between the neighbours on both sides, but for a factor.
+fn Kernel.bell_slopes(mut k: Kernel, t: Real, r: u64, n: u64, w: i64) -> Vec<Real> fails { GivenUp } {
+    let all = mirrored_weights(k.heights_of_bell(t, r + n, w)?)
+    for _ in 0..n { k.count_step()?; all = [all[i + 2].sub(all[i], w) for i in 0..all.len() - 2] }
+    all
+}
+/// So many digits for the differences of `n` neighbours, which are the more alike the larger the variance is.
+fn Kernel.digits_for_slopes(k: Kernel, t: Real, n: u64) -> i64 fails { GivenUp } {
+    let w = 53 + MORE_FOR_MATRICES + (n.to_i64() + 2) * std.num.max(t.size(), 1)
+    if w > MOST_FOR_MATRICES || n > 1000 { fail GivenUp { why: "it takes too many digits" } }
+    w
+}
+
+/// `GaussianMatrix(r)` and `GaussianMatrix({r, s})`: the products of the weights of two places. `GaussianMatrix(r, {m, n})` are the differences of these orders, which are right for the power `i^m*j^n`. `GaussianMatrix({{r1, r2, ..}, {s1, s2, ..}})` is an array with an index for each of the ranges.
+fn Kernel.gaussian_matrix(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let (x, w) = (k.arg(t, 0), 53 + MORE_FOR_MATRICES)
+    if k.what(x) == LIST && k.len(x) > 0 && k.len(x) < 3 && k.what(k.arg(x, 0)) == LIST {
+        let (radii, kinds, sizes, cells) = (k.args(k.arg(x, 0)), Vec.new<Vec<Real>>(), Vec.new<u64>(), [Real.small(1)].to_vec())
+        if n == 2 || radii.is_empty() || k.len(x) == 2 && k.what(k.arg(x, 1)) == LIST && k.len(k.arg(x, 1)) != radii.len() { return .None }
+        for i in 0..radii.len() {
+            let s: Option<Term> = if k.len(x) == 1 { .None } else if k.what(k.arg(x, 1)) == LIST { .Some(k.arg(k.arg(x, 1), i)) } else { .Some(k.arg(x, 1)) }
+            let .Some((r, square)) = k.radius_and_square(radii[i], s, w)? else { return .None }
+            sizes.push(2 * r + 1)
+            let _ = k.count_cells(sizes)?
+            kinds.push(k.bell_weights(square, r, w)?)
+        }
+        for weights in kinds { let next: Vec<Real> = []; for c in cells { k.count_step()?; for b in weights { next.push(c.mul(b, w)) } }; cells = next }
+        return .Some(k.array_from(CellArray { sizes, cells: [k.double(c.to_f64()) for c in cells] }))
+    }
+    let orders: Vec<i64> = if n < 2 { [0, 0] } else if k.what(k.arg(t, 1)) == LIST { k.whole_numbers_in(k.arg(t, 1)) ?? [] } else { [k.small(k.arg(t, 1)) ?? -1 for _ in 0..2] }
+    if orders.len() != 2 || orders.any({ m => m < 0 }) { return .None }
+    let .Some((r, square)) = k.range_of_bell(x, w)? else { return .None }
+    let size = 2 * r + 1
+    let _ = k.count_cells([size, size])?
+    if orders[0] + orders[1] == 0 { let a = k.bell_weights(square, r, w)?; return .Some(k.matrix([[k.double(p.mul(q, w).to_f64()) for q in a] for p in a])) }
+    let (m, l) = (orders[0].to_u64(), orders[1].to_u64())
+    let v = k.digits_for_slopes(square, std.num.max(m, l))? + k.digits_for_slopes(square, std.num.min(m, l))?
+    let .Some((_, exactly)) = k.range_of_bell(x, v)? else { return .None }
+    let (a, b) = (k.bell_slopes(exactly, r, m, v)?, k.bell_slopes(exactly, r, l, v)?)
+    // Less the mean, if there is one, so that the differences of a constant are 0.
+    let many = Real.small(size.to_i64())
+    let mean = if m % 2 == 0 && l % 2 == 0 { sum_of_weights(a, v).mul(sum_of_weights(b, v), v).div(many.mul(many, v), v) } else { Real.small(0) }
+    let ones = [Real.small(1) for _ in a]
+    let moment = moment_of_weights(a, m, v).mul(moment_of_weights(b, l, v), v).sub(mean.mul(moment_of_weights(ones, m, v), v).mul(moment_of_weights(ones, l, v), v), v)
+    if moment.is_zero() { return .None }
+    let want = Real.small(if (m + l) % 2 == 0 { 1 } else { -1 })
+    for i in 2..=m { want = want.mul(Real.small(i.to_i64()), v) }
+    for i in 2..=l { want = want.mul(Real.small(i.to_i64()), v) }
+    let by = want.div(moment, v)
+    .Some(k.matrix([[k.double(p.mul(q, v).sub(mean, v).mul(by, v).to_f64() + 0.0) for q in b] for p in a]))
+}
+
+/// The numbers of a list, as one row, or of a matrix, and whether it is a list.
+fn Kernel.data_rows(mut k: Kernel, x: Term) -> Option<(Digital, bool)> fails { GivenUp } {
+    let row = k.vector_in(x)
+    let .Some(rows) = (if row is .Some(r) { Option.Some([r.clone()].to_vec()) } else { k.rows_in(x) }) else { return .None }
+    let .Some(d) = k.digital(rows)? else { return .None }
+    .Some((d, row is .Some(_)))
+}
+fn Kernel.smoothed(mut k: Kernel, rows: Vec<Vec<Complex>>, d: Digital, single: bool) -> Term { let m = k.matrix_from_digits(rows, d, size_of_digits(d.rows)); if single { k.arg(m, 0) } else { m } }
+/// What each row gives with these weights.
+fn Kernel.weighed(mut k: Kernel, rows: Vec<Vec<Complex>>, by: Vec<Real>, w: i64) -> Vec<Vec<Complex>> fails { GivenUp } {
+    let (r, all) = (by.len() / 2, Vec.new<Vec<Complex>>())
+    for row in rows {
+        let next: Vec<Complex> = []
+        for j in 0..row.len() {
+            let sum = zero_of_digits()
+            for i in 0..by.len() {
+                if i % 16 == 0 { k.count_step()? }
+                let z = row[std.num.min((j + i).saturating_sub(r), row.len() - 1)]
+                sum = Complex { re: sum.re.add(z.re.mul(by[i], w), w), im: if z.im.is_zero() { sum.im.clone() } else { sum.im.add(z.im.mul(by[i], w), w) } }
+            }
+            next.push(sum)
+        }
+        all.push(next)
+    }
+    all
+}
+/// With the first weights along the rows, and with the second ones along the columns.
+fn Kernel.weighed_twice(mut k: Kernel, rows: Vec<Vec<Complex>>, by: Vec<Real>, down: Vec<Real>, w: i64) -> Vec<Vec<Complex>> fails { GivenUp } { let once = k.weighed(rows, by, w)?; turned_digits(k.weighed(turned_digits(once), down, w)?) }
+fn added_rows(a: Vec<Vec<Complex>>, b: Vec<Vec<Complex>>, times: Real, w: i64) -> Vec<Vec<Complex>> { [[a[i][j].add(Complex { re: b[i][j].re.mul(times, w), im: b[i][j].im.mul(times, w) }, w) for j in 0..a[i].len()] for i in 0..a.len()] }
+
+/// `GaussianFilter(x, r)`, `LaplacianFilter(x, r)` and `LaplacianGaussianFilter(x, r)`: smoothed, the sum of the second derivatives, and that of what is smoothed.
+fn Kernel.by_weights(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, range) = (k.what(t), k.arg(t, 1))
+    let .Some((d, single)) = k.data_rows(k.arg(t, 0))? else { return .None }
+    let .Some((r, square)) = k.range_of_bell(range, d.w)? else { k.say("${k.text_of(k.head(t))}::bdrad: ${k.shown(range)} is no range."); return .None }
+    k.limits.check_terms(r)?
+    let (size, one) = ((2 * r + 1).to_i64(), [Real.small(1)].to_vec())
+    let box: Vec<Real> = [Real.small(1) for _ in 0..size]
+    if name == GAUSSIAN_FILTER { let by = k.bell_weights(square, r, d.w)?; return .Some(k.smoothed(k.weighed_twice(d.rows, by, if single { one } else { by.clone() }, d.w)?, d, single)) }
+    if r == 0 || square.is_zero() { k.say("${k.text_of(k.head(t))}::bdrad: ${k.shown(range)} is no range."); return .None }
+    if name == LAPLACIAN_FILTER {
+        // The second derivative of the smoothest curve through all values, cut off behind `r` places. What is missing in the sum is spread over all places, so that a constant gives 0.
+        // The standard deviation counts for nothing, but it must not be less than `r/2`.
+        if k.small(if k.what(range) == LIST { k.arg(range, 0) } else { range }) is .None || square.sub(Real.small((r * r).to_i64(), -2), d.w).sign() < 0 { return .None }
+        let half: Vec<Real> = [Real.pi(d.w).power(2, d.w).mul(Real.small(-2), d.w).div(Real.small(if single { 3 } else { 6 }), d.w)]
+        for i in 1..=r.to_i64() { half.push(Real.small(if i % 2 == 1 { 2 } else { -2 }).div(Real.small(i * i), d.w)) }
+        let by = mirrored_weights(half)
+        let rest = sum_of_weights(by, d.w).neg().div(Real.small(if single { size } else { size * size }), d.w)
+        if single { return .Some(k.smoothed(k.weighed(d.rows, [b.add(rest, d.w) for b in by], d.w)?, d, true)) }
+        let both = added_rows(k.weighed(d.rows, by, d.w)?, turned_digits(k.weighed(turned_digits(d.rows), by, d.w)?), Real.small(1), d.w)
+        return .Some(k.smoothed(added_rows(both, k.weighed_twice(d.rows, box, box, d.w)?, rest.shift(1), d.w), d, false))
+    }
+    let w = d.w + k.digits_for_slopes(square, 2)?
+    let .Some((_, exactly)) = k.range_of_bell(range, w)? else { return .None }
+    let (bent, even) = (k.bell_slopes(exactly, r, 2, w)?, if single { one } else { k.bell_weights(exactly, r, w)? })
+    let many = Real.small(if single { size } else { size * size })
+    let mean = sum_of_weights(bent, w).mul(sum_of_weights(even, w), w).div(many, w)
+    let moment = moment_of_weights(bent, 2, w).mul(sum_of_weights(even, w), w).sub(mean.mul(moment_of_weights(box, 2, w), w).mul(if single { Real.small(1) } else { Real.small(size) }, w), w)
+    if moment.is_zero() { return .None }
+    let (by, wide) = (Real.small(2).div(moment, w), if single { [Real.small(1)].to_vec() } else { box.clone() })
+    let sum = k.weighed_twice(d.rows, bent, even, w)?
+    if !single { sum = added_rows(sum, k.weighed_twice(d.rows, even, bent, w)?, Real.small(1), w) }
+    let all = added_rows(sum, k.weighed_twice(d.rows, box, wide, w)?, if single { mean.neg() } else { mean.shift(1).neg() }, w)
+    .Some(k.smoothed([[Complex { re: z.re.mul(by, w), im: z.im.mul(by, w) } for z in r] for r in all], d, single))
+}
+/// `GradientOrientationFilter(m, r)`: the angle between the rows and the line along which a smoothed matrix rises most, from above `-Pi/2` to `Pi/2`, with the first row above. 0 where it does not rise.
+fn Kernel.directions_of_rise(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((d, single)) = k.data_rows(k.arg(t, 0))? else { return .None }
+    let .Some((r, square)) = k.range_of_bell(k.arg(t, 1), d.w)? else { return .None }
+    if single || r == 0 || square.is_zero() || d.rows.any({ row => row.any({ z => !z.im.is_zero() }) }) { return .None }
+    let (slopes, even) = (k.bell_slopes(square, r, 1, d.w)?, k.bell_weights(square, r, d.w)?)
+    let scale = moment_of_weights(slopes, 1, d.w)
+    if scale.is_zero() { return .None }
+    let by = [a.div(scale, d.w) for a in slopes]
+    let (right, down) = (k.weighed_twice(d.rows, by, even, d.w)?, k.weighed_twice(d.rows, even, by, d.w)?)
+    // What is only left of rounded numbers is no slope.
+    let (least, angles) = (size_of_digits(d.rows) - 40, Vec.new<Vec<Term>>())
+    for i in 0..right.len() {
+        let row: Vec<Term> = []
+        for j in 0..right[i].len() {
+            k.count_step()?
+            let (x, y) = (right[i][j].re.clone(), down[i][j].re.neg())
+            let angle = if x.size() < least { if y.size() < least { Real.small(0) } else { Real.pi(64).shift(-1) } } else if y.size() < least { Real.small(0) } else { y.div(x, d.w).atan(64) }
+            row.push(k.double(angle.to_f64()))
+        }
+        angles.push(row)
+    }
+    .Some(k.matrix(angles))
+}
+/// `GaborMatrix({r, s}, {u, v}, p)`: the wave `Cos({i, j}.{u, v}-p)` under the curve of Gauss `e^(-(i^2+j^2)/(2*s^2))`, divided by the sum of that curve. With `{u}` it is a list.
+fn Kernel.gabor_matrix(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let (range, .Some(wave), w) = (k.arg(t, 0), k.vector_in(k.arg(t, 1)), 53 + MORE_FOR_MATRICES) else { return .None }
+    let .Some((r, square)) = k.range_of_bell(range, w)? else { return .None }
+    if square.is_zero() || wave.len() > 2 || r > 1000 { return .None }
+    let .Some(phase) = k.value_with(k.formula_of("Exp(-I*a)", [(k.name("a"), if n == 3 { k.arg(t, 2) } else { ZERO })])?, w)? else { return .None }
+    let (sides, sum) = (Vec.new<Vec<Complex>>(), Real.small(1))
+    for u in wave {
+        let (side, own) = (Vec.new<Complex>(), Real.small(0))
+        let .Some(turn) = k.value_with(k.formula_of("Exp(I*a)", [(k.name("a"), u)])?, w)? else { return .None }
+        for i in 0..=2 * r {
+            k.count_step()?
+            let far = i.to_i64() - r.to_i64()
+            let height = Real.small(-far * far).div(square.shift(1), w).exp(w) ?? Real.small(0)
+            own = own.add(height, w)
+            let at = turn.middle().power(far.unsigned_abs(), w)
+            side.push(Complex.real(height).mul(if far < 0 { at.conjugate() } else { at }, w))
+        }
+        sides.push(side)
+        sum = sum.mul(own, w)
+    }
+    let (start, all) = (phase.middle(), Vec.new<Vec<Term>>())
+    for a in sides[0] { k.count_step()?; all.push([k.entry_of_digits(Complex.real(a.mul(b, w).mul(start, w).re.div(sum, w)), 0.0, 20 - w) for b in (if wave.len() == 2 { sides[1].clone() } else { [one_of_digits()].to_vec() })]) }
+    .Some(if wave.len() == 2 { k.matrix(all) } else { k.make(LIST, [r[0] for r in all]) })
+}
+
+/// The doubles of a list, as one row, or of a matrix of real numbers, and whether it is a list.
+fn Kernel.double_rows(mut k: Kernel, x: Term) -> Option<(Vec<Vec<f64>>, bool)> fails { GivenUp } {
+    let row = k.vector_in(x)
+    let .Some(rows) = (if row is .Some(r) { Option.Some([r.clone()].to_vec()) } else { k.rows_in(x) }) else { return .None }
+    let all: Vec<Vec<f64>> = []
+    for r in rows { let some: Vec<f64> = []; for a in r { let .Some(v) = k.near(a)? else { return .None }; if !v.real { return .None }; some.push(v.re) }; all.push(some) }
+    .Some((all, row is .Some(_)))
+}
+fn Kernel.from_doubles(mut k: Kernel, rows: Vec<Vec<f64>>, single: bool) -> Term { let m = k.matrix([[k.double(x) for x in r] for r in rows]); if single { k.arg(m, 0) } else { m } }
+/// A number above 0, or infinity.
+fn Kernel.size_above_zero(mut k: Kernel, t: Term) -> Option<f64> fails { GivenUp } { if t == Term.of(INFINITY) || k.what(t) == DIRECTED_INFINITY && k.side(t)? == .Some(1) { .Some(std.f64.INFINITY) } else if k.near(t)? is .Some(v) && v.real && v.re > 0.0 { .Some(v.re) } else { .None } }
+/// `BilateralFilter(x, s, m)`: the mean of what is around each entry, weighed by `e^(-d^2/(2*s^2))` for the distance `d` and by `e^(-v^2/(2*m^2))` for the difference `v` of the values, so that steps stay. `MeanShiftFilter(x, r, d)`: the mean of those at most `r` places away whose value differs by at most `d`. Here nothing is
+/// behind the edge.
+fn Kernel.by_likeness(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some((rows, single)), by, last, shift) = (k.double_rows(k.arg(t, 0))?, k.arg(t, 1), k.size_above_zero(k.arg(t, 2))?, k.what(t) == MEAN_SHIFT_FILTER) else { return .None }
+    let (height, width, longest) = (rows.len(), rows[0].len(), std.num.max(rows.len(), rows[0].len()))
+    let .Some(most) = (if shift && k.arg(t, 2) == ZERO { Option.Some(0.0f64) } else { last }) else { return .None }
+    let (up, side, spread) = (0u64, 0u64, 1.0f64)
+    if shift {
+        let all: Vec<i64> = if k.what(by) == LIST { k.whole_numbers_in(by) ?? [] } else { [k.small(by) ?? -1 for _ in 0..2] }
+        if all.len() != 2 || all.any({ r => r < 0 }) { return .None }
+        up = std.num.min(all[0].to_u64(), longest)
+        side = std.num.min(all[1].to_u64(), longest)
+    } else {
+        let .Some(s) = k.size_above_zero(by)? else { return .None }
+        spread = s
+        // Behind this place the weight is below `10^-8`.
+        up = if s > longest.to_f64() { longest } else { std.num.min((s * 6.07).ceil().to_u64(), longest) }
+        side = up
+    }
+    let all: Vec<Vec<f64>> = []
+    for y in 0..height {
+        let row: Vec<f64> = []
+        for x in 0..width {
+            let (sum, whole) = (0.0f64, 0.0f64)
+            for i in y.saturating_sub(up)..std.num.min(height, y + up + 1) { for j in x.saturating_sub(side)..std.num.min(width, x + side + 1) {
+                if j % 16 == 0 { k.count_step()? }
+                let (v, a, b) = (rows[i][j] - rows[y][x], (i.to_f64() - y.to_f64()) / spread, (j.to_f64() - x.to_f64()) / spread)
+                // 0.3-0.2 is a little more than 0.1.
+                let by = if shift { if v.abs() <= most * 1.000000000001 { 1.0 } else { 0.0 } } else { (-0.5 * (a * a + b * b + v / most * (v / most))).exp() }
+                sum += by * rows[i][j]
+                whole += by
+            } }
+            row.push(sum / whole)
+        }
+        all.push(row)
+    }
+    .Some(k.from_doubles(all, single))
+}
+/// `TotalVariationFilter(x, c)`: the `u` for which `Total((u-x)^2)/2+c*v` is least, where `v` adds up how much `u` changes from each entry to the next, in parts of the largest value. By A. Chambolle's iteration, 100 times.
+fn Kernel.with_few_steps(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [MAX_ITERATIONS, METHOD]) else { return .None }
+    let times = if options[0] is .Some(m) { k.small(m) ?? 0 } else { 100 }
+    if args.is_empty() || args.len() > 2 || times < 1 || times > 100_000 || options[1] is .Some(m) && k.text_of(m) != "Gaussian" { return .None }
+    let .Some((f, single)) = k.double_rows(args[0])? else { return .None }
+    let c = if args.len() == 1 { 0.5 } else if args[1] == ZERO { 0.0 } else { k.size_above_zero(args[1])? ?? -1.0 }
+    let (height, width, most) = (f.len(), f[0].len(), f.fold(0.0f64, { m, r => r.fold(m, { n, x => std.f64.max(n, x.abs()) }) }))
+    if c < 0.0 || c == std.f64.INFINITY { return .None }
+    if c == 0.0 || most == 0.0 { return .Some(k.from_doubles(f, single)) }
+    // The flow to the right and downwards, and how much more goes out of an entry than in.
+    let (right, down) = ([[0.0f64 for _ in r] for r in f], [[0.0f64 for _ in r] for r in f])
+    for _ in 0..times {
+        for _ in 0..=height * width / 16 { k.count_step()? }
+        let all = [[out_of_entry(right, down, y, x) - f[y][x] / most / c for x in 0..width] for y in 0..height]
+        for y in 0..height { for x in 0..width {
+            let (a, b) = (if x + 1 < width { all[y][x + 1] - all[y][x] } else { 0.0 }, if y + 1 < height { all[y + 1][x] - all[y][x] } else { 0.0 })
+            let less = 1.0 + 0.25 * (a * a + b * b).sqrt()
+            right[y][x] = (right[y][x] + 0.25 * a) / less
+            down[y][x] = (down[y][x] + 0.25 * b) / less
+        } }
+    }
+    .Some(k.from_doubles([[(f[y][x] / most - c * out_of_entry(right, down, y, x)) * most for x in 0..width] for y in 0..height], single))
+}
+fn out_of_entry(right: Vec<Vec<f64>>, down: Vec<Vec<f64>>, y: u64, x: u64) -> f64 {
+    let (a, b) = (if x + 1 < right[0].len() { right[y][x] } else { 0.0 }, if y + 1 < right.len() { down[y][x] } else { 0.0 })
+    a + b - (if x > 0 { right[y][x - 1] } else { 0.0 }) - (if y > 0 { down[y - 1][x] } else { 0.0 })
+}

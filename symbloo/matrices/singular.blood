@@ -1,0 +1,191 @@
+/// Singular values, and what rests on them: the inverse of any matrix in the sense of Moore and Penrose, and solutions that come as near as possible.
+// After LinearAlgebra.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The columns of `u` and of `v`, each with the length 1 and at right angles to the others, and the singular values between them, the largest first.
+struct Singular { u: Vec<Vec<Complex>>, s: Vec<Real>, v: Vec<Vec<Complex>> }
+/// Two columns are turned until they are at right angles, and that for all pairs, again and again.
+fn Kernel.singular_digits(mut k: Kernel, d: Digital) -> Singular fails { GivenUp } {
+    let (m, n, w) = (d.rows.len(), d.rows[0].len(), d.w)
+    if m < n { let other = k.singular_digits(Digital { rows: turned_digits(d.rows), w, right: d.right })?; return Singular { u: other.v.clone(), s: other.s.clone(), v: other.u.clone() } }
+    let (a, v, open) = ([[d.rows[i][j].clone() for i in 0..m] for j in 0..n], unit_digits(n), true)
+    for _ in 0..200u64 {
+        if !open { break }
+        open = false
+        for p in 0..n { for q in p + 1..n {
+            k.count_step()?
+            let (x, y, both) = (product_of_digits(a[p], a[p], w).re, product_of_digits(a[q], a[q], w).re, product_of_digits(a[p], a[q], w))
+            if both.is_zero() || 2 * both.size() <= x.size() + y.size() - 2 * (w - 16) { continue }
+            open = true
+            // `b[q]` is turned first so that the product is real.
+            let (size, unit) = if both.im.is_zero() { (both.re.clone(), one_of_digits()) } else { let s = both.abs(w); (s.clone(), both.div(Complex.real(s), w)) }
+            let half = y.sub(x, w).div(size, w).shift(-1)
+            let t = Real.small(1).div(half.abs().add(half.mul(half, w).add(Real.small(1), w).sqrt(w) ?? Real.small(1), w), w)
+            if half.sign() > 0 { t = t.neg() }
+            let c = Real.small(1).div(t.mul(t, w).add(Real.small(1), w).sqrt(w) ?? Real.small(1), w)
+            let (c, s) = (Complex.real(c.clone()), Complex.real(c.mul(t, w)))
+            turn_rows(mut a, p, q, c, s, unit, w)
+            turn_rows(mut v, p, q, c, s, unit, w)
+        } }
+    }
+    let sizes = [product_of_digits(r, r, w).re.sqrt(w) ?? Real.small(0) for r in a]
+    let order = [i for i in 0..n]
+    order.sort_by({ i, j => sizes[j].cmp(sizes[i]) })
+    // What is so much smaller than the largest one is only there because of rounding. A matrix of zeros has no other values.
+    let (least, u) = (if sizes[order[0]].is_zero() { 0 } else { sizes[order[0]].size() - w + 40 }, Vec.new<Vec<Complex>>())
+    for i in order { if sizes[i].size() > least { let by = Complex.real(Real.small(1).div(sizes[i], w)); u.push([z.mul(by, w) for z in a[i]]) } }
+    let s = [if sizes[i].size() > least { sizes[i].clone() } else { Real.small(0) } for i in order]
+    complete_basis(mut u, m, w)
+    Singular { u, s, v: [v[i].clone() for i in order] }
+}
+/// `c*x-s*y` and `s*x+c*y` in the places of the rows `x` and `y`, where `y` is divided by `unit` first.
+fn turn_rows(mut a: Vec<Vec<Complex>>, p: u64, q: u64, c: Complex, s: Complex, unit: Complex, w: i64) {
+    for i in 0..a[p].len() { let (x, y) = (a[p][i].clone(), a[q][i].mul(unit.conjugate(), w)); a[p][i] = c.mul(x, w).sub(s.mul(y, w), w); a[q][i] = s.mul(x, w).add(c.mul(y, w), w) }
+}
+/// Adds rows until there are `n`, each with the length 1 and at right angles to all others: what is left of a unit vector without the others.
+fn complete_basis(mut rows: Vec<Vec<Complex>>, n: u64, w: i64) {
+    let from = 0u64
+    while rows.len() < n {
+        let x = [if i == from % n { one_of_digits() } else { zero_of_digits() } for i in 0..n]
+        for _ in 0..2u64 { for r in rows { let by = product_of_digits(r, x, w); for i in 0..n { x[i] = x[i].sub(by.mul(r[i], w), w) } } }
+        let size = product_of_digits(x, x, w).re
+        // One of them always keeps the `n`th part of its length.
+        if !size.is_zero() && size.size() >= -1 - binary_length(n.to_i64()) { let by = Complex.real(Real.small(1).div(size.sqrt(w) ?? Real.small(1), w)); rows.push([z.mul(by, w) for z in x]) }
+        from += 1
+    }
+}
+
+/// Below this part of the largest one a singular value of a matrix of decimals counts as 0: a hundred times the last digit of a double, or what is behind the right digits.
+fn Digital.cut(d: Digital) -> Real { if d.right > 0.0 { tenth_to(d.right) } else { Real.small(100, -52) } }
+/// `SingularValueDecomposition(m)`: `{u, s, v}` with `m == u.s.ConjugateTranspose(v)`, where the columns of `u` and of `v` have the length 1 and stand at right angles.
+fn Kernel.singular_values_and_vectors(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.rows_in(x) else { return .None }
+    let (m, n) = (rows.len(), rows[0].len())
+    if k.has_decimal(x) {
+        let .Some(d) = k.digital(rows)? else { return .None }
+        let all = k.singular_digits(d)?
+        let least = all.s[0].size() - d.w + 40
+        let (u, v) = (k.matrix_from_digits([[all.u[j][i].clone() for j in 0..m] for i in 0..m], d, 0), k.matrix_from_digits([[all.v[j][i].clone() for j in 0..n] for i in 0..n], d, 0))
+        let s = k.matrix([[k.entry_of_digits(if i == j { Complex.real(all.s[i].clone()) } else { zero_of_digits() }, d.right, least) for j in 0..n] for i in 0..m])
+        return .Some(k.make(LIST, [u, s, v]))
+    }
+    // The squares of the singular values are the eigenvalues of this product.
+    let turned = k.evaluate(k.make(CONJUGATE_TRANSPOSE, [x]))?
+    let square = k.evaluate(k.make(DOT, [turned, x]))?
+    let (.Some(squares), .Some(given)) = (k.eigenvalues(square)?, k.eigenvectors(square)?) else { return .None }
+    if squares.any({ a => k.is_long_number(a) }) { return .None }
+    let (sizes, v, u): (Vec<Term>, Vec<Vec<Term>>, Vec<Vec<Term>>) = ([], [], [])
+    for (w, length) in k.without_earlier(given, .None)? {
+        sizes.push(k.evaluate(k.make(POWER, [squares[v.len()], HALF]))?)
+        v.push(k.over_length(w, length)?)
+        if squares[sizes.len() - 1] == ZERO || u.len() >= m { continue }
+        // The image before its length is made 1, for that has fewer roots in it.
+        let image = k.evaluate(k.make(DOT, [x, w]))?
+        u.push(k.over_length(image, k.product_by(.None, image, image)?)?)
+    }
+    if u.len() < m {
+        // The vectors that the other way round become 0.
+        let .Some(r) = k.reduced_rows(k.rows_in(turned) ?? [], m)? else { return .None }
+        let rest = k.null_space(r, m)
+        u.append_move(k.at_right_angles([k.args(a) for a in rest], true)?)
+    }
+    if u.len() != m { return .None }
+    .Some(k.make(LIST, [k.matrix([[u[j][i] for j in 0..m] for i in 0..m]), k.matrix([[if i == j { sizes[i] } else { ZERO } for j in 0..n] for i in 0..m]), k.matrix([[v[j][i] for j in 0..n] for i in 0..n])]))
+}
+/// `SingularValueList(m, n)`: those that are not 0, the largest first, or the first `n` of all of them, or the last ones for an `n` below 0, or the one at `{n}`. With `Tolerance -> t` what is smaller than that part of the largest one is 0.
+fn Kernel.singular_value_list(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [TOLERANCE]) else { return .None }
+    if args.len() > 2 { return .None }
+    let .Some(rows) = k.rows_in(args[0]) else { return .None }
+    let (many, decimal) = (std.num.min(rows.len(), rows[0].len()), k.has_decimal(args[0]))
+    let (all, zero) = (Vec.new<Term>(), if decimal { k.double(0.0) } else { ZERO })
+    let exact: Option<Vec<Term>> = if decimal { .None } else { k.exact_singular_values(rows)? }
+    let part = if options[0] is .Some(p) { let .Some(x) = k.near(p)? else { return .None }; Option.Some(x.re) } else { Option<f64>.None }
+    if exact is .Some(some) {
+        for a in some { if a != ZERO { all.push(a) } }
+        if part is .Some(p) && p > 0.0 && !all.is_empty() { let .Some(most) = k.near(all[0])? else { return .None }; let left: Vec<Term> = []; for a in all { if k.near(a)? is .Some(x) && x.re >= p * most.re { left.push(a) } }; all = left }
+    } else {
+        let .Some(d) = k.digital(rows)? else { return .None }
+        let found = k.singular_digits(d)?
+        // Of an exact matrix no value is too small to be told from 0.
+        let cut = if part is .Some(p) { Real.of_f64(std.f64.max(p, 0.0)) ?? Real.small(0) } else if decimal { d.cut() } else { Real.small(0) }
+        for s in found.s { if s.sign() > 0 && s >= found.s[0].mul(cut, 60) { all.push(k.entry_of_digits(Complex.real(s.clone()), d.right, -EXACT_BITS)) } }
+        // All values of a matrix without any are kept.
+        if all.is_empty() { all = Vec.filled(many, zero) }
+    }
+    if exact is .Some(_) && all.is_empty() && k.is_nothing_but_zeros(rows) { all = Vec.filled(many, ZERO) }
+    if args.len() == 1 { return .Some(k.make(LIST, all)) }
+    if all.len() < many { all.append_move(Vec.filled(many - all.len(), zero)) }
+    if k.what(args[1]) != LIST && k.small(args[1]) is .Some(n) { let left = std.num.min(n.unsigned_abs(), many); return if n == 0 { .None } else { .Some(k.make(LIST, if n > 0 { all[..left] } else { all[many - left..] })) } }
+    let .Some(places) = k.places_to_take(many.to_i64(), args[1]) else { return .None }
+    .Some(k.make(LIST, [all[i] for i in places]))
+}
+fn Kernel.is_nothing_but_zeros(k: Kernel, rows: Vec<Vec<Term>>) -> bool { rows.all({ r => r.all({ a => k.number_of(a) is .Some(n) && n.is_zero() }) }) }
+/// The roots of the eigenvalues of `m'.m`, or of `m.m'` if that is smaller. Nothing if there is no short formula for them.
+fn Kernel.exact_singular_values(mut k: Kernel, rows: Vec<Vec<Term>>) -> Option<Vec<Term>> fails { GivenUp } {
+    let m = k.matrix(rows)
+    let turned = k.evaluate(k.make(CONJUGATE_TRANSPOSE, [m]))?
+    let square = k.evaluate(k.make(DOT, if rows.len() < rows[0].len() { [m, turned] } else { [turned, m] }))?
+    let .Some(squares) = k.eigenvalues(square)? else { return .None }
+    if squares.any({ a => k.is_long_number(a) }) { return .None }
+    let all: Vec<Term> = []
+    for a in squares {
+        // `Sqrt(1+2*Pi+Pi^2)` is `1+Pi`.
+        let root = k.evaluate(k.make(POWER, [a, HALF]))?
+        if k.is_power(root) && k.what(k.arg(root, 0)) == PLUS { let other = k.evaluate(k.make(POWER, [k.factored(k.arg(root, 0))?, HALF]))?; if k.notes[other.at.to_u64()].size < k.notes[root.at.to_u64()].size { root = other } }
+        all.push(root)
+    }
+    .Some(all)
+}
+
+/// `PseudoInverse(m)`: the matrix `x` with `m.x.m == m`, `x.m.x == x`, and products that are their own conjugates, turned over. An exact one comes from a product `b.c` that is `m`, with as many columns in `b` as `m` has independent ones.
+fn Kernel.pseudo_inverse(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [TOLERANCE, ZERO_TEST]) else { return .None }
+    let (x, .Some(rows)) = (args[0], k.rows_in(args[0])) else { return .None }
+    if args.len() > 1 { return .None }
+    if k.has_decimal(x) && k.digital(rows)? is .Some(d) {
+        let part = if options[0] is .Some(p) { let .Some(z) = k.near(p)? else { return .None }; Real.of_f64(std.f64.max(z.re, 0.0)) ?? Real.small(0) } else { d.cut() }
+        let y = k.pseudo_inverse_digits(d, part)?
+        return .Some(k.matrix_from_digits(y, d, size_of_digits(y)))
+    }
+    let columns = rows[0].len()
+    let .Some(r) = k.reduced_rows(rows, columns)? else { return .None }
+    let rank = r.pivots.len()
+    if rank == 0 { return .Some(k.matrix([[ZERO for _ in rows] for _ in 0..columns])) }
+    if rank == rows.len() && rank == columns { return k.inverse(x)? }
+    let (b, c) = (k.matrix([[row[p] for p in r.pivots] for row in rows]), k.matrix(r.rows[0..rank]))
+    let (bt, ct) = (k.evaluate(k.make(CONJUGATE_TRANSPOSE, [b]))?, k.evaluate(k.make(CONJUGATE_TRANSPOSE, [c]))?)
+    let (.Some(left), .Some(right)) = (k.inverse(k.evaluate(k.make(DOT, [c, ct]))?)?, k.inverse(k.evaluate(k.make(DOT, [bt, b]))?)?) else { return .None }
+    .Some(k.evaluate(k.make(DOT, [ct, left, right, bt]))?)
+}
+fn Kernel.pseudo_inverse_digits(mut k: Kernel, d: Digital, part: Real) -> Vec<Vec<Complex>> fails { GivenUp } {
+    let (all, y) = (k.singular_digits(d)?, [[zero_of_digits() for _ in d.rows] for _ in d.rows[0]])
+    for i in 0..all.s.len() {
+        if all.s[i].sign() <= 0 || all.s[i] < all.s[0].mul(part, 60) { continue }
+        let by = Complex.real(Real.small(1).div(all.s[i], d.w))
+        for a in 0..y.len() { k.count_step()?; let f = all.v[i][a].mul(by, d.w); for b in 0..y[a].len() { y[a][b] = y[a][b].add(f.mul(all.u[i][b].conjugate(), d.w), d.w) } }
+    }
+    y
+}
+/// `LeastSquares(m, b)`: an `x` for which `m.x` comes as near to `b` as it can, also for the columns of a matrix `b`. With decimals it is the shortest one, and otherwise the one in which whatever is free is 0.
+fn Kernel.least_squares(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, _)) = k.options_behind(t, [TOLERANCE, METHOD]) else { return .None }
+    if args.len() != 2 { return .None }
+    let (.Some(rows), b) = (k.rows_in(args[0]), args[1]) else { return .None }
+    let vector = k.rows_in(b) is .None
+    if k.what(b) != LIST || k.len(b) != rows.len() || vector && k.args(b).any({ a => k.what(a) == LIST }) { return .None }
+    let right = k.rows_in(b) ?? [[a] for a in k.args(b)]
+    if k.has_decimal(args[0]) || k.has_decimal(b) {
+        let both = [rows[i].clone() for i in 0..rows.len()]
+        for i in 0..rows.len() { both[i].append_move(right[i].clone()) }
+        // Together, so that both have as many digits as the less exact one.
+        let .Some(d) = k.digital(both)? else { return .None }
+        let n = rows[0].len()
+        let (m, other) = (Digital { rows: [r[..n].to_vec() for r in d.rows], w: d.w, right: d.right }, [r[n..].to_vec() for r in d.rows])
+        let x = k.times_digits(k.pseudo_inverse_digits(m, m.cut())?, other, d.w)?
+        let y = k.matrix_from_digits(x, d, size_of_digits(x))
+        return .Some(if vector { k.make(LIST, [k.arg(r, 0) for r in k.args(y)]) } else { y })
+    }
+    let turned = k.evaluate(k.make(CONJUGATE_TRANSPOSE, [args[0]]))?
+    k.linear_solve(k.evaluate(k.make(DOT, [turned, args[0]]))?, k.evaluate(k.make(DOT, [turned, b]))?)?
+}
