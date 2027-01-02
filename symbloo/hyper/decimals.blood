@@ -1,0 +1,59 @@
+/// Hypergeometric functions and their relatives with decimals among their arguments, and those whose arguments are lists of numbers.
+namespace symbloo
+
+/// Whether some arguments of this function are lists of its parameters.
+fn has_rows(name: u32) -> bool { match name { HYPERGEOMETRIC_PFQ | HYPERGEOMETRIC_PFQ_REGULARIZED | MEIJER_G => true, _ => false } }
+/// The arguments of a function with the numbers of its lists one after the other, behind how many there are in each: `HypergeometricPFQ({a, b}, {c}, z)` as 2, 1, a, b, c, z, and `MeijerG({{a}, {}}, {{b}, {c}}, z)` as 1, 0, 1, 1, a, b, c, z. All others as they stand.
+fn Kernel.numbers_of(mut k: Kernel, t: Term) -> Vec<Term> {
+    if !has_rows(k.what(t)) || k.len(t) != 3 || k.what(k.arg(t, 0)) != LIST || k.what(k.arg(t, 1)) != LIST { return k.args(t) }
+    let rows: Vec<Term> = []
+    if k.what(t) == MEIJER_G { for i in 0..2u64 { let pair = k.arg(t, i); if k.len(pair) != 2 || !k.args(pair).all({ r => k.what(r) == LIST }) { return k.args(t) }; for r in k.args(pair) { rows.push(r) } } } else { rows.push(k.arg(t, 0)); rows.push(k.arg(t, 1)) }
+    let all = [k.whole(k.len(r).to_i64()) for r in rows]
+    for r in rows { for a in k.args(r) { all.push(a) } }
+    all.push(k.arg(t, 2))
+    all
+}
+/// Whether an argument of such a function is a value without letters: a list of these, or of lists of them.
+fn Kernel.is_numeric_row(k: Kernel, t: Term) -> bool { if k.what(t) == LIST { k.parts_of(t).any({ a => !k.is_numeric_row(a) }) == false } else { k.notes[t.at.to_u64()].numeric } }
+
+/// One of these functions of numbers, of which one is a decimal; they are `row` without lists. Where it has no value by its digits it can be infinite like that of the exact numbers, or have a value that only they show. If not, it stays, with all its numbers as decimals.
+fn Kernel.hyper_of_decimals(mut k: Kernel, t: Term, row: [Term]) -> Option<Term> fails { GivenUp } {
+    let flat = k.apply(k.head(t), row)
+    if k.by_doubles(flat)? is .Some(u) { return .Some(u) }
+    k.limits.check()?
+    if k.what(t) == Q_POCHHAMMER && row.len == 3 && k.is_q_pole(row[0], row[1], row[2]) { return .Some(Term.of(COMPLEX_INFINITY)) }
+    // A sum with very many terms takes too long exactly, for the digits of its fractions add up.
+    let exact = k.with_exact_numbers(t)
+    if exact != t && row[0..row.len - 1].all({ a => !(k.number_of(a) is .Some(n) && n.to_f64s().0.abs() > 1.0e4) }) {
+        let u = k.evaluate(exact)?
+        if k.what(u) == DIRECTED_INFINITY || u == Term.of(INDETERMINATE) { return .Some(u) }
+        if k.number_of(u) is .Some(n) { let y = n.to_decimal(); return .Some(k.number(move y)) }
+        if k.what(u) != k.what(t) && k.notes[u.at.to_u64()].numeric { let y = k.numeric(u, if row.any({ a => k.is_double(a) }) { -1.0 } else { k.best_digits(row) })?; if k.is_number(y) || k.what(y) == OVERFLOW { return .Some(y) } }
+    }
+    if k.is_beyond_doubles(k.what(t), row) { return .Some(k.make(OVERFLOW, [])) }
+    if !row.any({ a => k.is_double(a) }) { return .None }
+    let all = k.with_doubles(t)
+    if all == t { .None } else { .Some(all) }
+}
+/// Whether a is a power q^i with i from 1 to -n, so that a factor below the line is 0.
+fn Kernel.is_q_pole(mut k: Kernel, a: Term, q: Term, n: Term) -> bool {
+    let (.Some(x), .Some(y), .Some(many)) = (k.real_of(a), k.real_of(q), k.real_of(n)) else { return false }
+    if many.sign() >= 0 || !many.is_whole() || y.sign() <= 0 || x.sign() <= 0 || y == Real.small(1) { return false }
+    let i = (x.log2() / y.log2()).round()
+    if i < 1.0 || i > -many.to_f64() || i > 1.0e6 { false } else { y.pow(i.to_i64(), EXACT_BITS) == .Some(x) }
+}
+/// A real number exactly as it is.
+fn Kernel.real_of(mut k: Kernel, t: Term) -> Option<Real> { let y = k.rational(k.exactly(t)?)?; if y.denominator().twos() + 1 == y.denominator().bits() { .Some(Real.of(y.numerator().to_owned(), -(y.denominator().twos().to_i64()))) } else { .None } }
+/// What `N` makes of a call without letters that has no value: one of these functions has decimals for its numbers then, and all others stay.
+fn Kernel.without_value(mut k: Kernel, t: Term, p: f64) -> Term fails { GivenUp } { if k.is_applied(t) && table_of(k.what(t)) == OF_HYPER { let args = [k.numeric(a, p)? for a in k.args(t)]; k.apply(k.head(t), args) } else { t } }
+/// Whether it is larger than any number that can be given: 0F1 is about e^(2 sqrt z), 1F1 e^z, and the function of Mittag and Leffler e^(z^(1/a)).
+fn Kernel.is_beyond_doubles(k: Kernel, name: u32, row: [Term]) -> bool {
+    if k.number_of(row[row.len - 1]) is .Some(n) && k.number_of(row[0]) is .Some(m) {
+        let ((z, im), (a, side)) = (n.to_f64s(), m.to_f64s())
+        if im != 0.0 || side != 0.0 || z <= 0.0 || a <= 0.0 { return false }
+        return match name { HYPERGEOMETRIC0_F1 => 2.0 * z.sqrt() > 2.0e12, HYPERGEOMETRIC1_F1 => z > 2.0e12, MITTAG_LEFFLER_E => z.ln() / a > 29.0, _ => false }
+    }
+    false
+}
+fn Kernel.with_exact_numbers(mut k: Kernel, t: Term) -> Term { if k.is_number(t) { k.exactly(t) ?? t } else if k.is_applied(t) { let args = [k.with_exact_numbers(a) for a in k.args(t)]; k.apply(k.head(t), args) } else { t } }
+fn Kernel.with_doubles(mut k: Kernel, t: Term) -> Term { if k.number_of(t) is .Some(n) && n.is_exact() { let y = n.to_decimal(); k.number(move y) } else if k.is_applied(t) { let args = [k.with_doubles(a) for a in k.args(t)]; k.apply(k.head(t), args) } else { t } }

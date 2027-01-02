@@ -12,6 +12,7 @@
 | `functions` | `Sin`, `Log`, `Abs`, `Floor` and their relatives; decimals, and the value of an expression with as many digits as wanted | `eval`, `digits` |
 | `forms` | expressions as polynomials, and back; `Expand`, `Together`, `Factor`, `Apart`, `Collect`, `Simplify` and their relatives | `eval`, `poly` |
 | `integers` | number theory, counting, digits; `Gamma`, `Erf` and other functions with names of their own, and polynomials with names | `functions`, `forms` |
+| `hyper` | hypergeometric functions with any numbers of parameters, and the many functions that they make or that belong to them: digits, rules, slopes, series | `integers`, `calculus` |
 | `steps` | whether something is zero; a field for the entries of a matrix, and its steps by Gauss and Jordan | `functions`, `forms` |
 | `lists` | lists, tables and loops; matrices; equations, and inequalities with one unknown | `steps` |
 | `structures` | associations, sparse arrays, and what is found, chosen, grouped and padded in lists | `lists` |
@@ -112,12 +113,13 @@ where it has none, as `ArcCos(x)` at 1, the change itself is taken. This holds t
 
 Beside such a number an exact one has as many digits as are needed, and beside a double only the double's digits count.
 
-Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with the simplest fractions that the numbers can be, in decimals with
-25 digits more than the best of them has, and then again with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. More than 12 parts of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken
-times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
+Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with its numbers in decimals with 25 digits more than the best of them has, and then again
+with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. In the place of a number stands the simple fraction that it seems to be, `1/3` for `0.33333`, but only if no more than one in ten thousand comes as near by chance. More than 12 parts
+of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted
+on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
 
-In a result with letters a moved number can change what both sides of a fraction are multiplied with, and then its numbers say nothing. So where one of them jumps, every sum is written with its last number taken out (`with_leads`), and compared again. Where the result has another form altogether, as where something cancels for the
-simplest numbers only, its numbers have no more right digits than the worst of those given.
+A double zero of a polynomial falls apart into two when a number is moved, and is found again in both (`beside`). In a result with letters a moved number can change what both sides of a fraction are multiplied with, so where one of its numbers jumps, every sum is written with its last number taken out (`with_leads`). Where the
+numbers cannot be compared even then, for a 1 is not written and 0.99999 is, numbers are put in the place of the letters, and the result gets so many digits that its value says to be off by as much as it changes (`by_values`).
 
 Whether a matrix can be singular within the errors of its entries is told by an elimination that carries an error along for every entry, and goes on with the number that is known best (`rank_by_digits`). Then `Inverse` and `LinearSolve` say so instead of a result without one right digit. `MatrixRank` and `NullSpace` take no
 entry for better known than to the last digit of the largest one, as with doubles.
@@ -180,6 +182,31 @@ That of the third kind has for real numbers the value between both sides where i
 A hidden zero, as `ChebyshevT(1.5,0.5)`, is looked for with some 2200 binary digits more, which is further than from the largest double to the smallest. What is exactly 0 says so at once. A number of which nothing is certain even then is 0.0 only if it is smaller than any double, and
 otherwise it has no value: so what a function says about its error may be too much, but never makes a wrong number. Too little it must not be. A test asks for that for each value from mpmath, and others for more than a thousand random numbers in difficult places, with few digits against many (`values_tests.blood`): beside
 poles and jumps, very far out, very near to 0, and with one part of a complex number much smaller than the other. Such a place shows a factor that somebody has forgotten, as that by which an exponent is large, where a middle one never would.
+
+## Hypergeometric functions and their relatives
+
+All of them are in `hyper`, and like the other special functions they have rules (`known.blood`, as they would be typed), digits (one line for each in `hyper_about`, `values.blood`) and slopes (`slopes.blood`).
+
+Nearly all digits come from one function: `Complex.hyper` (`any_series.blood`) is the series with any numbers above and below the line, or what it goes on to. With not more numbers above than below the series has a sum everywhere, and only its largest terms have to be known before, to take
+so many digits more. With one more above it has one inside of the circle |z| = 1. There are four ways then, and the one that needs the fewest steps is taken:
+
+- the series itself;
+- outside, the series in `1/z`, one for each number above;
+- on and near the circle the first N terms, and for all others a series in 1/N, whose coefficients follow from the quotient of two terms. That is good also where the sum has no terms that get small, for it is what the sum goes on to;
+- beside 1, where none of these gets to an end, steps along the differential equation: its first coefficients of Taylor at one place give those at the next one. They are worked out twice, with more digits and shorter steps the second time, and what both differ by is the bound.
+
+With still more numbers above the terms only get small for a while, and elsewhere the series in `1/z` is the function.
+
+Many functions are sums of several such series with gamma functions, as `MeijerG`. A `HyperPart` is one of these. Where some of them are infinite and only their sum is not, `sum_of_parts` moves their numbers by something tiny, takes more digits, and sees from a second sum, moved twice as far, how much
+that has changed. A series divided by the gamma function of a number below the line is never infinite, and if all parts are exactly 0 the sum is.
+
+`AppellF1` in two numbers goes the same way: from a place where its double sum is quick along a line to the one that is asked for, around the places where it has no value. The function of Lerch and the polylogarithm have, beside 1, a series in `ln z` whose coefficients are zeta functions; all these are worked
+out at once. What the shares of the gamma and beta functions are for large numbers comes from an integral along a line on which all of it is in one place (`shares.blood`), and so does the function of Marcum. So a share is right also if it is 10^-300, and the side on which less lies is the one that is worked out.
+
+Along a cut the value is that of the side on which Mathematica has it: below the numbers above 1 for the hypergeometric functions. What nobody knows, as the values of `a` in Mathieu's equation behind a place where two of them meet, stays.
+
+Two kinds of tests find more than any table. Whatever a rule makes of a function has to have the value that its digits have, and so have derivatives and series beside a place: that is asked for random numbers of each function, and it has found rules that were wrong for orders below 0. And with few digits
+none may be farther off than it says from what it is with many.
 
 ## The search for a zero
 

@@ -28,6 +28,8 @@ struct Work {
     near: Map<Term, Option<Near>> = Map.new()
     /// The rules of `integers/special.blood` by the function that they are about, as soon as one is asked for.
     known: Map<u32, Vec<(Term, Term)>> = Map.new()
+    /// The same of `hyper/known.blood`.
+    hyper: Map<u32, Vec<(Term, Term)>> = Map.new()
     /// What was said, each with the name of the message before it, and what was printed; the names of those that nobody wants to hear, and how many there were when `$MessageList` got its value, see `talk/said.blood`.
     /// What functions are in terms of others, see `assume/expansions.blood`.
     expansions: Map<u32, Vec<FunctionRule>> = Map.new()

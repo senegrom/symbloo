@@ -1,0 +1,130 @@
+/// Angular momentum in quantum mechanics: the symbols of Wigner with three and six numbers, the coefficients of Clebsch and Gordan, and the matrices of a rotation.
+// After QuantumPhysicsFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// A number with a factor and a root of a fraction: `c*Sqrt(q)`.
+struct RootOfFraction { c: Fraction, q: Fraction }
+
+/// No number is larger than half of this.
+const LARGEST_SPIN: i64 = 4000
+/// Twice each of these, if all are halves of whole numbers and not too large. Nothing if one is not a number of this kind, and `-1` in the second place where it is one that is too large.
+fn Kernel.twice_spins(mut k: Kernel, all: [Term]) -> Option<Vec<i64>> {
+    let twice: Vec<i64> = []
+    for a in all { let q = k.rational(k.exactly(a)?)?.mul(Fraction.small(2)); if !q.is_whole() || q.abs() > Fraction.small(LARGEST_SPIN) { return .None }; twice.push(q.numerator().to_i64()?) }
+    .Some(twice)
+}
+/// Whether three numbers, all doubled, can be the sides of a triangle whose sum is whole.
+fn is_triangle(a: i64, b: i64, c: i64) -> bool { a >= 0 && b >= 0 && c >= 0 && (a + b + c) % 2 == 0 && c <= a + b && c >= (a - b).abs() }
+/// (a + b - c)! (a - b + c)! (b + c - a)! / (a + b + c + 1)!, all of them doubled.
+fn triangle_part(a: i64, b: i64, c: i64) -> Option<Fraction> { .Some(Fraction.of(factorial(((a + b - c) / 2).to_u64())?.mul(factorial(((a - b + c) / 2).to_u64())?).mul(factorial(((b + c - a) / 2).to_u64())?), factorial(((a + b + c) / 2 + 1).to_u64())?)) }
+
+/// The symbol with three numbers j and what they have in one direction, all of them doubled, by the formula of G. Racah. It is 0 if the three do not fit together.
+fn wigner_three(d: [i64]) -> Option<RootOfFraction> {
+    let (a, b, c, m, n, o) = (d[0], d[1], d[2], d[3], d[4], d[5])
+    let none = RootOfFraction { c: Fraction.small(0), q: Fraction.small(0) }
+    if m + n + o != 0 || !is_triangle(a, b, c) || m.abs() > a || n.abs() > b || o.abs() > c || (a - m) % 2 != 0 || (b - n) % 2 != 0 || (c - o) % 2 != 0 { return .Some(none) }
+    let (q, sum) = (triangle_part(a, b, c)?, Fraction.small(0))
+    for (j, i) in [(a, m), (b, n), (c, o)] { q = q.mul(Fraction.whole(factorial(((j + i) / 2).to_u64())?.mul(factorial(((j - i) / 2).to_u64())?))) }
+    for t in 0..=(a + b - c) / 2 {
+        let all = [t, (c - b + m) / 2 + t, (c - a - n) / 2 + t, (a + b - c) / 2 - t, (a - m) / 2 - t, (b + n) / 2 - t]
+        if all.any({ x => x < 0 }) { continue }
+        let below = Whole.of(1)
+        for x in all { below = below.mul(factorial(x.to_u64())?) }
+        let part = Fraction.of(Whole.of(1), below)
+        sum = if t % 2 == 0 { sum.add(part) } else { sum.sub(part) }
+    }
+    .Some(RootOfFraction { c: if ((a - b - o) / 2) % 2 == 0 { sum } else { sum.neg() }, q })
+}
+fn Kernel.root_of_fraction(mut k: Kernel, x: RootOfFraction) -> Term fails { GivenUp } { if x.c.is_zero() { ZERO } else { k.product_term([k.fraction(x.c.clone()), k.make(POWER, [k.fraction(x.q.clone()), HALF])])? } }
+
+/// `ThreeJSymbol({j1, m1}, {j2, m2}, {j3, m3})`, and `ClebschGordan` of the same, which is that with -m3 times (-1)^(j1 - j2 + m3) sqrt (2 j3 + 1). Where one m is a letter there is at most one number for it for which the symbol is not 0.
+fn Kernel.three_j(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let pairs = k.args(t)
+    if !pairs.all({ p => k.what(p) == LIST && k.len(p) == 2 }) { return .None }
+    let (clebsch, j, m) = (k.what(t) == CLEBSCH_GORDAN, [k.arg(p, 0) for p in pairs], [k.arg(p, 1) for p in pairs])
+    let numbers = j.all({ x => k.is_number(x) })
+    let open = [i for i in 0..3u64 if !k.is_number(m[i])]
+    if numbers && open.len() == 1 && k.is_name(m[open[0]]) {
+        // The sum of the three is 0, or the first two together are the third one.
+        let i = open[0]
+        let (x, y) = (m[(i + 1) % 3], m[(i + 2) % 3])
+        let forced = k.evaluate(if !clebsch { k.make(TIMES, [MINUS_ONE, k.make(PLUS, [x, y])]) } else if i == 2 { k.make(PLUS, [x, y]) } else { k.make(PLUS, [m[2], k.make(TIMES, [MINUS_ONE, m[1 - i]])]) })?
+        let name = m[i]
+        m[i] = forced
+        let all: Vec<Term> = []
+        for l in 0..3u64 { all.push(k.make(LIST, [j[l], m[l]])) }
+        let value = k.evaluate(k.make(k.what(t), all))?
+        return if value == ZERO { .Some(ZERO) } else if k.what(value) == k.what(t) { .None } else { .Some(k.make(PIECEWISE, [k.make(LIST, [k.make(LIST, [value, k.make(EQUAL, [name, forced])])]), ZERO])) }
+    }
+    if numbers && open.is_empty() {
+        let all: Vec<Term> = []
+        for x in j { all.push(x) }
+        for x in m { all.push(x) }
+        let Option.Some(d) = k.twice_spins(all) else {
+            // What is no half of a whole number does not fit, and what is too large stays.
+            for x in all { if k.exactly(x) is .Some(e) && k.rational(e) is .Some(q) && q.abs() <= Fraction.small(LARGEST_SPIN / 2) { continue }; return .None }
+            return .Some(ZERO)
+        }
+        if !is_triangle(d[0], d[1], d[2]) { k.say("${KNOWN_NAMES[k.what(t).to_u64()].0}::tri: ${k.shown(t)} is not triangular.") }
+        if clebsch { d[5] = -d[5] }
+        let Option.Some(x) = wigner_three(d) else { return .None }
+        if clebsch { x.q = x.q.mul(Fraction.small(d[2] + 1)); if ((d[0] - d[1] - d[5]) / 2) % 2 != 0 { x.c = x.c.neg() } }
+        let value = k.root_of_fraction(x)?
+        return .Some(k.as_decimal_as(value, all)?)
+    }
+    if !clebsch { return .None }
+    .Some(k.expanded_by("(-1)^(j-i+o)*Sqrt(1+2*l)*ThreeJSymbol({j,m},{i,n},{l,-o})", [("j", j[0]), ("i", j[1]), ("l", j[2]), ("m", m[0]), ("n", m[1]), ("o", m[2])])?)
+}
+/// An exact value as a decimal if one of the numbers that it comes from is one, with as many digits as the best of them.
+fn Kernel.as_decimal_as(mut k: Kernel, value: Term, all: [Term]) -> Term fails { GivenUp } {
+    if !all.any({ a => k.is_decimal(a) }) { return value }
+    k.numeric(value, if all.any({ a => k.is_double(a) }) { -1.0 } else { k.best_digits(all) })?
+}
+/// `SixJSymbol({a, b, c}, {d, e, f})`, by Racah as well: it is 0 unless each of the four triples that belong together is a triangle.
+fn Kernel.six_j(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if !k.args(t).all({ p => k.what(p) == LIST && k.len(p) == 3 }) { return .None }
+    let all: Vec<Term> = k.args(k.arg(t, 0))
+    for x in k.args(k.arg(t, 1)) { all.push(x) }
+    let Option.Some(d) = k.twice_spins(all) else {
+        for x in all { if !k.notes[x.at.to_u64()].numeric || k.rational(x) is .Some(q) && q.abs() > Fraction.small(LARGEST_SPIN / 2) { return .None } }
+        return .Some(ZERO)
+    }
+    let (a, b, c, l, m, n) = (d[0], d[1], d[2], d[3], d[4], d[5])
+    let (triples, q) = ([(a, b, c), (a, m, n), (l, b, n), (l, m, c)], Fraction.small(1))
+    for (x, y, z) in triples { if !is_triangle(x, y, z) { k.say("SixJSymbol::tri: ${k.shown(t)} is not triangular."); return .Some(ZERO) }; let Option.Some(p) = triangle_part(x, y, z) else { return .None }; q = q.mul(p) }
+    let (low, high, sum) = (0i64, std.num.min((a + b + l + m) / 2, std.num.min((b + c + m + n) / 2, (a + c + l + n) / 2)), Fraction.small(0))
+    for (x, y, z) in triples { low = std.num.max(low, (x + y + z) / 2) }
+    for i in low..=high {
+        k.count_step()?
+        let Option.Some(above) = factorial((i + 1).to_u64()) else { return .None }
+        let below = Whole.of(1)
+        for (x, y, z) in triples { below = below.mul(factorial((i - (x + y + z) / 2).to_u64()) ?? Whole.of(1)) }
+        for s in [a + b + l + m, b + c + m + n, a + c + l + n] { below = below.mul(factorial((s / 2 - i).to_u64()) ?? Whole.of(1)) }
+        let part = Fraction.of(above, below)
+        sum = if i % 2 == 0 { sum.add(part) } else { sum.sub(part) }
+    }
+    let value = k.root_of_fraction(RootOfFraction { c: sum, q })?
+    .Some(k.as_decimal_as(value, all)?)
+}
+/// `WignerD({j, m, n}, a, b, c)`, e^(I m a + I n c) times the sum of (-1)^t sqrt ((j + m)! (j - m)! (j + n)! (j - n)!) / ((j + n - t)! t! (m - n + t)! (j - m - t)!) cos^(2 j + n - m - 2 t) (b/2) sin^(m - n + 2 t) (b/2). With one angle that is `b`, and with two `b` and `c`.
+fn Kernel.wigner_d(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (spin, n) = (k.arg(t, 0), k.len(t))
+    if k.what(spin) != LIST || k.len(spin) != 3 { return .None }
+    let Option.Some(d) = k.twice_spins(k.args(spin)) else { return .None }
+    let (j, m, o) = (d[0], d[1], d[2])
+    if j < 0 || m.abs() > j || o.abs() > j || (j - m) % 2 != 0 || (j - o) % 2 != 0 { return .None }
+    let (a, b, c) = (if n == 4 { k.arg(t, 1) } else { ZERO }, if n == 4 { k.arg(t, 2) } else { k.arg(t, 1) }, if n == 4 { k.arg(t, 3) } else if n == 3 { k.arg(t, 2) } else { ZERO })
+    let (q, angle, terms) = (Whole.of(1), k.evaluate(k.make(TIMES, [HALF, b]))?, Vec.new<Term>())
+    for x in [j + m, j - m, j + o, j - o] { let Option.Some(f) = factorial((x / 2).to_u64()) else { return .None }; q = q.mul(f) }
+    let root = k.evaluate(k.make(POWER, [k.big(q), HALF]))?
+    for i in 0..=j {
+        let all = [(j + o) / 2 - i, i, (m - o) / 2 + i, (j - m) / 2 - i]
+        if all.any({ x => x < 0 }) { continue }
+        k.count_step()?
+        let below = Whole.of(1)
+        for x in all { below = below.mul(factorial(x.to_u64()) ?? Whole.of(1)) }
+        terms.push(k.make(TIMES, [k.fraction(Fraction.of(Whole.of(if i % 2 == 0 { 1 } else { -1 }), below)), root, k.make(POWER, [k.make(COS, [angle]), k.whole(j + (o - m) / 2 - 2 * i)]), k.make(POWER, [k.make(SIN, [angle]), k.whole((m - o) / 2 + 2 * i)])]))
+    }
+    let turn = k.make(PLUS, [k.make(TIMES, [I, k.fraction(Fraction.small(m, 2)), a]), k.make(TIMES, [I, k.fraction(Fraction.small(o, 2)), c])])
+    .Some(k.make(TIMES, [k.make(POWER, [Term.of(EULER), turn]), k.make(PLUS, terms)]))
+}

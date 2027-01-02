@@ -1,0 +1,188 @@
+/// Hypergeometric functions and their relatives: against mpmath (`values.txt`, written by `tools/hyper_values.py`), against Symja 3.2.0 (`reference.txt`, by `tools/hyper_table.py`) and what its newest version is known to answer (`newest.txt`), and what becomes of them by themselves, their derivatives and series against their own values.
+namespace symbloo
+
+/// What is otherwise in every `of`th session of one of the tables, where an empty line begins anew. What is expected can also be another way to write the same. `differs.txt` has an input, the reason why it differs on purpose, and what is right here.
+fn hyper_other_than(table: str, part: u64, of: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let others: Set<str> = Set.new()
+    for row in rows_of("../hyper/differs.txt")? { let _ = others.insert("${row[0]}\t${row[2]}") }
+    let (k, wrong, session) = (Kernel.new(), "", 0u64)
+    for row in rows_of("../hyper/$table")? {
+        if row.is_empty() { session += 1; k = Kernel.new(); continue }
+        // Without definitions each line is for itself.
+        if table == "reference.txt" { session += 1 }
+        if session % of != part { continue }
+        let value = k.value_of(row[0])
+        if value == row[1] || others.contains("${row[0]}\t$value") || k.value_of(row[1]) == value { continue }
+        wrong.push("${row[0]} is $value, not ${row[1]}\n")
+    }
+    wrong
+}
+test "hypergeometric functions and their relatives give what Symja gives, but for what is listed with a reason, first part" { provide { std.sys.SystemFs } { assert hyper_other_than("reference.txt", 0, 3)? == "" } }
+test "hypergeometric functions and their relatives give what Symja gives, but for what is listed with a reason, second part" { provide { std.sys.SystemFs } { assert hyper_other_than("reference.txt", 1, 3)? == "" } }
+test "hypergeometric functions and their relatives give what Symja gives, but for what is listed with a reason, third part" { provide { std.sys.SystemFs } { assert hyper_other_than("reference.txt", 2, 3)? == "" } }
+test "what the newest Symja expects of hypergeometric functions and their relatives comes out, but for what is listed with a reason, first part" { provide { std.sys.SystemFs } { assert hyper_other_than("newest.txt", 0, 4)? == "" } }
+test "what the newest Symja expects of hypergeometric functions and their relatives comes out, but for what is listed with a reason, second part" { provide { std.sys.SystemFs } { assert hyper_other_than("newest.txt", 1, 4)? == "" } }
+test "what the newest Symja expects of hypergeometric functions and their relatives comes out, but for what is listed with a reason, third part" { provide { std.sys.SystemFs } { assert hyper_other_than("newest.txt", 2, 4)? == "" } }
+test "what the newest Symja expects of hypergeometric functions and their relatives comes out, but for what is listed with a reason, fourth part" { provide { std.sys.SystemFs } { assert hyper_other_than("newest.txt", 3, 4)? == "" } }
+test "every line of hypergeometric functions that is listed with a reason is asked somewhere, and is something else there" {
+    provide { std.sys.SystemFs } {
+        let (theirs, seen): (Set<str>, Set<str>) = (Set.new(), Set.new())
+        for table in ["reference.txt", "newest.txt"] { for row in rows_of("../hyper/$table")? { if !row.is_empty() { let _ = theirs.insert("${row[0]}\t${row[1]}"); let _ = seen.insert(row[0].clone()) } } }
+        for row in rows_of("../hyper/differs.txt")? { assert "${row[0]} ${row.len() == 3 && !row[1].is_empty() && seen.contains(row[0]) && !theirs.contains("${row[0]}\t${row[2]}")}" == "${row[0]} true" }
+    }
+}
+
+/// Every fifth of the values of mpmath from this one on, with 45 digits. They are given with 60, from the first one of the larger part on.
+fn not_as_in_mpmath(first: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, GivenUp, Unreadable } {
+    let (k, rows, wrong) = (Kernel.new(), rows_of("../hyper/values.txt")?, "")
+    for i in 0..rows.len() {
+        if i % 5 != first { continue }
+        let (t, re, im) = (k.read(rows[i][0])?, wanted_part(rows[i][1])?, wanted_part(rows[i][2])?)
+        let off = Real.small(1, std.num.max(re.x.size(), im.x.size()) - 145)
+        let value = k.value_with(t, 150)?
+        if !(value is .Some(z) && z.re.x.sub(re.x, EXACT_BITS).abs() <= off && z.im.x.sub(im.x, EXACT_BITS).abs() <= off && z.digits() >= 145) { wrong.push("${rows[i][0]}\n") }
+    }
+    wrong
+}
+test "hypergeometric functions and their relatives have the values that mpmath has, first fifth" { provide { std.sys.SystemFs } { assert not_as_in_mpmath(0)? == "" } }
+test "hypergeometric functions and their relatives have the values that mpmath has, second fifth" { provide { std.sys.SystemFs } { assert not_as_in_mpmath(1)? == "" } }
+test "hypergeometric functions and their relatives have the values that mpmath has, third fifth" { provide { std.sys.SystemFs } { assert not_as_in_mpmath(2)? == "" } }
+test "hypergeometric functions and their relatives have the values that mpmath has, fourth fifth" { provide { std.sys.SystemFs } { assert not_as_in_mpmath(3)? == "" } }
+test "hypergeometric functions and their relatives have the values that mpmath has, last fifth" { provide { std.sys.SystemFs } { assert not_as_in_mpmath(4)? == "" } }
+test "none of these functions is farther off than it says" {
+    provide { std.sys.SystemFs } {
+        let (k, wrong, seen) = (Kernel.new(), "", 0u64)
+        for row in rows_of("../hyper/values.txt")? {
+            let (t, args) = (k.read(row[0])?, Vec.new<Complex>())
+            for a in k.numbers_of(t) { if k.number_of(k.evaluate(a)?) is .Some(n) { args.push(n.close(400).middle()) } }
+            let .Some((y, off)) = special_about(k.what(t), args, 60, soon()) else { continue }
+            let (re, im) = (wanted_part(row[1])?.x.sub(y.re, 300).abs(), wanted_part(row[2])?.x.sub(y.im, 300).abs())
+            // The numbers from mpmath are off by something, too.
+            if std.num.max(re.size(), im.size()) > std.num.max(off, y.size() - 190) { wrong.push("${row[0]} is off by 2^${std.num.max(re.size(), im.size())}, not 2^$off\n") }
+            seen += 1
+        }
+        assert wrong == "" && seen > 600
+    }
+}
+
+/// All of them that have values, and with how many numbers. Lists stand there behind how many numbers each has.
+const HYPER_WITH_DIGITS: Vec<(u32, u64)> = [(HYPERGEOMETRIC0_F1, 2), (HYPERGEOMETRIC1_F1, 3), (HYPERGEOMETRIC1_F1, 3), (HYPERGEOMETRIC2_F1, 4), (HYPERGEOMETRIC2_F1, 4), (HYPERGEOMETRIC2_F1, 4), (HYPERGEOMETRIC_PFQ, 6), (HYPERGEOMETRIC_PFQ, 7), (HYPERGEOMETRIC_PFQ, 8), (HYPERGEOMETRIC_PFQ, 8), (HYPERGEOMETRIC0_F1_REGULARIZED, 2), (HYPERGEOMETRIC1_F1_REGULARIZED, 3)
+    (HYPERGEOMETRIC2_F1_REGULARIZED, 4), (HYPERGEOMETRIC_PFQ_REGULARIZED, 7), (HYPERGEOMETRIC_U, 3), (HYPERGEOMETRIC_U, 3), (WHITTAKER_M, 3), (WHITTAKER_W, 3), (MEIJER_G, 7), (MEIJER_G, 8), (MEIJER_G, 9), (APPELL_F1, 6), (APPELL_F2, 7), (APPELL_F3, 7), (APPELL_F4, 6), (PARABOLIC_CYLINDER_D, 2), (COULOMB_F, 3), (COULOMB_G, 3), (COULOMB_H1, 3)
+    (AIRY_AI, 1), (AIRY_BI, 1), (AIRY_AI_PRIME, 1), (AIRY_BI_PRIME, 1), (SCORER_GI, 1), (SCORER_HI, 1), (FRESNEL_F, 1), (FRESNEL_G, 1), (HANKEL_H1, 2), (HANKEL_H2, 2), (SPHERICAL_BESSEL_J, 2), (SPHERICAL_BESSEL_Y, 2), (SPHERICAL_HANKEL_H1, 2), (SPHERICAL_HANKEL_H2, 2), (STRUVE_H, 2), (STRUVE_L, 2), (ANGER_J, 2), (WEBER_E, 2)
+    (KELVIN_BER, 2), (KELVIN_BEI, 2), (KELVIN_KER, 2), (KELVIN_KEI, 2), (BESSEL_J_ZERO, 2), (BESSEL_Y_ZERO, 2), (AIRY_AI_ZERO, 1), (AIRY_BI_ZERO, 1), (POLY_LOG, 2), (POLY_LOG, 2), (POLY_LOG, 3), (LERCH_PHI, 3), (HURWITZ_LERCH_PHI, 3), (HURWITZ_LERCH_PHI, 3), (DIRICHLET_ETA, 1), (DIRICHLET_LAMBDA, 1), (DIRICHLET_BETA, 1)
+    (MITTAG_LEFFLER_E, 2), (MITTAG_LEFFLER_E, 3), (GAMMA_REGULARIZED, 2), (GAMMA_REGULARIZED, 2), (GAMMA_REGULARIZED, 3), (BETA_REGULARIZED, 3), (BETA_REGULARIZED, 3), (BETA_REGULARIZED, 4), (INVERSE_GAMMA_REGULARIZED, 2), (INVERSE_GAMMA_REGULARIZED, 3), (INVERSE_BETA_REGULARIZED, 3), (INVERSE_BETA_REGULARIZED, 4), (MARCUM_Q, 3), (MARCUM_Q, 4), (OWEN_T, 2)
+    (Q_POCHHAMMER, 1), (Q_POCHHAMMER, 2), (Q_POCHHAMMER, 3), (Q_GAMMA, 2), (Q_FACTORIAL, 2), (FACTORIAL_POWER, 2), (FACTORIAL_POWER, 3), (CARLSON_RE, 2), (MATHIEU_C, 3), (MATHIEU_S, 3), (MATHIEU_C_PRIME, 3), (MATHIEU_S_PRIME, 3), (MATHIEU_CHARACTERISTIC_A, 2), (MATHIEU_CHARACTERISTIC_B, 2), (MATHIEU_CHARACTERISTIC_EXPONENT, 2)]
+/// Numbers for one of them where it is difficult, of the kind that it takes.
+fn hyper_arguments(mut r: std.rand.Rng, name: u32, n: u64) -> Vec<Complex> {
+    let args = difficult_arguments(mut r, name, n)
+    match name {
+        HYPERGEOMETRIC_PFQ | HYPERGEOMETRIC_PFQ_REGULARIZED => { let p = r.below(n - 2).to_i64(); args[0] = Complex.small(p); args[1] = Complex.small(n.to_i64() - 3 - p) }
+        MEIJER_G => { for i in 0..4u64 { args[i] = Complex.small(0) }; for _ in 0..n - 5 { let i = [0u64, 1, 2, 2][r.below(4)]; args[i] = args[i].add(Complex.small(1), EXACT_BITS) } }
+        BESSEL_J_ZERO | BESSEL_Y_ZERO | AIRY_AI_ZERO | AIRY_BI_ZERO => { args[n - 1] = Complex.small(1 + r.below(40).to_i64()); args[0] = Complex.real(args[0].re.abs()) }
+        INVERSE_GAMMA_REGULARIZED | INVERSE_BETA_REGULARIZED | MARCUM_Q | OWEN_T | CARLSON_RE => {
+            for i in 0..n { args[i] = Complex.real(if name == OWEN_T { args[i].re.clone() } else { args[i].re.abs() }) }
+            if name == INVERSE_GAMMA_REGULARIZED { args[n - 1] = Complex.real(some_part(mut r).shift(-(r.below(20).to_i64()))) } else if name == INVERSE_BETA_REGULARIZED { args[n - 3] = Complex.real(some_part(mut r).shift(-(r.below(20).to_i64()))) }
+        }
+        Q_POCHHAMMER | Q_GAMMA | Q_FACTORIAL => { let i = if name == Q_POCHHAMMER && n > 1 { 1u64 } else { n - 1 }; if r.below(3) > 0 { args[i] = Complex { re: some_part(mut r).shift(-(r.below(3).to_i64())), im: if r.below(2) == 0 { Real.small(0) } else { some_part(mut r).shift(-2) } } } }
+        BETA_REGULARIZED => { if r.below(2) == 0 { args[0] = Complex.real(some_part(mut r)) } }
+        _ => {}
+    }
+    args
+}
+test "what hypergeometric functions and their relatives say about their error is true in difficult places" {
+    let (r, wrong, seen) = (std.rand.seeded(31), "", 0u64)
+    for i in 0..3 * HYPER_WITH_DIGITS.len() {
+        let (name, n) = HYPER_WITH_DIGITS[i % HYPER_WITH_DIGITS.len()]
+        let args = hyper_arguments(mut r, name, n)
+        let (.Some((y, off)), .Some((z, last))) = (special_about(name, args, 40, soon()), special_about(name, args, 200, soon())) else { continue }
+        if last > off - 4 { continue }
+        seen += 1
+        if y.sub(z, 400).least() > Real.small(1, off).add(Real.small(1, last), ROUGH) { wrong.push("${Kernel.new().write(Term.of(name))} of ${std.text.join([exact_text(a) for a in args], ", ")} is farther off than 2^$off: ${y.to_text()} and not ${z.to_text()}\n") }
+    }
+    assert wrong == "" && seen > 100
+}
+fn Complex.to_text(z: Complex) -> str { "${z.re.to_text(12)}+${z.im.to_text(12)}*I" }
+
+/// Functions with some numbers of which more becomes by themselves: for each % a whole one, a half or a third, for each # a whole one, for each @ one above 0.
+const BY_THEMSELVES: Vec<str> = ["Hypergeometric0F1(%,x)", "Hypergeometric0F1Regularized(%,x)", "Hypergeometric1F1(%,%,x)", "Hypergeometric1F1(#,#,x)", "Hypergeometric1F1(%,%,x)", "Hypergeometric1F1Regularized(%,%,x)", "HypergeometricU(%,%,x)", "HypergeometricU(#,#,x)", "Hypergeometric2F1(%,%,%,x)", "Hypergeometric2F1(#,#,#,x)", "Hypergeometric2F1(%,%,%,x)", "Hypergeometric2F1(#,#,#,x)", "Hypergeometric2F1(%,%,%,1)", "Hypergeometric2F1(%,%,%,-1)"
+    "Hypergeometric2F1Regularized(%,%,%,x)", "HypergeometricPFQ({%,%},{%,%},x)", "HypergeometricPFQ({%},{%,%},x)", "HypergeometricPFQ({},{%,%},x)", "HypergeometricPFQ({%,%,%},{%,%},x)", "HypergeometricPFQ({%,%,%},{%,%},1)", "HypergeometricPFQ({#,#},{#,#},x)", "HypergeometricPFQRegularized({%,%},{%,%},x)", "WhittakerM(%,%,x)", "WhittakerW(%,%,x)", "ParabolicCylinderD(%,x)", "StruveH(%,x)", "StruveL(%,x)", "AngerJ(#,x)", "WeberE(#,x)", "AngerJ(%,x)"
+    "HankelH1(%,x)", "HankelH2(%,x)", "SphericalBesselJ(#,x)", "SphericalBesselY(#,x)", "SphericalHankelH1(#,x)", "SphericalHankelH2(#,x)", "KelvinBer(%,x)", "KelvinBei(%,x)", "KelvinKer(%,x)", "KelvinKei(%,x)", "GammaRegularized(%,x)", "GammaRegularized(%,0,x)", "GammaRegularized(#,x,2)", "BetaRegularized(x,%,%)", "BetaRegularized(x,#,#)", "FactorialPower(x,#)", "FactorialPower(%,%)+x", "FactorialPower(x,#,%)"
+    "LerchPhi(x,#,%)", "LerchPhi(%,#,x)", "HurwitzLerchPhi(x,#,%)", "HurwitzLerchPhi(-1,#,%)+x", "PolyLog(#,x)", "MittagLefflerE(%,x)", "MittagLefflerE(#,%,x)", "MarcumQ(%,x,1)", "MarcumQ(#,0,x)", "QPochhammer(x,1/2,#)", "QPochhammer(x,1/3,#)", "QGamma(#,x)", "QFactorial(#,x)", "QBinomial(@,@,x)", "OwenT(x,#)", "AiryAi(x)", "AiryBiPrime(x)", "AppellF1(%,%,%,%,x,x)", "AppellF1(%,%,%,%,x,0)", "AppellF1(%,%,0,%,x,1/3)", "DirichletEta(x)", "DirichletLambda(%)+x", "DirichletBeta(#)+x"
+    "MathieuC(%,0,x)", "MathieuS(%,0,x)", "MeijerG({{%},{}},{{%},{}},x)", "MeijerG({{},{}},{{%},{}},x)", "MeijerG({{},{%}},{{%},{}},x)", "MeijerG({{%},{}},{{%},{%}},x)", "MeijerG({{%,%},{}},{{%,%},{}},x)", "MeijerG({{%},{}},{{%,%},{}},x)", "MeijerG({{},{}},{{%},{%}},x)", "MeijerG({{},{}},{{%,%},{}},x)", "CoulombF(%,0,x)", "CoulombG(#,0,x)", "CardinalBSplineBasis(@,x)", "CarlsonRE(x,%)", "ScorerGi(x)", "FresnelF(x)"]
+fn by_themselves(mut r: std.rand.Rng, form: str) -> str {
+    let s = ""
+    for c in form.chars() {
+        let sign: u32 = c
+        match sign {
+            37 => s.push(match r.below(4) { 0 => "${r.below(8).to_i64() - 3}", 1 | 2 => "${2 * r.below(7).to_i64() - 5}/2", _ => "${r.below(13).to_i64() - 6}/3" })
+            35 => s.push("${r.below(10).to_i64() - 4}")
+            64 => s.push("${r.below(6).to_i64() + 1}")
+            _ => s.push_scalar(c)
+        }
+    }
+    s
+}
+const PLACES_OF_X: Vec<str> = ["3/7", "-5/3", "9/4", "1/2+I/3", "-2-I", "-1/5", "7/2", "5*I/4"]
+/// Whether two values can be the same number.
+fn Close.meets(a: Close, b: Close) -> bool { a.re.meets(b.re) && a.im.meets(b.im) }
+/// Those of such functions that are worth something else than what `way` makes of them, and how many were compared.
+fn hyper_otherwise(way: str, seed: u64, rounds: u64) -> (str, u64) fails { GivenUp, Unreadable } {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(seed), "", 0u64)
+    let x = k.name("x")
+    for i in 0..rounds * BY_THEMSELVES.len() {
+        let text = by_themselves(mut r, BY_THEMSELVES[i % BY_THEMSELVES.len()])
+        k.set_limits(Limits.of_ms(2000))
+        let t = k.read(text)?
+        let (.Ok(asked), at) = (try k.read(if way == "" { text.clone() } else { "$way($text)" }), PLACES_OF_X[r.below(PLACES_OF_X.len())].clone()) else { continue }
+        let .Ok(u) = try k.evaluate(asked) else { continue }
+        if u == t { continue }
+        let place = k.evaluate(k.read(at)?)?
+        let (.Ok(.Some(y)), .Ok(.Some(z))) = (try k.value_with(t, 60, [(x, place)], 400), try k.value_with(u, 60, [(x, place)], 400)) else { continue }
+        if y.digits() < 40 || z.digits() < 40 { continue }
+        seen += 1
+        if !y.meets(z) { wrong.push("$text is not ${k.write(u)}: for $at it is ${y.middle().to_text()}, and that ${z.middle().to_text()}\n") }
+    }
+    (wrong, seen)
+}
+test "what becomes of these functions by themselves has their value" { let (wrong, seen) = hyper_otherwise("", 41, 3)?; assert wrong == "" && seen > 90 }
+test "what FunctionExpand makes of these functions has their value" { let (wrong, seen) = hyper_otherwise("FunctionExpand", 42, 2)?; assert wrong == "" && seen > 90 }
+/// The same for the derivatives: what they are at a place against the values beside it.
+fn hyper_slopes_otherwise(seed: u64, rounds: u64) -> (str, u64) fails { GivenUp, Unreadable } {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(seed), "", 0u64)
+    let x = k.name("x")
+    for i in 0..rounds * BY_THEMSELVES.len() {
+        let text = by_themselves(mut r, BY_THEMSELVES[i % BY_THEMSELVES.len()])
+        k.set_limits(Limits.of_ms(2000))
+        let t = k.read(text)?
+        let (.Ok(u), at) = (try k.evaluate(k.read("D($text,x)")?), PLACES_OF_X[r.below(PLACES_OF_X.len())].clone()) else { continue }
+        let (before, place, behind) = (k.evaluate(k.read("$at-1/2^50")?)?, k.evaluate(k.read(at)?)?, k.evaluate(k.read("$at+1/2^50")?)?)
+        let (.Ok(.Some(a)), .Ok(.Some(b)), .Ok(.Some(z))) = (try k.value_with(t, 160, [(x, before)], 600), try k.value_with(t, 160, [(x, behind)], 600), try k.value_with(u, 60, [(x, place)], 400)) else { continue }
+        if a.digits() < 150 || b.digits() < 150 || z.digits() < 40 { continue }
+        seen += 1
+        let y = b.middle().sub(a.middle(), 300).shift(49)
+        if y.sub(z.middle(), 100).size() > std.num.max(z.middle().size(), 0) - 36 { wrong.push("D($text,x) is not ${k.write(u)}: for $at it is ${y.to_text()}, and that ${z.middle().to_text()}\n") }
+    }
+    (wrong, seen)
+}
+test "the derivatives of these functions are what their values beside a place say" { let (wrong, seen) = hyper_slopes_otherwise(43, 2)?; assert wrong == "" && seen > 100 }
+/// The same for the first terms of a series around 0, next to it.
+fn hyper_series_otherwise(seed: u64, rounds: u64) -> (str, u64) fails { GivenUp, Unreadable } {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(seed), "", 0u64)
+    let x = k.name("x")
+    for i in 0..rounds * BY_THEMSELVES.len() {
+        let text = by_themselves(mut r, BY_THEMSELVES[i % BY_THEMSELVES.len()])
+        k.set_limits(Limits.of_ms(2000))
+        let t = k.read(text)?
+        let .Ok(u) = try k.evaluate(k.read("Normal(Series($text,{x,0,3}))")?) else { continue }
+        for at in ["1/2^40", "I/2^40", "-1/2^40-I/2^42"] {
+            let place = k.evaluate(k.read(at)?)?
+            let (.Ok(.Some(y)), .Ok(.Some(z))) = (try k.value_with(t, 160, [(x, place)], 600), try k.value_with(u, 160, [(x, place)], 600)) else { continue }
+            if y.digits() < 150 || z.digits() < 150 { continue }
+            seen += 1
+            let off = y.middle().sub(z.middle(), 300).size()
+            if off > std.num.max(-116, std.num.max(y.middle().size(), 0) - 140) { wrong.push("Series($text,{x,0,3}) is not ${k.write(u)}, for at $at that is off by 2^$off\n"); break }
+        }
+    }
+    (wrong, seen)
+}
+test "the series of these functions are what their values beside 0 say" { let (wrong, seen) = hyper_series_otherwise(44, 2)?; assert wrong == "" && seen > 200 }

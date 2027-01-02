@@ -203,6 +203,7 @@ fn Kernel.expansion_of_call(mut k: Kernel, t: Term, mut a: Approach) -> Option<E
         for b in args { let .Some(x) = k.expansion(b, mut a)? else { return .None }; all = if sum { k.add_expansions(all, x)? } else { k.multiply_expansions(all, x)? } }
         return .Some(all)
     }
+    if table_of(k.what(t)) == OF_HYPER && k.expansion_of_hyper(t, mut a)? is .Some(x) { return .Some(x) }
     if (k.what(t) == MAX || k.what(t) == MIN) && !args.is_empty() { return k.expansion_of_extreme(args, k.what(t) == MAX, mut a)? }
     if k.rows_of(t) is .Some((rows, rest)) {
         // The first one whose condition is true right beside the place

@@ -44,6 +44,7 @@ fn Kernel.typed_numbers(mut k: Kernel, t: Term, mut all: Vec<Fraction>) { if k.r
 /// What is wrong with `y` for an `x` where this is assumed, as far as some of the numbers tell that fulfil it, and for how many it was looked at.
 fn Kernel.wrong_for(mut k: Kernel, x: Term, y: Term, assumed: Term, mut r: std.rand.Rng) -> (str, u64) fails { GivenUp } {
     let (letters, special, seen): (Vec<Term>, Vec<Fraction>, u64) = (k.short_names(k.make(LIST, [x, assumed])), [Fraction.small(0), Fraction.small(1)], 0)
+    let degenerate = [HYPERGEOMETRIC2_F1, HYPERGEOMETRIC1_F1, HYPERGEOMETRIC_PFQ, BETA_REGULARIZED].any({ f => k.has_part(x, Term.of(f)) })
     k.typed_numbers(assumed, mut special)
     k.typed_numbers(x, mut special)
     for _ in 0..60u64 {
@@ -53,6 +54,8 @@ fn Kernel.wrong_for(mut k: Kernel, x: Term, y: Term, assumed: Term, mut r: std.r
             // The numbers that were typed and those beside them, whole ones, fractions from -4 to 4, and multiples of Pi
             let c = special[r.below(special.len())].clone()
             let q = match r.below(7) { 0 => c, 1 => c.neg(), 2 => c.add(Fraction.small(r.below(3).to_i64() - 1, 7)), 3 => Fraction.small(r.below(13).to_i64() - 6), 4 => Fraction.small(r.below(9).to_i64() - 4, 2), _ => Fraction.small(r.below(25).to_i64() - 12, r.below(3).to_i64() + 1) }
+            // Where a number above the line and one below it are 0 together, or less, what a hypergeometric function is depends on the way there.
+            if degenerate && q.is_whole() && q.sign() <= 0 { q = q.add(Fraction.small(1, 3)) }
             all.push((a, if r.below(8) == 0 { k.evaluate(k.multiple(Term.of(PI), q))? } else { k.fraction(q) }))
         }
         if k.evaluate(k.fill(assumed, all))? != Term.of(TRUE) { continue }
@@ -130,10 +133,14 @@ fn wrong_random_conclusions(seed: u64, many: u64) -> (str, u64) fails { GivenUp 
     }
     (wrong, seen)
 }
-test "what follows from random assumptions is right for numbers that fulfil them, 1" { let (wrong, seen) = wrong_random_conclusions(1, 1500)?; assert wrong == "" && seen > 2000 }
-test "what follows from random assumptions is right for numbers that fulfil them, 2" { let (wrong, seen) = wrong_random_conclusions(2, 1500)?; assert wrong == "" && seen > 2000 }
-test "what follows from random assumptions is right for numbers that fulfil them, 3" { let (wrong, seen) = wrong_random_conclusions(3, 1500)?; assert wrong == "" && seen > 2000 }
-test "what follows from random assumptions is right for numbers that fulfil them, 4" { let (wrong, seen) = wrong_random_conclusions(4, 1500)?; assert wrong == "" && seen > 2000 }
+test "what follows from random assumptions is right for numbers that fulfil them, 1" { let (wrong, seen) = wrong_random_conclusions(1, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 2" { let (wrong, seen) = wrong_random_conclusions(2, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 3" { let (wrong, seen) = wrong_random_conclusions(3, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 4" { let (wrong, seen) = wrong_random_conclusions(4, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 5" { let (wrong, seen) = wrong_random_conclusions(5, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 6" { let (wrong, seen) = wrong_random_conclusions(6, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 7" { let (wrong, seen) = wrong_random_conclusions(7, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 8" { let (wrong, seen) = wrong_random_conclusions(8, 700)?; assert wrong == "" && seen > 900 }
 /// Something that is assumed about a letter that need not be real, and some expression in it.
 const ABOUT_COMPLEX: [str; 14] = ["Abs(z)<1", "Abs(z)>1", "Re(z)>0", "Re(z)<0", "Im(z)>0", "Im(z)<=0", "z!=0", "-Pi/2<Re(z)<Pi/2", "Element(z,Complexes)", "Element(z^2,Reals)", "Im(z)==0", "Re(z)==0", "Abs(z)==1", "0<Re(z)<Pi&&Im(z)>0"]
 fn some_complex_expression(mut r: std.rand.Rng, depth: u64) -> str {

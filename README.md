@@ -13,9 +13,9 @@ What is there:
 | Expressions: reading, writing and ordering them | `symbloo/term` |
 | Expressions: working them out, with definitions, patterns and rules; sums, products and powers of numbers, letters, roots, `I`, `Pi` and `E` | `symbloo/eval` |
 | Sines, exponentials, logarithms and their relatives in expressions; the parts of complex numbers, rounding, comparing; the value of an expression, as a decimal or with as many digits as wanted; decimals that know how many of their digits are right | `symbloo/functions` |
-| Decimals with any number of digits in all of this, how many of them are right, and how numbers are written: `NumberForm`, `ScientificForm`, `RealDigits` and their relatives | `symbloo/decimals` |
 | `Expand`, `Together`, `Cancel`, `Factor`, `Apart`, `Collect`, `Coefficient`, `PolynomialGCD`, `Resultant`, `InterpolatingPolynomial`, `PowerExpand`, `Simplify` and their relatives | `symbloo/forms` |
 | Number theory, also for the numbers `n+m*I`; counting, digits, continued fractions; `Gamma`, `Beta`, `Zeta`, `Erf`, Bessel functions, elliptic integrals and their relatives; polynomials with names | `symbloo/integers` |
+| Hypergeometric functions with any numbers of parameters, those of Appell and Meijer; their relatives with the names of Airy, Hankel, Struve, Kelvin, Whittaker, Mathieu, Lerch; shares of the gamma and beta functions; products with a base `q`; the symbols of angular momentum | `symbloo/hyper` |
 | The search for a zero that does not look like one; a matrix of expressions, solved step by step as Gauss and Jordan do it | `symbloo/steps` |
 | Lists, tables and loops; matrices of numbers and letters; equations, systems of them, and inequalities with one unknown | `symbloo/lists` |
 | Associations such as `<\|a->1,b->2\|>`, sparse arrays, and what is found, chosen, grouped and padded in lists | `symbloo/structures` |
@@ -24,6 +24,7 @@ What is there:
 | Texts: their pieces, patterns and regular expressions, alphabets, distances, bytes, hashes, templates, JSON and CSV, addresses | `symbloo/texts` |
 | Logic: its normal forms, functions of truth values, whether something can be true; quantifiers over real and whole numbers, and the cells in which conditions on polynomials hold | `symbloo/logic` |
 | What is assumed: `Refine`, `Assuming`, `Element`; functions in pieces, as `Piecewise`, `Ramp` and `UnitBox`; `FunctionExpand`; where functions are defined, where they jump, rise or repeat themselves, and which values they have | `symbloo/assume` |
+| Decimals with as many right digits as they have, or as are wanted, in matrices, equations, integrals and sums; the digits of numbers, and the forms in which these are shown; what is too large for a double | `symbloo/decimals` |
 
 The first aim, a matrix whose entries are such expressions, solved step by step without missing a hidden zero, is reached. The next one is all that Symja can do, and that is a long way: see how far it is under [How it is proven](#how-it-is-proven). Names can still change until version 1.
 
@@ -175,6 +176,17 @@ what nobody can decide here stays as it was typed, and from assumptions that con
 | `BesselJ(3/2,x)`, `EllipticE(2*Pi,m)`, `LegendreP(3,x)` | `(Sqrt(2/Pi)*(-x*Cos(x)+Sin(x)))/x^(3/2)`, `4*EllipticE(m)`, `-3/2*x+5/2*x^3` |
 | `N(Gamma(1/3+I))`, `BesselJ(2.5,1.0*10^10)`, `Beta(-1.5,2.5,0.5)` | `0.174709-I*0.494869`, `3.88974*10^-6`, `I*0.773789` |
 
+### Hypergeometric functions and their relatives
+
+| Typed | Written |
+| --- | --- |
+| `Hypergeometric2F1(1/2,1,3/2,x^2)`, `Hypergeometric2F1(1/3,1/4,2,1)`, `Hypergeometric1F1(-2,b,x)` | `ArcTanh(x)/x`, `Gamma(17/12)/(Gamma(5/3)*Gamma(7/4))`, `1+(-2*x)/b+x^2/(b*(1+b))` |
+| `HypergeometricPFQ({1/3,1/2,2/3},{5/4,7/5},2.5)`, `N(HypergeometricU(1/3,1/2,-3),30)` | `1.12588-I*0.236591`, `0.432677856099523233346252957005-I*0.665799693523360397731865982968` |
+| `N(AppellF1(1/2,1/3,1/4,3/2,3,1/5),20)`, `MeijerG({{1/2,1/3},{}},{{0,1/4},{}},0.5)` | `1.0278438004675794297-I*0.47720567438495577086`, `4.07615` |
+| `D(StruveH(n,x),x)`, `Series(AiryAi(x),{x,0,3})` | `1/2*(x^n/(2^n*Sqrt(Pi)*Gamma(3/2+n))+StruveH(-1+n,x)-StruveH(1+n,x))`, `1/(3^(2/3)*Gamma(2/3))-x/(3^(1/3)*Gamma(1/3))+x^3/(6*3^(2/3)*Gamma(2/3))+O(x)^4` |
+| `GammaRegularized(3,x)`, `N(GammaRegularized(10^6,10^6+1000),20)`, `InverseBetaRegularized(0.1,2.5,3.5)` | `(1+x+x^2/2)/E^x`, `0.15865521363165970837`, `0.174976` |
+| `ThreeJSymbol({2,1},{3,0},{4,-1})`, `SixJSymbol({1,2,3},{2,1,2})`, `WignerD({1,1,0},b)` | `1/Sqrt(42)`, `1/(5*Sqrt(21))`, `Sqrt(2)*Cos(b/2)*Sin(b/2)` |
+
 ### Texts
 
 | Typed | Written |
@@ -216,16 +228,20 @@ conditions without products of letters, also with `Mod`: `Resolve(Exists(y,x==2*
 
 ### Values and numbers
 
-A decimal has as many digits as it is asked for, and knows how many of them are right. What a sum, a function, a matrix, an equation, an integral or an endless sum makes of such numbers knows it as well.
+A decimal has as many digits as it is asked for, and knows how many of them are right: `N(Sqrt(2), 30)` is `1.41421356237309504880168872421`, ``Precision(Cos(1.5`20))`` is 18.67465, and of ``2.5`20-2.4007`3`` not even two digits are left.
 
 | Typed | Written |
 | --- | --- |
-| `N(Sqrt(2),30)`, ``Precision(Cos(1.5`20))``, ``Precision(2.5`20-2.4007`3)`` | `1.41421356237309504880168872421`, `18.67465`, `1.61661` |
-| ``Det({{N(1/3,25),2},{3,N(1/7,25)}})``, `Solve(x^2==N(2,30),x)` | `-5.95238095238095238095238095`, `{{x->-1.41421356237309504880168872421},{x->1.41421356237309504880168872421}}` |
-| `NIntegrate(E^(-x^2),{x,0,1},WorkingPrecision->30)`, `N(Sum(1/k^3,{k,1,Infinity}),25)` | `0.746824132812427025399467436132`, `1.202056903159594285399738` |
-| `RealDigits(Pi,10,6)`, `RealDigits(19/7)`, `MantissaExponent(2.5*10^10)` | `{{3,1,4,1,5,9},1}`, `{{2,{7,1,4,2,8,5}},1}`, `{0.25,11}` |
-| `ScientificForm(123456.789)`, `NumberForm(3.14159,3)`, `PercentForm(0.256)`, `AccountingForm(-1234.5)` | `1.234568×10^5`, `3.14`, `25.6%`, `(1234.5)` |
-| `Exp(1000.0)`, `Gamma(2500.5)`, `Exp(10.0^20)` | `1.970071114017*10^434`, `3.25761396357*10^7409`, `Overflow()` |
+| ``Det({{1.5`20,2},{3,1/3}})``, `Precision(Det(N(HilbertMatrix(6),20)))`, ``Solve(x^2+1.5`20*x-2==0,x)`` | `-5.5`, `12.95946`, `{{x->-2.3507810593582121716},{x->0.85078105935821217162}}` |
+| ``Inverse({{1.0`10,2.0`10},{2.0`10,4.0`10}})`` | stays, and a message says why: this matrix can be singular, as far as its digits tell |
+| `NIntegrate(x^x,{x,0,1},WorkingPrecision->30)`, `FindRoot(Cos(x)==x,{x,1},WorkingPrecision->30)` | `0.783430510712134407059264386527`, `{x->0.739085133215160641655312087674}` |
+| `N(1000*Pi,{20,3})`, `Block({$MaxPrecision=5},N(Pi,30))` | `3141.59`, `3.1416` |
+| `Exp(1000.0)`, `Exp(10.0^20)`, `Exp(-1000.0)` | `1.970071114017*10^434`, `Overflow()`, `0.0` |
+| `RealDigits(1/7)`, `RealDigits(Pi,10,5)`, `MantissaExponent(0.015)` | `{{{1,4,2,8,5,7}},0}`, `{{3,1,4,1,5},1}`, `{0.15,-1}` |
+| `ScientificForm(0.00012345,3)`, `NumberForm(123456.789,{9,3},DigitBlock->3)`, `BaseForm(255,16)` | `1.23×10^-4`, `123,456.789`, `Subscript("ff",16)` |
+
+Beside a double only the digits of that count. The error that is told is as large as all numbers together can make it, to the first order, so a result can have more right digits than it says; where something jumps, as `Mod` does at the multiples of its second number, no error says so. `NIntegrate` and `NSum` with many digits
+have no proof: they go on until two rounds agree.
 
 Of an expression without letters 200 binary digits, all of them certain, also where nearly everything cancels; letters can be given values:
 
@@ -248,20 +264,21 @@ of it, whatever the numbers that it comes from are within their own bounds.
 
 | Part | Held against | Lines | Written by |
 | --- | --- | --- | --- |
-| Whole numbers and fractions | Python | 1,579 | `tools/number_table.py` |
+| Whole numbers and fractions | Python | 2,568 | `tools/number_table.py` |
 | Polynomials | SymPy 1.14 | 1,475 | `tools/poly_table.py` |
 | Numbers with many digits | mpmath 1.3 | 3,391 | `tools/digits_table.py` |
-| Reading, writing, order | Symja 3.2.0 | 11,817 | `tools/term_table.py` |
+| Reading, writing, order | Symja 3.2.0 | 11,814 | `tools/term_table.py` |
 | Working out | Symja 3.2.0 | 10,123 | `tools/eval_table.py` |
 | Sines, logarithms, the parts of complex numbers, rounding | Symja 3.2.0 | 10,350 | `tools/functions_table.py` |
 | The value of an expression | mpmath 1.3 | 1,920 | `tools/values_table.py` |
-| The digits of numbers, their kinds and forms, and decimals with many digits | Symja 3.2.0, and what the tests of the newest one expect | 1,785 and 992 | `tools/decimals_table.py` |
-| The value of an expression with up to 100 digits | mpmath 1.3 | 700 | `tools/decimals_table.py` |
 | `Expand`, `Together`, `Factor`, `Simplify` and their relatives | Symja 3.2.0 | 5,417 | `tools/forms_table.py` |
 | Number theory, counting, special functions, polynomials with names | Symja 3.2.0 | 7,698 | `tools/integers_table.py` |
 | The same, in the newest Symja | its own tests | 2,137 | taken from there |
 | The values of special functions, with 60 digits | mpmath 1.3 | 922 | `tools/special_table.py` |
 | How far off these can be at most | the same with many more digits | 1,200 random places | `symbloo/integers/values_tests.blood` |
+| Hypergeometric functions and their relatives | Symja 3.2.0, and what the tests of the newest one expect | HYPERLINES | `tools/hyper_table.py` |
+| The values of these, with 60 digits | mpmath 1.3 | 702 | `tools/hyper_values.py` |
+| What becomes of these by themselves, their derivatives and their series | their own values at and beside some places | 900 random ones | `symbloo/hyper/hyper_tests.blood` |
 | Lists, matrices, equations | Symja 3.2.0 | 6,897 | `tools/lists_table.py` |
 | Determinants, inverse matrices, ranks, systems of equations | SymPy 1.14 | 1,246 | `tools/lists_matrices.py` |
 | The real solutions of an equation | the values at 40,000 places | 346 | `tools/lists_equations.py` |
@@ -271,15 +288,18 @@ of it, whatever the numbers that it comes from are within their own bounds.
 | The steps of matrices | mpmath 1.3, which reckons with numbers alone | 276 matrices | `tools/steps_table.py` |
 | Derivatives, integrals, limits, series, sums and products | Symja 3.2.0 | 6,619 | `tools/calculus_table.py` |
 | The values of slopes, areas, coefficients and infinite sums | mpmath 1.3 | 1,220 | `tools/calculus_table.py` |
-| Texts and patterns in them | Symja 3.2.0 | 3,540 | `tools/texts_table.py` |
+| Texts and patterns in them | Symja 3.2.0, and what the tests of the newest one expect | 3,540 and 1,170 | `tools/texts_table.py` |
 | Regular expressions, with what their groups have found | Python | 1,500 | `tools/texts_regular.py` |
 | Logic, and functions of truth values | Symja 3.2.0, and what the newest Symja is known to answer | 2,694 | `tools/logic_table.py` |
 | Quantifiers, and the cells of conditions on real numbers | the conditions themselves at many points and on all cuts, a second method, and for whole numbers by trying them | 450 | `symbloo/logic/logic_tests.blood` |
 | Assumptions, functions in pieces, where functions are defined | Symja 3.2.0, and 1,038 answers of its newest version | 3,105 | `tools/assume_table.py` |
 | Messages, definitions of all kinds, options, contexts, patterns for several arguments, and what ends early | Symja 3.2.0 | 6,413 | `tools/talk_table.py` |
 | The same, and how an expression is typed | what the tests of the newest Symja expect | 4,437 | see `symbloo/talk/newest.txt` |
+| The digits of numbers, and what kind of number something is | Symja 3.2.0 | 1,785 | `tools/decimals_table.py` |
+| The same, and how numbers are shown | the tests of Symja's newest version | 992 | |
+| `N` with 5 to 100 digits | mpmath 1.3 | 700 | `tools/decimals_table.py` |
 
-Of those of Symja more than 9 of 10 are the same letter by letter, of those of whole numbers and special functions, of which more is known here, 6 of 7, and of those of `Expand` and its relatives, of lists, matrices and equations, and of calculus, where there is more than one good form, 3 to 4 of 5. Of those about assumptions a little more than half are, for 3.2.0 leaves much as it was typed. The others are listed in the `differs.txt` beside the table, each with its reason: mostly another form
+Of those of Symja more than 9 of 10 are the same letter by letter, of those of whole numbers and special functions, of which more is known here, 6 of 7, and of those of `Expand` and its relatives, of lists, matrices and equations, and of calculus, where there is more than one good form, 3 to 4 of 5; of the digits of numbers also 4 of 5, for 3.2.0 knows no more than sixteen of a constant. Of those about assumptions a little more than half are, for 3.2.0 leaves much as it was typed. The others are listed in the `differs.txt` beside the table, each with its reason: mostly another form
 of the same value, and some where Symja 3.2.0 is wrong. Whatever has another form has to keep its value as well, whatever numbers stand in the place of its letters.
 
 After each part was built, somebody else tried to break it, with some hundred thousand more random cases and with faults planted on purpose. What was found is repaired, each with a test. For the parts that are new in version 0.2, those in `talk`, `texts`, `logic`, `assume`, `decimals` and `structures`, that is still going on.

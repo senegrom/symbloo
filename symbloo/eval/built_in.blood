@@ -26,6 +26,7 @@ fn Kernel.built_in(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         OF_CALCULUS => k.of_calculus(t, n)?
         OF_ASSUMPTIONS => k.of_assumptions(t, n)?
         OF_WHOLE_NUMBERS => k.of_whole_numbers(t, n)?
+        OF_HYPER => k.of_hyper(t, n)?
         OF_KEYS | OF_STRUCTURES => {
             k.go_down()?
             let value = try { if table_of(name) == OF_KEYS { k.of_keys(t, n)? } else { k.of_structures(t, n)? } }

@@ -91,7 +91,7 @@ fn Kernel.offer(k: Kernel, mut best: Form, t: Term, tie: Tie, mut s: Shortest) {
 fn Kernel.try_forms(mut k: Kernel, mut best: Form, mut s: Shortest) fails { GivenUp } {
     let t = best.t
     match k.what(t) { PLUS | TIMES | POWER => {}, _ => return }
-    for way in 0..11u64 { if (try k.try_form(way, t, mut best, mut s)) is .Err(e) && e.why != TOO_LONG && e.why != TOO_HIGH { fail e } }
+    for way in 0..12u64 { if (try k.try_form(way, t, mut best, mut s)) is .Err(e) && e.why != TOO_LONG && e.why != TOO_HIGH { fail e } }
 }
 fn Kernel.try_form(mut k: Kernel, way: u64, t: Term, mut best: Form, mut s: Shortest) fails { GivenUp } {
     match way {
@@ -115,6 +115,7 @@ fn Kernel.try_form(mut k: Kernel, way: u64, t: Term, mut best: Form, mut s: Shor
         }
         5 => { let now = best.t; k.try_fractions(now, mut best, mut s)? }
         6 => if k.length_of(t, mut s.lengths) < 200 { k.offer(mut best, k.apart(t, .None)?, .Old, mut s) }
+        11 if k.what(t) == PLUS && k.has_part(t, Term.of(HYPERGEOMETRIC2_F1)) => { let u = k.with_fewer_gauss(t)?; if u != t { k.offer(mut best, u, .Even, mut s) } }
         9 if k.what(t) == PLUS => { let u = k.with_one_angle(t)?; if u != t { k.offer(mut best, u, .Even, mut s) } }
         // One function in pieces, each of them as short as it can be.
         10 if k.has_cases(t) => {

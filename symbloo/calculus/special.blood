@@ -180,10 +180,10 @@ fn Kernel.expansion_as_typed(mut k: Kernel, t: Term, slot: Term, mut a: Approach
 fn Kernel.slope_is_algebraic(k: Kernel, name: u32) -> bool { match name { ARC_SIN | ARC_COS | ARC_TAN | ARC_COT | ARC_SEC | ARC_CSC | ARC_SINH | ARC_COSH | ARC_TANH | ARC_COTH | ARC_SECH | ARC_CSCH => true, _ => false } }
 /// `f(x)` from its value for `h = 0` and the expansion of `f'(x)*x'`, which is integrated. That also goes at the ends of an arc sine, where it has a value but no derivative.
 fn Kernel.expansion_by_slope(mut k: Kernel, name: u32, value: Term, x: Expansion, mut a: Approach) -> Option<Expansion> fails { GivenUp } {
-    let .Some(i) = SLOPES.find_index({ s => s.0 == name && s.1 == 1 }) else { return .None }
+    let .Some(slope) = slope_known(name, 1, 0) else { return .None }
     // That of `Gamma(x)` has itself in it.
-    if k.has_part(k.read(SLOPES[i].3) ?? ZERO, Term.of(name)) { return .None }
-    if k.expansion_of_text(SLOPES[i].3, x, mut a)? is .Some(y) { k.integrated(value, y, x, a)? } else { .None }
+    if k.has_part(k.read(slope) ?? ZERO, Term.of(name)) { return .None }
+    if k.expansion_of_text(slope, x, mut a)? is .Some(y) { k.integrated(value, y, x, a)? } else { .None }
 }
 /// `value` and the integral of `slope*x'` from 0 to `h`. Nothing if there is a logarithm in `x`, or if something in it is infinite.
 fn Kernel.integrated(mut k: Kernel, value: Term, slope: Expansion, x: Expansion, a: Approach) -> Option<Expansion> fails { GivenUp } {

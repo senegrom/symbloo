@@ -177,6 +177,8 @@ fn Kernel.expanded_otherwise(mut k: Kernel, t: Term, f: Facts) -> Option<Term> f
         POLY_GAMMA if k.len(t) == 2 && x == ZERO => k.digamma_expanded(k.arg(t, 1))
         POLY_LOG if k.len(t) == 2 => if k.small(x) is .Some(n) && n > 1 && n <= 64 { k.poly_log_on_circle(n, k.arg(t, 1))? } else { .None }
         HYPERGEOMETRIC_PFQ if k.len(t) == 3 => k.without_common_parameters(t)?
+        MEIJER_G if k.len(t) == 3 => k.meijer_expanded(t)?
+        HYPERGEOMETRIC_U if k.len(t) == 3 => k.tricomi_expanded(t)?
         _ => .None
     }
 }

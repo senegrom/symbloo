@@ -85,7 +85,9 @@ fn Kernel.derivative_of_order(mut k: Kernel, y: Term, x: Term, n: Term) -> Optio
     let (outside, inside) = k.without_letter(y, x)
     if inside == ONE || k.is_no_quantity(n) || k.has_part(n, x) { return .None }
     if k.head(inside).at >= KNOWN && k.args(inside) == [x] { return .Some(k.product_term([outside, k.apply(k.apply(k.make(DERIVATIVE, [n]), [k.head(inside)]), [x])])?) }
-    for (left, right) in SLOPES_OF_ORDER {
+    let known = [(r.0.clone(), r.1.clone()) for r in SLOPES_OF_ORDER]
+    for r in SLOPES_OF_HYPER_ORDER { known.push((r.0.clone(), r.1.clone())) }
+    for (left, right) in known {
         let .Some(names) = k.matching(k.read(left) ?? ZERO, inside)? else { continue }
         let (own, slot) = (k.name("x"), k.make(SLOT, [ONE]))
         let values = [(if v.0 == own { slot } else { v.0 }, v.1) for v in names]
@@ -211,14 +213,15 @@ fn Kernel.inverse_function(k: Kernel, f: Term) -> Option<Term> {
 /// How much `f(args)` changes with the argument `i`: what the table says, or `Derivative(0, 1)[f][args]`.
 fn Kernel.slope(mut k: Kernel, f: Term, args: [Term], i: u64) -> Term fails { GivenUp } {
     if k.what(f) == INVERSE_FUNCTION && k.len(f) == 1 && args.len() == 1 { return k.make(POWER, [k.apply(k.apply(k.make(DERIVATIVE, [ONE]), [k.arg(f, 0)]), [k.apply(f, args)]), MINUS_ONE]) }
+    if k.slope_of_numbers(f, args, i)? is .Some(d) { return d }
     if k.slope_in_table(f, args.len(), i) is .Some(d) { return k.fill(d, [(k.make(SLOT, [k.whole(j.to_i64() + 1)]), args[j]) for j in 0..args.len()]) }
     let (orders, g) = if k.what(k.head(f)) == DERIVATIVE && k.len(k.head(f)) == args.len() && k.len(f) == 1 { (k.args(k.head(f)), k.arg(f, 0)) } else { ([ZERO for _ in args], f) }
     orders[i] = k.evaluate(k.make(PLUS, [ONE, orders[i]]))?
     k.apply(k.apply(k.make(DERIVATIVE, orders), [g]), args)
 }
 fn Kernel.slope_in_table(mut k: Kernel, f: Term, many: u64, i: u64) -> Option<Term> {
-    let .Some(at) = SLOPES.find_index({ s => Term.of(s.0) == f && s.1 == many && s.2 == i }) else { return .None }
-    .Some(k.read(SLOPES[at].3) ?? ZERO)
+    let .Some(text) = slope_known(f.at, many, i) else { return .None }
+    .Some(k.read(text) ?? ZERO)
 }
 
 /// The derivative of an integral, a sum or a product that stays. By a limit of an integral, that is what is to be integrated there.

@@ -1,0 +1,117 @@
+/// The function G of Meijer for numbers, as a sum of hypergeometric series. What it gives is as in `digits/series.blood`.
+// After mpmath/functions/hypergeometric.py, Copyright (c) 2005-2026 Fredrik Johansson and mpmath contributors, BSD-3-Clause, and for letters HypergeometricFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// G with the numbers a, of which the first `n` count as above, and b, of which the first `m` do: by the series at 0 if there are more b than a, by those at infinity if there are more a, and for as many of both inside and outside of the circle |z| = 1.
+fn Complex.meijer(z: Complex, a: [Complex], n: u64, b: [Complex], m: u64, w: i64, until: u64) -> Option<(Complex, i64)> {
+    // It does not exist where a gamma function for a and one for b are infinite at the same places.
+    for x in a[0..n] { for y in b[0..m] { if x.sub(y, EXACT_BITS).is_whole() && x.re > y.re { return .None } } }
+    if z.is_zero() { return .None }
+    let size = z.to_size()
+    // With two numbers of each kind, all of which count, it is one function of 1 - z.
+    if [a.len, n, b.len, m].all({ i => i == 2 }) {
+        let (one, p) = (Complex.small(1), w + 24)
+        let all = [one.sub(a[0], EXACT_BITS).add(b[0], EXACT_BITS), one.sub(a[1], EXACT_BITS).add(b[0], EXACT_BITS), one.sub(a[0], EXACT_BITS).add(b[1], EXACT_BITS), one.sub(a[1], EXACT_BITS).add(b[1], EXACT_BITS)]
+        return quotient_of_gammas(all, [], p)?.mul(z.pow(b[0], p)?, p).times(one.sub(z, EXACT_BITS).hyper_regularized([all[0].clone(), all[1].clone()], [all[0].add(all[3], EXACT_BITS)], p, until)?, p)
+    }
+    let inside = a.len < b.len || a.len == b.len && size <= 1.0
+    // From infinity it is the function of 1 / z with 1 - b and 1 - a in the places of `a` and `b`.
+    if !inside {
+        let (one, p) = (Complex.small(1), 4 * w + 200)
+        return one.over(z, p).meijer_at_0(true, [one.sub(x, EXACT_BITS) for x in b], m, [one.sub(x, EXACT_BITS) for x in a], n, w, until)
+    }
+    z.meijer_at_0(false, a, n, b, m, w, until)
+}
+/// The sum over the first `m` numbers b of z^b times gamma functions and the series with 1 + b - a above and 1 + b - b' below. With `turned_over` this is 1 over the number that was given: for one below 0 its powers have the other sign.
+fn Complex.meijer_at_0(z: Complex, turned_over: bool, a: [Complex], n: u64, b: [Complex], m: u64, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, order) = (Complex.small(1), 1i64)
+    for x in b { let same = 0i64; for y in b { if x.sub(y, EXACT_BITS).is_whole() { same += 1 } }; order = std.num.max(order, same - 1) }
+    let turned = (a.len + m + n) % 2 == 1
+    let at = if turned { z.neg() } else { z.clone() }
+    if m == 0 { return Complex.small(0).with_all(w) }
+    let circle = a.len == b.len && at == one
+    sum_of_parts(if circle { order + 2 } else { order }, w, until) { h =>
+        let c = [b[j].add(h.mul(Complex.small(j.to_i64()), EXACT_BITS), EXACT_BITS) for j in 0..b.len]
+        // At 1 each of them can be infinite without the sum being that.
+        let place = if circle { at.sub(h, EXACT_BITS) } else { at.clone() }
+        let all: Vec<HyperPart> = []
+        for k in 0..m {
+            let (up, down, above, below): (Vec<Complex>, Vec<Complex>, Vec<Complex>, Vec<Complex>) = ([], [], [], [])
+            let next = one.add(c[k], EXACT_BITS)
+            for j in 0..c.len() { if j != k { below.push(next.sub(c[j], EXACT_BITS)); if j < m { up.push(c[j].sub(c[k], EXACT_BITS)) } else { down.push(next.sub(c[j], EXACT_BITS)) } } }
+            for j in 0..a.len { above.push(next.sub(a[j], EXACT_BITS)); if j < n { up.push(next.sub(a[j], EXACT_BITS)) } else { down.push(a[j].sub(c[k], EXACT_BITS)) } }
+            let base = if turned { place.neg() } else { place.clone() }
+            all.push(HyperPart { powers: [if turned_over { (one.over(base, 4 * w + 200), c[k].neg()) } else { (base, c[k].clone()) }], up, down, above, below, z: place.clone() })
+        }
+        all
+    }
+}
+
+/// `MeijerG({{a, ..}, {..}}, {{b, ..}, {..}}, z)` with letters: the cases with few numbers, and those whose numbers go up by equal steps.
+fn Kernel.meijer_exactly(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let row = k.numbers_of(t)
+    if row.len() < 5 { return .None }
+    if row.any({ a => k.is_decimal(a) }) && row.all({ a => k.is_number(a) }) { return k.hyper_of_decimals(t, row)? }
+    let (n, p, m, q) = (k.small(row[0]) ?? 0, k.small(row[1]) ?? 0, k.small(row[2]) ?? 0, k.small(row[3]) ?? 0)
+    let (a, b, z) = (row[4..4 + (n + p).to_u64()].to_vec(), row[4 + (n + p).to_u64()..row.len() - 1].to_vec(), row[row.len() - 1])
+    let (x, y) = (if a.is_empty() { ZERO } else { a[0] }, if b.is_empty() { ZERO } else { b[0] })
+    let names = [("a", x), ("b", y), ("c", if a.len() > 1 { a[1] } else { ZERO }), ("d", if b.len() > 1 { b[1] } else { ZERO }), ("e", if a.len() > 2 { a[2] } else { ZERO }), ("z", z)]
+    let text = match (m, n, n + p, m + q) {
+        (1, 0, 0, 1) => "z^b/E^z"
+        (0, 1, 1, 0) => "1/(E^(1/z)*z^(1-a))"
+        (0, 1, 1, 1) => "Piecewise({{0,Abs(z)<1}},z^b*(-1+z)^(a-b-1)/Gamma(a-b))"
+        (1, 0, 1, 1) => "Piecewise({{z^b/((1-z)^(1-a+b)*Gamma(a-b)),(z==1&&-Re(a)+Re(b)<-1)||Abs(z)<1},{0,Abs(z)>1}},Indeterminate)"
+        (1, 1, 1, 1) => "Gamma(1-a+b)*z^b/(1+z)^(1-a+b)"
+        (1, 0, 0, 2) => if k.sum_term([y, b[1]])? == ZERO { "BesselJ(2*b,2*Sqrt(z))" } else { "z^((b+d)/2)*BesselJ(b-d,2*Sqrt(z))" }
+        (2, 0, 0, 2) => "2*z^((b+d)/2)*BesselK(b-d,2*Sqrt(z))"
+        (0, 1, 2, 0) => "BesselJ(-a+c,2/Sqrt(z))/z^(1-a-(-a+c)/2)"
+        (2, 1, 1, 2) => "z^b*Gamma(1-a+b)*Gamma(1-a+d)*HypergeometricU(1-a+b,1+b-d,z)"
+        (1, 1, 1, 2) => "z^b*Gamma(1-a+b)*Hypergeometric1F1Regularized(1-a+b,1+b-d,-z)"
+        (1, 0, 1, 2) => "z^b*Hypergeometric1F1Regularized(1-a+b,1+b-d,z)/Gamma(a-b)"
+        (1, 1, 2, 1) => "Gamma(1-a+b)*Hypergeometric1F1Regularized(1-a+b,1-a+c,-1/z)/z^(1-a)"
+        (0, 1, 2, 1) => "Hypergeometric1F1Regularized(1-a+b,1-a+c,1/z)/(z^(1-a)*Gamma(a-b))"
+        (2, 1, 2, 2) => "Gamma(1-a+b)*Gamma(1-a+d)*Hypergeometric2F1Regularized(1-a+b,1-a+d,1-a+c,-1/z)/z^(1-a)"
+        (2, 1, 3, 2) => "Gamma(1-a+b)*Gamma(1-a+d)*HypergeometricPFQRegularized({1-a+b,1-a+d},{1-a+c,1-a+e},-1/z)/z^(1-a)"
+        (1, 2, 2, 2) => if [a[0], a[1], b[0]].all({ v => v == ONE }) && b[1] == ZERO { "Log(1+z)" } else { "" }
+        _ => ""
+    }
+    // Where a number of them has no letters it can be that only the value is known.
+    if text != "" && !(row.all({ v => k.is_number(v) }) && (m, n) != (0, 1)) { return .Some(k.expanded_by(text, names)?) }
+    if n == 0 && p == 0 && q == 0 && m > 2 && k.goes_by_steps(b, Fraction.small(1, m))? { return .Some(k.expanded_by("(2*Pi)^((m-1)/2)/Sqrt(m)*z^b*E^(-m*z^(1/m))", [("m", k.whole(m)), ("b", y), ("z", z)])?) }
+    // The same number m times above, and 1 less below
+    if n == 0 && q == 0 && p == m && m > 1 && a.all({ v => v == x }) && b.all({ v => v == y }) && k.and_more(y, 1)? == x { return .Some(k.expanded_by("Piecewise({{s*Log(z)^(m-1)/((m-1)!*z^(1-a)),Abs(z)<=1}},0)", [("m", k.whole(m)), ("a", x), ("z", z), ("s", if m % 2 == 1 { ONE } else { MINUS_ONE })])?) }
+    .None
+}
+/// What `FunctionExpand` makes of it: for two numbers of each kind, all of which count, one function of 1 - z, and otherwise the sum of hypergeometric functions with gamma functions, as long as no two of its numbers that count differ by a whole number.
+fn Kernel.meijer_expanded(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let row = k.numbers_of(t)
+    if row.len() < 5 { return .None }
+    let (n, m) = ((k.small(row[0]) ?? 0).to_u64(), (k.small(row[2]) ?? 0).to_u64())
+    let p = n + (k.small(row[1]) ?? 0).to_u64()
+    let (a, b, z) = (row[4..4 + p].to_vec(), row[4 + p..row.len() - 1].to_vec(), row[row.len() - 1])
+    if n == 2 && m == 2 && p == 2 && b.len() == 2 { return .Some(k.expanded_by("Gamma(1-a+b)*Gamma(1-a+d)*Gamma(1-c+b)*Gamma(1-c+d)/Gamma(2-a-c+b+d)*z^b*Hypergeometric2F1(1-a+b,1-c+b,2-a-c+b+d,1-z)", [("a", a[0]), ("c", a[1]), ("b", b[0]), ("d", b[1]), ("z", z)])?) }
+    if p == b.len() || p > 6 || b.len() > 6 { return .None }
+    // From infinity it is that of 1 / z with 1 - b and 1 - a.
+    let inside = p < b.len()
+    let (tops, lows, above, below) = (if inside { a.clone() } else { [k.difference(ONE, x)? for x in b] }, if inside { b.clone() } else { [k.difference(ONE, x)? for x in a] }, if inside { n } else { m }, if inside { m } else { n })
+    let u = if inside { z } else { k.evaluate(k.make(POWER, [z, MINUS_ONE]))? }
+    let (at, parts): (Term, Vec<Term>) = (if (tops.len() + n + m) % 2 == 1 { k.negated(u)? } else { u }, [])
+    for i in 0..below {
+        let (all, up, down): (Vec<Term>, Vec<Term>, Vec<Term>) = ([if inside { k.make(POWER, [z, lows[i]]) } else { k.make(POWER, [z, k.negated(lows[i])?]) }], [], [])
+        for j in 0..lows.len() { if j != i {
+            let d = k.difference(lows[j], lows[i])?
+            if j < below { if k.whole_number(d) is .Some(_) { return .None }; all.push(k.make(GAMMA, [d])) } else { all.push(k.make(POWER, [k.make(GAMMA, [k.difference(ONE, d)?]), MINUS_ONE])) }
+            down.push(k.difference(ONE, d)?)
+        } }
+        for j in 0..tops.len() {
+            let d = k.sum_term([ONE, k.negated(tops[j])?, lows[i]])?
+            all.push(if j < above { k.make(GAMMA, [d]) } else { k.make(POWER, [k.make(GAMMA, [k.difference(ONE, d)?]), MINUS_ONE]) })
+            up.push(d)
+        }
+        all.push(k.make(HYPERGEOMETRIC_PFQ, [k.make(LIST, up), k.make(LIST, down), at]))
+        parts.push(k.make(TIMES, all))
+    }
+    .Some(k.make(PLUS, parts))
+}
+/// Whether each of these is this much more than the one before.
+fn Kernel.goes_by_steps(mut k: Kernel, all: [Term], step: Fraction) -> bool fails { GivenUp } { for i in 1..all.len { if k.rational(k.difference(all[i], all[i - 1])?) != .Some(step.clone()) { return false } }; true }

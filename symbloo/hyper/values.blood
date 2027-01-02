@@ -1,0 +1,208 @@
+/// The values of hypergeometric functions and their relatives for numbers, by the name of the function: for decimals, for `N` and for `k.value_with`.
+namespace symbloo
+
+/// The function with some `w` digits, and the power of 2 by which it may be off. The numbers of a list stand among the others behind how many there are, see `Kernel.numbers_in_row`.
+fn hyper_about(name: u32, args: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let n = args.len
+    let (a, z) = (args[0].clone(), args[n - 1].clone())
+    match name {
+        HYPERGEOMETRIC0_F1 if n == 2 => z.hyper([], [a.clone()], w, until)
+        HYPERGEOMETRIC1_F1 if n == 3 => z.hyper([a.clone()], [args[1].clone()], w, until)
+        HYPERGEOMETRIC2_F1 if n == 4 => z.hyper([a.clone(), args[1].clone()], [args[2].clone()], w, until)
+        HYPERGEOMETRIC_PFQ if n > 2 => { let (p, q) = a.to_rows(args, 3)?; z.hyper(args[2..2 + p], args[2 + p..2 + p + q], w, until) }
+        HYPERGEOMETRIC0_F1_REGULARIZED if n == 2 => z.hyper_regularized([], [a.clone()], w, until)
+        HYPERGEOMETRIC1_F1_REGULARIZED if n == 3 => z.hyper_regularized([a.clone()], [args[1].clone()], w, until)
+        HYPERGEOMETRIC2_F1_REGULARIZED if n == 4 => z.hyper_regularized([a.clone(), args[1].clone()], [args[2].clone()], w, until)
+        HYPERGEOMETRIC_PFQ_REGULARIZED if n > 2 => { let (p, q) = a.to_rows(args, 3)?; z.hyper_regularized(args[2..2 + p], args[2 + p..2 + p + q], w, until) }
+        HYPERGEOMETRIC_U if n == 3 => z.tricomi(a, args[1], w, until)
+        WHITTAKER_M | WHITTAKER_W if n == 3 => z.whittaker(a, args[1], name == WHITTAKER_W, w, until)
+        PARABOLIC_CYLINDER_D if n == 2 => z.cylinder(a, w, until)
+        MEIJER_G if n > 4 => {
+            let (p, q) = (a.to_order().to_u64() + args[1].to_order().to_u64(), args[2].to_order().to_u64() + args[3].to_order().to_u64())
+            if p + q + 5 != n { return .None }
+            z.meijer(args[4..4 + p], a.to_order().to_u64(), args[4 + p..4 + p + q], args[2].to_order().to_u64(), w, until)
+        }
+        APPELL_F1 if n == 6 => appell_first(a, args[1], args[2], args[3], args[4], z, w, until)
+        APPELL_F2 | APPELL_F3 | APPELL_F4 => appell_other(name, args, w, until)
+        COULOMB_F | COULOMB_G if n == 3 => z.coulomb(a, args[1], name == COULOMB_G, w, until)
+        COULOMB_H1 | COULOMB_H2 if n == 3 => {
+            let ((g, off), (f, last)) = (z.coulomb(a, args[1], true, w, until)?, z.coulomb(a, args[1], false, w, until)?)
+            difference_of((g, off), (if name == COULOMB_H1 { f.turned_back() } else { f.turned() }, last), w)
+        }
+        AIRY_AI | AIRY_BI | AIRY_AI_PRIME | AIRY_BI_PRIME if n == 1 => z.airy(name, w, until)
+        SCORER_GI | SCORER_HI if n == 1 => z.scorer(name == SCORER_HI, w, until)
+        FRESNEL_F | FRESNEL_G if n == 1 => z.fresnel_rest(name == FRESNEL_G, w)
+        HANKEL_H1 | HANKEL_H2 if n == 2 => z.hankel(a, name == HANKEL_H2, w, until)
+        SPHERICAL_BESSEL_J if n == 2 => z.spherical(a, 0, w, until)
+        SPHERICAL_BESSEL_Y if n == 2 => z.spherical(a, 1, w, until)
+        SPHERICAL_HANKEL_H1 if n == 2 => z.spherical(a, 2, w, until)
+        SPHERICAL_HANKEL_H2 if n == 2 => z.spherical(a, 3, w, until)
+        STRUVE_H | STRUVE_L if n == 2 => z.struve(a, name == STRUVE_L, w, until)
+        ANGER_J | WEBER_E if n == 2 => z.anger(a, name == WEBER_E, w, until)
+        KELVIN_BER | KELVIN_BEI | KELVIN_KER | KELVIN_KEI if n <= 2 => z.kelvin(if n == 1 { Complex.small(0) } else { a.clone() }, name, w, until)
+        BESSEL_J_ZERO | BESSEL_Y_ZERO if n == 2 && a.im.is_zero() && z.is_order(1 << 50) => zero_of_bessel(a.re, z.to_order(), name == BESSEL_Y_ZERO, w, until)
+        AIRY_AI_ZERO | AIRY_BI_ZERO if n == 1 && z.is_order(1 << 50) => zero_of_airy(z.to_order(), name == AIRY_BI_ZERO, w, until)
+        POLY_LOG if n == 2 => z.polylog(a, w, until)
+        POLY_LOG if n == 3 => z.nielsen(a, args[1], w, until)
+        MATHIEU_C | MATHIEU_S | MATHIEU_C_PRIME | MATHIEU_S_PRIME if n == 3 => z.mathieu(a, args[1], name, w, until)
+        MATHIEU_CHARACTERISTIC_A | MATHIEU_CHARACTERISTIC_B if n == 2 => mathieu_value(a, z, name == MATHIEU_CHARACTERISTIC_B, w, until)
+        MATHIEU_CHARACTERISTIC_EXPONENT if n == 2 => with_two_lengths(w) { p => if z.is_zero() { .Some(a.sqrt(p)) } else { mathieu_exponent(a, z, p, until) } }
+        LERCH_PHI | HURWITZ_LERCH_PHI if n == 3 => a.lerch(args[1], z, name == LERCH_PHI, w, until)
+        DIRICHLET_ETA | DIRICHLET_LAMBDA | DIRICHLET_BETA if n == 1 => z.dirichlet(name, w, until)
+        MITTAG_LEFFLER_E if n <= 3 && n > 1 => z.mittag_leffler(a, if n == 2 { Complex.small(1) } else { args[1].clone() }, w, until)
+        GAMMA_REGULARIZED if n == 2 => z.gamma_share(a, false, w, until)
+        // What lies between two places, by the shares on the side where less is left.
+        GAMMA_REGULARIZED if n == 3 => { let below = args[1].re < a.re; let (x, y) = (args[1].gamma_share(a, below, w, until)?, z.gamma_share(a, below, w, until)?); if below { difference_of(y, x, w) } else { difference_of(x, y, w) } }
+        BETA_REGULARIZED if n == 3 => a.beta_share(Complex.small(1).sub(a, EXACT_BITS), args[1], z, w, until)
+        BETA_REGULARIZED if n == 4 => difference_of(args[1].beta_share(Complex.small(1).sub(args[1], EXACT_BITS), args[2], z, w, until)?, a.beta_share(Complex.small(1).sub(a, EXACT_BITS), args[2], z, w, until)?, w)
+        INVERSE_GAMMA_REGULARIZED | INVERSE_BETA_REGULARIZED if are_real(args) => inverse_share(name, args, w, until)
+        MARCUM_Q if (n == 3 || n == 4) && are_real(args) => marcum_any(args, w, until)
+        // 2 sqrt y E (1 - x / y) / pi
+        CARLSON_RE if n == 2 && !a.is_zero() && !z.is_zero() && a.re.sign() > 0 && z.re.sign() > 0 => z.sqrt(w).shift(1).over(Complex.real(Real.pi(w)), w).times(Complex.small(1).sub(a.over(z, w + 16), w + 16).elliptic(false, w)?, w)
+        OWEN_T if n == 2 && a.im.is_zero() && z.im.is_zero() => owen(a.re, z.re, w, until)
+        Q_POCHHAMMER if n == 1 => z.q_product(z, w, until)
+        Q_POCHHAMMER if n == 2 => a.q_product(z, w, until)
+        Q_POCHHAMMER if n == 3 => a.q_pochhammer(args[1], z, w, until)
+        Q_GAMMA if n == 2 => a.q_gamma(z, w, until)
+        Q_BINOMIAL if n == 3 => a.q_binomial(args[1], z, w, until)
+        CARDINAL_B_SPLINE_BASIS if n == 2 && a.is_order(1000) && z.im.is_zero() => z.re.spline(a.to_order(), w)
+        Q_FACTORIAL if n == 2 => a.add(Complex.small(1), EXACT_BITS).q_gamma(z, w, until)
+        // gamma (1 + x) / gamma (1 + x - n), and with steps of h that for x / h times h^n
+        FACTORIAL_POWER if n > 1 && args[1].is_zero() => Complex.small(1).with_all(w)
+        FACTORIAL_POWER if n == 2 => quotient_of_gammas([a.add(Complex.small(1), EXACT_BITS)], [a.add(Complex.small(1), EXACT_BITS).sub(z, EXACT_BITS)], w)?.with_all(w)
+        FACTORIAL_POWER if n == 3 => {
+            if z.is_zero() { return a.pow(args[1], w)?.with_all(w) }
+            let (p, x) = (w + 2 * std.num.max(a.size(), 0) + 64, Complex.small(1).add(a.over(z, w + 2 * std.num.max(a.size(), 0) + 64), EXACT_BITS))
+            (if a.is_zero() { z.pow(args[1], p)? } else { a.pow(args[1], p)?.div(a.over(z, p).pow(args[1], p)?, p) }).mul(quotient_of_gammas([x.clone()], [x.sub(args[1], EXACT_BITS)], p)?, p).with_all(w)
+        }
+        _ => .None
+    }
+}
+/// The bell of splines of degree `n`: the sum of (-1)^i binomial (n + 1, i) (x + (n + 1) / 2 - i)^n / n! for the places that are not above `x`.
+fn Real.spline(x: Real, n: i64, w: i64) -> Option<(Complex, i64)> {
+    let (half, p) = (Real.small(n + 1, -1), 2 * w + 8 * n + 64)
+    if !(x.abs() < half) { return Complex.small(0).with_all(w) }
+    // It is the same on both sides, and far to the left less cancels.
+    let (left, sum, choose) = (half.sub(x.abs(), EXACT_BITS), Real.small(0), Real.small(1))
+    for i in 0..n + 2 {
+        let y = left.sub(Real.small(i), EXACT_BITS)
+        if y.sign() <= 0 { break }
+        let term = y.pow(n, p)?.mul(choose, p)
+        sum = if i % 2 == 0 { sum.add(term, p) } else { sum.sub(term, p) }
+        choose = choose.mul(Real.small(n + 1 - i), p).div(Real.small(i + 1), p)
+    }
+    let y = Complex.real(sum.div(Real.small(n + 1).gamma(p)?, p))
+    // The largest term is not more than (n + 1)^n binomial (n + 1, i).
+    .Some((y.clone(), std.num.max(y.last_place(w), (n + 1) * (binary_length(n + 1) + 1) - p + 4)))
+}
+fn are_real(all: [Complex]) -> bool { for z in all { if !z.im.is_zero() { return false } }; true }
+/// How many numbers there are in the two lists of such a function, if it has `others` more: how many in each, and the last one.
+fn Complex.to_rows(first: Complex, args: [Complex], others: u64) -> Option<(u64, u64)> { let (p, q) = (first.to_order().to_u64(), args[1].to_order().to_u64()); if p + q + others == args.len { .Some((p, q)) } else { .None } }
+/// A hypergeometric function divided by the gamma functions of the numbers below. Where one of these is a whole number -m not above 0 all terms up to that of z^m are 0, and what is left is another one of this kind.
+fn Complex.hyper_regularized(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (p, one, at, most) = (w + 16, Complex.small(1), below.len, Real.small(0))
+    for i in 0..below.len { if below[i].is_pole_of_gamma() && below[i].re <= most { most = below[i].re.clone(); at = i } }
+    if at == below.len { return quotient_of_gammas([], below, p)?.times(z.hyper(above, below, p, until)?, p) }
+    let many = most.neg().floor().to_i64()? + 1
+    if many > LONGEST_SERIES { return .None }
+    // z^m (a)_m .. / m! times the same with all numbers larger by m, where that in question is m + 1.
+    let (shift, front) = (Complex.small(many), z.pow(Complex.small(many), p)?.over(Complex.small(many + 1).gamma(p)?, p))
+    for a in above { for i in 0..many { front = front.mul(a.add(Complex.small(i), EXACT_BITS), p) } }
+    let rest = [below[i].add(shift, EXACT_BITS) for i in 0..below.len if i != at]
+    let all: Vec<Complex> = [shift.add(one, EXACT_BITS)]
+    for b in rest { all.push(b.clone()) }
+    // The gamma function of m + 1 is already in the factor.
+    if front.is_zero() { return front.with_all(w) }
+    front.mul(quotient_of_gammas([], rest, p)?, p).times(z.hyper([a.add(shift, EXACT_BITS) for a in above], all, p, until)?, p)
+}
+/// The function of Mittag and Leffler, the sum of z^k / gamma (a k + b). Far from 0 it is z^((1 - b) / a) e^(z^(1/a)) / a for all roots that count, less the sum of z^-k / gamma (b - a k).
+fn Complex.mittag_leffler(z: Complex, a: Complex, b: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if z.is_zero() { return quotient_of_gammas([], [b.clone()], w)?.with_all(w) }
+    if a.is_zero() { return Complex.small(1).over(Complex.small(1).sub(z, EXACT_BITS), w + 16).times(quotient_of_gammas([], [b.clone()], w + 16)?.with_all(w + 16)?, w + 16) }
+    if a.re.sign() <= 0 { return .None }
+    // The terms get as large as e^(|z|^(1/a)).
+    let reach = (z.to_log() / a.re.to_f64()).exp()
+    if a.im.is_zero() && reach * 1.44 > w.to_f64() + 60.0 && z.mittag_leffler_far(a, b, w, until) is .Some(y) { return .Some(y) }
+    if !(reach < 30_000.0) { return .None }
+    let (p, sum, power, most, off, k, small) = (w + 40 + (reach * 2.9).min(60_000.0).to_i64(), Complex.small(0), Complex.small(1), -EXACT_BITS, -2 * EXACT_BITS, 0i64, 0u64)
+    while small < 3 {
+        let under = quotient_of_gammas([], [a.mul(Complex.small(k), EXACT_BITS).add(b, EXACT_BITS)], p)?
+        let term = power.mul(under, p)
+        sum = sum.add(term, p)
+        most = std.num.max(most, std.num.max(term.size(), sum.size()))
+        // From the largest one on they fall, and a gamma function can only be infinite left of 0.
+        small = if term.size() < sum.size() - w - 16 && k.to_f64() * a.re.to_f64() > 1.5 * reach + b.to_size() + 2.0 { small + 1 } else { 0 }
+        power = power.mul(z, p)
+        k += 1
+        if k > LONGEST_SERIES || k % 8 == 0 && is_late(until) { return .None }
+        off = std.num.max(off, most + 2 * binary_length(k) + 4 - p)
+    }
+    .Some((sum.clone(), std.num.max(off, sum.size() - w - 8)))
+}
+/// That sum for a real `a`: the smallest of the terms z^-k / gamma (b - a k) is about e^-(|z|^(1/a)), and a root of `z` that is left of 0 counts for something down to there, too.
+fn Complex.mittag_leffler_far(z: Complex, a: Complex, b: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, size) = (Complex.small(1), z.to_log() / a.re.to_f64())
+    let p = w + 48 + (size * 1.4427).to_i64()
+    let (ln, turn, top, angle) = (z.ln(p)?, Real.pi(p).shift(1), a.re.to_f64(), z.to_angle())
+    let (sum, off) = (Complex.small(0), -EXACT_BITS)
+    let most = (top / 2.0).ceil().to_i64() + 1
+    for m in -most..=most {
+        if (angle + 6.283185307179586 * m.to_f64()).abs() > 3.1416 * top { continue }
+        // The root Z, and e^Z Z^(1 - b) / a
+        let log = ln.add(Complex { re: Real.small(0), im: turn.mul(Real.small(m), p) }, p).over(a, p)
+        let root = log.exp(p)?
+        let (y, last) = root.exp_times(log.mul(one.sub(b, EXACT_BITS), p).exp(p)?.over(a, p).with_all(w + 24)?, p)?
+        sum = sum.add(y, p)
+        off = std.num.max(off, std.num.max(last, sum.last_place(w + 24)))
+    }
+    let (power, back, before, k) = (one.clone(), one.over(z, p), EXACT_BITS, 0i64)
+    while true {
+        k += 1
+        power = power.mul(back, p)
+        let under = b.sub(a.mul(Complex.small(k), EXACT_BITS), EXACT_BITS)
+        let term = power.mul(quotient_of_gammas([], [under.clone()], p)?, p)
+        sum = sum.sub(term, p)
+        off = std.num.max(off, std.num.max(term.size(), sum.size()) + 6 - w - 24)
+        // Where 1 / gamma is 0 by chance nothing is to be seen.
+        if term.is_zero() || under.sub(Complex.real(Real.of(under.re.nearest())), 53).size() < -3 { if k > 4 * w { return .None }; continue }
+        if term.size() < sum.size() - w - 8 { off = std.num.max(off, term.size() + 3); break }
+        if term.size() > before + 3 || k > LONGEST_SERIES || k % 8 == 0 && is_late(until) { return .None }
+        before = term.size()
+    }
+    .Some((if z.im.is_zero() && b.im.is_zero() { Complex.real(sum.re.clone()) } else { sum }, off + 1))
+}
+/// The places to which shares belong, see `shares.blood`: `InverseGammaRegularized(a, q)`, or with another place from which on it counts.
+fn inverse_share(name: u32, args: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p) = (Real.small(1), w + 24)
+    match (name, args.len) {
+        (INVERSE_GAMMA_REGULARIZED, 2) => place_of_gamma_share(args[0].re, args[1].re, one.sub(args[1].re, EXACT_BITS), w, until)
+        (INVERSE_GAMMA_REGULARIZED, 3) => {
+            // The share above the place that is wanted is that above the first one less this.
+            let ((above, off), (below, last)) = (args[1].gamma_share(args[0], false, p, until)?, args[1].gamma_share(args[0], true, p, until)?)
+            let (q, left) = (above.re.sub(args[2].re, p), below.re.add(args[2].re, p))
+            let (y, more) = place_of_gamma_share(args[0].re, q, left, w, until)?
+            .Some((y.clone(), std.num.max(more, y.size() + std.num.max(off - q.size(), last - left.size()) + 4)))
+        }
+        (INVERSE_BETA_REGULARIZED, 3) => place_of_beta_share(args[1].re, args[2].re, args[0].re, one.sub(args[0].re, EXACT_BITS), w, until)
+        (INVERSE_BETA_REGULARIZED, 4) => {
+            let (z, rest) = (args[0].clone(), Complex.small(1).sub(args[0], EXACT_BITS))
+            let ((below, off), (above, last)) = (z.beta_share(rest, args[2], args[3], p, until)?, if rest.is_zero() { Complex.small(0).with_all(p)? } else { rest.beta_share(z, args[3], args[2], p, until)? })
+            let (q, left) = (below.re.add(args[1].re, p), above.re.sub(args[1].re, p))
+            let (y, more) = place_of_beta_share(args[2].re, args[3].re, q, left, w, until)?
+            .Some((y.clone(), std.num.max(more, y.size() + std.num.max(off - q.size(), last - left.size()) + 4)))
+        }
+        _ => .None
+    }
+}
+/// The function of Marcum also for whole orders that are not above 0, where it is 1 less that of 1 - m with the other two exchanged, and between two places.
+fn marcum_any(args: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (m, a, b) = (args[0].re.clone(), args[1].re.clone(), args[2].re.clone())
+    if args.len == 4 {
+        let (x, y) = (marcum_any([args[0].clone(), args[1].clone(), args[2].clone()], w, until)?, marcum_any([args[0].clone(), args[1].clone(), args[3].clone()], w, until)?)
+        return difference_of(x, y, w)
+    }
+    if b.sign() < 0 { return .None }
+    if m.sign() > 0 { return marcum(m, a, b, w, until) }
+    if !m.is_whole() { return .None }
+    difference_of(Complex.small(1).with_all(w)?, marcum(Real.small(1).sub(m, EXACT_BITS), b, a.abs(), w, until)?, w + 8)
+}

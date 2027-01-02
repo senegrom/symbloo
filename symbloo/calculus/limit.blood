@@ -129,7 +129,7 @@ const BEYOND: [(u32, i64, str); 35] = [
     (FLOOR, 0, "#+rest"), (CEILING, 0, "#+rest"), (ROUND, 0, "#+rest"), (INTEGER_PART, 0, "#+rest"), (FIBONACCI, 1, "(GoldenRatio^#+rest/GoldenRatio^#)/Sqrt(5)"), (LUCAS_L, 1, "GoldenRatio^#+rest/GoldenRatio^#"), (PRODUCT_LOG, 1, "Log(#)-Log(Log(#))+Log(Log(#))/Log(#)+rest*(Log(Log(#))/Log(#))^2")
 ]
 /// What a function is beyond all numbers, or for a `way` of -1 below them, where `#` stands for it.
-fn Kernel.beyond(k: Kernel, name: u32, way: i64) -> Option<str> { let i = BEYOND.find_index({ b => b.0 == name && (b.1 == 0 || b.1 == way) })?; .Some(BEYOND[i].2.clone()) }
+fn Kernel.beyond(k: Kernel, name: u32, way: i64) -> Option<str> { if BEYOND.find_index({ b => b.0 == name && (b.1 == 0 || b.1 == way) }) is .Some(i) { .Some(BEYOND[i].2.clone()) } else { beyond_of_hyper(name, way) } }
 /// Functions of two arguments, `#1` and `#2`, in terms of those above, where one of them is infinite, or only the second one if it says so.
 const BEYOND_IN_TWO: [(u32, bool, str); 9] = [
     (POCHHAMMER, false, "Gamma(#1+#2)/Gamma(#1)"), (BINOMIAL, false, "Gamma(1+#1)/(Gamma(1+#2)*Gamma(1+#1-#2))"), (BETA, false, "Gamma(#1)*Gamma(#2)/Gamma(#1+#2)")
@@ -187,8 +187,13 @@ fn Kernel.spelt_out(mut k: Kernel, t: Term, x: Term, mut angles: Vec<Term>, mut 
         if !k.is_finite(l) { return .Some(k.sum_term([k.make(ZETA, [args[1]]), k.make(TIMES, [k.name(BOUNDED), k.make(POWER, [args[0], k.difference(ONE, args[1])?])])])?) }
     }
     let g = args[args.len() - 1]
+    if name == FACTORIAL_POWER && k.factors_falling(args)? is .Some(y) { return k.spelt_out(y, x, mut angles, mut known)? }
+    if args.len() > 1 && table_of(name) == OF_HYPER {
+        let .Some(l) = k.limit_far(g, x, mut known)? else { return .None }
+        if !k.is_finite(l) && k.side(l)? is .Some(s) && k.hyper_far_out(u, x, k.name(BOUNDED), s)? is .Some(y) { return k.spelt_out(y, x, mut angles, mut known)? }
+    }
     let round = match name { SIN | COS | TAN | COT | SEC | CSC => true, _ => false }
-    if !round && !BEYOND.any({ b => b.0 == name }) || !k.has_part(g, x) {
+    if !round && !BEYOND.any({ b => b.0 == name }) && beyond_of_hyper(name, 1) is .None && beyond_of_hyper(name, -1) is .None || !k.has_part(g, x) {
         // What nobody knows for something infinite could be larger than anything else.
         if !is_known_far(name) { for a in args { let .Some(l) = k.limit_far(a, x, mut known)? else { return .None }; if !k.is_finite(l) { return .None } } }
         return .Some(k.evaluate(u)?)

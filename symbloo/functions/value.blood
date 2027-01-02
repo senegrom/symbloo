@@ -47,7 +47,7 @@ fn Kernel.close_applied(mut k: Kernel, t: Term, mut d: Digits) -> Option<Close> 
         return d.power(z, y)
     }
     let args: Vec<Close> = []
-    for a in k.args(t) { let .Some(z) = k.close(a, mut d)? else { return .None }; args.push(z) }
+    for a in k.numbers_of(t) { let .Some(z) = k.close(a, mut d)? else { return .None }; args.push(z) }
     d.call(name, args)
 }
 

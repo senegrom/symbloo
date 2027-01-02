@@ -1,0 +1,28 @@
+/// Hypergeometric functions and their relatives that are built in, see `eval/built_in.blood`.
+namespace symbloo
+
+/// Hypergeometric functions, relatives of the Bessel functions, shares of the gamma and beta functions, the functions of Lerch and Mathieu, products with a base, and the symbols of angular momentum.
+fn Kernel.of_hyper(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        THREE_J_SYMBOL | CLEBSCH_GORDAN if n == 3 => k.three_j(t)?
+        SIX_J_SYMBOL if n == 2 => k.six_j(t)?
+        WIGNER_D if n >= 2 && n <= 4 => k.wigner_d(t)?
+        HYPERGEOMETRIC0_F1 | HYPERGEOMETRIC1_F1 | HYPERGEOMETRIC2_F1 | HYPERGEOMETRIC_PFQ | HYPERGEOMETRIC0_F1_REGULARIZED | HYPERGEOMETRIC1_F1_REGULARIZED | HYPERGEOMETRIC2_F1_REGULARIZED | HYPERGEOMETRIC_PFQ_REGULARIZED | HYPERGEOMETRIC_U | WHITTAKER_M | WHITTAKER_W
+            | APPELL_F1 | APPELL_F2 | APPELL_F3 | APPELL_F4 | PARABOLIC_CYLINDER_D | COULOMB_F | COULOMB_G | COULOMB_H1 | COULOMB_H2
+            | AIRY_AI | AIRY_BI | AIRY_AI_PRIME | AIRY_BI_PRIME | AIRY_AI_ZERO | AIRY_BI_ZERO | SCORER_GI | SCORER_HI | FRESNEL_F | FRESNEL_G | HANKEL_H1 | HANKEL_H2 | SPHERICAL_BESSEL_J | SPHERICAL_BESSEL_Y | SPHERICAL_HANKEL_H1 | SPHERICAL_HANKEL_H2
+            | STRUVE_H | STRUVE_L | ANGER_J | WEBER_E | KELVIN_BER | KELVIN_BEI | KELVIN_KER | KELVIN_KEI | BESSEL_J_ZERO | BESSEL_Y_ZERO
+            | POLY_LOG | LERCH_PHI | HURWITZ_LERCH_PHI | DIRICHLET_ETA | DIRICHLET_LAMBDA | DIRICHLET_BETA | STIELTJES_GAMMA | MITTAG_LEFFLER_E
+            | GAMMA_REGULARIZED | BETA_REGULARIZED | INVERSE_GAMMA_REGULARIZED | INVERSE_BETA_REGULARIZED | MARCUM_Q | OWEN_T | Q_POCHHAMMER | Q_GAMMA | Q_FACTORIAL | Q_BINOMIAL | FACTORIAL_POWER
+            | CARLSON_RE | INVERSE_ELLIPTIC_NOME_Q | NEVILLE_THETA_S | NEVILLE_THETA_C | NEVILLE_THETA_D | NEVILLE_THETA_N | CARDINAL_B_SPLINE_BASIS
+            | MATHIEU_C | MATHIEU_S | MATHIEU_C_PRIME | MATHIEU_S_PRIME | MATHIEU_CHARACTERISTIC_A | MATHIEU_CHARACTERISTIC_B | MATHIEU_CHARACTERISTIC_EXPONENT if n > 0 => k.of_hyper_kind(t)?
+        MEIJER_G if n == 3 => k.meijer_exactly(t)?
+        _ => .None
+    }
+}
+/// One of these, of decimals or exactly.
+fn Kernel.of_hyper_kind(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let row = k.numbers_of(t)
+    // With the base 0 only the first factor is not 1, also where that is 0.0 and the other number a letter.
+    if k.what(t) == Q_POCHHAMMER && row.len() > 1 && k.is_double(row[1]) && k.rational(k.exactly(row[1]) ?? ONE) == .Some(Fraction.small(0)) && (row.len() == 2 || k.sign(row[2])? == .Some(1)) { return .Some(k.make(PLUS, [k.double(1.0), k.make(TIMES, [MINUS_ONE, row[0]])])) }
+    if row.any({ a => k.is_decimal(a) }) && row.all({ a => k.is_number(a) }) { k.hyper_of_decimals(t, row)? } else { k.hyper_exactly(t)? }
+}
