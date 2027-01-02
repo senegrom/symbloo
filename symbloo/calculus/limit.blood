@@ -164,6 +164,7 @@ fn Kernel.limit_beyond(mut k: Kernel, t: Term, x: Term) -> Option<Term> fails { 
 /// With the functions of something infinite in terms of others, and names for sines and cosines of it. `angles` are what these are taken of. Nothing for a function that is not known there.
 fn Kernel.spelt_out(mut k: Kernel, t: Term, x: Term, mut angles: Vec<Term>, mut known: Map<Term, Term>) -> Option<Term> fails { GivenUp } {
     if !k.has_part(t, x) || t == x { return .Some(t) }
+    if !k.is_applied(t) { return .None }
     k.count_step()?
     let (args, name) = (k.args(t), k.what(t))
     for i in 0..args.len() { let .Some(a) = k.spelt_out(args[i], x, mut angles, mut known)? else { return .None }; args[i] = a }

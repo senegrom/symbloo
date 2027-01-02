@@ -193,7 +193,8 @@ fn Kernel.delete_elements(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
 fn Kernel.about_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, n, name) = (k.arg(t, 0), k.len(t), k.what(t))
     match name {
-        DUPLICATE_FREE_Q if k.is_applied(x) => {
+        DUPLICATE_FREE_Q if !k.is_applied(x) => { k.say("DuplicateFreeQ::normal: ${k.shown(x)} has no parts."); .None }
+        DUPLICATE_FREE_Q => {
             let (all, ask): (Vec<Term>, Option<Term>) = (k.entries(x), if n == 2 && k.arg(t, 1) != Term.of(SAME_Q) { .Some(k.arg(t, 1)) } else { .None })
             if ask is .None { return .Some(truth(k.kinds(all, .None, true)?.0.len() == all.len())) }
             for i in 0..all.len() { for j in i + 1..all.len() { k.count_step()?; if k.are_same_by(ask, all[j], all[i])? { return .Some(Term.of(FALSE)) } } }
@@ -215,6 +216,11 @@ fn Kernel.about_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
             if !k.args(x).all({ a => k.is_applied(a) && !k.is_association(a) }) { return .None }
             // Of each list what is in none of the others, each once.
             let (lists, ask, all): (Vec<Term>, Option<Term>, Vec<Term>) = (k.args(x), if n == 2 { .Some(k.arg(t, 1)) } else { .None }, [])
+            if ask is .None {
+                let many = k.lists_with(lists)?
+                for l in lists { all.push(k.apply(k.head(l), [a for a in k.kinds(k.args(l), .None)?.0 if many.get_cloned(a) == .Some(1)])) }
+                return .Some(k.make(LIST, all))
+            }
             for i in 0..lists.len() {
                 let others: Vec<Term> = []
                 for j in 0..lists.len() { if j != i { others.append_move(k.args(lists[j])) } }
@@ -225,6 +231,12 @@ fn Kernel.about_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
         _ => .None
     }
 }
+/// In how many of these lists each thing stands.
+fn Kernel.lists_with(mut k: Kernel, lists: [Term]) -> Map<Term, u64> fails { GivenUp } {
+    let many: Map<Term, u64> = Map.new()
+    for l in lists { for a in k.kinds(k.args(l), .None)?.0 { many.insert(a, (many.get_cloned(a) ?? 0) + 1) } }
+    many
+}
 /// `SymmetricDifference(x, y, ..)`: what is in an odd number of them, in order, with an option `SameTest`.
 fn Kernel.symmetric_difference(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (lists, ask) = k.without_option(k.args(t), SAME_TEST)
@@ -232,9 +244,10 @@ fn Kernel.symmetric_difference(mut k: Kernel, t: Term) -> Option<Term> fails { G
     if !lists.all({ x => k.head(x) == k.head(lists[0]) }) { k.say("SymmetricDifference::heads2: The heads are not all the same."); return .None }
     if lists.len() == 1 && k.what(lists[0]) != LIST { return .Some(lists[0]) }
     let odd: Vec<Term> = []
-    for i in 0..lists.len() {
+    if ask is .None { for (a, many) in k.lists_with(lists)?.entries() { if many % 2 == 1 { odd.push(a) } } }
+    else { for i in 0..lists.len() {
         for a in k.args(lists[i]) { k.count_step()?; let many = 1u64; for j in 0..lists.len() { if j != i && !k.those_in([a], k.args(lists[j]), ask, true)?.is_empty() { many += 1 } }; if many % 2 == 1 { odd.push(a) } }
-    }
+    } }
     odd.sort_by({ a, b => k.compare(a, b) })
     .Some(k.apply(k.head(lists[0]), k.kinds(odd, ask)?.0))
 }

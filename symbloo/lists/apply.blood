@@ -3,9 +3,11 @@
 namespace symbloo
 
 /// `Thread(f({a, b}, c), h, which)`: `{f(a, c), f(b, c)}`, or the same for another head than `List`, and only for the arguments at some places.
-fn Kernel.thread_call(mut k: Kernel, t: Term) -> Option<Term> {
+fn Kernel.thread_call(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, over) = (k.arg(t, 0), if k.len(t) > 1 { k.arg(t, 1) } else { Term.of(LIST) })
     let args = k.args(x)
+    // A sparse array goes along as the list that it stands for.
+    if over == Term.of(LIST) { for i in 0..args.len() { if k.sparse_in(args[i]) is .Some(s) { args[i] = k.from_sparse(s)? } } }
     let .Some(which) = k.places_to_take(args.len().to_i64(), if k.len(t) > 2 { k.arg(t, 2) } else { Term.of(ALL) }) else { return .None }
     let long = [i for i in which if k.is_applied(args[i]) && k.head(args[i]) == over]
     if long.is_empty() { return .Some(x) }

@@ -267,6 +267,7 @@ of it, whatever the numbers that it comes from are within their own bounds.
 | The real solutions of an equation | the values at 40,000 places | 346 | `tools/lists_equations.py` |
 | Associations, sparse arrays, runs and groups in lists | Symja 3.2.0, and what the tests of the newest one expect | 2,733 and 1,999 | `tools/structures_table.py` |
 | Long associations that change | the dictionaries of Python | 1,931 | `tools/structures_model.py` |
+| What counts, groups, chooses, finds and pads | a second implementation in Python | 975 | `tools/structures_second.py` |
 | Whether something is zero | Symja 3.2.0 | 504 | `tools/steps_table.py` |
 | The steps of matrices | mpmath 1.3, which reckons with numbers alone | 276 matrices | `tools/steps_table.py` |
 | Derivatives, integrals, limits, series, sums and products | Symja 3.2.0 | 6,619 | `tools/calculus_table.py` |

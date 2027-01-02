@@ -117,7 +117,8 @@ fn Kernel.compared(mut k: Kernel, y: Term, moved: Vec<Term>, way: Ways) -> Optio
     for m in moved { all.push(k.with_leads(m)?) }
     if k.with_changes(u, all, way, k.largest_in(u), false)? is .Some(v) { .Some(v) } else { k.by_values(u, all, way)? }
 }
-/// The same where the numbers cannot be compared one by one, for 1 does not stand before `a`, and 0.99999 does: what is not a list or an equation has the digits that its value has when numbers stand for its letters. Nothing if it has no value.
+/// The same where the numbers cannot be compared one by one, for 1 does not stand before `a`, and 0.99999 does. What is not a list or an equation gets so many digits that its value, when numbers stand for its letters, says to be off by as much as
+/// it changes. Nothing if it has no value.
 fn Kernel.by_values(mut k: Kernel, y: Term, moved: Vec<Term>, way: Ways) -> Option<Term> fails { GivenUp } {
     if moved.all({ m => m == y }) || k.is_number(y) && moved.all({ m => k.is_number(m) }) { return k.with_changes(y, moved, way, k.largest_in(y), false)? }
     if is_frame(k.what(y)) {
@@ -126,26 +127,33 @@ fn Kernel.by_values(mut k: Kernel, y: Term, moved: Vec<Term>, way: Ways) -> Opti
         for i in 0..k.len(y) { let .Some(a) = k.by_values(k.arg(y, i), [k.arg(m, i) for m in moved], way)? else { return .None }; args.push(a) }
         return .Some(k.apply(k.head(y), args))
     }
-    let (letters, worst, w): (Vec<Term>, Real, i64) = ([], Real.small(0), bits_for_right(k.work.many_digits))
+    let (letters, digits, w, tried): (Vec<Term>, f64, i64, Term) = ([], k.work.many_digits - MORE_THAN_BEST, bits_for_right(k.work.many_digits), k.with_digits_in(y, 10.0)?)
     k.gather_letters(y, mut letters)
     for m in moved { k.gather_letters(m, mut letters) }
     for round in 0..2i64 {
         let values = [(letters[i], k.fraction(Fraction.small(5 * i.to_i64() + 3 + 4 * round, 7 + 2 * round))) for i in 0..letters.len()]
-        let .Some(z) = k.value_with(k.fill(y, values), w)? else { return .None }
-        let (x, off) = (z.middle(), Real.small(0))
-        for i in 0..moved.len() {
-            let .Some(m) = k.value_with(k.fill(moved[i], values), w)? else { return .None }
-            let d = m.middle().sub(x, w).abs(ROUGH)
+        let (.Some(z), off) = (k.value_with(k.fill(y, values), w)?, Real.small(0)) else { return .None }
+        for m in moved {
+            let .Some(other) = k.value_with(k.fill(m, values), w)? else { return .None }
+            let d = other.middle().sub(z.middle(), w).abs(ROUGH)
             // Each number moved up and down counts as much as the sum of both, which is never less than the larger one.
             off = off.add(if way.shares.is_empty() { d.mul(d, ROUGH) } else { d }, ROUGH)
         }
         if way.shares.is_empty() { off = (off.div(Real.small(moved.len().to_i64()), ROUGH).sqrt(ROUGH) ?? Real.small(0)).mul(Real.of_f64(way.spread) ?? Real.small(1), ROUGH) }
-        worst = larger_of(worst, if x.is_zero() { off } else { off.div(x.abs(ROUGH), ROUGH) })
+        if off.is_zero() { continue }
+        if y == ZERO { return .Some(k.number(.Long { x: Sure.none_within(off) })) }
+        // How far off it says to be with ten digits.
+        let with_ten = k.evaluate(k.fill(tried, values))?
+        let .Some(n) = k.number_of(with_ten) else { return .None }
+        let .Some((e, _)) = n.off_and_size() else { return .None }
+        if !e.is_zero() { digits = std.f64.min(digits, 10.0 - off.div(e, ROUGH).log10()) }
     }
-    if y == ZERO { return .Some(k.number(.Long { x: Sure.none_within(worst) })) }
-    let digits = if worst.is_zero() { k.work.many_digits - MORE_THAN_BEST } else { std.f64.max(-worst.log10(), 1.0) }
+    .Some(k.with_digits_in(y, std.f64.max(digits, 0.1))?)
+}
+/// With so many digits in every number, or in a 1 before it if there is no decimal in it.
+fn Kernel.with_digits_in(mut k: Kernel, y: Term, digits: f64) -> Term fails { GivenUp } {
     let u = k.with_least(y, digits)?
-    .Some(if k.notes[u.at.to_u64()].long { u } else { k.make(TIMES, [k.number(.Long { x: Sure.of(Real.small(1), digits) }), u]) })
+    if k.notes[u.at.to_u64()].long { u } else { k.make(TIMES, [k.number(.Long { x: Sure.of(Real.small(1), digits) }), u]) }
 }
 /// The names in it that can stand for anything.
 fn Kernel.gather_letters(k: Kernel, t: Term, mut all: Vec<Term>) {
@@ -215,7 +223,7 @@ fn Kernel.with_moved(mut k: Kernel, t: Term, numbers: [Term], parts: [MovedPart]
 /// The same with these numbers in the places of those that `gather_long` finds, one after the other.
 fn Kernel.with_numbers(mut k: Kernel, t: Term, values: [Term], mut seen: u64) -> Term {
     if k.is_long(t) { seen += 1; return values[seen - 1] }
-    if !k.notes[t.at.to_u64()].long { return t }
+    if !k.notes[t.at.to_u64()].long || !k.is_applied(t) { return t }
     let args = [k.with_numbers(a, values, mut seen) for a in k.args(t)]
     k.apply(k.head(t), args)
 }
@@ -268,7 +276,7 @@ fn Kernel.as_exact_as_it_is(mut k: Kernel, y: Term) -> Term {
         let z: Number = match n { .Long { x } => .Long { x: Sure.of(x.x, p) }, .LongComplex { re, im } => .LongComplex { re: known_to(re.x, Real.small(0), k.work.many_digits), im: known_to(im.x, Real.small(0), k.work.many_digits) }, _ => return y }
         return k.number(move z)
     }
-    if !k.notes[y.at.to_u64()].long { return y }
+    if !k.notes[y.at.to_u64()].long || !k.is_applied(y) { return y }
     let args = [k.as_exact_as_it_is(a) for a in k.args(y)]
     k.apply(k.head(y), args)
 }
@@ -276,7 +284,7 @@ fn Kernel.as_exact_as_it_is(mut k: Kernel, y: Term) -> Term {
 fn Kernel.with_least(mut k: Kernel, y: Term, p: f64) -> Term fails { GivenUp } {
     if k.number_of(y) is .Some(.Long { x }) && x.x.abs().sub(Real.small(1), 60).abs() <= x.off() { return if x.x.sign() > 0 { ONE } else { MINUS_ONE } }
     if k.is_long(y) { return k.with_digits(y, p)? ?? y }
-    if !k.notes[y.at.to_u64()].long { return y }
+    if !k.notes[y.at.to_u64()].long || !k.is_applied(y) { return y }
     let args: Vec<Term> = []
     for a in k.args(y) { args.push(k.with_least(a, p)?) }
     k.apply(k.head(y), args)

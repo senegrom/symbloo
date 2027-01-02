@@ -43,7 +43,7 @@ fn Kernel.tell(mut k: Kernel, mut w: Telling, t: Term) fails { GivenUp } {
     if k.number_of(t) is .Some(n) { w.out.push(told_number(n)); return }
     if t == Term.of(TRUE) { w.out.push(w.truth[0].clone()); return }
     if t == Term.of(FALSE) { w.out.push(w.truth[1].clone()); return }
-    if !k.is_applied(t) { w.out.push(k.text_of(t)); return }
+    if !k.is_applied(t) { w.out.push(if k.is_sealed(t) { k.write(t) } else { k.text_of(t).to_owned() }); return }
     let (name, args) = (k.what(t), k.args(t))
     if name == ASSOCIATION && args.all({ r => (k.what(r) == RULE || k.what(r) == RULE_DELAYED) && k.len(r) == 2 }) {
         w.out.push(w.association[0].clone())

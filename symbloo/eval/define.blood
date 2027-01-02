@@ -215,12 +215,14 @@ fn Kernel.change_value(mut k: Kernel, t: Term, by: Term) -> Option<Term> fails {
         APPLY_TO => k.apply(by, [old])
         PREPEND_TO => k.make(PREPEND, [old, by])
         ASSOCIATE_TO => k.with_rules(old, k.evaluate(by)?) ?? { k.say("AssociateTo::invdt: ${k.shown(old)} is no association, or ${k.shown(by)} no rule."); return .None }
-        KEY_DROP_FROM => k.make(KEY_DROP, [old, by])
+        KEY_DROP_FROM => { if !k.is_association(old) { k.say("KeyDropFrom::invak: ${k.shown(old)} is no association."); return .None }; k.make(KEY_DROP, [old, by]) }
         ADD_TO | INCREMENT | PRE_INCREMENT => k.make(PLUS, [old, by])
         TIMES_BY => k.make(TIMES, [old, by])
         DIVIDE_BY => k.make(DIVIDE, [old, by])
         _ => k.make(SUBTRACT, [old, by])
     })?
+    // `s` keeps its value if what is to be added to an association is no rule.
+    if (k.what(t) == APPEND_TO || k.what(t) == PREPEND_TO) && k.is_association(old) && !k.is_association(new) { return .None }
     if lost { k.say("Set::write: ${k.shown(x)} is protected and cannot be defined.") } else { let _ = k.set(x, new, false)? }
     .Some(if k.what(t) == INCREMENT || k.what(t) == DECREMENT { old } else { new })
 }

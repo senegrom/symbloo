@@ -106,8 +106,8 @@ fn Kernel.shape(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.what(t) != DIMENSIONS { return .Some(truth(k.is_array(x, if k.what(t) == VECTOR_Q { 1 } else { 2 }, other)?)) }
     let .Some(most) = (if other is .Some(m) { k.small(m) } else { Option.Some(ENDLESS) }) else { return .None }
     let sizes = k.dimensions(x, std.num.max(most, 0).to_u64())
-    // Some of the rows can be sparse arrays.
-    let rows = k.entries_below(x, sizes.len())
+    // Some of the rows of a list can be sparse arrays.
+    let rows = if k.what(x) == LIST { k.entries_below(x, sizes.len()) } else { [] }
     if rows.any({ r => k.is_sparse(r) }) { let more = k.dimensions_of(rows[0]); if rows.all({ r => k.dimensions_of(r) == more }) { sizes.append_move(move more) } }
     .Some(k.make(LIST, [k.whole(sizes[i].to_i64()) for i in 0..sizes.len() if i.to_i64() < most]))
 }

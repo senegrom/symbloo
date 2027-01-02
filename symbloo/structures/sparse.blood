@@ -7,8 +7,10 @@ namespace symbloo
 struct Sparse { sizes: Vec<u64>, usual: Term, places: Vec<u64>, values: Vec<Term> }
 /// More entries, kept or not, cannot be numbered.
 const MOST_NUMBERED: u64 = 0x3fff_ffff_ffff_ffff
-/// How many entries there are, kept or not. Nothing if that is too many.
-fn cells_of(sizes: [u64]) -> Option<u64> { let n = 1u64; for s in sizes { if s != 0 && n > MOST_NUMBERED / s { return .None }; n *= s }; .Some(n) }
+/// Lists that stand in one another any deeper could not be gone through.
+const MOST_DIRECTIONS: u64 = 1000
+/// How many entries there are, kept or not. Nothing if that is too many, or if they stand in too many directions.
+fn cells_of(sizes: [u64]) -> Option<u64> { if sizes.len > MOST_DIRECTIONS { return .None }; let n = 1u64; for s in sizes { if s != 0 && n > MOST_NUMBERED / s { return .None }; n *= s }; .Some(n) }
 /// `[2, 0]` for the third row and the first column, and back.
 fn index_of(place: u64, sizes: [u64]) -> Vec<u64> { let (rest, all) = (place, Vec.filled(sizes.len, 0u64)); for d in 0..sizes.len { let i = sizes.len - 1 - d; all[i] = rest % sizes[i]; rest /= sizes[i] }; all }
 fn place_of(index: [u64], sizes: [u64]) -> u64 { let n = 0u64; for d in 0..sizes.len { n = n * sizes[d] + index[d] }; n }
@@ -28,17 +30,32 @@ fn Kernel.sparse(mut k: Kernel, move s: Sparse) -> Term {
     let (sizes, places) = (k.make(LIST, [k.whole(n.to_i64()) for n in s.sizes]), k.make(LIST, [k.whole(r.0.to_i64()) for r in rows]))
     k.seal(SPARSE_ARRAY, k.make(LIST, [sizes, s.usual, places, k.make(LIST, [r.1 for r in rows])]))
 }
+/// The call that stands for it, `SparseArray(Automatic, sizes, usual, {1, {{0, 1}, {{2}}}, values})`: see `Kernel.sparse_by_rows`. With more than a million rows there is a rule for each entry.
+fn Kernel.sparse_as_call(mut k: Kernel, s: Sparse) -> Term {
+    let sizes = k.make(LIST, [k.whole(n.to_i64()) for n in s.sizes])
+    if s.sizes.len() > 1 && s.sizes[0] > MOST_ROWS_TOLD { let rules = [k.make(RULE, [k.index_term(s.places[i], s.sizes), s.values[i]]) for i in 0..s.places.len()]; return k.make(SPARSE_ARRAY, [k.make(LIST, rules), sizes, s.usual]) }
+    let (ends, columns) = s.rows_told()
+    let where = k.make(LIST, [k.make(LIST, [k.whole(e.to_i64()) for e in ends]), k.make(LIST, [k.make(LIST, [k.whole(j.to_i64() + 1) for j in c]) for c in columns])])
+    k.make(SPARSE_ARRAY, [Term.of(AUTOMATIC), sizes, s.usual, k.make(LIST, [ONE, where, k.make(LIST, s.values)])])
+}
+const MOST_ROWS_TOLD: u64 = 1_000_000
+/// How many entries are kept up to the end of each row, beginning with 0, and of each entry where it stands in its row, counted from 0. A vector is one row.
+fn Sparse.rows_told(s: Sparse) -> (Vec<u64>, Vec<Vec<u64>>) {
+    let (many, indexes, ends, next): (u64, Vec<Vec<u64>>, Vec<u64>, u64) = (if s.sizes.len() > 1 { s.sizes[0] } else { 1 }, [index_of(p, s.sizes) for p in s.places], [0], 0)
+    for r in 0..many { while next < indexes.len() && (s.sizes.len() == 1 || indexes[next][0] == r) { next += 1 }; ends.push(next) }
+    (ends, [i[(if i.len() > 1 { 1u64 } else { 0 })..].to_vec() for i in indexes])
+}
 /// The entry at a place.
 fn Sparse.at(s: Sparse, place: u64) -> Term { match (try s.places.binary_search(place)) { .Ok(i) => s.values[i], .Err(_) => s.usual } }
 
-/// The array with its values worked out once more, for a name in them can have got another meaning.
+/// The array with its values worked out once more, for a name in them can have got another meaning. If one of them is a list now, it is an array no more.
 fn Kernel.sparse_again(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     let .Some(s) = k.sparse_in(t) else { return t }
     let (usual, values) = (k.evaluate(s.usual)?, [k.evaluate(v)? for v in s.values])
     if usual == s.usual && values == s.values { return t }
     s.usual = usual
     s.values = values
-    k.sparse(move s)
+    k.array_of_values(move s)?
 }
 
 /// `IdentityMatrix(n, SparseArray)` and `IdentityMatrix({m, n}, SparseArray)`
@@ -72,6 +89,11 @@ fn Kernel.without_sparse(mut k: Kernel, x: Term) -> Term fails { GivenUp } {
     if !k.is_applied(x) { return x }
     let args = [k.without_sparse(a)? for a in k.args(x)]
     k.apply(k.head(x), args)
+}
+/// The call with lists for the sparse arrays that are rows of its matrices or stand beside other lists, as in `Det({a[[2]], a[[1]]})` and `MapThread(f, {a, {1, 2}})`.
+fn Kernel.with_rows_as_lists(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    if !k.parts_of(t).any({ a => k.what(a) == LIST && k.parts_of(a).any({ b => k.is_sealed(b) }) }) { return t }
+    k.apply(k.head(t), [if k.what(a) == LIST { k.without_sparse(a)? } else { a } for a in k.args(t)])
 }
 /// A list of lists, all of the same length in each direction, as a sparse array. Nothing for anything else.
 fn Kernel.to_sparse(mut k: Kernel, x: Term, usual: Term) -> Option<Sparse> fails { GivenUp } {
@@ -191,7 +213,7 @@ fn Kernel.put_where_it_fits(mut k: Kernel, left: Term, right: Term, mut d: Draft
     // For each direction a number that it has to be, or the direction before it that is the same.
     let (only, like): (Vec<Option<u64>>, Vec<Option<u64>>) = (Vec.filled(n, .None), Vec.filled(n, .None))
     for i in 0..parts.len() {
-        if k.small(parts[i]) is .Some(m) { let at = if m < 0 { m + d.sizes[i].to_i64() } else { m - 1 }; if at < 0 || at >= d.sizes[i].to_i64() { return }; only[i] = .Some(at.to_u64()); if m < 0 { parts[i] = k.whole(at + 1) } }
+        if k.small(parts[i]) is .Some(m) { let at = if m < 0 { m + d.sizes[i].to_i64() - 1 } else { m - 1 }; if at < 0 || at >= d.sizes[i].to_i64() { return }; only[i] = .Some(at.to_u64()); if m < 0 { parts[i] = k.whole(at + 1) } }
         else if k.what(parts[i]) == PATTERN { for j in 0..i { if parts[j] == parts[i] { like[i] = .Some(j); break } } }
     }
     let pattern = if parts.is_empty() { left } else { k.with_core(left, k.make(LIST, parts)) }
@@ -226,7 +248,7 @@ fn Kernel.put_band(mut k: Kernel, band: Term, x: Term, mut d: Draft) -> bool fai
     let n = d.sizes.len()
     if k.len(band) == 0 || k.len(band) > 3 || k.len(k.arg(band, 0)) != n { return false }
     let (from, to, steps): (Vec<i64>, Vec<i64>, Vec<i64>) = ([], Vec.filled(n, std.i64.MAX), Vec.filled(n, 1))
-    for i in 0..n { let .Some(a) = k.small(k.arg(k.arg(band, 0), i)) else { return false }; from.push(if a < 0 { a + d.sizes[i].to_i64() } else { a - 1 }); if from[i] < 0 { return false } }
+    for i in 0..n { let .Some(a) = k.small(k.arg(k.arg(band, 0), i)) else { return false }; from.push(if a < 0 { a + d.sizes[i].to_i64() } else { a - 1 }); if from[i] < 0 || from[i] > MOST_NUMBERED.to_i64() { return false } }
     if k.len(band) == 3 { if k.len(k.arg(band, 2)) != n { return false }; for i in 0..n { let .Some(a) = k.small(k.arg(k.arg(band, 2), i)) else { return false }; if a == 0 { return false }; steps[i] = a } }
     let ends = k.len(band) > 1 && k.arg(band, 1) != Term.of(AUTOMATIC)
     if ends && k.len(k.arg(band, 1)) != n { return false }
@@ -266,7 +288,7 @@ fn Kernel.block_sizes(k: Kernel, x: Term, n: u64) -> Vec<u64> { let sizes = k.di
 fn Kernel.put_tiles(mut k: Kernel, block: Term, from: Vec<i64>, to: Vec<i64>, repeated: bool, mut d: Draft) fails { GivenUp } {
     let (n, many) = (d.sizes.len(), Vec.filled(d.sizes.len(), 1i64))
     let size = k.extent(block, n)
-    if repeated { for i in 0..n { many[i] = std.num.max((to[i] - from[i]).saturating_add(size[i]) / size[i], 0) } }
+    if repeated { for i in 0..n { many[i] = std.num.max(to[i].saturating_sub(from[i]).saturating_add(size[i]) / size[i], 0) } }
     let total = cells_of([m.to_u64() for m in many]) ?? std.u64.MAX
     k.limits.check_terms(total)?
     for t in 0..total { let tile = index_of(t, [m.to_u64() for m in many]); k.put_block(block, [from[i] + tile[i].to_i64() * size[i] for i in 0..n], to, mut d)? }
@@ -312,31 +334,29 @@ fn Kernel.array_rules(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
 /// `{2, 3}` for the place of an entry.
 fn Kernel.index_term(mut k: Kernel, place: u64, sizes: [u64]) -> Term { let index = [k.whole(i.to_i64() + 1) for i in index_of(place, sizes)]; k.make(LIST, index) }
 
-/// `array("RowPointers")` and other things that can be asked about an array. Nothing if it has no such.
+/// `array("RowPointers")` and other things that can be asked about an array. Nothing, and a message, if it has no such.
 fn Kernel.about_sparse(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let .Some(s) = k.sparse_in(k.head(t)) else { return .None }
     if k.len(t) != 1 || !k.is_text(k.arg(t, 0)) { return .None }
-    let (rows, n, indexes) = (if s.sizes.len() > 1 { s.sizes[0] } else { 1u64 }, s.places.len(), [index_of(p, s.sizes) for p in s.places])
-    k.limits.check_terms(rows)?
-    let ends = Vec.filled(rows + 1, 0u64)
-    for i in indexes { ends[if s.sizes.len() > 1 { i[0] + 1 } else { 1 }] += 1 }
-    for r in 1..rows + 1 { ends[r] += ends[r - 1] }
+    let (depth, n, indexes) = (s.sizes.len(), s.places.len(), [index_of(p, s.sizes) for p in s.places])
+    if (match k.text_of(k.arg(t, 0)) { "RowPointers" | "AdjacencyLists" => true, _ => false }) && depth > 1 { k.limits.check_terms(s.sizes[0])? }
     match k.text_of(k.arg(t, 0)) {
         "Background" | "ImplicitValue" => .Some(s.usual)
         "ExplicitLength" => .Some(k.whole(n.to_i64()))
         "ExplicitPositions" | "NonzeroPositions" => .Some(k.make(LIST, [k.index_term(p, s.sizes) for p in s.places]))
         "ExplicitValues" | "NonzeroValues" => .Some(k.make(LIST, s.values))
         "Density" => .Some(k.double(n.to_f64() / (cells_of(s.sizes) ?? 1).to_f64()))
-        "RowPointers" => .Some(k.make(LIST, [k.whole(e.to_i64()) for e in ends]))
-        "ColumnIndices" => { let all: Vec<Term> = []; for i in indexes { all.push(k.make(LIST, [k.whole(j.to_i64() + 1) for j in i[(if i.len() > 1 { 1u64 } else { 0 })..]])) }; .Some(k.make(LIST, all)) }
-        "AdjacencyLists" if s.sizes.len() == 1 => .Some(k.make(LIST, [k.whole(i[0].to_i64() + 1) for i in indexes]))
-        "AdjacencyLists" if s.sizes.len() == 2 => { let all: Vec<Term> = []; for r in 0..rows { all.push(k.make(LIST, [k.whole(indexes[i][1].to_i64() + 1) for i in ends[r]..ends[r + 1]])) }; .Some(k.make(LIST, all)) }
-        "BandWidth" if s.sizes.len() == 2 => { let (low, high) = (0i64, 0i64); for i in indexes { let by = i[1].to_i64() - i[0].to_i64(); low = std.num.max(low, -by); high = std.num.max(high, by) }; .Some(k.make(LIST, [k.whole(low), k.whole(high)])) }
+        "RowPointers" => .Some(k.make(LIST, [k.whole(e.to_i64()) for e in s.rows_told().0]))
+        "ColumnIndices" => { let all: Vec<Term> = []; for i in indexes { all.push(k.make(LIST, [k.whole(j.to_i64() + 1) for j in i[(if depth > 1 { 1u64 } else { 0 })..]])) }; .Some(k.make(LIST, all)) }
+        "AdjacencyLists" if depth == 1 => .Some(k.make(LIST, [k.whole(i[0].to_i64() + 1) for i in indexes]))
+        "AdjacencyLists" if depth == 2 => { let (ends, all) = (s.rows_told().0, Vec.new<Term>()); for r in 0..s.sizes[0] { all.push(k.make(LIST, [k.whole(indexes[i][1].to_i64() + 1) for i in ends[r]..ends[r + 1]])) }; .Some(k.make(LIST, all)) }
+        "BandWidth" if depth == 2 => { let (low, high) = (0i64, 0i64); for i in indexes { let by = i[1].to_i64() - i[0].to_i64(); low = std.num.max(low, by); high = std.num.max(high, -by) }; .Some(k.make(LIST, [k.whole(low), k.whole(high)])) }
         "Properties" => { let names = [k.text(p) for p in SPARSE_PROPERTIES]; .Some(k.make(LIST, names)) }
-        _ => .None
+        name => { k.say("SparseArray::nomthd: Nothing is known of an array under the name $name."); .None }
     }
 }
-const SPARSE_PROPERTIES: [str; 12] = ["AdjacencyLists", "BandWidth", "Background", "ColumnIndices", "Density", "ExplicitLength", "ExplicitPositions", "ExplicitValues", "ImplicitValue", "NonzeroPositions", "NonzeroValues", "RowPointers"]
+/// What is told of them; `"Background"`, `"NonzeroPositions"` and `"NonzeroValues"` are older names.
+const SPARSE_PROPERTIES: [str; 9] = ["AdjacencyLists", "BandWidth", "ColumnIndices", "Density", "ExplicitLength", "ExplicitPositions", "ExplicitValues", "ImplicitValue", "RowPointers"]
 
 /// How a sparse array is shown: only how large it is. Typed it has all its entries.
 fn Writer.sparse_text(w: Writer, t: Term) -> Written {
@@ -365,14 +385,13 @@ fn Writer.sparse_rows(w: Writer, s: Sparse, depth: u64, place: u64, mut next: u6
 fn listed(xs: Vec<str>, open: str, close: str, comma: str) -> str { "$open${std.text.join(xs, comma)}$close" }
 /// `SparseArray(Automatic,{2,2},0,{1,{{0,0,1},{{1}}},{x}})`, with these brackets for lists, and with each value as `text` writes it. With more than a million rows every entry is told by a rule.
 fn Sparse.by_rows(s: Sparse, open: str, close: str, comma: str, text: |Term| -> str) -> str {
-    let (rows, indexes, sizes) = (if s.sizes.len() > 1 { s.sizes[0] } else { 1u64 }, [index_of(p, s.sizes) for p in s.places], listed(["$n" for n in s.sizes], open, close, comma))
-    if rows > 1_000_000 {
-        let rules = [listed([listed(["${j + 1}" for j in indexes[i]], open, close, comma), text(s.values[i])], "Rule(", ")", comma) for i in 0..indexes.len()]
+    let sizes = listed(["$n" for n in s.sizes], open, close, comma)
+    if s.sizes.len() > 1 && s.sizes[0] > MOST_ROWS_TOLD {
+        let rules = [listed([listed(["${j + 1}" for j in index_of(s.places[i], s.sizes)], open, close, comma), text(s.values[i])], "Rule(", ")", comma) for i in 0..s.places.len()]
         return "SparseArray(${listed(rules, open, close, comma)}$comma$sizes$comma${text(s.usual)})"
     }
-    let (ends, next): (Vec<str>, u64) = (["0"], 0)
-    for r in 0..rows { while next < indexes.len() && (s.sizes.len() == 1 || indexes[next][0] == r) { next += 1 }; ends.push("$next") }
-    let columns = [listed(["${j + 1}" for j in i[(if i.len() > 1 { 1u64 } else { 0 })..]], open, close, comma) for i in indexes]
-    let (where, values) = (listed([listed(ends, open, close, comma), listed(columns, open, close, comma)], open, close, comma), listed([text(v) for v in s.values], open, close, comma))
+    let (ends, places) = s.rows_told()
+    let columns = [listed(["${j + 1}" for j in c], open, close, comma) for c in places]
+    let (where, values) = (listed([listed(["$e" for e in ends], open, close, comma), listed(columns, open, close, comma)], open, close, comma), listed([text(v) for v in s.values], open, close, comma))
     "SparseArray(Automatic$comma$sizes$comma${text(s.usual)}$comma${listed(["1", where, values], open, close, comma)})"
 }

@@ -199,8 +199,8 @@ fn Kernel.next_value(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     // `x = x` says nothing.
     if k.marks(k.head(t)) & IS_HOLD_ALL_COMPLETE == 0 && k.around(t)? is .Some(v) && v != t { k.work.defined_now = true; return .Some(v) }
     if k.definition(t)? is .Some(v) && v != t { k.work.defined_now = true; return .Some(v) }
-    if k.notes[t.at.to_u64()].long && is_asked_again(k.what(t)) && k.work.many_digits == 0.0 && k.by_changes(t)? is .Some(v) { k.work.defined_now = false; return .Some(v) }
-    let value = if k.is_name(t) { k.value_of_system_name(t) } else if k.marks(k.head(t)) & (IS_HOLD_FIRST | IS_HOLD_REST) == 0 { k.built_in(t)? } else { k.built_in_held(t)? }
+    if k.notes[t.at.to_u64()].long && is_asked_again(k.what(t)) && k.work.many_digits == 0.0 && !k.parts_of(t).any({ a => k.is_sealed(a) }) && k.by_changes(t)? is .Some(v) { k.work.defined_now = false; return .Some(v) }
+    let value = if k.is_name(t) { k.value_of_system_name(t) } else if k.marks(k.head(t)) & (IS_HOLD_FIRST | IS_HOLD_REST) == 0 { k.built_in(t)? } else if table_of(k.what(t)) == CHOICES { k.choices(t, k.len(t))? } else { k.built_in_held(t)? }
     k.work.defined_now = false
     value
 }

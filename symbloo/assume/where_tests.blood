@@ -83,8 +83,10 @@ fn wrong_places(seed: u64, many: u64) -> (str, u64) fails { GivenUp, Unreadable 
     }
     (wrong, seen)
 }
-test "where a function is defined and goes on is right for many numbers, 1" { let (wrong, seen) = wrong_places(1, 250)?; assert wrong == "" && seen > 5000 }
-test "where a function is defined and goes on is right for many numbers, 2" { let (wrong, seen) = wrong_places(2, 250)?; assert wrong == "" && seen > 5000 }
+test "where a function is defined and goes on is right for many numbers, 1" { let (wrong, seen) = wrong_places(1, 125)?; assert wrong == "" && seen > 2500 }
+test "where a function is defined and goes on is right for many numbers, 2" { let (wrong, seen) = wrong_places(2, 125)?; assert wrong == "" && seen > 2500 }
+test "where a function is defined and goes on is right for many numbers, 3" { let (wrong, seen) = wrong_places(3, 125)?; assert wrong == "" && seen > 2500 }
+test "where a function is defined and goes on is right for many numbers, 4" { let (wrong, seen) = wrong_places(4, 125)?; assert wrong == "" && seen > 2500 }
 
 /// Whether all values of `f` lie in what was said, and come near to each end of it.
 fn Kernel.wrong_range(mut k: Kernel, f: Term, x: Term, said: Term, y: Term) -> str fails { GivenUp } {
@@ -114,21 +116,25 @@ fn Kernel.wrong_range(mut k: Kernel, f: Term, x: Term, said: Term, y: Term) -> s
     }
     ""
 }
-test "the values of a function are all in its range and reach its ends" {
-    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(3), "", 0u64)
+/// Functions whose range has to be found.
+const WITH_RANGE: [str; 20] = ["Sin(x)", "Cos(2*x)+1", "Sin(x)^2", "E^Sin(x)", "Abs(Sin(x))", "x/(x^2+1)", "x^4-2*x^2", "Sqrt(4-x^2)", "1/(x^2+1)", "x+1/x", "Abs(x)-x^2", "Max(x,1-x)", "Sin(x)+Cos(x)", "Sign(x)*x^2", "Log(x^2+1)", "x*E^(-x)", "Tanh(x)", "x/Abs(x)", "UnitBox(x)*x", "Sin(E^x)"]
+/// What is wrong about the ranges of these functions and of many random ones, and how many ranges there were.
+fn wrong_ranges(seed: u64, typed: [str], many: u64) -> (str, u64) fails { GivenUp, Unreadable } {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(seed), "", 0u64)
     let (x, y) = (k.name("x"), k.name("y"))
-    for i in 0..110u64 {
+    for i in 0..typed.len + many {
         k.set_limits(Limits {})
-        let text = if i < 20 { ["Sin(x)", "Cos(2*x)+1", "Sin(x)^2", "E^Sin(x)", "Abs(Sin(x))", "x/(x^2+1)", "x^4-2*x^2", "Sqrt(4-x^2)", "1/(x^2+1)", "x+1/x", "Abs(x)-x^2", "Max(x,1-x)", "Sin(x)+Cos(x)", "Sign(x)*x^2", "Log(x^2+1)", "x*E^(-x)", "Tanh(x)", "x/Abs(x)", "UnitBox(x)*x", "Sin(E^x)"][i].clone() } else { some_function(mut r, 1 + r.below(2)) }
-        let f = k.evaluate(k.read(text)?)?
+        let f = k.evaluate(k.read(if i < typed.len { typed[i].clone() } else { some_function(mut r, 1 + r.below(2)) })?)?
         if !k.has_part(f, x) || k.has_part(f, Term.of(DIRECTED_INFINITY)) { continue }
         let said = k.evaluate(k.make(FUNCTION_RANGE, [f, x, y]))?
-        if k.what(said) == FUNCTION_RANGE || k.what(said) == ELEMENT { assert i >= 20; continue }
+        if k.what(said) == FUNCTION_RANGE || k.what(said) == ELEMENT { if i < typed.len { wrong.push("${k.write(f)} has no range\n") }; continue }
         seen += 1
         wrong.push(k.wrong_range(f, x, said, y)?)
     }
-    assert wrong == "" && seen > 60
+    (wrong, seen)
 }
+test "the values of a function are all in its range and reach its ends, 1" { let (wrong, seen) = wrong_ranges(3, WITH_RANGE, 30)?; assert wrong == "" && seen > 35 }
+test "the values of a function are all in its range and reach its ends, 2" { let (wrong, seen) = wrong_ranges(4, [], 80)?; assert wrong == "" && seen > 35 }
 test "a function that only rises or bends to one side does so for many numbers" {
     let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(4), "", 0u64)
     let (x, places) = (k.name("x"), [k.fraction(Fraction.small(n, 6)) for n in 1i64..40])

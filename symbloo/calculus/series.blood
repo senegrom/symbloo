@@ -143,16 +143,17 @@ fn Kernel.expansion_of_series(mut k: Kernel, t: Term) -> Option<Expansion> fails
     .Some(k.gathered(all, .Some(end))?)
 }
 
-/// `Normal(series)`: the sum without the rest. Of anything else it is that itself, with every series in it so.
+/// `Normal(series)`: the sum without the rest, and lists for a sparse array or an association. Of anything else it is that itself, with every series, array and association in it so.
 fn Kernel.normal(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     if k.is_association(t) { return k.make(LIST, k.args(t)) }
+    if k.sparse_in(t) is .Some(s) { return k.without_sparse(k.from_sparse(s)?)? }
     if k.expansion_of_series(t)? is .Some(z) {
         let (base, terms): (Term, Vec<Term>) = (k.series_base(k.arg(t, 0), k.arg(t, 1))?, [])
         for p in z.terms { terms.push(k.make(TIMES, [k.normal(p.of)?, k.make(POWER, [base, p.power])])) }
         return k.sum_term(terms)?
     }
     if k.what(t) == CONDITIONAL_EXPRESSION && k.len(t) == 2 { return k.normal(k.arg(t, 0))? }
-    if !k.has_part(t, Term.of(SERIES_DATA)) && !k.has_part(t, Term.of(CONDITIONAL_EXPRESSION)) { return t }
+    if !k.is_applied(t) || ![SERIES_DATA, CONDITIONAL_EXPRESSION, SPARSE_ARRAY, ASSOCIATION].any({ h => k.has_part(t, Term.of(h)) }) { return t }
     let args = [k.normal(a)? for a in k.args(t)]
     k.evaluate(k.apply(k.head(t), args))?
 }
