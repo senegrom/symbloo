@@ -122,9 +122,9 @@ fn Kernel.solve_one(mut k: Kernel, mut m: Match, p: Term, x: Term, next: u64) ->
         PATTERN if many == 2 => if m.name(k.arg(p, 0), x) { .Go { at: m.with(.One { p: k.arg(p, 1), x }, next) } } else { .Fails }
         HOLD_PATTERN | OPTIONAL | REPEATED | REPEATED_NULL | LONGEST | SHORTEST if many > 0 => .Go { at: m.with(.One { p: k.arg(p, 0), x }, next) }
         PATTERN_SEQUENCE | ORDERLESS_PATTERN_SEQUENCE | OPTIONS_PATTERN => .Go { at: m.with(.Run { p, xs: k.make(SEQUENCE, [x]) }, next) }
-        // `{a -> 1, b -> 2}` has the form of `KeyValuePattern({b -> _})`.
+        // `{a -> 1, b -> 2}` has the form of `KeyValuePattern({b -> _})`, and so has the association.
         KEY_VALUE_PATTERN if many == 1 => {
-            if k.what(x) != LIST { return .Fails }
+            if k.what(x) != LIST && !k.is_association(x) { return .Fails }
             let parts = k.args_of(k.arg(p, 0), LIST)
             parts.push(k.make(BLANK_NULL_SEQUENCE, []))
             let q = k.make(ORDERLESS_PATTERN_SEQUENCE, parts)

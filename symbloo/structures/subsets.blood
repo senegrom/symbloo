@@ -10,12 +10,15 @@ struct SubsetSearch { x: Term, left: Term, right: Option<Term>, singles: Vec<Vec
 /// The subsets in the order of their places, and of each the first order of its entries that fits. A pattern that can have several sizes is tried with the smallest one first.
 fn Kernel.subsets_that_fit(mut k: Kernel, x: Term, rule: Term, overlaps: bool, most: u64) -> Option<Vec<FoundSubset>> fails { GivenUp } {
     let (left, right): (Term, Option<Term>) = if k.is_any_rule(rule) { (k.arg(rule, 0), .Some(k.arg(rule, 1))) } else { (rule, .None) }
+    // `{1, x_} | {2, 2}` can have as many as one of them.
     let core = k.inside(left)
-    if k.what(core) != LIST || !k.is_applied(x) { return .None }
-    let ((least, largest), n) = (k.all_take(core, 0), k.len(x))
+    let cores = [k.inside(c) for c in k.args_of(core, ALTERNATIVES)]
+    if cores.is_empty() || !cores.all({ c => k.what(c) == LIST }) || !k.is_applied(x) { return .None }
+    let (least, largest) = cores.fold((std.u64.MAX, 0u64), { b, c => let (l, m) = k.all_take(c, 0); (std.num.min(b.0, l), std.num.max(b.1, m)) })
+    let n = k.len(x)
     let s = SubsetSearch { x, left, right, singles: [], overlaps, most, used: Vec.filled(n, false), found: [] }
     // Which entries can stand at each place of a pattern in which every part is one entry.
-    if least == largest && least == k.len(core) { for p in k.args(core) { let row: Vec<bool> = []; for a in k.args(x) { row.push(k.matches(p, a)?) }; s.singles.push(row) } }
+    if least == largest && least == k.len(core) && k.what(core) == LIST { for p in k.args(core) { let row: Vec<bool> = []; for a in k.args(x) { row.push(k.matches(p, a)?) }; s.singles.push(row) } }
     // There is a level for each part that is chosen.
     for size in std.num.max(least, 1)..std.num.min(largest, n) + 1 { if size > 300 { k.limits.check_terms(std.u64.MAX)? }; k.choose_places(mut s, size, 0, [])? }
     .Some(s.found)
@@ -89,6 +92,7 @@ fn Kernel.substitution_system(mut k: Kernel, t: Term) -> Option<Term> fails { Gi
     let (from, to, by) = if k.what(spec) != LIST { (0i64, steps[0], 1i64) } else if steps.len() == 1 { (steps[0], steps[0], 1i64) } else { (steps[0], steps[1], if steps.len() == 3 { steps[2] } else { 1i64 }) }
     if from < 0 || to < from || by < 1 { k.say("SubstitutionSystem::steps: ${k.shown(spec)} is no number of steps."); return .None }
     for i in 0..=to {
+        k.count_step()?
         if i >= from && (i - from) % by == 0 { all.push(x) }
         if i == to { break }
         if k.is_text(x) { x = k.evaluate(k.apply(k.name("StringReplace"), [x, rules]))?; if !k.is_text(x) { return .None }; continue }

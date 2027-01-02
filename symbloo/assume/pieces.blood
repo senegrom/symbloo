@@ -248,7 +248,7 @@ fn Kernel.case_at(mut k: Kernel, t: Term, x: Term, at: Term) -> Option<Term> fai
         if at != Term.of(NULL) { for (value, when) in rows { let w = k.evaluate(k.fill(when, [(x, at)]))?; if w == Term.of(TRUE) { return k.case_at(value, x, at)? }; if w != Term.of(FALSE) { return .None } } }
         return k.case_at(rest, x, at)?
     }
-    if !k.has_part(t, Term.of(PIECEWISE)) { return .Some(t) }
+    if !k.is_applied(t) || !k.has_part(t, Term.of(PIECEWISE)) { return .Some(t) }
     let args = k.args(t)
     for i in 0..args.len() { let .Some(a) = k.case_at(args[i], x, at)? else { return .None }; args[i] = a }
     .Some(k.apply(k.head(t), args))

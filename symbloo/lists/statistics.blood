@@ -24,7 +24,7 @@ fn Kernel.sum_of_parts(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp }
 }
 /// `Total(x, n)`: the sum of all parts down to the level `n`, and `Total(x, {m, n})` that from the level `m` on; -1 is the last level.
 fn Kernel.total(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let x = k.arg(t, 0)
+    let x = if k.len(t) == 1 { k.arg(t, 0) } else { k.without_sparse(k.arg(t, 0))? }
     let .Some(l) = (if k.len(t) == 1 { Option.Some(Levels { from: 1, to: 1 }) } else { k.levels(k.arg(t, 1)) }) else { return .None }
     let deepest = k.levels_in(x)
     let (from, to) = (if l.from < 0 { l.from + deepest } else { l.from }, if l.to < 0 { l.to + deepest } else { l.to })
@@ -39,7 +39,7 @@ fn Kernel.total_at(mut k: Kernel, x: Term, from: i64, to: i64) -> Option<Term> f
     .Some(k.with_entries(x, all))
 }
 /// Collects the parts of a level, and of those before it what has no parts.
-fn Kernel.put_parts(mut k: Kernel, x: Term, level: i64, mut all: Vec<Term>) fails { GivenUp } { for a in k.entries(x) { k.count_step()?; if level > 1 && k.is_applied(a) && (k.head(a) == k.head(x) || k.what(a) != NOBODY && k.marks(k.head(a)) & IS_NUMERIC_FUNCTION == 0) { k.put_parts(a, level - 1, mut all)? } else { all.push(a) } } }
+fn Kernel.put_parts(mut k: Kernel, x: Term, level: i64, mut all: Vec<Term>) fails { GivenUp } { for a in k.entries(x) { k.count_step()?; if level > 1 && k.is_applied(a) && k.what(a) != DIRECTED_INFINITY && (k.head(a) == k.head(x) || k.what(a) != NOBODY && k.marks(k.head(a)) & IS_NUMERIC_FUNCTION == 0) { k.put_parts(a, level - 1, mut all)? } else { all.push(a) } } }
 /// `Differences(x, n)`: each part without the one before it, and that `n` times.
 fn Kernel.differences(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, .Some(times)) = (k.arg(t, 0), if k.len(t) == 2 { k.small(k.arg(t, 1)) } else { Option.Some(1i64) }) else { return .None }

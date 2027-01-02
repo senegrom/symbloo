@@ -43,8 +43,11 @@ fn Kernel.depth_of_point(k: Kernel, x: Term) -> i64 {
     if k.what(x) != LIST { return 0 }
     if k.len(x) == 0 { return -1 }
     let depth = k.depth_of_point(k.arg(x, 0))
-    if depth < 0 || k.args(x).any({ a => k.depth_of_point(a) != depth }) { -1 } else { depth + 1 }
+    for i in 1..k.len(x) { if k.depth_of_point(k.arg(x, i)) != depth { return -1 } }
+    if depth < 0 { -1 } else { depth + 1 }
 }
+/// How many numbers a point has in each direction. A number has none, also if it is a call itself, as `Sqrt(2)` is.
+fn Kernel.size_of_point(k: Kernel, x: Term) -> Vec<u64> { if k.what(x) == LIST { k.dimensions(x) } else { [] } }
 /// Whether there are only whole numbers and doubles in it.
 fn Kernel.is_of_doubles(k: Kernel, t: Term) -> bool { if k.what(t) == LIST { k.args(t).all({ a => k.is_of_doubles(a) }) } else { match k.number_of(t) { .Some(.Whole { .. }) | .Some(.Double { .. }) => true, _ => false } } }
 fn Kernel.nearest_to(mut k: Kernel, p: Places, y: Term, by: Option<Term>, many: Option<u64>, far: Option<Term>) -> Option<Term> fails { GivenUp } {
@@ -56,14 +59,15 @@ fn Kernel.nearest_to(mut k: Kernel, p: Places, y: Term, by: Option<Term>, many: 
         if depth > p.depth { let all: Vec<Term> = []; for a in k.args(y) { let .Some(z) = k.nearest_to(p, a, by, many, far)? else { return .None }; all.push(z) }; return .Some(k.make(LIST, all)) }
     }
     let texts = by is .None && k.is_text(y) && p.entries.all({ a => k.is_text(a) })
-    if by is .None && !texts && p.entries.any({ a => k.dimensions(a) != k.dimensions(y) }) { k.say("Nearest::dmtch: ${k.shown(y)} is not like the entries."); return .None }
+    if by is .None && !texts && p.entries.any({ a => k.size_of_point(a) != k.size_of_point(y) }) { k.say("Nearest::dmtch: ${k.shown(y)} is not like the entries."); return .None }
     // Between whole numbers and doubles the distance is told as a decimal.
     let short = (by is .None || k.text_of(by ?? y) == "EuclideanDistance") && !texts && k.is_of_doubles(y) && p.entries.all({ a => k.is_of_doubles(a) })
     let away: Vec<Term> = []
     for a in p.entries {
         k.count_step()?
-        if texts { away.push(k.whole(letters_to_change(k.text_of(y), k.text_of(a)))); continue }
-        let d = k.evaluate(if by is .Some(f) { k.apply(f, [y, a]) } else { k.make(NORM, [k.make(PLUS, [y, k.make(TIMES, [MINUS_ONE, a])])]) })?
+        // Between two numbers nothing has to be worked out.
+        if by is .None && k.number_of(y) is .Some(m) && k.number_of(a) is .Some(n) { let gap = m.add(n.neg()); if gap.sign() is .Some(s) && !(gap is .Double { x } && !x.is_finite()) { away.push(k.number(if s < 0 { gap.neg() } else { gap })); continue } }
+        let d = k.evaluate(if by is .Some(f) { k.apply(f, [y, a]) } else if texts { k.make(EDIT_DISTANCE, [y, a]) } else { k.make(NORM, [k.make(PLUS, [y, k.make(TIMES, [MINUS_ONE, a])])]) })?
         if by is .None && !k.is_real_constant(d)? { k.say("Nearest::neard: The distance between ${k.shown(y)} and ${k.shown(a)} is no number."); return .None }
         away.push(d)
     }
@@ -86,18 +90,6 @@ fn Kernel.nearest_to(mut k: Kernel, p: Places, y: Term, by: Option<Term>, many: 
 }
 /// Two decimals are the same distance only if they are the same to the last digit.
 fn Kernel.order_of_distances(mut k: Kernel, a: Term, b: Term) -> Option<Ordering> fails { GivenUp } { if k.number_of(a) is .Some(x) && k.number_of(b) is .Some(y) { .Some(number_order(x, y)) } else { k.order_of(a, b)? } }
-fn single_letters(text: str) -> Vec<str> { let all: Vec<str> = []; for c in text.chars() { let s = ""; s.push_scalar(c); all.push(s) }; all }
-/// How many letters have to be changed, added or left out to come from one text to the other, after V. Levenshtein.
-fn letters_to_change(a: str, b: str) -> i64 {
-    let (x, y) = (single_letters(a), single_letters(b))
-    let row: Vec<i64> = [j.to_i64() for j in 0..y.len() + 1]
-    for i in 1..x.len() + 1 {
-        let corner = row[0]
-        row[0] = i.to_i64()
-        for j in 1..y.len() + 1 { let up = row[j]; row[j] = std.num.min(std.num.min(up, row[j - 1]) + 1, corner + (if x[i - 1] == y[j - 1] { 0i64 } else { 1 })); corner = up }
-    }
-    row[y.len()]
-}
 /// `NearestFunction(Hold(Nearest(x)))[y, n]` is `Nearest(x, y, n)`, if that is known.
 fn Kernel.call_nearest(mut k: Kernel, f: Term, args: [Term]) -> Option<Term> fails { GivenUp } {
     let held = if k.len(f) > 0 { k.arg(f, k.len(f) - 1) } else { f }

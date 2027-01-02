@@ -6,6 +6,7 @@ fn Kernel.part(mut k: Kernel, x: Term, where: [Term]) -> Option<Term> fails { Gi
     if where.is_empty() { return .Some(x) }
     if k.small(where[0]) is .Some(0) { return k.part(k.head(x), where[1..])? }
     if k.is_association(x) { return k.part_of_association(x, where)? }
+    if k.single_entry(x, where) is .Some(y) { return .Some(y) }
     if k.sparse_in(x) is .Some(s) { return k.part_of_sparse(s, where)? }
     if k.what(where[0]) == LIST && k.is_applied(x) && k.args(where[0]).all({ w => k.is_number(w) }) {
         let parts: Vec<Term> = []
@@ -137,7 +138,7 @@ pub fn Kernel.is_free_of(mut k: Kernel, x: Term, pattern: Term) -> bool fails { 
 fn Kernel.is_free_at(mut k: Kernel, x: Term, pattern: Term, l: Levels, level: i64) -> bool fails { GivenUp } {
     k.count_step()?
     if k.is_at(x, l, level) && k.apply_rule(pattern, ZERO, x, .Parts)? is .Some(_) { return false }
-    if !k.is_applied(x) || l.to >= 0 && level >= l.to { return true }
+    if !k.is_applied(x) && !k.is_sealed(x) || l.to >= 0 && level >= l.to { return true }
     if !k.is_free_at(k.head(x), pattern, l, level + 1)? { return false }
     for a in k.entries(x) { if !k.is_free_at(a, pattern, l, level + 1)? { return false } }
     true
@@ -219,19 +220,22 @@ fn Kernel.joined_at(mut k: Kernel, args: [Term], level: i64) -> Option<Term> {
         let .Some(y) = (if beside.len() == 1 { Option.Some(beside[0]) } else { k.joined_at(beside, level - 1) }) else { return .None }
         all.push(y)
     }
+    // The values of associations go together if they have the same keys.
+    if k.is_association(args[0]) { return if args.to_vec().all({ a => k.len(a) == k.len(args[0]) && k.have_same_keys(a, args[0]) }) { .Some(k.with_entries(args[0], all)) } else { .None } }
     .Some(k.apply(k.head(args[0]), all))
 }
-/// `Sort(x)`, or `Sort(x, before)` where `before(a, b)` says whether `a` can stand before `b`.
+/// `Sort(x)`, or `Sort(x, before)` where `before(a, b)` says whether `a` can stand before `b`. Of two for which neither can, as for `Greater`, the later one comes first, as in Symja.
 fn Kernel.sort(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     let x = k.arg(t, 0)
     let args = k.args(x)
     // The rules of an association go by their values.
-    let rows = [(k.entry(x, i), args[i]) for i in 0..args.len()]
-    if k.len(t) == 1 { rows.sort_by({ a, b => k.compare(a.0, b.0) }) } else { rows.sort_by({ a, b => k.compare_by(k.arg(t, 1), a.0, b.0)? })? }
+    let rows = [(k.entry(x, i), args[i], i) for i in 0..args.len()]
+    if k.len(t) == 1 { rows.sort_by({ a, b => k.compare(a.0, b.0) }) } else { rows.sort_by({ a, b => k.compare_by(k.arg(t, 1), a.0, b.0, a.2, b.2)? })? }
     k.apply(k.head(x), [r.1 for r in rows])
 }
-/// Two of which each can stand before the other, or none, are equal and stay in their order, so it does not matter whether that is `<` or `<=`. `Order` says 1 for yes and -1 for no.
-fn Kernel.compare_by(mut k: Kernel, before: Term, a: Term, b: Term) -> Ordering fails { GivenUp } {
+/// Two of which each can stand before the other are equal, and so are two of which none can, unless it is said at which places `i` and `j` they stand: then the later one comes first. `Order` says 1 for yes and -1 for no.
+fn Kernel.compare_by(mut k: Kernel, before: Term, a: Term, b: Term, i: u64 = 0, j: u64 = 0) -> Ordering fails { GivenUp } {
     let (first, second) = (k.evaluate(k.apply(before, [a, b]))?, k.evaluate(k.apply(before, [b, a]))?)
-    (second != Term.of(FALSE) && second != MINUS_ONE).cmp(first != Term.of(FALSE) && first != MINUS_ONE)
+    let (can, other) = (first != Term.of(FALSE) && first != MINUS_ONE, second != Term.of(FALSE) && second != MINUS_ONE)
+    if can || other { other.cmp(can) } else { j.cmp(i) }
 }

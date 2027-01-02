@@ -108,8 +108,8 @@ fn Kernel.is_made_of_letters(k: Kernel, t: Term) -> bool {
 fn Kernel.is_whole_power(k: Kernel, t: Term) -> bool { k.is_power(t) && k.is_made_of_letters(k.arg(t, 0)) && k.small(k.arg(t, 1)) is .Some(n) && n.unsigned_abs() <= HIGHEST_POWER }
 /// Whether it has a place in no sum and no product of quantities.
 fn Kernel.is_no_quantity(k: Kernel, t: Term) -> bool {
-    if t == Term.of(INDETERMINATE) || k.is_text(t) || is_truth(t) { return true }
-    match k.what(t) { LIST | DIRECTED_INFINITY | RULE | RULE_DELAYED | EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | AND | OR | NOT => true, _ => false }
+    if t == Term.of(INDETERMINATE) || k.is_text(t) || is_truth(t) || k.is_sealed(t) { return true }
+    match k.what(t) { LIST | ASSOCIATION | DIRECTED_INFINITY | RULE | RULE_DELAYED | EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | AND | OR | NOT => true, _ => false }
 }
 
 /// Adds the letters of `t`, those first that others are made of. False if it is no quantity.

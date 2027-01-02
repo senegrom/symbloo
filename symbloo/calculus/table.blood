@@ -21,7 +21,8 @@ fn Kernel.of_calculus(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Gi
 fn Kernel.held_sums(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
     match k.what(t) {
         // Calculus
-        INTEGRATE | SUM | PRODUCT | N_INTEGRATE | N_SUM if n > 1 => k.calculate(t)?
+        INTEGRATE if n > 1 => if k.entries_held(k.arg(t, 0))? is .Some(x) { .Some(k.for_entries(t, x)?) } else { k.calculate(t)? }
+        SUM | PRODUCT | N_INTEGRATE | N_SUM if n > 1 => k.calculate(t)?
         INT if n > 1 => .Some(k.make(INTEGRATE, k.args(t)))
         _ => .None
     }

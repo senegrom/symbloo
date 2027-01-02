@@ -15,6 +15,7 @@ fn Kernel.gather_alike(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
 fn Kernel.in_groups(mut k: Kernel, x: Term, groups: [Vec<u64>]) -> Term { let all: Vec<Term> = []; for g in groups { all.push(k.those_at(x, g)) }; k.apply(k.head(x), all) }
 /// The groups of `x` by the first of these functions, each of them again by the others. Only `neighbours` come together for `SplitBy`.
 fn Kernel.gathered_by(mut k: Kernel, x: Term, by: [Term], neighbours: bool) -> Term fails { GivenUp } {
+    k.check_levels(by.len)?
     let keys: Vec<Term> = []
     for a in k.args(x) { keys.push(k.evaluate(k.apply(by[0], [a]))?) }
     let groups: Vec<Vec<u64>> = []

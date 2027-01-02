@@ -2,7 +2,7 @@
 // After AssociationFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
 namespace symbloo
 
-/// `Query(a, b, ..)[x]`: what `a` is for the whole, `b` for each part, and so on. A place, a key or several of them choose, `All` goes through, and a function is applied to what comes from the levels below, but for `Select(f)` and others that choose or sort: they come first. With
+/// `Query(a, b, ..)[x]`: what `a` is for the whole, `b` for each part, and so on. A place, a key or several of them choose, `All` goes through, and a function is applied to what comes from the levels below, but for `Select(f)` and others that choose, sort or group: they come first. With
 /// the option `MissingBehavior -> None` the functions that describe numbers do not leave out what is missing.
 fn Kernel.query(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (by, ignore) = (k.args(k.head(t)), true)
@@ -23,7 +23,7 @@ fn Kernel.queried(mut k: Kernel, x: Term, by: [Term], ignore: bool) -> Option<Te
         let .Some(z) = k.part(y, [q])? else { k.work.messages.truncate(said); return if k.small(q) is .Some(_) { .Some(k.make(MISSING, [k.text("PartAbsent"), q])) } else { .None } }
         return k.queried(k.evaluate(z)?, rest, ignore)?
     }
-    if rest.len > 0 && (match k.what(q) { SELECT | KEY_SELECT | SORT_BY | KEY_SORT_BY | MAXIMAL_BY | MINIMAL_BY | TAKE_LARGEST_BY | TAKE_SMALLEST_BY | DELETE_DUPLICATES_BY => true, _ => false }) { return k.queried_below(k.evaluate(k.apply(q, [x]))?, rest, ignore)? }
+    if rest.len > 0 && (match k.what(q) { SELECT | KEY_SELECT | SORT_BY | KEY_SORT_BY | MAXIMAL_BY | MINIMAL_BY | TAKE_LARGEST_BY | TAKE_SMALLEST_BY | DELETE_DUPLICATES_BY | GROUP_BY => true, _ => false }) { return k.queried_below(k.evaluate(k.apply(q, [x]))?, rest, ignore)? }
     let .Some(y) = (if rest.len > 0 { k.queried_below(x, rest, ignore)? } else { Option.Some(x) }) else { return .None }
     // Several functions are all asked about the same.
     if k.is_listed(q) {
@@ -59,16 +59,14 @@ fn Kernel.join_across(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
     // The keys by which they are joined stand once in a row if they are the same on both sides.
     let (common, a, b) = ([key for key in left if right.contains(key)], k.args(args[0]), k.args(args[1]))
     let (all, used, unmatched): (Vec<Term>, Vec<bool>, Term) = ([], Vec.filled(b.len(), false), k.make(MISSING, [k.text("Unmatched")]))
+    // Which rows of `b` have these values, and the keys that only they have.
+    let (rows, more): (Map<Vec<Term>, Vec<u64>>, Vec<Term>) = (Map.new(), [key for key in k.keys_of(b) if !common.contains(key)])
+    for j in 0..b.len() { k.count_step()?; if k.values_at(b[j], right) is .Some(ys) { let those = rows.get_cloned(ys) ?? []; those.push(j); rows.insert(ys, those) } }
     for r in a {
-        let (mine, alone) = (k.values_at(r, left), true)
-        for j in 0..b.len() {
-            k.count_step()?
-            if mine is .None || k.values_at(b[j], right) != mine { continue }
-            alone = false
-            used[j] = true
-            all.push(k.joined_rows(r, b[j], common, collision)?)
-        }
-        if alone && (how == "Left" || how == "Outer") { all.push(k.filled_up(r, [s for s in b], common, unmatched)) }
+        k.count_step()?
+        let fitting = if k.values_at(r, left) is .Some(mine) { rows.get_cloned(mine) ?? [] } else { [] }
+        for j in fitting { k.count_step()?; used[j] = true; all.push(k.joined_rows(r, b[j], common, collision)?) }
+        if fitting.is_empty() && (how == "Left" || how == "Outer") { all.push(k.filled_up(r, more, unmatched)) }
     }
     if how == "Right" || how == "Outer" { for j in 0..b.len() { if !used[j] {
         // The keys of the other side come first, with what stands here under those by which they are joined.
@@ -82,14 +80,8 @@ fn Kernel.join_across(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
 fn Kernel.keys_meant(k: Kernel, t: Term) -> Vec<Term> { [if k.what(w) == KEY && k.len(w) == 1 { k.arg(w, 0) } else { w } for w in k.args_of(t, LIST)] }
 /// The values of these keys, if all of them are there.
 fn Kernel.values_at(mut k: Kernel, x: Term, keys: [Term]) -> Option<Vec<Term>> { let all: Vec<Term> = []; for key in keys { let .Some(y) = k.at_key(x, key) else { return .None }; all.push(y) }; .Some(all) }
-/// The row with the keys of the others that it has not, which have no value.
-fn Kernel.filled_up(mut k: Kernel, row: Term, others: [Term], common: Vec<Term>, unmatched: Term) -> Term {
-    let more: Vec<Term> = []
-    for m in others { for r in k.args(m) { let key = k.arg(r, 0); if !common.contains(key) && k.place_of_key(row, key) is .None { more.push(k.make(RULE, [key, unmatched])) } } }
-    let all = k.args(row)
-    all.append_move(move more)
-    k.associate(all)
-}
+/// The row with those of these keys that it has not, which have no value.
+fn Kernel.filled_up(mut k: Kernel, row: Term, keys: [Term], unmatched: Term) -> Term { let all = k.args(row); for key in keys { if k.place_of_key(row, key) is .None { all.push(k.make(RULE, [key, unmatched])) } }; k.associate(all) }
 fn Kernel.joined_rows(mut k: Kernel, a: Term, b: Term, common: Vec<Term>, collision: Option<Term>) -> Term fails { GivenUp } {
     let (rules, more) = (k.args(a), Vec.new<Term>())
     for r in k.args(b) {

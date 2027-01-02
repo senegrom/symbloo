@@ -12,8 +12,8 @@ fn Kernel.of_keys(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenU
         KEY_SORT if n == 1 || n == 2 => k.by_key(t)?
         ASSOCIATION_MAP | ASSOCIATION_COMAP | KEY_VALUE_MAP | KEY_MAP if n == 2 => k.made_maps(t)?
         ASSOCIATION_THREAD if n == 1 || n == 2 => k.made_maps(t)?
-        KEY_UNION if n == 1 || n == 2 => k.keys_of_several(t)
-        KEY_INTERSECTION | KEY_COMPLEMENT if n == 1 => k.keys_of_several(t)
+        KEY_UNION if n == 1 || n == 2 => k.keys_of_several(t)?
+        KEY_INTERSECTION | KEY_COMPLEMENT if n == 1 => k.keys_of_several(t)?
         MERGE if n == 2 => k.merged(t)?
         COUNTS if n == 1 || n == 2 => k.counted(t)?
         COUNTS_BY if n == 2 => k.counted(t)?
@@ -57,7 +57,7 @@ fn Kernel.of_structures(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { 
         // Falling apart into several lists
         GATHER | SPLIT if n == 1 || n == 2 => if k.what(t) == GATHER { k.gather_alike(t)? } else { k.split(t)? }
         GATHER_BY | SPLIT_BY if n == 2 => if k.what(t) == GATHER_BY { k.gather_alike(t)? } else { k.split(t)? }
-        CATENATE if n == 1 => k.catenated(k.arg(t, 0))
+        CATENATE if n == 1 => k.catenated(k.arg(k.with_rows_as_lists(t)?, 0))
         TAKE_LIST if n > 0 => k.take_list(t)?
         TAKE_DROP if n == 2 => k.take_drop(t)?
         FOLD_PAIR_LIST if n == 3 || n == 4 => k.fold_pairs(t)?

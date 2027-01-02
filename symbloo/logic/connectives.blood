@@ -52,7 +52,7 @@ fn Kernel.majority(mut k: Kernel, t: Term) -> Option<Term> {
 fn Kernel.true_of_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, all, open): (Term, bool, Vec<Term>) = (k.arg(t, 0), k.what(t) == ALL_TRUE, [])
     if !k.is_applied(x) { return .None }
-    for a in k.args(x) {
+    for a in k.entries(x) {
         k.count_step()?
         let so = k.evaluate(k.apply(k.arg(t, 1), [a]))?
         if so == truth(!all) { return .Some(truth(k.what(t) == ANY_TRUE)) }
@@ -63,6 +63,7 @@ fn Kernel.true_of_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
 /// `ContainsAll(x, y)` and its relatives, perhaps with `SameTest -> test`; `SubsetQ`, `IntersectingQ` and `DisjointQ` are the same for any two calls with the same head.
 fn Kernel.as_sets(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let ((args, ask), name) = (k.without_option(k.args(t), SAME_TEST), k.what(t))
+    args = [k.as_list(a) for a in args]
     if args.len() != 2 || !args.all({ a => k.is_applied(a) }) { return .None }
     if k.head(args[0]) != k.head(args[1]) { k.say("${k.text_of(k.head(t))}: The heads are not all the same."); return .None }
     if k.what(args[0]) != LIST && name != SUBSET_Q && name != INTERSECTING_Q && name != DISJOINT_Q { return .None }
@@ -92,7 +93,7 @@ fn Kernel.between(mut k: Kernel, x: Term, y: Term) -> Option<Term> {
 fn Kernel.is_pair_of_numbers(k: Kernel, t: Term) -> bool { k.what(t) == LIST && k.len(t) == 2 && k.args(t).all({ a => k.notes[a.at.to_u64()].numeric || k.what(a) == DIRECTED_INFINITY }) }
 /// `MinMax(x)`, the least and the largest part, and with a second argument farther apart by that on both sides, by `{d, e}`, or by `Scaled(s)`, which is this part of their distance.
 fn Kernel.least_and_largest(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let x = k.arg(t, 0)
+    let x = k.as_list(k.arg(t, 0))
     if k.what(x) != LIST && !(k.what(x) == INTERVAL && k.args(x).all({ p => k.is_pair_of_numbers(p) })) { return .None }
     let numbers = k.make(LIST, k.args(x))
     let ends = [k.evaluate(k.make(MIN, [numbers]))?, k.evaluate(k.make(MAX, [numbers]))?]
