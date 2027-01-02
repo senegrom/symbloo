@@ -15,6 +15,7 @@
 | `steps` | whether something is zero; a field for the entries of a matrix, and its steps by Gauss and Jordan | `functions`, `forms` |
 | `lists` | lists, tables and loops; matrices; equations, and inequalities with one unknown | `steps` |
 | `calculus` | derivatives, limits, series, integrals, sums and products | `steps`, `integers` |
+| `decimals` | the right digits of decimals in functions that know nothing of errors; integrals, sums and zeros with many digits; the digits of numbers and how they are shown; what is too large for a double | `lists`, `calculus` |
 
 `number`, `poly` and `digits` know nothing of expressions and are of use by themselves.
 
@@ -105,6 +106,24 @@ A function is asked for its value in the middle of its arguments, and at places 
 where it has none, as `ArcCos(x)` at 1, the change itself is taken. This holds to the first order, as in Symja: it is no proof, unlike the bounds of `k.value_with`.
 
 Beside such a number an exact one has as many digits as are needed, and beside a double only the double's digits count.
+
+Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with the simplest fractions that the numbers can be, in decimals with
+25 digits more than the best of them has, and then again with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. More than 12 parts of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken
+times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
+
+In a result with letters a moved number can change what both sides of a fraction are multiplied with, and then its numbers say nothing. So where one of them jumps, every sum is written with its last number taken out (`with_leads`), and compared again. Where the result has another form altogether, as where something cancels for the
+simplest numbers only, its numbers have no more right digits than the worst of those given.
+
+Whether a matrix can be singular within the errors of its entries is told by an elimination that carries an error along for every entry, and goes on with the number that is known best (`rank_by_digits`). Then `Inverse` and `LinearSolve` say so instead of a result without one right digit. `MatrixRank` and `NullSpace` take no
+entry for better known than to the last digit of the largest one, as with doubles.
+
+With `WorkingPrecision` an integral is a sum over places that crowd towards its ends, twice as many in each round, in pieces if the function has some; an endless sum is added up if its terms get small quickly, and else goes where Levin's transformation says with two different numbers of terms; and a zero that doubles have
+found is made better by Newton's method (`decimals/by_digits.blood`). `N` of an integral or a sum without a formula goes the same way.
+
+What is too large for a double is a decimal with the digits that are right then: `E^1000.0` has 13 of them, for the sixteenth digit of 1000.0 is the thirteenth of its power. Too small for one is 0.0, as in Symja. What is so large that nobody can write it down is `Overflow()` (`decimals/beyond.blood`).
+
+The form of `ScientificForm(x)` and its relatives is made when the call is worked out, and kept in `k.work.dressed` beside the call, which stays what it is; only the writer looks there, for a text on one line, and `k.lines_of_form` for that of `ToString`, with exponents above the line (`decimals/number_forms.blood`).
+`$MinPrecision`, `$MaxPrecision` and `$MaxExtraPrecision` are names with a value of their own, and `k.work` keeps what they say, for every number that is made asks for it (`decimals/settings.blood`).
 
 ## Forms
 

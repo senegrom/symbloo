@@ -59,13 +59,16 @@ fn Kernel.quotient_and_rest(mut k: Kernel, t: Term) -> Option<Term> fails { Give
     }
     if k.what(m) == DIRECTED_INFINITY || k.what(n) == DIRECTED_INFINITY { return k.rest_by_infinity(name, m, n)? }
     if k.number_of(m) is .Some(x) && k.number_of(n) is .Some(y) && k.number_of(d) is .Some(z) {
+        if x.is_far_out() || y.is_far_out() || z.is_far_out() { return .None }
         let (p, q, exact) = (x.to_exact(), y.to_exact(), x.is_exact() && y.is_exact() && z.is_exact())
         let times = p.add(z.to_exact().neg()).mul(q.inverse())
         // The quotient of decimals is rounded, so `1.0/0.1` has 10 in it. But `Mod(1.0, 0.1)` is what is left over of these two exactly, as for all computers, and complex ones go to the nearest whole number anyway.
         let whole = (if exact || name == MOD || !times.exact_sides().1.is_zero() { times } else { times.to_decimal() }).lower_whole()
         let rest = p.add(q.mul(whole).neg())
+        // Of decimals that know their right digits the rest knows them as well.
+        if !exact && ![x, y, z].any({ a => a.is_double() }) { rest = x.add(y.mul(whole).neg()) }
         // Rounded up it would be the first one that is no rest any more: `Mod(-1.0*10^-18, 7)` is 0.0.
-        if !exact { rest = rest.to_decimal(); if rest.cmp_sides(z.to_exact().add(q).to_decimal()) is .Equal { rest = z.to_decimal() } }
+        else if !exact { rest = rest.to_decimal(); if rest.cmp_sides(z.to_exact().add(q).to_decimal()) is .Equal { rest = z.to_decimal() } }
         let (whole, rest) = (k.number(move whole), k.number(rest))
         return .Some(match name { MOD => rest, QUOTIENT => whole, _ => k.make(LIST, [whole, rest]) })
     }
@@ -91,7 +94,7 @@ fn Number.to_decimal(a: Number) -> Number { let (re, im) = a.to_f64s(); if im ==
 fn Number.lower_whole(a: Number) -> Number { let (re, im) = a.exact_sides(); if im.is_zero() { .Whole { n: re.floor() } } else { a.nearest_whole() } }
 /// The same for an expression. Nothing if it has letters.
 fn Kernel.lower_whole(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    if k.number_of(t) is .Some(n) { let q = n.lower_whole(); return .Some(k.number(move q)) }
+    if k.number_of(t) is .Some(n) && !n.is_far_out() { let q = n.lower_whole(); return .Some(k.number(move q)) }
     if !k.notes[t.at.to_u64()].numeric { return .None }
     let q = k.evaluate(k.make(if k.near(t)? is .Some(x) && !x.real { ROUND } else { FLOOR }, [t]))?
     if k.is_number(q) { .Some(q) } else { .None }
@@ -103,7 +106,7 @@ fn Kernel.is_divisible(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
         let (a, b) = (k.arg(t, i - 1), k.arg(t, i))
         if k.is_surely_zero(b)? { k.say("Divisible: ${k.shown(t)} divides by 0."); return .None }
         let x = k.evaluate(k.make(TIMES, [a, k.make(POWER, [b, MINUS_ONE])]))?
-        let whole: Option<bool> = if k.number_of(x) is .Some(n) { let (re, im) = n.exact_sides(); .Some(re.is_whole() && im.is_whole()) }
+        let whole: Option<bool> = if k.number_of(x) is .Some(n) && !n.is_far_out() { let (re, im) = n.exact_sides(); .Some(re.is_whole() && im.is_whole()) }
             else if k.is_surely_not_whole(x)? { .Some(false) } else { .None }
         if whole is .None { return .None }
         if whole == .Some(false) { return .Some(Term.of(FALSE)) }

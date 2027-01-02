@@ -157,7 +157,7 @@ pub fn Number.neg(a: Number) -> Number {
         .LongComplex { re, im } => .LongComplex { re: re.neg(), im: im.neg() }
     }
 }
-/// `a/b`: `1/3` is a number if it is not held, `a/3` is `1/3*a`, `1/x^2` is `x^(-2)`.
+/// `a/b`: `1/3` is a number if it is not held, `a/3` is `1/3*a`, `1/x^2` is `x^(-2)`, but not so for a decimal: `E^999.0` is a number, and `E^(-999.0)` is too small for a double.
 fn Kernel.quotient(mut k: Kernel, a: Term, b: Term, held: bool) -> Term {
     if k.number_of(b) is .Some(.Whole { n }) && !n.is_zero() {
         let whole = !held && k.number_of(a) is .Some(.Whole { .. })
@@ -165,7 +165,7 @@ fn Kernel.quotient(mut k: Kernel, a: Term, b: Term, held: bool) -> Term {
         let x = k.fraction(move part)
         return if whole { x } else { k.make(TIMES, [x, a]) }
     }
-    let below = if k.is_power(b) && k.is_number(k.arg(b, 1)) { let e = k.minus(k.arg(b, 1)); k.make(POWER, [k.arg(b, 0), e]) } else { k.make(POWER, [b, MINUS_ONE]) }
+    let below = if k.is_power(b) && k.is_number(k.arg(b, 1)) && !k.is_decimal(k.arg(b, 1)) { let e = k.minus(k.arg(b, 1)); k.make(POWER, [k.arg(b, 0), e]) } else { k.make(POWER, [b, MINUS_ONE]) }
     if a == ONE { below } else { k.make(TIMES, [a, below]) }
 }
 
@@ -244,7 +244,7 @@ fn Kernel.call(mut k: Kernel, f: Term, args: [Term]) -> Term {
 fn complex_of(x: Number, y: Number) -> Option<Number> {
     match (x.sides(), y.sides()) {
         ((.Exact { x: re }, .None), (.Exact { x: im }, .None)) => .Some(.Complex { re: re.clone(), im: im.clone() })
-        ((re, .None), (im, .None)) => .Some(.DoubleComplex { re: re.to_f64(), im: im.to_f64() })
+        ((re, .None), (im, .None)) => if re is .Long { .. } || im is .Long { .. } { .Some(Number.of_sides(re, .Some(im))) } else { .Some(.DoubleComplex { re: re.to_f64(), im: im.to_f64() }) }
         _ => .None
     }
 }
@@ -336,16 +336,17 @@ fn Reader.number(mut r: Reader, mut k: Kernel) -> Term fails { Unreadable } {
     let many = digits_typed(digits)
     if rounded && !r.exact && right < 0.0 && many > 17.0 && !places { right = many }
     if rounded && !r.exact && (right >= 0.0 || places) {
-        let x = Real.parse(digits, 64 + ((many + std.f64.max(right, 0.0)) * 3.33).to_i64()) catch { std.Malformed { .. } => { r.at = from; fail r.wrong("this number has too many digits") } }
+        let x = Real.parse(digits, 64 + ((many + std.num.clamp(right, 0.0, MOST_RIGHT)) * 3.33).to_i64()) catch { std.Malformed { .. } => { r.at = from; fail r.wrong("this number has too many digits") } }
         r.skip(0)?
-        // ``0`5`` is exactly 0, and ``0``5`` is not.
-        return if places { k.number(.Long { x: Sure.with_accuracy(x, right) }) } else if x.is_zero() { ZERO } else { k.number(.Long { x: Sure.of(x, right) }) }
+        // ``0`5`` is exactly 0, ``0.`5`` the double, and ``0``5`` is 0 up to this place.
+        return if places { k.number(.Long { x: Sure.with_accuracy(x, right) }) } else if x.is_zero() { if point { k.double(0.0) } else { ZERO } } else { k.number(.Long { x: Sure.of(x, right) }) }
     }
     if rounded && !r.exact {
         let x = std.num.parse_f64(digits) ?? std.f64.INFINITY
-        if !std.f64.is_finite(x) { r.at = from; fail r.wrong("a decimal this large is not known yet") }
+        // One that is too large for a double has as many digits.
+        let large = if std.f64.is_finite(x) { Real.small(0) } else { Real.parse(digits, 90) catch { std.Malformed { .. } => { r.at = from; fail r.wrong("this number has too many digits") } } }
         r.skip(0)?
-        return k.double(x)
+        return if large.is_zero() { k.double(x) } else { k.number(.Long { x: Sure.of(large, DIGITS_OF_A_DOUBLE) }) }
     }
     let x = Fraction.parse(digits) catch { _ => { r.at = from; fail r.wrong("this number has too many digits") } }
     r.skip(0)?
@@ -378,14 +379,23 @@ fn Reader.exponent(mut r: Reader, n: u64, whole: bool) -> Option<str> {
     if r.at == first || whole && (r.byte() == '.' || !sign && (r.letter() || r.byte() == '_')) { r.at = back; return .None }
     .Some(r.text[from..r.at].clone())
 }
+/// `16^^FF` is 255, `2^^101.01` is 5.25, and `16^^FF*^2` is 255*16^2.
 fn Reader.in_another_base(mut r: Reader, mut k: Kernel, from: u64) -> Term fails { Unreadable } {
     let base = std.num.parse_u32(r.text[from..r.at]) ?? 0
     if base < 2 || base > 36 { r.at = from; fail r.wrong("a base is from 2 to 36") }
     r.at += 2
-    let first = r.at
+    let (first, digits, places) = (r.at, "", 0i64)
     while std.text.is_ascii_alnum(r.byte()) { r.at += 1 }
-    if r.at == first { fail r.wrong("the digits are missing") }
-    let n = std.bigint.BigInt.parse_radix(r.text[first..r.at], base) catch { std.Malformed { at } => { r.at = first + at; fail r.wrong("this digit does not belong to the base $base") } }
+    digits.push(r.text[first..r.at])
+    let point = r.byte() == '.' && std.text.is_ascii_alnum(r.byte(1)) && (try std.bigint.BigInt.parse_radix(r.text[r.at + 1..r.at + 2], base)) is .Ok(_)
+    if point { let behind = r.at + 1; r.at = behind; while std.text.is_ascii_alnum(r.byte()) { r.at += 1 }; digits.push(r.text[behind..r.at]); places = (r.at - behind).to_i64() }
+    if digits.is_empty() { fail r.wrong("the digits are missing") }
+    let n = Whole.of_big(std.bigint.BigInt.parse_radix(digits, base) catch { std.Malformed { at } => { r.at = first + at; fail r.wrong("this digit does not belong to the base $base") } })
+    if r.sees("*^") && r.exponent(2, false) is .Some(e) { places -= std.num.parse_i64(e) ?? std.i32.MAX.to_i64() }
+    if places.abs() > 100_000 { r.at = from; fail r.wrong("this number has too many digits") }
     r.skip(0)?
-    k.number(.Whole { n: Whole.of_big(n) })
+    let value = Fraction.whole(n.clone()).mul(Fraction.small(base.to_i64()).pow((-places).to_i32()))
+    // As many decimal digits are right as the digits make up.
+    let right = n.log2() * 0.3010299956639812
+    if !point { k.fraction(move value) } else if right > 17.0 { k.number(.Long { x: Sure.of(Real.of_fraction(value, bits_for_right(right)), right) }) } else { k.double(value.to_f64()) }
 }

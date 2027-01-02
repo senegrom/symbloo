@@ -68,7 +68,7 @@ fn Kernel.zeros_wanted(mut k: Kernel, p: Poly, letter: u64, ls: Letters, wanted:
         if n % 2 == 1 && !k.notes[y.at.to_u64()].numeric { return .Some([k.evaluate(k.make(SURD, [y, k.whole(n)]))?]) }
         if n % 2 == 0 && !k.notes[y.at.to_u64()].numeric { let root = k.evaluate(k.make(POWER, [y, k.fraction(Fraction.small(1, n))]))?; return .Some([k.negated(root)?, root]) }
     }
-    if wanted.numeric && p.degree(letter) > 2 && k.numbers_for_zeros(p, letter, ls, DIGITS_OF_ZEROS)? is .Some(all) { let numbers: Vec<Term> = []; for (z, _) in all { let .Some(n) = z.without_last_digits() else { return .None }; numbers.push(k.number(move n)) }; return .Some(numbers) }
+    if wanted.numeric && p.degree(letter) > 2 && k.numbers_for_zeros(p, letter, ls, k.bits_of_zeros())? is .Some(all) { let numbers: Vec<Term> = []; for (z, _) in all { let .Some(n) = z.without_last_digits(k.bits_of_zeros()) else { return .None }; numbers.push(k.number(move n)) }; return .Some(numbers) }
     if k.zeros_of(p, letter, ls, wanted.real)? is .Some(all) { .Some([a.at for a in all]) } else { .None }
 }
 

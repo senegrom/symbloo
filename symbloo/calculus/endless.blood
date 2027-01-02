@@ -25,17 +25,16 @@ fn Kernel.sum_term_by_term(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<T
     let (terms, all, quotients): (Vec<Term>, Vec<Term>, Vec<Term>) = (k.args_of(k.expanded(y)?, PLUS), [], [])
     if factors.len() > 1 && factors.find_index({ f => k.is_power(f) && !k.has_part(k.arg(f, 0), x) && k.has_part(k.arg(f, 1), x) }) is .Some(i) {
         let rest = k.product_term([factors[j] for j in 0..factors.len() if j != i])?
-        // If the rest is none, as in `(3^x+4^x)/7^x`, there is nothing to take apart but the terms.
-        if k.linear_slope(k.arg(factors[i], 1), x)? is .Some(s) && k.quotient_in(rest, x)? is .Some(_) {
-            if k.raised_term(k.arg(factors[i], 0), s)? == MINUS_ONE {
-                // From `f(a)-f(a+1)` on, in steps of 2. Its terms have to go to 0 for that.
-                if k.limit_to(rest, x, infinity, 1)? != .Some(ZERO) { return .None }
-                let pair = k.multiplied_out(k.make(PLUS, [k.with_value(rest, x, k.make(PLUS, [a, k.make(TIMES, [TWO, x])]))?, k.make(TIMES, [MINUS_ONE, k.with_value(rest, x, k.make(PLUS, [a, ONE, k.make(TIMES, [TWO, x])]))?])]))?
-                let .Some(z) = k.sum_of_fractions(pair, x, ZERO)? else { return .None }
-                return .Some(k.multiplied_through(k.with_cosecants(z)?, k.with_value(factors[i], x, a)?)?)
-            }
-            terms = [k.product_term([factors[i], t])? for t in k.terms_apart(rest, x)?]
+        let .Some(s) = k.linear_slope(k.arg(factors[i], 1), x)? else { return .None }
+        if k.quotient_in(rest, x)? is .None { return .None }
+        if k.raised_term(k.arg(factors[i], 0), s)? == MINUS_ONE {
+            // From `f(a)-f(a+1)` on, in steps of 2. Its terms have to go to 0 for that.
+            if k.limit_to(rest, x, infinity, 1)? != .Some(ZERO) { return .None }
+            let pair = k.multiplied_out(k.make(PLUS, [k.with_value(rest, x, k.make(PLUS, [a, k.make(TIMES, [TWO, x])]))?, k.make(TIMES, [MINUS_ONE, k.with_value(rest, x, k.make(PLUS, [a, ONE, k.make(TIMES, [TWO, x])]))?])]))?
+            let .Some(z) = k.sum_of_fractions(pair, x, ZERO)? else { return .None }
+            return .Some(k.multiplied_through(k.with_cosecants(z)?, k.with_value(factors[i], x, a)?)?)
         }
+        terms = [k.product_term([factors[i], t])? for t in k.terms_apart(rest, x)?]
     }
     if terms.len() < 2 { return .None }
     for t in terms { if k.quotient_in(t, x)? is .Some(_) { quotients.push(t) } else { let .Some(z) = k.sum_between(t, x, a, infinity)? else { return .None }; all.push(z) } }

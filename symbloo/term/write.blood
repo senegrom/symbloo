@@ -29,6 +29,7 @@ fn Kernel.written(k: Kernel, t: Term) -> Written {
         SLOT | SLOT_SEQUENCE if many == 1 => k.slot(t)
         BLANK | BLANK_SEQUENCE | BLANK_NULL_SEQUENCE | PATTERN | OPTIONAL => k.pattern(t)
         SERIES_DATA if many == 6 => k.series_text(t)
+        NUMBER_FORM | SCIENTIFIC_FORM | ENGINEERING_FORM | DECIMAL_FORM | ACCOUNTING_FORM | PADDED_FORM | PERCENT_FORM => if k.work.dressed.get_cloned(t) is .Some(d) { .Some(k.written(d.shown)) } else { .None }
         _ => if k.operator_for(t) is .Some(o) { .Some(k.with_operator(t, o)) } else { .None }
     }
     if move special is .Some(w) { w } else { k.call_text(t) }
@@ -275,10 +276,10 @@ fn decimal_of(x: f64) -> (str, i64) {
     while to > from && s.byte(to - 1) == '0' { to -= 1 }
     (s[from..to].clone(), power - from.to_i64() - 1)
 }
-/// The `n` digits that are nearest to what `x` is exactly, and of two that are as near the even ones, and the power of the first one, for which `power` is known to be right before that.
-fn rounded(x: f64, power: i64, n: i64) -> (str, i64) {
-    let exact = Fraction.of_f64(x.abs()) ?? Fraction.small(0)
-    let s = "${exact.mul(Fraction.small(10).pow((n - 1 - power).to_i32())).round()}"
+/// The first `n` of these digits, rounded, where 5 goes up, and the power of ten of the first one, which was `power` before that.
+fn rounded(digits: str, power: i64, n: i64) -> (str, i64) {
+    let first = std.num.parse_i64(digits[0..n.to_u64()]) ?? 0
+    let s = "${if digits.byte(n.to_u64()) >= '5' { first + 1 } else { first }}"
     let (p, to) = (power + s.len().to_i64() - n, s.len())
     while to > 1 && s.byte(to - 1) == '0' { to -= 1 }
     (s[0..to].clone(), p)
@@ -290,7 +291,7 @@ fn double_text(x: f64) -> str {
     let (digits, power) = decimal_of(x)
     let plain = power >= -5 && power <= 5
     let most: i64 = if plain && power > 0 { 7 } else { 6 }
-    let (short, p) = if digits.len().to_i64() <= most { (digits, power) } else { rounded(x, power, most) }
+    let (short, p) = if digits.len().to_i64() <= most { (digits, power) } else { rounded(digits, power, most) }
     if plain { "$sign${plain_decimal(short, p)}" } else { "$sign${short[0..1]}.${short[1..]}*10^$p" }
 }
 /// Digits with a point at its place, and at least one behind it.

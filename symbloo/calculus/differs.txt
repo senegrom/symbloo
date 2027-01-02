@@ -296,6 +296,7 @@ Integrate(Abs(x^2-2*x),{x,-10,10})	3.2.0 does not find it	2008/3
 Integrate(Abs(Sin(x)),{x,0,10})	3.2.0 does not find it	7+Cos(10)
 Integrate(UnitStep(x)*E^(-x),{x,-Infinity,Infinity})	3.2.0 does not find it	1
 Integrate(Abs(x),{x,1,-2})	3.2.0 does not find it	-5/2
+Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity})	3.2.0 does not find it	E^(-a)
 Integrate(Abs(1/x),{x,-1,1})	it stays, but another form of it	Integrate(1/Abs(x),{x,-1,1})
 Integrate(x-Abs(1/x),{x,-1,1})	it stays, but another form of it	Integrate(x-1/Abs(x),{x,-1,1})
 Integrate(Abs(x)/(x-1/3)^2,{x,-1,1})	it stays, but another form of it	Integrate(Abs(x)/(1/3-x)^2,{x,-1,1})
@@ -324,7 +325,11 @@ Integrate(E^x/(6*(3+2*Sqrt(3))-6*(1+Sqrt(3))*x+Sqrt(3)*x^2),x)	not found here	In
 Integrate(Tan(Sqrt(x^2+1)),x)	not found here	Integrate(Tan(Sqrt(1+x^2)),x)
 Integrate(t^2*UnitStep(t-2),t)	3.2.0 does not find it	Piecewise({{0,t<=2}},-8/3+t^3/3)
 Integrate(Cos(t)*UnitStep(2-t),t)	3.2.0 does not find it	Piecewise({{Sin(t),t<=2}},Sin(2))
-Integrate(x*Sign(x-2*c),{x,c,5*c})	the sign before	Integrate(-x*Sign(2*c-x),{x,c,5*c})
+Integrate(Abs(x-b),{x,0,3*b})	3.2.0 does not find it	5/2*b^2
+Integrate(x*Sign(x-2*c),{x,c,5*c})	3.2.0 does not find it	9*c^2
+Integrate(Abs(x-b)*x,{x,-b,2*b})	3.2.0 does not find it	b^3/6
+Integrate(UnitStep(x-b),{x,0,3*b})	3.2.0 does not find it	2*b
+Integrate(x*UnitStep(x-c),{x,-c,2*c})	3.2.0 does not find it	3/2*c^2
 Integrate((ArcTan(4*x)-ArcTan(5*x))/x,{x,0,Infinity})	not found here	Integrate((ArcTan(4*x)-ArcTan(5*x))/x,{x,0,Infinity})
 Integrate(BesselJ(1,x),x)	3.2.0 does not find it	-BesselJ(0,x)
 Integrate(x^2*(x^2-1)^(1/3)/(2*x^4-5),{x,1,2})	it stays, but another form of it	Integrate((x^2*(-1+x^2)^(1/3))/(-5+2*x^4),{x,1,2})
@@ -1159,6 +1164,7 @@ Integrate(1/(x^2+1),{x,-2*I,2*I})	not found here	Integrate(1/(1+x^2),{x,-I*2,I*2
 Integrate(1/(x^3-x),{x,2,Infinity})	another form of the same	Log(2)-Log(3)/2
 Integrate(x^(-n),{x,1,Infinity})	3.2.0 does not find it	-1/(1-n)
 Integrate(x^(a-1)/(1+x),{x,0,Infinity})	3.2.0 does not find it	Pi*Csc(a*Pi)
+Integrate(Abs(x),{x,-a,a})	3.2.0 does not find it	a^2
 Integrate(x*Tan(x),{x,0,Pi/4})	not found here	Integrate(x*Tan(x),{x,0,Pi/4})
 Integrate(Log(Tan(x)),{x,0,Pi/2})	3.2.0 does not find it	0
 Integrate(BesselJ(0,x),{x,0,Infinity})	3.2.0 does not find it	1
@@ -1410,7 +1416,6 @@ Integrate(1.5*a*x^2,{x,0,1})	decimals stay decimals	0.5*a
 Series(x^0.5,{x,0,2})	3.2.0 is wrong, as numbers say	Sqrt(x)+O(x)^(5/2)
 Sum(1.5*k,{k,1,n})	another form of the same	1.5*(n/2+n^2/2)
 D(Sin(0.1*x)*x^1.5,{x,2})	another form of the same	0.3*x^0.5*Cos(0.1*x)+(0.75*Sin(0.1*x))/x^0.5-0.01*x^1.5*Sin(0.1*x)
-NIntegrate(x,{x,0,1},WorkingPrecision->20)	not found here	NIntegrate(x,{x,0,1},WorkingPrecision->20)
 NIntegrate(1/x^(1/2),{x,0,1})	3.2.0 does not find it	2.0
 NIntegrate(1/x^(9/10),{x,0,1})	3.2.0 does not find it	10.0
 NIntegrate(1/x^(99/100),{x,0,1})	3.2.0 does not find it	100.0
@@ -1420,9 +1425,9 @@ NIntegrate(1/(x*Log(x)^2),{x,2,Infinity})	3.2.0 does not find it	1.4427
 NIntegrate(1/(x*Log(x)),{x,2,Infinity})	not found here	NIntegrate(1/(x*Log(x)),{x,2,Infinity})
 NIntegrate(Sin(x^2),{x,0,Infinity})	3.2.0 does not find it	0.626657
 NIntegrate(Cos(20*x)/(1+x^2),{x,0,Infinity})	3.2.0 does not find it	3.23765*10^-9
-NIntegrate(10^400*x,{x,0,1})	3.2.0 does not find it	5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
-NIntegrate(x^1000,{x,0,10})	3.2.0 does not find it	100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000/1001
-NIntegrate(E^x,{x,0,1000})	3.2.0 does not find it	-1+E^1000
+NIntegrate(10^400*x,{x,0,1})	too large for a double, so it has as many digits as are right then, as in the newest Symja	5.000000000000000*10^399
+NIntegrate(x^1000,{x,0,10})	too large for a double, so it has as many digits as are right then, as in the newest Symja	9.990009990009990*10^997
+NIntegrate(E^x,{x,0,1000})	too large for a double, so it has as many digits as are right then, as in the newest Symja	1.970071114017047*10^434
 NIntegrate(E^(-x),{x,0,10^6})	3.2.0 does not find it	1.0
 NIntegrate(E^(-x),{x,0,10^12})	3.2.0 does not find it	1.0
 NIntegrate(1/Cosh(x-100)^2,{x,-Infinity,Infinity})	3.2.0 is wrong, as numbers say	2.0
@@ -1539,6 +1544,7 @@ Integrate(E^(-p*x)*BesselJ(0,q*x),{x,0,Infinity},Assumptions->p>0&&q>0)	3.2.0 do
 Integrate(Cos(x)/x^(1/3),{x,0,Infinity})	3.2.0 is wrong, as numbers say	Gamma(2/3)/2
 Integrate(Sin(x)/x^(3/2),{x,0,Infinity})	another form of the same	Sqrt(2*Pi)
 Integrate(x^(s-1)*Sin(a*x),{x,0,Infinity},Assumptions->-1<s&&s<1&&a>0)	3.2.0 does not find it	(Gamma(s)*Sin(1/2*Pi*s))/a^s
+Integrate(Abs(x-y),{x,0,a},{y,0,a})	3.2.0 does not find it	a^3/3
 Sum((-1)^k/(2*k+1)^2,{k,0,Infinity})	3.2.0 does not find it	Catalan
 Sum((-1)^k/(2*k+1)^5,{k,0,Infinity})	3.2.0 does not find it	5/1536*Pi^5
 Sum((-1)^k/(k^2+2)^2,{k,0,Infinity})	3.2.0 does not find it	1/8+1/32*Pi^2*Csch(Pi/Sqrt(2))^2+(Pi*Csch(Sqrt(2)*Pi))/(8*Sqrt(2))+1/32*Pi^2*Sech(Pi/Sqrt(2))^2
@@ -1655,3 +1661,4 @@ Series(Sqrt(x),{x,2,1})	the rest begins with the next power	Sqrt(2)+(-2+x)/(2*Sq
 Series(Sqrt(x),{x,2,3})	the rest begins with the next power	Sqrt(2)+(-2+x)/(2*Sqrt(2))-(2-x)^2/(16*Sqrt(2))+(-2+x)^3/(64*Sqrt(2))+O(-2+x)^4
 Series(Sqrt(x),{x,a,3})	the rest begins with the next power	Sqrt(a)+(-a+x)/(2*Sqrt(a))-(-a+x)^2/(8*a^(3/2))+(-a+x)^3/(16*a^(5/2))+O(-a+x)^4
 Sum(k*(k+1),{k,0,n})	the same in another order	n/6+n^2/2+n^3/3+1/2*n*(1+n)
+Product(0.5,{k,1,10})	a 5 at the end is rounded up, as in the newest Symja	0.000976563

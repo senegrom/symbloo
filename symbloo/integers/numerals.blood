@@ -144,6 +144,7 @@ fn common_terms(low: Fraction, high: Fraction, most: u64) -> Vec<Whole> {
 fn Kernel.continued_fraction(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, most) = (k.arg(t, 0), if k.len(t) > 1 { k.small(k.arg(t, 1)) ?? 0 } else { std.i64.MAX })
     if most <= 0 || k.is_complex(x) || !k.notes[x.at.to_u64()].numeric { return .None }
+    if k.value_with(x, 1)? is .Some(z) && z.re.x.is_far_out() { return .None }
     let .Some(sign) = k.sign(x)? else { return .None }
     let size = if sign < 0 { k.negated(x)? } else { x }
     let sum = if k.is_number(size) { size } else { k.sum_of_roots(size)? }

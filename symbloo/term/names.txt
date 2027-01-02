@@ -1,8 +1,17 @@
+$MachineEpsilon
+$MachinePrecision
+$MaxExtraPrecision
+$MaxMachineNumber
+$MaxPrecision
+$MinMachineNumber
+$MinPrecision
 Abs Listable NumericFunction
 AbsArg Listable
 AbsoluteTiming HoldAll SequenceHold
+AccountingForm
 Accumulate
 Accuracy
+AccuracyGoal
 ACos Listable NumericFunction
 ACosh Listable NumericFunction
 ACsc Listable NumericFunction
@@ -43,6 +52,7 @@ ATanh Listable NumericFunction
 AtomQ
 Attributes HoldAll Listable
 Automatic
+BaseForm
 Begin HoldAll
 BeginPackage
 BellB Listable
@@ -119,8 +129,10 @@ CubeRoot Listable NumericFunction
 Curl
 Cyclotomic Listable
 D
+DecimalForm
 Decrement HoldFirst
 Default
+DefaultPrintPrecision
 Defer HoldAll
 Definition HoldAll
 Degree Constant
@@ -134,6 +146,7 @@ Det
 DiagonalMatrix
 Diff
 Differences
+DigitBlock
 DigitCount Listable
 DigitQ
 Dimensions
@@ -166,6 +179,7 @@ EllipticK Listable NumericFunction
 EllipticPi Listable NumericFunction
 End HoldAll
 EndPackage HoldAll
+EngineeringForm
 Equal
 Equivalent Orderless
 Erf Listable NumericFunction
@@ -178,6 +192,7 @@ EulerPhi Listable
 EvalF
 Evaluate
 EvenQ Listable
+ExactNumberQ
 Except
 Exp Listable NumericFunction
 Expand
@@ -187,6 +202,8 @@ ExpandNumerator
 ExpIntegralE Listable NumericFunction
 ExpIntegralEi Listable NumericFunction
 Exponent Listable
+ExponentFunction
+ExponentStep
 ExpToTrig Listable
 ExtendedGCD Listable
 Extension
@@ -266,6 +283,7 @@ Implies HoldAll
 Increment HoldFirst
 Indeterminate
 Inequality
+InexactNumberQ
 Infinity
 Inner
 InputForm
@@ -330,8 +348,10 @@ Longest
 LowerCaseQ
 LucasL Listable NumericFunction
 LUDecomposition
+MachineNumberQ
 MachinePrecision Constant
 ManhattanDistance
+MantissaExponent Listable
 Map
 MapAll
 MapAt
@@ -391,7 +411,15 @@ NSum HoldAll
 NthRoot Listable NHoldRest NumericFunction
 Null
 NullSpace
+NumberDigit
+NumberForm
+NumberFormat
+NumberMultiplier
+NumberPadding
+NumberPoint
 NumberQ
+NumberSeparator
+NumberSigns
 Numerator Listable
 NumericFunction
 NumericQ
@@ -409,7 +437,9 @@ Orderless
 Out Listable NHoldFirst
 Outer
 OutputForm
+Overflow
 Package
+PaddedForm
 PadLeft
 PadRight
 ParametricPlot
@@ -420,6 +450,7 @@ PartitionsQ Listable
 Pattern HoldAll
 PatternSequence
 PatternTest HoldRest
+PercentForm NHoldRest
 Permutations
 Pi Constant
 Piecewise HoldAll
@@ -442,6 +473,7 @@ Power Listable NumericFunction OneIdentity
 PowerExpand
 PowerMod Listable
 Precision
+PrecisionGoal
 PreDecrement HoldFirst
 PreIncrement HoldFirst
 Prepend
@@ -468,7 +500,11 @@ Rationalize
 Rationals
 Re Listable NumericFunction
 Real
+RealDigits Listable
+RealExponent Listable
 Reals
+RealValuedNumberQ
+RealValuedNumericQ
 Reap HoldFirst
 Reduce
 Refine HoldAll
@@ -499,6 +535,8 @@ RuleDelayed HoldRest SequenceHold
 SameQ
 SameTest
 Scan
+ScientificForm
+ScientificNotationThreshold
 Sec Listable NumericFunction
 Sech Listable NumericFunction
 Select
@@ -515,6 +553,7 @@ Shortest
 Show
 Sign Listable NumericFunction
 SignCmp Listable NumericFunction
+SignPadding
 Simplify
 Sin Listable NumericFunction
 Sinc Listable NumericFunction
@@ -543,7 +582,7 @@ StringLength Listable
 StringQ
 StringTake
 Subfactorial Listable NumericFunction
-Subscript
+Subscript NHoldRest
 Subsets
 Subsuperscript
 Subtract HoldAll Listable NumericFunction
@@ -589,6 +628,7 @@ TrueQ
 Trunc Listable NumericFunction
 Tuples
 Undefined
+Underflow
 Unequal
 Unevaluated HoldAllComplete
 Union Flat OneIdentity

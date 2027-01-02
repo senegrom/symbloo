@@ -74,7 +74,7 @@ fn Kernel.of_matrices(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Gi
         EIGENVALUES | EIGENVECTORS if n == 1 || n == 2 => k.eigen(t)?
 
         // Equations, see `lists`
-        SOLVE | N_SOLVE if n >= 1 && n <= 3 => k.about_equations(t)?
+        SOLVE | N_SOLVE if n >= 1 && n <= 3 || n > 1 && k.what(k.arg(t, n - 1)) == RULE => k.about_equations(t)?
         ROOTS | N_ROOTS if n == 1 || n == 2 => k.about_equations(t)?
         ELIMINATE if n == 2 => k.about_equations(t)?
         REDUCE if n >= 1 && n <= 3 => k.about_equations(t)?

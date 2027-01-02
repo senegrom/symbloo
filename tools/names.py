@@ -6,7 +6,8 @@ MARKS = ['Flat', 'Orderless', 'OneIdentity', 'Listable', 'NumericFunction', 'Hol
 BOTH = {'HoldAll': ['HoldFirst', 'HoldRest'], 'NHoldAll': ['NHoldFirst', 'NHoldRest']}
 
 def upper(name):
-    """LogGamma -> LOG_GAMMA, as Blood writes its constants."""
+    """LogGamma -> LOG_GAMMA, as Blood writes its constants, and $Context -> THE_CONTEXT."""
+    if name[0] == '$': return 'THE_' + upper(name[1:])
     out = ''
     for i, c in enumerate(name):
         if i and c.isupper() and (name[i - 1].islower() or name[i - 1].isdigit() or i + 1 < len(name) and name[i + 1].islower()): out += '_'
@@ -34,7 +35,7 @@ for r in rows:
     marks = 0
     for m in r[1:]:
         for x in BOTH.get(m, [m]): marks |= 1 << MARKS.index(x)
-    out.append(f'    ("{r[0]}", {marks}),')
+    out.append(f'    ("{r[0].replace("$", "$$")}", {marks}),')
 out += [']', '']
 # A table is a function of the kernel with these arguments; the names before the arrow of each of its lines stand in it, each name in one table only.
 tables, place = [], {}

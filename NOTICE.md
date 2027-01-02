@@ -46,6 +46,10 @@ Public License, version 3, as they are here.
 - `symbloo/calculus/limit.blood`: what functions are for something infinite, after `LimitRules.m`.
 - `symbloo/calculus/series.blood`: how a series is kept and written, after `ASTSeriesData.java`.
 - `tools/calculus_inputs.txt`, `symbloo/calculus/reference.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
+- `symbloo/decimals/places.blood`: which digits a number has, after `IntegerFunctions.java`, `RealDigitsResult.java`, `Arithmetic.java`, `NumberSequenceFunctions.java`, `OutputFunctions.java` and `ApfloatRounding.java`.
+- `symbloo/decimals/beyond.blood`: what becomes of `Overflow()` and `Underflow()`, after `Arithmetic.java`.
+- `symbloo/decimals/number_forms.blood`: how numbers are shown in a form, after `NumberFormatter.java`, `NumberFormPrinter.java` and `OutputFunctions.java`.
+- `tools/decimals_inputs.txt`, `symbloo/decimals/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
 
 Changed in 2026: written anew in Blood, and much shorter. This is not Symja, and its authors have neither made nor approved it.
 
@@ -57,7 +61,7 @@ Changed in 2026: written anew in Blood, and much shorter. This is not Symja, and
 - `symbloo/digits/constants.blood` and `elementary.blood`: the series for the constants, the reductions and the series for exponentials and angles (`libelefun.py`, `gammazeta.py`).
 - `symbloo/digits/complex.blood`, `gamma.blood` and `erf.blood`: which formula is good where (`libmpc.py`, `gammazeta.py`, `libhyper.py`).
 - `symbloo/digits/series.blood`, `gauss.blood`, `elliptic.blood` and `zeta.blood`: which series makes which function where, and how long it is good (`mpmath/functions/expintegrals.py`, `bessel.py`, `hypergeometric.py`, `elliptic.py`, `zeta.py`, `functions.py`).
-- `symbloo/digits/reference.txt`, `symbloo/functions/values.txt`, `symbloo/integers/values.txt` and `symbloo/calculus/values.txt`: numbers that mpmath has worked out, for the tests.
+- `symbloo/digits/reference.txt`, `symbloo/functions/values.txt`, `symbloo/integers/values.txt`, `symbloo/calculus/values.txt` and `symbloo/decimals/values.txt`: numbers that mpmath has worked out, for the tests.
 
 Changed in 2026: written anew in Blood, and much shorter. The numbers are rounded to the nearest one only. Logarithms and arc tangents start from those of doubles instead of tables, sines are tripled, the arc functions of complex numbers
 are made by W. Kahan's formulas, their powers from the nearest eighth of a circle, the gamma function always by Stirling's series, and wherever a part of a complex result comes out short it is worked out again with more digits.

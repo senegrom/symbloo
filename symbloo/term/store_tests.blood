@@ -4,7 +4,7 @@ namespace symbloo
 test "every expression is there once, and says what it is made of" {
     let k = Kernel.new()
     // The names that the library knows have fixed numbers.
-    for (name, text) in [(PLUS, "Plus"), (SIN, "Sin"), (EULER, "E"), (LIST, "List"), (0, "Abs"), (KNOWN - 1, KNOWN_NAMES[KNOWN.to_u64() - 1].0)] { assert k.text_of(Term.of(name)) == text && k.name(text) == Term.of(name) }
+    for (name, text) in [(PLUS, "Plus"), (SIN, "Sin"), (EULER, "E"), (LIST, "List"), (0, KNOWN_NAMES[0].0), (KNOWN - 1, KNOWN_NAMES[KNOWN.to_u64() - 1].0)] { assert k.text_of(Term.of(name)) == text && k.name(text) == Term.of(name) }
     assert k.whole(0) == ZERO && k.whole(1) == ONE && k.whole(-1) == MINUS_ONE && k.whole(2) == TWO && k.fraction(Fraction.small(3, 6)) == HALF
     assert k.number(.Complex { re: Fraction.small(0), im: Fraction.small(1) }) == I && k.fraction(Fraction.small(4, 2)) == TWO && k.number(.Complex { re: HALF_OF_ONE, im: Fraction.small(0) }) == HALF
     let (x, y) = (k.name("x"), k.name("y"))

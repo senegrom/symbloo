@@ -46,7 +46,9 @@ fn Kernel.with_zeros(mut k: Kernel, t: Term) -> Term {
     match k.what(t) { LIST => { let all = [k.with_zeros(a) for a in k.args(t)]; k.make(LIST, all) }, AND | OR | EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | ELEMENT => t, _ => if is_truth(t) { t } else { k.make(EQUAL, [t, ZERO]) } }
 }
 /// `Solve(equations, unknowns)` and `NSolve`: a list of rules for each solution. Without unknowns all letters are some. Behind them a domain can stand, such as `Reals`, or others that are solved for but not told.
-fn Kernel.solve_equations(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+fn Kernel.solve_equations(mut k: Kernel, asked: Term) -> Option<Term> fails { GivenUp } {
+    let (t, digits) = k.working_precision(asked)?
+    if t != asked { return if digits > 0.0 { k.solved_with_digits(t, digits)? } else if digits == 0.0 { k.solve_equations(t)? } else { .None } }
     let (args, domain) = k.without_domain(k.args(t))
     let (decimal, given) = (k.has_decimal(args[0]), if k.what(t) == N_SOLVE { k.with_zeros(args[0]) } else { args[0] })
     if decimal { given = k.rationalized(given) }
@@ -294,9 +296,9 @@ fn Kernel.roots(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let .Some((p, i, ls)) = k.polynomial_in(if decimal { k.rationalized(side) } else { side }, x)? else { return .None }
     if p.degree(i) == 0 { return .None }
     if k.what(t) == N_ROOTS {
-        let .Some(numbers) = k.numbers_for_zeros(p, i, ls)? else { return .None }
+        let .Some(numbers) = k.numbers_for_zeros(p, i, ls, if k.work.many_digits > 0.0 { k.bits_of_zeros() } else { 60 })? else { return .None }
         let all: Vec<Term> = []
-        for (z, times) in numbers { for _ in 0..times { all.push(k.number(z.to_number())) } }
+        for (z, times) in numbers { for _ in 0..times { all.push(k.number_of_zero(z)) } }
         all.sort_by({ a, b => k.compare(a, b) })
         return .Some(k.make(LIST, all))
     }

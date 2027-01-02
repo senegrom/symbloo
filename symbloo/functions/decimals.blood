@@ -6,15 +6,25 @@ namespace symbloo
 fn Kernel.by_doubles(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let numbers: Vec<Number> = []
     for a in k.args(t) { let .Some(n) = k.number_of(a) else { return .None }; numbers.push(n.to_owned()) }
-    if numbers.any({ n => n.is_long() }) && !numbers.any({ n => n is .Double { .. } | .DoubleComplex { .. } }) { return k.by_right_digits(t)? }
+    if numbers.any({ n => n.is_long() }) && !numbers.any({ n => n.is_double() }) { return k.by_right_digits(t)? }
     for w in [80i64, MORE_DIGITS] {
         let d = Digits { w }
         let .Some(z) = d.call(k.what(t), [n.close(w) for n in numbers]) else { break }
         // Functions with names of their own give each part all its digits, but say how far off it is only as far as the larger one needs it.
-        if d.named && !z.is_real() { return .Some(k.number(.DoubleComplex { re: z.re.x.to_f64(), im: z.im.x.to_f64() })) }
-        if z.is_clear() || w == MORE_DIGITS { let n = z.doubles(); return .Some(k.number(move n)) }
+        let whole = d.named && !z.is_real()
+        if !whole && !z.is_clear() && w != MORE_DIGITS { continue }
+        let n: Number = if whole { .DoubleComplex { re: z.re.x.to_f64(), im: z.im.x.to_f64() } } else { z.doubles() }
+        let (re, im) = n.to_f64s()
+        // What is too large for a double has as many digits as come from those of the arguments.
+        return if re.is_finite() && im.is_finite() { .Some(k.number(move n)) } else { k.by_right_digits(k.with_known_digits(t))? }
     }
-    k.as_if_exact(t)?
+    if k.as_if_exact(t)? is .Some(u) { return .Some(u) }
+    k.beyond_range(k.what(t), [n.close(80) for n in numbers], true)
+}
+/// The call with each double in it as a decimal of which as many digits are right as a double has.
+fn Kernel.with_known_digits(mut k: Kernel, t: Term) -> Term {
+    let args = [if k.number_of(a) is .Some(n) && n.is_double() { let m = n.long_beside(n); k.number(move m) } else { a } for a in k.args(t)]
+    k.apply(k.head(t), args)
 }
 /// `x^e` for decimals, where `x` can be `E`, in the same way. Nothing if it is too large for doubles.
 fn Kernel.power_by_digits(mut k: Kernel, x: Term, e: Term) -> Option<Term> {
@@ -37,8 +47,9 @@ fn Span.is_clear(s: Span) -> bool { s.off.is_zero() || s.x.size() - s.off.size()
 /// The nearest doubles; a real number if it is real for certain. What nobody can tell from 0 is 0.0, for its digits are only what rounding has left.
 fn Close.doubles(z: Close) -> Number { if z.is_real() { .Double { x: z.re.to_f64() } } else { .DoubleComplex { re: z.re.to_f64(), im: z.im.to_f64() } } }
 fn Span.to_f64(s: Span) -> f64 { if s.is_split() { 0.0 } else { s.x.to_f64() } }
-/// What a decimal is exactly, `1/2` for `0.5`. An exact number stays.
+/// What a decimal is exactly, `1/2` for `0.5`. An exact number stays. Nothing if the fraction would be too long.
 fn Kernel.exactly(mut k: Kernel, t: Term) -> Option<Term> {
+    if k.number_of(t)?.is_far_out() { return .None }
     let exact: Number = match k.number_of(t)? {
         .Double { x } => .Fraction { x: Fraction.of_f64(x)? }
         .DoubleComplex { re, im } => .Complex { re: Fraction.of_f64(re)?, im: Fraction.of_f64(im)? }
@@ -57,20 +68,22 @@ fn Kernel.whole_parts_of(mut k: Kernel, name: u32, t: Term) -> Option<Number> fa
 /// The same for a real one.
 fn Kernel.whole_part_of(mut k: Kernel, name: u32, t: Term) -> Option<Whole> fails { GivenUp } { if k.whole_parts_of(name, t)? is .Some(.Complex { re, im }) && im.is_zero() { .Some(re.floor()) } else { .None } }
 
-/// `N(t)`, or with `p` right digits `N(t, p)`: every part without letters becomes a decimal, but for those that are too large for one. The minus of `-x` stays, a whole number in an exponent, and what a function holds or its marks say, as in `t[[2]]`.
-fn Kernel.numeric(mut k: Kernel, t: Term, p: f64 = -1.0) -> Term fails { GivenUp } {
+/// `N(t)`, or with `p` right digits `N(t, p)`: every part without letters becomes a decimal, but for those that are too large for one. The minus of `-x` stays, a whole or a complex number in an exponent, and what a function holds or its marks say, as in `t[[2]]`.
+fn Kernel.numeric(mut k: Kernel, t: Term, wanted: f64 = -1.0) -> Term fails { GivenUp } {
+    let p = if wanted < 0.0 && k.work.many_digits > 0.0 { k.work.many_digits } else { wanted }
     if k.notes[t.at.to_u64()].numeric {
-        if p >= 0.0 { return k.with_digits(t, p)? ?? t }
-        let .Some(first) = k.value_with(t, 64)? else { return k.decimal(t)? ?? t }
+        if p >= 0.0 { return k.with_digits(t, p)? ?? (k.out_of_range(t, false)? ?? t) }
+        let .Some(first) = k.value_with(t, 64)? else { return k.decimal(t)? ?? (k.out_of_range(t, true)? ?? t) }
         let n = (if first.is_clear() { first } else { k.value_with(t, MORE_DIGITS)? ?? first }).doubles()
         let (re, im) = n.to_f64s()
-        return if re.is_finite() && im.is_finite() { k.number(move n) } else { t }
+        return if re.is_finite() && im.is_finite() { k.number(move n) } else { k.with_digits(t, DIGITS_OF_A_DOUBLE)? ?? t }
     }
     if !k.is_applied(t) || k.what(t) == DIRECTED_INFINITY { return t }
+    if p > 0.0 && (k.what(t) == INTEGRATE || k.what(t) == SUM) && k.by_many_digits(k.make(if k.what(t) == SUM { N_SUM } else { N_INTEGRATE }, k.args(t)), p)? is .Some(v) { return v }
     let (args, marks) = (k.args(t), k.marks(k.head(t)))
     for i in 0..args.len() {
         let held = marks & (if i == 0 { IS_N_HOLD_FIRST | IS_HOLD_FIRST } else { IS_N_HOLD_REST | IS_HOLD_REST } | IS_HOLD_ALL_COMPLETE) != 0
-        if held || k.what(t) == TIMES && args[i] == MINUS_ONE || k.what(t) == POWER && i == 1 && k.whole_number(args[i]) is .Some(_) { continue }
+        if held || k.what(t) == TIMES && args[i] == MINUS_ONE || k.what(t) == POWER && i == 1 && (k.whole_number(args[i]) is .Some(_) || k.number_of(args[i]) is .Some(.Complex { .. })) { continue }
         args[i] = k.numeric(args[i], p)?
     }
     k.apply(k.numeric(k.head(t), p)?, args)

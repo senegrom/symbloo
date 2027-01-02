@@ -103,8 +103,7 @@ Every integral is differentiated and compared before it is given out, and with l
 a series against the values of the function nearby, a series on both sides of its place. `NIntegrate` and `NSum` only give a number if they know how much they have left out. What is not found stays as it was typed.
 
 With letters in the limits or beside them, as in `Integrate(E^(-a*x),{x,0,Infinity})`, an integral is that for numbers above 0, here `1/a`, if it is the same for all of these that have a value. `Assumptions->a>b>0` says more, and what does not fit to numbers
-above 0 stays. If a letter may be below 0 by what is assumed, as by `a!=0` or `Element(a,Reals)`, the result is right for that as well. Where something jumps or
-has a corner at a place with a letter, as in `Integrate(Abs(x-b),{x,0,3*b})`, the integral only has a value if that is the same above and below 0. So this one needs `Assumptions->b>0`. In the limits of a sum
+above 0 stays. If a letter may be below 0 by what is assumed, as by `a!=0` or `Element(a,Reals)`, the result is right for that as well. In the limits of a sum
 letters are whole numbers, so `Sum(k,{k,1,n/2})` is `1/2*Floor(n/2)*(1+Floor(n/2))`. There are no elliptic integrals, and no sums over the roots of a polynomial that has no simpler factors.
 
 ### Whole numbers, and functions with names of their own
@@ -165,9 +164,7 @@ of it, whatever the numbers that it comes from are within their own bounds.
 Of those of Symja more than 9 of 10 are the same letter by letter, of those of whole numbers and special functions, of which more is known here, 6 of 7, and of those of `Expand` and its relatives, of lists, matrices and equations, and of calculus, where there is more than one good form, 3 to 4 of 5. The others are listed in the `differs.txt` beside the table, each with its reason: mostly another form
 of the same value, and some where Symja 3.2.0 is wrong. Whatever has another form has to keep its value as well, whatever numbers stand in the place of its letters.
 
-After each part was built, somebody else tried to break it, with some hundred thousand more random cases and with faults planted on purpose. What was found is repaired, each with a test. Number theory and the special functions still have that before them.
-
-The newest Symja cannot be run here, but its own tests say what it expects: of 53,531 checks about 20,500 come out right so far, 38 percent. Most of the others ask for functions that are not there yet.
+After each part was built, somebody else tried to break it, with some hundred thousand more random cases and with faults planted on purpose. What was found is repaired, each with a test.
 
 [DESIGN.md](DESIGN.md) says how the library is built, and in which order.
 

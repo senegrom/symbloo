@@ -6,12 +6,14 @@ namespace symbloo
 fn Kernel.is_of_decimals(k: Kernel, t: Term) -> bool { k.args(t).any({ a => k.is_decimal(a) }) && k.args(t).all({ a => k.is_number(a) }) }
 /// One of these functions for numbers of which one is a decimal. As far as the same is known for exact ones it is that rounded.
 fn Kernel.special_of_decimals(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.args(t).any({ a => k.is_long(a) }) && !k.args(t).any({ a => k.is_double(a) }) { return k.by_right_digits(t)? }
     let exact: Vec<Term> = []
     for a in k.args(t) { let .Some(n) = k.exactly(a) else { return .None }; exact.push(n) }
     let u = k.evaluate(k.apply(k.head(t), exact))?
-    if k.number_of(u) is .Some(n) { let y = n.to_decimal(); return .Some(k.number(move y)) }
+    // A value that is too large for a double has as many digits as come from those of the arguments.
+    if k.number_of(u) is .Some(n) { let (re, im) = n.to_f64s(); if !re.is_finite() || !im.is_finite() { return k.by_right_digits(k.with_known_digits(t))? }; let y = n.to_decimal(); return .Some(k.number(move y)) }
     if k.what(u) == DIRECTED_INFINITY || u == Term.of(INDETERMINATE) { return .Some(u) }
-    let y: Option<Term> = if k.what(u) != k.what(t) && k.value_with(u, 64)? is .Some(z) { let n = z.doubles(); .Some(k.number(move n)) } else { k.by_doubles(t)? }
+    let y: Option<Term> = if k.what(u) != k.what(t) && k.value_with(u, 64)? is .Some(z) && z.re.x.size() < 1024 && z.im.x.size() < 1024 { let n = z.doubles(); .Some(k.number(move n)) } else { k.by_doubles(t)? }
     // A complex value that is too large for doubles stays as it is.
     if y is .Some(z) && k.what(z) == DIRECTED_INFINITY && k.args(z).is_empty() { .None } else { y }
 }

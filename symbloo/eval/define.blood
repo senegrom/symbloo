@@ -9,7 +9,7 @@ struct Meaning { value: Option<Term> = .None, calls: Map<Term, Term> = Map.new()
 fn Kernel.owner(k: Kernel, t: Term) -> Option<u64> {
     let u = t
     while k.is_applied(u) { u = k.head(u) }
-    if k.nodes[u.at.to_u64()] is .Name { name } && (u.at >= KNOWN || u.at == DEFAULT && u != t) { .Some(name.to_u64()) } else { .None }
+    if k.nodes[u.at.to_u64()] is .Name { name } && (u.at >= KNOWN || u.at == DEFAULT && u != t || is_setting(u.at) && u == t) { .Some(name.to_u64()) } else { .None }
 }
 /// What it was defined as.
 fn Kernel.definition(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
@@ -30,6 +30,7 @@ fn Kernel.define(mut k: Kernel, t: Term, value: Term) -> bool {
     while k.what(right) == CONDITION && k.len(right) == 2 { left = k.make(CONDITION, [left, k.arg(right, 1)]); right = k.arg(right, 0) }
     let core = k.inside(left)
     let .Some(i) = k.owner(core) else { k.say("Set: ${k.shown(core)} is protected and cannot be defined."); return false }
+    if is_setting(core.at) && !k.can_be_setting(right) { k.say("${k.shown(core)}: The value has to be a number that is not below 0, or Infinity."); return false }
     if left == core && k.is_name(left) { k.names[i].meaning.value = .Some(right) }
     else if !k.notes[left.at.to_u64()].pattern && k.marks(k.head(left)) & IS_FLAT == 0 { k.names[i].meaning.calls.insert(left, right) }
     else {
@@ -46,8 +47,8 @@ fn Kernel.define(mut k: Kernel, t: Term, value: Term) -> bool {
 /// Takes the definition with this left side away. False, and a message, if there is none for a call.
 fn Kernel.undefine(mut k: Kernel, left: Term) -> bool {
     let .Some(i) = k.owner(k.inside(left)) else { return false }
+    if k.is_name(left) { k.names[i].meaning.value = .None; k.begin_round(i); return true }
     k.begin_round(i)
-    if k.is_name(left) { k.names[i].meaning.value = .None; return true }
     if k.names[i].meaning.calls.remove(left) is .Some(_) { return true }
     let (rules, mine) = (k.names[i].meaning.rules.clone(), k.with_numbered_names(left))
     for at in 0..rules.len() { if k.with_numbered_names(rules[at].0) == mine { let _ = k.names[i].meaning.rules.try_remove(at); return true } }
@@ -107,7 +108,7 @@ fn Kernel.left_side(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
 /// `Clear(x, y)` takes the definitions away, `ClearAll` the marks, too.
 fn Kernel.clear(mut k: Kernel, t: Term) -> Term {
     for a in k.args(t) {
-        if !k.is_name(a) || k.owner(a) is .None { k.say("Clear: ${k.shown(a)} is protected."); continue }
+        if !k.is_name(a) || k.owner(a) is .None || is_setting(a.at) { k.say("Clear: ${k.shown(a)} is protected."); continue }
         let i = k.owner(a) ?? 0
         k.names[i].meaning = Meaning {}
         if k.what(t) == CLEAR_ALL { k.names[i].marks = 0 }

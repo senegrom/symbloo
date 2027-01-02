@@ -1,8 +1,10 @@
-/// `FindRoot`: a zero of any function near a place, or between two, by doubles.
+/// `FindRoot`: a zero of any function near a place, or between two, by doubles, and then with the digits that `WorkingPrecision` asks for.
 namespace symbloo
 
 /// `FindRoot(f == g, {x, a})`, for names that mean nothing else in it.
-fn Kernel.root_from(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+fn Kernel.root_from(mut k: Kernel, given: Term) -> Option<Term> fails { GivenUp } {
+    let (t, digits) = k.working_precision(given)?
+    if digits < 0.0 { return .None }
     let (starts, names, before) = (k.args(t)[1..].to_vec(), Vec.new<Term>(), Vec.new<(Term, Meaning)>())
     // How it is to be found does not matter here.
     while starts.len() > 1 && (k.is_name(starts[starts.len() - 1]) || k.what(starts[starts.len() - 1]) == RULE) { starts.truncate(starts.len() - 1) }
@@ -11,12 +13,12 @@ fn Kernel.root_from(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if starts.len() == 1 && k.len(starts[0]) > 0 && k.what(k.arg(starts[0], 0)) == LIST { starts = k.args(starts[0]) }
     for s in starts { if k.len(s) < 2 || k.what(s) != LIST { return .None }; if k.is_name(k.arg(s, 0)) && k.owner(k.arg(s, 0)) is .Some(_) { names.push(k.arg(s, 0)) } }
     for x in names { before.push((x, k.exchange_meaning(x, Meaning {}))) }
-    let answer = try { k.find_root(k.evaluate(k.arg(t, 0))?, [k.args(k.evaluate(s)?) for s in starts])? }
+    let answer = try { k.find_root(k.evaluate(k.arg(t, 0))?, [k.args(k.evaluate(s)?) for s in starts], digits)? }
     for (x, meaning) in move before { let _ = k.exchange_meaning(x, move meaning) }
     answer?
 }
 /// A zero near `a` for `{x, a}`, one between two places for `{x, a, b}`, or one near `a` between two bounds for `{x, a, low, high}`; for several equations as many names: `{x -> 1.41421}`. Nothing, and a message, if none is found.
-fn Kernel.find_root(mut k: Kernel, asked: Term, starts: Vec<Vec<Term>>) -> Option<Term> fails { GivenUp } {
+fn Kernel.find_root(mut k: Kernel, asked: Term, starts: Vec<Vec<Term>>, digits: f64 = 0.0) -> Option<Term> fails { GivenUp } {
     let (zeros, names, at): (Vec<Term>, Vec<Term>, Vec<Number>) = ([], [], [])
     for e in k.args_of(asked, LIST) { let z = if k.what(e) == EQUAL && k.len(e) == 2 { k.difference(k.arg(e, 0), k.arg(e, 1))? } else { e }; zeros.append_move(k.args_of(z, LIST)) }
     for s in starts {
@@ -29,6 +31,7 @@ fn Kernel.find_root(mut k: Kernel, asked: Term, starts: Vec<Vec<Term>>) -> Optio
     if names.len() == 1 && starts[0].len() == 3 { if k.halve(zeros[0], names[0], starts[0][1], starts[0][2])? is .Some(x) { at = [.Double { x }] } }
     let found = k.newton(zeros, names, mut at)?
     for i in 0..starts.len() { if found && starts[i].len() == 4 { let x = k.number(at[i].clone()); found = k.evaluate(k.make(LESS_EQUAL, [starts[i][2], x, starts[i][3]]))? == Term.of(TRUE) } }
+    if found && digits > 0.0 { if k.root_with_digits(zeros, names, at, digits)? is .Some(better) { at = better } else { found = false } }
     if !found { k.say("FindRoot: No zero of ${k.shown(asked)} was found from there."); return .None }
     .Some(k.make(LIST, [k.make(RULE, [names[i], k.number(at[i].clone())]) for i in 0..names.len()]))
 }
@@ -67,7 +70,9 @@ fn Kernel.newton(mut k: Kernel, zeros: Vec<Term>, names: Vec<Term>, mut at: Vec<
                 there[j] = at[j].add(.Double { x: h })
                 back[j] = at[j].add(.Double { x: -h })
                 let (.Some(u), .Some(v)) = (k.number_at(z, names, there)?, k.number_at(z, names, back)?) else { return false }
-                row.push(u.add(v.neg()).mul(.Double { x: 0.5 / h }))
+                let (after, before) = (u.add(y.neg()), y.add(v.neg()))
+                // Where the function jumps, as `ArcCot` does at 0, the slope is that on the side where it does not.
+                row.push(if after.size() > 1000.0 * before.size() && before.size() > 0.0 { before.mul(.Double { x: 1.0 / h }) } else if before.size() > 1000.0 * after.size() && after.size() > 0.0 { after.mul(.Double { x: 1.0 / h }) } else { u.add(v.neg()).mul(.Double { x: 0.5 / h }) })
             }
             let slope = row.fold(0.0f64, { sum, x => sum + x.size() })
             slopes.push(if slope > 0.0 { slope } else { 1.0 })

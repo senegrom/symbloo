@@ -5,6 +5,7 @@ namespace symbloo
 /// What a call becomes, whose arguments are worked out; nothing if it stays as it is.
 fn Kernel.built_in(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (name, n) = (k.what(t), k.len(t))
+    if n == 1 && k.is_out_of_range(k.arg(t, 0)) && k.of_beyond(t) is .Some(u) { return .Some(u) }
     match if name == NOBODY { BASICS } else { table_of(name) } {
         BASICS => k.basics(t, n)?
         OF_NUMBERS => k.of_numbers(t, n)?
@@ -19,6 +20,7 @@ fn Kernel.built_in(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         OF_FORMS => k.of_forms(t, n)?
         OF_CALCULUS => k.of_calculus(t, n)?
         OF_WHOLE_NUMBERS => k.of_whole_numbers(t, n)?
+        OF_DIGITS => k.of_digits(t, n)?
         _ => .None
     }
 }
@@ -39,6 +41,7 @@ fn Kernel.basics(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp
     match k.what(t) {
         // Reckoning
         PLUS | TIMES | POWER if k.has_series(t) => k.reckon_with_series(t)?
+        PLUS | TIMES | POWER if k.has_out_of_range(t) => k.reckon_beyond(t)
         PLUS => .Some(k.add_up(t)?)
         TIMES => .Some(k.multiply(t)?)
         POWER => .Some(k.raise(t)?)

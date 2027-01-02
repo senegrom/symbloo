@@ -8,6 +8,8 @@ fn Kernel.is_rule(k: Kernel, t: Term) -> bool { k.what(t) == RULE && k.len(t) ==
 fn Kernel.calculate(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let before = std.mem.take(mut k.work.messages)
     let found = try k.calculated(t)
+    // Doubles where somebody has typed decimals that know their right digits.
+    if found is .Ok(.Some(y)) && (k.what(t) == INTEGRATE || k.what(t) == SUM || k.what(t) == PRODUCT) { let better = try k.by_changes_if_held(t, y); if !(better is .Ok(.None)) { found = better } }
     let said = std.mem.replace(mut k.work.messages, move before)
     if k.what(t) != LIMIT && !(found is .Ok(.Some(y)) && k.is_finite(y)) { for m in said { k.say(m) } }
     found?
@@ -34,7 +36,7 @@ fn Kernel.calculated(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     // That `x^2-0.01` and `x-0.1` are 0 at the same place cannot be seen of their doubles. All others are only tried so if nothing is found with these.
     if k.what(t) == LIMIT && k.calculated_exactly(t)? is .Some(z) { return .Some(z) }
     let .Some(z) = k.calculated_as_typed(t)? else { return if k.what(t) == LIMIT { .None } else { k.calculated_exactly(t)? } }
-    .Some(if k.what(t) != SERIES && k.notes[z.at.to_u64()].numeric && z != ZERO && k.with_fractions(t)? != t { k.numeric(z)? } else { z })
+    .Some(if k.what(t) != SERIES && k.notes[z.at.to_u64()].numeric && z != ZERO && !k.is_decimal(z) && k.with_fractions(t)? != t { k.numeric(z)? } else { z })
 }
 fn Kernel.calculated_as_typed(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     match k.what(t) {
@@ -71,7 +73,7 @@ fn Kernel.integral_between(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, as
         for i in 0..3u64 { exact[i] = k.evaluate(exact[i])? }
         if k.integral_between(exact[0], x, exact[1], exact[2], assumed, outer)? is .Some(y) && k.notes[y.at.to_u64()].numeric { return .Some(k.numeric(y)?) }
         // Nobody who types decimals wants to see the integral again.
-        if k.integral_by_numbers(f, x, a, b)? is .Some(z) { return .Some(k.number(z.value.clone())) }
+        if k.by_numbers(k.make(INTEGRATE, [f, k.make(LIST, [x, a, b])]))? is .Some(z) { return .Some(z) }
     }
     // In `{x, 0, x}` the limit is about another `x`.
     if k.has_part(a, x) || k.has_part(b, x) { let other = k.name("other ${k.text_of(x)}"); return k.integral_between(k.fill(f, [(x, other)]), other, a, b, assumed, outer)? }

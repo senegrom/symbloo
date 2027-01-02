@@ -94,8 +94,9 @@ fn Kernel.finished(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } { i
 /// Gives a name another meaning and gives back the one that it had.
 fn Kernel.exchange_meaning(mut k: Kernel, name: Term, move new: Meaning) -> Meaning {
     let i = k.owner(name) ?? 0
+    let old = std.mem.replace(mut k.names[i].meaning, move new)
     k.begin_round(i)
-    std.mem.replace(mut k.names[i].meaning, move new)
+    old
 }
 
 /// `Function(..)(args)`: the body with the arguments for the names, or for `#1`, `#2`.
