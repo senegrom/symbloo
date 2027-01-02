@@ -1,0 +1,172 @@
+/// Matrices of numbers, worked out with many more binary digits than are wanted: reflections, the forms of Hessenberg and Schur, singular values, and functions of matrices. A decimal in a matrix is taken for the number that it is exactly, and only the result is rounded, so rounding on the way does not count.
+///
+/// The reflections are those of LAPACK, and the steps towards the form of Schur those of J. G. F. Francis with two shifts at once, which keep a real matrix real. Singular values come from turning two columns at a time until all are at right angles (C. G. J. Jacobi, M. R. Hestenes).
+namespace symbloo
+
+/// The entries with `w` binary digits, and how many decimal digits of the largest one are right, where the one counts that can be off most: 0 if there is a double.
+struct Digital { rows: Vec<Vec<Complex>>, w: i64, right: f64 }
+/// So many binary digits more than are wanted in the end.
+const MORE_FOR_MATRICES: i64 = 128
+const MOST_FOR_MATRICES: i64 = 20_000
+
+/// Nothing if an entry has no value as a number. Entries of very different size get so many digits more.
+fn Kernel.digital(mut k: Kernel, rows: Vec<Vec<Term>>, times: i64 = 1) -> Option<Digital> fails { GivenUp } {
+    let (double, worst, most, low, high) = (false, std.f64.INFINITY, 0.0f64, std.i64.MAX, std.i64.MIN)
+    for r in rows { for a in r {
+        if !k.notes[a.at.to_u64()].numeric { return .None }
+        let parts: Vec<Sure> = match k.number_of(a) { .Some(.Double { .. } | .DoubleComplex { .. }) => { double = true; [] }, .Some(.Long { x }) => [x.clone()], .Some(.LongComplex { re, im }) => [re.clone(), im.clone()], _ => [] }
+        for p in parts { if p.p != std.f64.INFINITY { worst = std.f64.min(worst, p.accuracy()) } }
+        if k.near(a)? is .Some(x) && x.size() > 0.0 { let size = x.size().log2().to_i64(); low = std.num.min(low, size); high = std.num.max(high, size); most = std.f64.max(most, x.size()) }
+    } }
+    let right = if double || worst == std.f64.INFINITY { 0.0 } else { std.f64.max(worst + (if most > 0.0 { most.log10() } else { 0.0 }), 1.0) }
+    let w = times * ((if right > 0.0 { bits_for_right(right) } else { 53 }) + MORE_FOR_MATRICES) + std.num.max(high.saturating_sub(low), 0)
+    if w > MOST_FOR_MATRICES { fail GivenUp { why: "it takes too many digits" } }
+    let all: Vec<Vec<Complex>> = []
+    for r in rows { let row: Vec<Complex> = []; for a in r { let .Some(z) = k.value_with(a, w)? else { return .None }; row.push(z.middle().round(w)) }; all.push(row) }
+    .Some(Digital { rows: all, w, right })
+}
+fn zero_of_digits() -> Complex { Complex.real(Real.small(0)) }
+fn one_of_digits() -> Complex { Complex.real(Real.small(1)) }
+fn unit_digits(n: u64) -> Vec<Vec<Complex>> { [[if i == j { one_of_digits() } else { zero_of_digits() } for j in 0..n] for i in 0..n] }
+/// The size of the largest entry.
+fn size_of_digits(rows: Vec<Vec<Complex>>) -> i64 { rows.fold(-EXACT_BITS, { m, r => r.fold(m, { n, z => std.num.max(n, z.size()) }) }) }
+/// The number that is shown: what is smaller than `2^least` is 0, for that is only what rounding has left.
+fn Kernel.entry_of_digits(mut k: Kernel, z: Complex, right: f64, least: i64) -> Term {
+    let (re, im) = (if z.re.size() < least { Real.small(0) } else { z.re.clone() }, if z.im.size() < least { Real.small(0) } else { z.im.clone() })
+    if right == 0.0 { return k.near_double(re, im) }
+    let none = Sure { x: Real.small(0), p: std.f64.INFINITY }
+    k.number(.LongComplex { re: if re.is_zero() { none.clone() } else { Sure.of(re, right) }, im: if im.is_zero() { none } else { Sure.of(im, right) } })
+}
+/// A double, or if that would be infinite a number with as many digits as a double has.
+fn Kernel.near_double(mut k: Kernel, re: Real, im: Real) -> Term {
+    let (a, b) = (re.to_f64() + 0.0, im.to_f64() + 0.0)
+    if a.is_finite() && b.is_finite() { return k.number(if b == 0.0 { .Double { x: a } } else { .DoubleComplex { re: a, im: b } }) }
+    k.number(.LongComplex { re: Sure.of(re, DIGITS_OF_A_DOUBLE), im: Sure.of(im, if im.is_zero() { std.f64.INFINITY } else { DIGITS_OF_A_DOUBLE }) })
+}
+/// The matrix as it is shown, where entries count as 0 that are `w-40` binary digits smaller than `size`.
+fn Kernel.matrix_from_digits(mut k: Kernel, rows: Vec<Vec<Complex>>, d: Digital, size: i64) -> Term { let least = size - d.w + 40; k.matrix([[k.entry_of_digits(z, d.right, least) for z in r] for r in rows]) }
+fn turned_digits(rows: Vec<Vec<Complex>>) -> Vec<Vec<Complex>> { [[r[j].conjugate() for r in rows] for j in 0..rows[0].len()] }
+/// The sum of the products of `a`, conjugated, and `b`.
+fn product_of_digits(a: [Complex], b: [Complex], w: i64) -> Complex { let sum = zero_of_digits(); for i in 0..a.len { if !a[i].is_zero() && !b[i].is_zero() { sum = sum.add(a[i].conjugate().mul(b[i], w), w) } }; sum }
+fn Kernel.times_digits(mut k: Kernel, a: Vec<Vec<Complex>>, b: Vec<Vec<Complex>>, w: i64) -> Vec<Vec<Complex>> fails { GivenUp } {
+    let (columns, left, all) = (turned_digits(b), [[z.conjugate() for z in r] for r in a], Vec.new<Vec<Complex>>())
+    // `columns` are conjugated, and so is the product then.
+    for r in left { let row: Vec<Complex> = []; for c in columns { k.count_step()?; row.push(product_of_digits(r, [z.conjugate() for z in c], w)) }; all.push(row) }
+    all
+}
+
+/// The reflection `1-t*v*v'` with a 1 in front of `v`, whose conjugate makes `end, 0, 0, ..` of a row of numbers: `end` is real and has the other sign than the first of them.
+struct Mirror { v: Vec<Complex>, t: Complex, end: Complex }
+/// Nothing if these numbers have that form already.
+fn mirror_for(x: Vec<Complex>, w: i64) -> Option<Mirror> {
+    let rest = Real.small(0)
+    for z in x[1..] { rest = rest.add(z.square_of_abs(w), w) }
+    if rest.is_zero() && x[0].im.is_zero() { return .None }
+    let size = rest.add(x[0].square_of_abs(w), w).sqrt(w) ?? Real.small(0)
+    let end = Complex.real(if x[0].re.sign() < 0 { size.clone() } else { size.neg() })
+    let below = x[0].sub(end, w)
+    .Some(Mirror { v: [if i == 0 { one_of_digits() } else { x[i].div(below, w) } for i in 0..x.len()], t: end.sub(x[0], w).div(end, w), end })
+}
+/// The rows from `r` on are reflected, in the columns from `c` on.
+fn Mirror.on_rows(m: Mirror, mut a: Vec<Vec<Complex>>, r: u64, c: u64, w: i64) {
+    for j in c..a[0].len() {
+        let s = zero_of_digits()
+        for i in 0..m.v.len() { s = s.add(m.v[i].conjugate().mul(a[r + i][j], w), w) }
+        let by = s.mul(m.t.conjugate(), w)
+        if by.is_zero() { continue }
+        for i in 0..m.v.len() { a[r + i][j] = a[r + i][j].sub(by.mul(m.v[i], w), w) }
+    }
+}
+/// The columns from `c` on are reflected, in the rows up to `last`.
+fn Mirror.on_columns(m: Mirror, mut a: Vec<Vec<Complex>>, c: u64, last: u64, w: i64) {
+    for i in 0..=last {
+        let s = zero_of_digits()
+        for j in 0..m.v.len() { s = s.add(a[i][c + j].mul(m.v[j], w), w) }
+        let by = s.mul(m.t, w)
+        if by.is_zero() { continue }
+        for j in 0..m.v.len() { a[i][c + j] = a[i][c + j].sub(by.mul(m.v[j].conjugate(), w), w) }
+    }
+}
+
+/// `q` and `r` with `a == q'.r`, where the rows of `q` have the length 1 and stand at right angles, and `r` is 0 below its diagonal: as many rows as `a` has, or columns if these are fewer.
+fn Kernel.qr_digits(mut k: Kernel, d: Digital) -> (Vec<Vec<Complex>>, Vec<Vec<Complex>>) fails { GivenUp } {
+    let (r, m, n) = (d.rows.clone(), d.rows.len(), d.rows[0].len())
+    let (q, least) = (unit_digits(m), std.num.min(m, n))
+    for c in 0..least {
+        k.limits.check()?
+        let .Some(mirror) = mirror_for([r[i][c].clone() for i in c..m], d.w) else { continue }
+        mirror.on_rows(mut r, c, c + 1, d.w)
+        for i in c..m { r[i][c] = if i == c { mirror.end.clone() } else { zero_of_digits() } }
+        mirror.on_columns(mut q, c, m - 1, d.w)
+    }
+    (turned_digits(q)[0..least].to_vec(), r[0..least].to_vec())
+}
+/// `p` and `h` with `a == p.h.p'`, where `h` is 0 below the diagonal that lies under the main one.
+fn Kernel.hessenberg_digits(mut k: Kernel, d: Digital) -> (Vec<Vec<Complex>>, Vec<Vec<Complex>>) fails { GivenUp } {
+    let (h, n, p) = (d.rows.clone(), d.rows.len(), unit_digits(d.rows.len()))
+    for c in 2..n {
+        k.limits.check()?
+        let .Some(mirror) = mirror_for([h[i][c - 2].clone() for i in c - 1..n], d.w) else { continue }
+        mirror.on_rows(mut h, c - 1, c - 1, d.w)
+        for i in c - 1..n { h[i][c - 2] = if i == c - 1 { mirror.end.clone() } else { zero_of_digits() } }
+        mirror.on_columns(mut h, c - 1, n - 1, d.w)
+        mirror.on_columns(mut p, c - 1, n - 1, d.w)
+    }
+    (p, h)
+}
+/// `p` and `t` with `a == p.t.p'`, where `t` is 0 below its diagonal. In a real matrix two eigenvalues that are not real have a square of two rows and columns there, unless `split` says that `t` may have complex numbers then.
+fn Kernel.schur_digits(mut k: Kernel, d: Digital, split: bool) -> (Vec<Vec<Complex>>, Vec<Vec<Complex>>) fails { GivenUp } {
+    let ((p, h), w, n, tries) = (k.hessenberg_digits(d)?, d.w, d.rows.len(), 0u64)
+    let (real, all, end) = (d.rows.all({ r => r.all({ z => z.im.is_zero() }) }), size_of_digits(d.rows), n)
+    // What is below row `end` is done.
+    while end > 1 {
+        k.count_step()?
+        let (hi, lo) = (end - 1, end - 1)
+        while lo > 0 {
+            let around = std.num.max(h[lo][lo].size(), h[lo - 1][lo - 1].size())
+            if h[lo][lo - 1].is_zero() || h[lo][lo - 1].size() <= (if around < all - w { all } else { around }) - w + 8 { h[lo][lo - 1] = zero_of_digits(); break }
+            lo -= 1
+        }
+        if lo == hi { end -= 1; tries = 0; continue }
+        if lo + 1 == hi { split_pair(mut h, mut p, lo, w, real && !split); end -= 2; tries = 0; continue }
+        tries += 1
+        // Equal eigenvalues without as many vectors come nearer by less than one binary digit at a time.
+        if tries > 300 + 2 * w.to_u64() { fail GivenUp { why: "the eigenvalues do not settle" } }
+        // The sum and the product of both shifts: the eigenvalues of the last two rows, or something else if that leads nowhere.
+        let (sum, product) = (h[hi - 1][hi - 1].add(h[hi][hi], w), h[hi - 1][hi - 1].mul(h[hi][hi], w).sub(h[hi - 1][hi].mul(h[hi][hi - 1], w), w))
+        if tries % 30 == 10 { let s = Complex.real(h[hi][hi - 1].abs(w).add(h[hi - 1][hi - 2].abs(w), w)); sum = s.add(s.shift(-1), w); product = s.mul(s, w) }
+        let (a, b) = (h[lo][lo].clone(), h[lo + 1][lo].clone())
+        let x = [a.mul(a, w).add(h[lo][lo + 1].mul(b, w), w).sub(sum.mul(a, w), w).add(product, w), b.mul(a.add(h[lo + 1][lo + 1], w).sub(sum, w), w), b.mul(h[lo + 2][lo + 1], w)]
+        for c in lo..hi {
+            let many = std.num.min(hi - c + 1, 3)
+            let row: Vec<Complex> = if c == lo { x.to_vec() } else { [h[c + i][c - 1].clone() for i in 0..many] }
+            let .Some(mirror) = mirror_for(row, w) else { continue }
+            mirror.on_rows(mut h, c, c, w)
+            if c > lo { for i in 0..many { h[c + i][c - 1] = if i == 0 { mirror.end.clone() } else { zero_of_digits() } } }
+            mirror.on_columns(mut h, c, std.num.min(c + 3, hi), w)
+            mirror.on_columns(mut p, c, n - 1, w)
+        }
+    }
+    (p, h)
+}
+/// Turns the rows and columns `l` and `l+1` so that there is a 0 below the diagonal. With `keep` only if the eigenvalues there are real.
+fn split_pair(mut h: Vec<Vec<Complex>>, mut p: Vec<Vec<Complex>>, l: u64, w: i64, keep: bool) {
+    let half = h[l][l].sub(h[l + 1][l + 1], w).shift(-1)
+    let inside = half.mul(half, w).add(h[l][l + 1].mul(h[l + 1][l], w), w)
+    if keep && inside.re.sign() < 0 { return }
+    let root = inside.sqrt(w)
+    // (z, c) is an eigenvector, and the larger one of both is taken for `z`.
+    let (a, b) = (half.add(root, w), half.sub(root, w))
+    let z = if a.square_of_abs(w) >= b.square_of_abs(w) { a } else { b }
+    let c = h[l + 1][l].clone()
+    let size = Complex.real(z.square_of_abs(w).add(c.square_of_abs(w), w).sqrt(w) ?? Real.small(1))
+    if size.is_zero() { return }
+    let (u, v) = (z.div(size, w), c.div(size, w))
+    for j in 0..h.len() { let (x, y) = (h[l][j].clone(), h[l + 1][j].clone()); h[l][j] = u.conjugate().mul(x, w).add(v.conjugate().mul(y, w), w); h[l + 1][j] = u.mul(y, w).sub(v.mul(x, w), w) }
+    turn_columns(mut h, l, u, v, w)
+    turn_columns(mut p, l, u, v, w)
+    h[l + 1][l] = zero_of_digits()
+}
+fn turn_columns(mut m: Vec<Vec<Complex>>, l: u64, u: Complex, v: Complex, w: i64) {
+    for i in 0..m.len() { let (x, y) = (m[i][l].clone(), m[i][l + 1].clone()); m[i][l] = x.mul(u, w).add(y.mul(v, w), w); m[i][l + 1] = y.mul(u.conjugate(), w).sub(x.mul(v.conjugate(), w), w) }
+}
