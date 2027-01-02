@@ -18,6 +18,12 @@ fn Kernel.integrate(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     }
     if !ranges.is_empty() && k.for_all_signs(t, assumed)? is .Some(z) { return if z == t { .None } else { .Some(z) } }
     let y = k.evaluate(k.arg(t, 0))?
+    // A condition without the letters that run holds or not for the whole.
+    if k.what(y) == CONDITIONAL_EXPRESSION && k.len(y) == 2 && !ranges.any({ r => k.has_part(k.arg(y, 1), if k.what(r) == LIST && k.len(r) > 0 { k.arg(r, 0) } else { r }) }) {
+        let all = k.args(t)
+        all[0] = k.arg(y, 0)
+        return .Some(k.make(CONDITIONAL_EXPRESSION, [k.make(INTEGRATE, all), k.arg(y, 1)]))
+    }
     for i in 1..=ranges.len() {
         let r = k.evaluate(ranges[ranges.len() - i])?
         let x = if k.what(r) == LIST && k.len(r) == 3 { k.arg(r, 0) } else { r }
@@ -53,6 +59,7 @@ fn Kernel.integrate(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 fn Kernel.for_each_part(mut k: Kernel, y: Term, range: Term) -> Option<Term> fails { GivenUp } { let all = [k.evaluate(k.make(INTEGRATE, [a, range]))? for a in k.args(y)]; .Some(k.make(LIST, all)) }
 
 fn Kernel.integral_without_limits(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    if k.integral_behind_step(f, x)? is .Some(z) { return .Some(z) }
     let y = k.integral(f, x)?
     if y is .Some(z) && !k.has_part(z, Term.of(INTEGRATE)) { return y }
     let g = k.evaluate(k.as_pieces(f, x))?

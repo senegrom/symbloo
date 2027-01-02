@@ -14,7 +14,7 @@ fn Kernel.search(mut k: Kernel, x: Term, s: Search, mut way: Vec<u64>, mut found
     if k.is_applied(x) && (s.levels.to < 0 || level < s.levels.to) {
         for i in (if s.heads { 0u64 } else { 1 })..k.len(x) + 1 {
             way.push(i)
-            k.search(if i == 0 { k.head(x) } else { k.arg(x, i - 1) }, s, mut way, mut found)?
+            k.search(if i == 0 { k.head(x) } else { k.entry(x, i - 1) }, s, mut way, mut found)?
             way.truncate(way.len() - 1)
         }
     }
@@ -35,10 +35,16 @@ fn Kernel.look_for(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         COUNT => k.whole(found.len().to_i64())
         MEMBER_Q => truth(!found.is_empty())
         LEVEL => k.apply(if args.len() == 3 { args[2] } else { Term.of(LIST) }, [f.part for f in found])
-        _ => { let ways: Vec<Term> = []; for f in found { ways.push(k.make(LIST, [k.whole(i.to_i64()) for i in f.way])) }; k.make(LIST, ways) }
+        _ => { let ways: Vec<Term> = []; for f in found { ways.push(k.way_in_words(args[0], f.way)) }; k.make(LIST, ways) }
     })
 }
 
+/// The way to a part as it is told: a number for each level, or `Key(a)` where it goes through an association.
+fn Kernel.way_in_words(mut k: Kernel, x: Term, way: [u64]) -> Term {
+    let (now, steps) = (x, Vec.new<Term>())
+    for i in way { steps.push(if i > 0 && k.is_association(now) { k.make(KEY, [k.arg(k.arg(now, i - 1), 0)]) } else { k.whole(i.to_i64()) }); now = if i == 0 { k.head(now) } else { k.entry(now, i - 1) } }
+    k.make(LIST, steps)
+}
 /// `DeleteCases(x, pattern, levels, most)`: `x` without the parts that fit, the inner ones first.
 fn Kernel.delete_cases(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (args, heads) = k.without_option([k.evaluate(a)? for a in k.args(t)], HEADS)
@@ -51,9 +57,10 @@ fn Kernel.without_cases(mut k: Kernel, x: Term, pattern: Term, l: Levels, level:
     k.count_step()?
     if !k.is_applied(x) || l.to >= 0 && level >= l.to { return x }
     let kept: Vec<Term> = []
-    for a in k.args(x) {
+    for i in 0..k.len(x) {
+        let a = k.entry(x, i)
         let b = k.without_cases(a, pattern, l, level + 1, mut left)?
-        if left > 0 && k.is_at(a, l, level + 1) && k.matches(pattern, a)? { left -= 1 } else { kept.push(b) }
+        if left > 0 && k.is_at(a, l, level + 1) && k.matches(pattern, a)? { left -= 1 } else { kept.push(k.part_with(x, i, b)) }
     }
     k.apply(k.head(x), kept)
 }
@@ -61,7 +68,7 @@ fn Kernel.without_cases(mut k: Kernel, x: Term, pattern: Term, l: Levels, level:
 fn Kernel.select(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, ask, kept): (Term, Term, Vec<Term>) = (k.arg(t, 0), k.arg(t, 1), [])
     let .Some(most) = (if k.len(t) == 2 { Option.Some(ENDLESS) } else { k.count_in(k.arg(t, 2)) }) else { return .None }
-    for a in k.args(x) { if kept.len().to_i64() >= most { break }; if k.evaluate(k.apply(ask, [a]))? == Term.of(TRUE) { kept.push(a) } }
+    for i in 0..k.len(x) { if kept.len().to_i64() >= most { break }; if k.evaluate(k.apply(ask, [k.entry(x, i)]))? == Term.of(TRUE) { kept.push(k.arg(x, i)) } }
     .Some(k.apply(k.head(x), kept))
 }
 
@@ -88,7 +95,7 @@ fn Kernel.dimensions(k: Kernel, x: Term, most: u64 = 0xffff) -> Vec<u64> {
     while !row.is_empty() && sizes.len() < most && row.all({ a => k.is_applied(a) && k.head(a) == k.head(x) && k.len(a) == k.len(row[0]) }) {
         sizes.push(k.len(row[0]))
         let next: Vec<Term> = []
-        for a in row { for b in k.parts_of(a) { next.push(b) } }
+        for a in row { for b in k.entries(a) { next.push(b) } }
         row = next
     }
     sizes
@@ -99,7 +106,10 @@ fn Kernel.shape(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.what(t) != DIMENSIONS { return .Some(truth(k.is_array(x, if k.what(t) == VECTOR_Q { 1 } else { 2 }, other)?)) }
     let .Some(most) = (if other is .Some(m) { k.small(m) } else { Option.Some(ENDLESS) }) else { return .None }
     let sizes = k.dimensions(x, std.num.max(most, 0).to_u64())
-    .Some(k.make(LIST, [k.whole(n.to_i64()) for n in sizes]))
+    // Some of the rows can be sparse arrays.
+    let rows = k.entries_below(x, sizes.len())
+    if rows.any({ r => k.is_sparse(r) }) { let more = k.dimensions_of(rows[0]); if rows.all({ r => k.dimensions_of(r) == more }) { sizes.append_move(move more) } }
+    .Some(k.make(LIST, [k.whole(sizes[i].to_i64()) for i in 0..sizes.len() if i.to_i64() < most]))
 }
 /// Whether `x` is a list whose parts are no lists, or a list of such ones that are equally long, and `test` is `True` for all entries.
 fn Kernel.is_array(mut k: Kernel, x: Term, depth: u64, ask: Option<Term>) -> bool fails { GivenUp } {

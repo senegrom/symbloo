@@ -99,11 +99,9 @@ Solve(E^x+E^(-x)==3,x)	the same values, written differently	{{x->ConditionalExpr
 Solve(Sin(x)+Cos(x)==1,x)	3.2.0 has a wrong value	{{x->ConditionalExpression(2*Pi*C(1),C(1)∈Integers)},{x->ConditionalExpression(Pi/2+2*Pi*C(1),C(1)∈Integers)}}
 Solve(Sin(2*x)==1,x)	each solution once	{{x->ConditionalExpression(Pi/4+Pi*C(1),C(1)∈Integers)}}
 Solve(Abs(x)==-1,x)	3.2.0 has a wrong value	{}
-Module({l={1,2}}, AppendTo(l, 3); y=5; AppendTo(l, y); PrependTo(l, "a"); l)	so in the tests of the newer Symja	{"a",1,2,3,5}
 Module({u=t^2},FindRoot(If(t>0,u-5,-u),{t,1}))	so in the tests of the newer Symja	{t->2.23607}
 Module({u=t^2},FindRoot({If(t>0,u-3,-u),s-2*t},{{t,1},{s,1}}))	so in the tests of the newer Symja	{t->1.73205,s->3.4641}
-SortBy({{1, "b"}, {1, "a"}}, First)	so in the tests of the newer Symja	{{1,"a"},{1,"b"}}
-AppendTo(pinfo, "lastName" -> "Wayne")	written differently	AppendTo(pinfo,"lastName"->"Wayne")
+SortBy({{1, "b"}, {1, "a"}}, First)	so in the tests of the newer Symja	{{1,a},{1,b}}
 {Total(2/9), DeleteCases(2/9, 2)}	a number has no parts to be deleted, and options are not known here	{Total(2/9),2/9}
 Do(If(i*j == 6, Break(i - j)), {i, 4}, {j, 4})	so in the tests of the newer Symja	-1
 Do(If(i*j == 6, Return({i, j})), {i, 4}, {j, 4})	so in the tests of the newer Symja	{2,3}
@@ -267,7 +265,7 @@ Transpose({{1,2},{3,4}}, {1})	a level that stays where it is changes nothing	{{1
 Norm({{a,b},{c,d}},"Frobenius")	so in the tests of the newer Symja	Sqrt(Abs(a)^2+Abs(b)^2+Abs(c)^2+Abs(d)^2)
 Norm({{1.0,a^2},{Pi*b,c}},1)	so in the tests of the newer Symja	Max(1.0+Pi*Abs(b),Abs(a)^2+Abs(c))
 {Norm({{1.0+I,0},{0,2}},1), Norm({{1.0*I,Sqrt(2)},{0,Pi}},Infinity)}	so in the tests of the newer Symja	{2,3.14159}
-{Norm({{3.0*^200*I,4*10^200},{0,0}},"Frobenius"), Norm({{1.0*^-200*I,0},{0,0}},"Frobenius")}	exact numbers stay exact	{Sqrt(160000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000+(3.*10^200)^2),1.*10^-200}
+{Norm({{3.0*^200*I,4*10^200},{0,0}},"Frobenius"), Norm({{1.0*^-200*I,0},{0,0}},"Frobenius")}	numbers too large for a double are compared, and put together, with the digits that they have	{4.9999999999999999*10^200,1.*10^-200}
 {Norm({{3.0*^200,0},{0,4*10^200}},"Frobenius"), Norm({{3.0*^-200,0},{0,4*10^(-200)}},"Frobenius")}	so in the tests of the newer Symja	{5.*10^200,5.*10^-200}
 {Norm({3.0*^200,4*10^200}), Norm({1.0,2,Sqrt(11)}), Norm({1.0,x})}	so in the tests of the newer Symja	{5.*10^200,4.0,Sqrt(1.0+Abs(x)^2)}
 Eigenvectors({{2.0, 4.0}, {0.0, 2.000001}})	so in the tests of the newer Symja	{{1.0,2.5*10^-7},{1.0,0.0}}
@@ -326,7 +324,6 @@ DeleteCases(42,_Integer,{1})	so in the tests of the newer Symja	42
 DeleteCases(42,_Integer,All,0)	so in the tests of the newer Symja	42
 DeleteCases(p*q*r, p|q|r)	so in the tests of the newer Symja	1
 DeleteCases(g(u,v), u|v)	so in the tests of the newer Symja	g()
-DeleteCases({a, 1, 2.5, "string"}, _Integer|_Real)	so in the tests of the newer Symja	{a,"string"}
 FindRoot(x^2.5 + x^0.5-100,x)	3.2.0 has no answer, or only what is no zero	FindRoot(x^2.5+x^0.5-100,x)
 FindRoot(1/Sqrt(1-x^2)-3,{x,1/2})	so in the tests of the newer Symja	{x->0.942809}
 FindRoot({x + y - 1 == 0, x - y - 0.5 == 0}, {x, 0.1}, {y, 0.1})	so in the tests of the newer Symja	{x->0.75,y->0.25}
@@ -494,7 +491,6 @@ MemberQ(f(g(h))[x], f(g(h))[x], {-2}, Heads -> True)	so in the tests of the newe
 s= Transpose(Eigenvectors(m))	it is written as a call	Transpose(Eigenvectors(m))
 Norm({{1, 2, 3}, {4, 5, 6}, {7, 8, 9}})	the same value, written differently	Sqrt(285/2+3/2*Sqrt(8881))
 Norm({{2,3/2},{3,5}})	the same value, written differently	Sqrt(161/2+3/2*Sqrt(2665))/2
-Norm(mat,"Frobenius")	written differently	Norm(mat,"Frobenius")
 Normalize({{1, 2}, {4, 5}}, Norm)	so in the tests of the newer Symja	{{1/Sqrt(23+2*Sqrt(130)),2/Sqrt(23+2*Sqrt(130))},{4/Sqrt(23+2*Sqrt(130)),5/Sqrt(23+2*Sqrt(130))}}
 Normalize({0.9999999999999999, -0.12609662354252538+I*0.3870962681438435, 0.3692814336284687+I*0.0968290630091466})	written differently	{0.873208,-0.110109+I*0.338016,0.32246+I*0.0845519}
 OrderedQ({x^2, 4+6*x})	so in the tests of the newer Symja	True
@@ -521,8 +517,10 @@ Apply(Union, {})	so in the tests of the newer Symja	{}
 Complement({4,2,4,1})	so in the tests of the newer Symja	{1,2,4}
 Complement(h(4,2,4,1))	so in the tests of the newer Symja	h(1,2,4)
 {Array(g,{}),Array(g,{},3)}	so in the tests of the newer Symja	{g(),g()}
+Reduce(0.75 > u > 0 && v > 2*u, {u, v})	so in the tests of the newer Symja	0<u<0.75&&v>2.0*u
 Reduce(0.5 < u < 0.25 && v > u, {u, v})	so in the tests of the newer Symja	False
-Reduce(0.25*u < v)	the same cases, written differently	0.25*u<v
+Reduce(0.25*u < v)	so in the tests of the newer Symja	v>0.25*u
+Reduce(0.25*u < v && u > 1.5)	so in the tests of the newer Symja	u>1.5&&v>0.25*u
 Mean({1.5*10^308,1.7*10^308})	so in the tests of the newer Symja	1.6*10^308
 Variance({2.0*10^210,6.0*10^210})	the value is too large for a double	Infinity
 StandardDeviation({2.0*10^220,6.0*10^220})	so in the tests of the newer Symja	2.82843*10^220
@@ -626,13 +624,14 @@ Reduce({x^2, y} == {4, 2}, {x, y})	the same cases, written differently	(y==2&&x=
 Reduce({x, y} == {1, 2}, x)	the same cases, written differently	x==1&&y==2
 Reduce({x == 1, y == 2}, x)	the same cases, written differently	x==1&&y==2
 Reduce(x == 1 && y == 2, x)	the same cases, written differently	x==1&&y==2
-Reduce(x == 1 && y > 0, x)	the same cases, written differently	x==1&&y>0
+Reduce(x == 1 && y > 0, x)	so in the tests of the newer Symja	y>0&&x==1
 Reduce(x > 0 && y == 2, x)	so in the tests of the newer Symja	y==2&&x>0
 Reduce(x^2 == 4 && y == 2, x)	the same cases, written differently	(y==2&&x==-2)||(y==2&&x==2)
-Reduce(x == 1 && y == 2 && x > 0, x)	the same cases, written differently	x==1&&y==2
+Reduce(x == 1 && y == 2 && x > 0, x)	so in the tests of the newer Symja	y==2&&x==1
 Reduce(y == 2, x)	so in the tests of the newer Symja	y==2
 Reduce(x == 1 || y == 2, x)	so in the tests of the newer Symja	x==1||y==2
 Reduce((x == 1 && y == 2) || x == 5, x)	the same cases, written differently	(x==1&&y==2)||x==5
+Reduce(a^2 < 4, x)	so in the tests of the newer Symja	a>-2&&a<2
 Reduce(x != 2 && x^2 == 4, x)	so in the tests of the newer Symja	x==-2
 Reduce(x^2 == 4 || x == 5, x)	so in the tests of the newer Symja	x==-2||x==2||x==5
 Reduce(x == 5 || x^2 == 4, x)	so in the tests of the newer Symja	x==-2||x==2||x==5
@@ -641,9 +640,11 @@ Reduce(x^2 == 4 || x == 2, x)	so in the tests of the newer Symja	x==-2||x==2
 Eliminate({x, y} == {1, 2}, {y})	so in the tests of the newer Symja	x==1
 Solve({{x, y}, {z, w}} == {{1, 2}, {3, 4}}, {x, y, z, w})	so in the tests of the newer Symja	{{x->1,y->2,z->3,w->4}}
 Reduce(x == 1 || y == 2, {x, y})	so in the tests of the newer Symja	x==1||y==2
+Reduce(x > 0 && y > 0, {x, y})	so in the tests of the newer Symja	x>0&&y>0
 Reduce(x^4 - 1 > 0, x)	so in the tests of the newer Symja	x<-1||x>1
 Reduce((x-1)*(x-2)*(x-3) <= 0, x)	so in the tests of the newer Symja	x<=1||(x>=2&&x<=3)
 Reduce(x^3 - 2 > 0, x)	so in the tests of the newer Symja	x>2^(1/3)
+Reduce(x^5 - x - 1 > 0, x)	so in the tests of the newer Symja	x>Root(-1-#1+#1^5&,1,0)
 Reduce(3*x^2 - 3 < 0, x)	so in the tests of the newer Symja	x>-1&&x<1
 Reduce(3*x^4 - 3 < 0, x)	so in the tests of the newer Symja	x>-1&&x<1
 Reduce(x^3-2*x+1<0,x)	so in the tests of the newer Symja	x<1/2*(-1-Sqrt(5))||(x>1/2*(-1+Sqrt(5))&&x<1)
@@ -659,6 +660,7 @@ Reduce(0 < x + 1 < 2, x)	so in the tests of the newer Symja	x>-1&&x<1
 Reduce(x^2 + y^2 == 1 && x == 0, {x, y})	so in the tests of the newer Symja	(x==0&&y==-1)||(x==0&&y==1)
 Reduce(a*x == 1 && x == 2, x)	so in the tests of the newer Symja	x==2&&a==1/2
 Reduce(x^2 == 4 && x^3 == 8, x)	so in the tests of the newer Symja	x==2
+Reduce(x + y < 1 && x > 0 && y > 0, {x, y})	so in the tests of the newer Symja	0<x<1&&0<y<1-x
 Reduce(x == 1, {})	the same cases, written differently	x==1
 Reduce(a*x + y == 1 && x + y == 0, {x, y})	the same cases, written differently	x==1/(-1+a)&&y==-1/(-1+a)&&a!=1
 Reduce(a*x == b && y == 1, {x, y})	the same cases, written differently	(y==1&&a==0&&b==0)||(y==1&&x==b/a&&a!=0)
@@ -685,6 +687,7 @@ Reduce((y+z)*(x+2)==0&&y*z-x==0,{x,y,z})	the same cases, written differently	(y=
 Reduce(Sqrt(x+6)+x==6,x)	so in the tests of the newer Symja	x==3
 Reduce(Sqrt(3*x+1)-Sqrt(x)==1,x)	so in the tests of the newer Symja	x==0||x==1
 Reduce(Sqrt(x+2)==x&&x>3,x)	so in the tests of the newer Symja	False
+Reduce(c*x<=2,x)	so in the tests of the newer Symja	(c<0&&x>=2/c)||c==0||(c>0&&x<=2/c)
 Reduce(E^x==b,x)	the same cases, written differently	x==I*2*Pi*C(1)+Log(b)&&C(1)∈Integers&&b!=0
 Reduce(3^x==b-1,x)	the same cases, written differently	x==(I*2*Pi*C(1)+Log(-1+b))/Log(3)&&C(1)∈Integers&&b!=1
 Reduce(E^x==b&&b!=0,x)	3.2.0 has lost cases or conditions	x==I*2*Pi*C(1)+Log(b)&&C(1)∈Integers&&b!=0
@@ -927,7 +930,6 @@ Solve({E^x==1,x*(y^2-3)==0},{x,y})	all solutions are there	{{x->0},{x->Condition
 Solve({E^(x*y)==1,x==0},{x,y})	so in the tests of the newer Symja	{{x->0}}
 Solve({E^(x+y)==1,x+y==b},{x,y})	the same values, written differently	{}
 {DeleteCases(s,0)===s,DeleteCases(s,8,Infinity)===s,Select(s,#>4&)}	a name alone has no parts to be deleted	{True,True,Select(s,#1>4&)}
-f=Norm(s,"Frobenius")	written differently	Norm(s,"Frobenius")
 t=Transpose(s)	it is written as a call	Transpose(s)
 i=0; Do(i++; If(i>4, Break()), Infinity); i	so in the tests of the newer Symja	5
 MatrixRank({{E^(-30),0},{0,1}})	so in the tests of the newer Symja	2
@@ -939,7 +941,6 @@ Variance({{5.2, 7}, {5.3, 8}, {5.4, 9}})	written differently	{0.01,1}
 Variance({1.21, 3.4, 2+3*I, 4.66-0.1*I, 1.5, 5.61, 7.22})	so in the tests of the newer Symja	6.46265
 MapAt(f, {{p, q, r}, {s, t}}, {{2}, {2, 1}})	so in the tests of the newer Symja	{{p,q,r},f({f(s),t})}
 DeleteDuplicates(g(3, 4, 3))	so in the tests of the newer Symja	g(3,4)
-{Order(".k", "j.k"), Order("j", "J"), Order("K", "j"), OrderedQ({"j", "K", "l"}), Union({"K", "j", "J", "k"})}	written differently	{1,1,-1,True,{"j","J","k","K"}}
 Rest(y_Real)	so in the tests of the newer Symja	Pattern(_Real)
 Reverse(z_Integer)	any call can be turned around	Pattern(_Integer,z)
 Inverse({{1+x,1,0,0},{1,1+x,1,0},{0,1,1+x,1},{0,0,1,1+x}})[[1,1]]	so in the tests of the newer Symja	(-1+x+3*x^2+x^3)/(-1-2*x+3*x^2+4*x^3+x^4)
@@ -950,7 +951,7 @@ Transpose(Array(f, {2, 3, 4}), 1) === Transpose(Array(f, {2, 3, 4}), {2, 3, 1})	
 Dimensions(Transpose(Array(f, {2, 3, 4, 5}), 2))	so in the tests of the newer Symja	{4,5,2,3}
 Transpose(Array(f, {2, 3, 4, 5}), -2) === Transpose(Array(f, {2, 3, 4, 5}), 2)	so in the tests of the newer Symja	True
 Transpose({1, 2, 3}, 1)	so in the tests of the newer Symja	{1,2,3}
-Div(IdentityMatrix(3), {r,t,p}, "Spherical")	Div has no curved coordinates	Div({{1,0,0},{0,1,0},{0,0,1}},{r,t,p},"Spherical")
+Div(IdentityMatrix(3), {r,t,p}, "Spherical")	Div has no curved coordinates	Div({{1,0,0},{0,1,0},{0,0,1}},{r,t,p},Spherical)
 {Transpose[{}], Length[Transpose[{}]], Transpose[Transpose[{{}, {}}]] === {}}	so in the tests of the newer Symja	{{},0,True}
 Position[{a, {a, f[a]}}, a, {2}, Heads -> False]	so in the tests of the newer Symja	{{2,1}}
 Position[f[a][b], f, {0, Infinity}, Heads -> True]	so in the tests of the newer Symja	{{0,0}}
@@ -968,7 +969,6 @@ Length(Solve({3*u^3 == 6*v, 2*v^3 == 4*u}, {u, v}))	so in the tests of the newer
 Solve({b^2 + c^2 == 1, c^2 + d^2 == 1, b == d}, {b, c, d})	3.2.0 has wrong values, and not all	{{b->d,c->-Sqrt(1-d^2)},{b->d,c->Sqrt(1-d^2)}}
 Solve({p^2 + q^2 == 4, r^2 + s^2 == 4, p == r, q == s}, {p, q, r, s})	3.2.0 has wrong values, and not all	{{p->-Sqrt(4-s^2),q->s,r->-Sqrt(4-s^2)},{p->Sqrt(4-s^2),q->s,r->Sqrt(4-s^2)}}
 Solve({p^2 + q^2 == 4, r^2 + s^2 == 4, p == r, q == s}, {s, r, q, p})	the same values, written differently	{{s->-Sqrt(4-p^2),r->p,q->-Sqrt(4-p^2)},{s->Sqrt(4-p^2),r->p,q->Sqrt(4-p^2)}}
-lq4={"u","v"}; lq4; lq4[[2]]=y4; y4="w"; lq4	so in the tests of the newer Symja	{"u","w"}
 pf5=Module({e=1}, #+e)&; pf5(e+1)	so in the tests of the newer Symja	2+e
 {v.{1,2,0,1}, v.{0,1,3,-1}, v.{2,0,1,1}}	so in the tests of the newer Symja	{0,0,0}
 {{a/b,c/d}}.{{x/y},{z/w}}	the same value as one fraction in lowest terms	{{(a*d*w*x+b*c*y*z)/(b*d*w*y)}}
@@ -1003,12 +1003,10 @@ Table(x, {Pi})	so in the tests of the newer Symja	{x,x,x}
 Table(x, {Sqrt(2)})	so in the tests of the newer Symja	{x}
 Table(x, {i, 0}, {1,2,3,4,5,6})	the numbers of a later iterator can depend on the one before	{}
 Table(x, {i, 0}, {2, x})	the numbers of a later iterator can depend on the one before	{}
-s1 = {"t", "o", "d", "a", "y"}	so in the tests of the newer Symja	{"t","o","d","a","y"}
-s2 = {{"h", "e", "l", "l", "o"}, {"d", "a", "y"}}	so in the tests of the newer Symja	{{"h","e","l","l","o"},{"d","a","y"}}
 m = 0; r(x_?NumericQ) := (m++; Round(x^3 - 2, 10^-9)); {Abs((x /. FindRoot(r(x), {x, 1, 2})) - 2^(1/3)) < 10^-9, m <= 20}	3.2.0 has no answer, or only what is no zero	{True,False}
 {Length(DeleteDuplicates({1,1.,N(1,30)})), Tally({1.,N(1,30),1}), N(1/3,20)===N(1/3,30), 1.===N(1,30)}	as in the newer Symja	{3,{{1.0,1},{1,1},{1,1}},True,True}
-{Floor(1.,1.*^-320)==1, Ceiling(1.,1.*^-320)==1, Floor(N(10^400),3.)<=N(10^400), Floor(N(10^400),3.)>10^399, Floor(10^400+0.5,0.5)==10^400}	numbers too large for a double are compared as decimals	{False,False,False,True,False}
-Block({z=1.5}, {z*10^400==15*10^399, z+10^400==10^400, z-10^400==-10^400, 10^400/7-z>10^399, 2+z, 1/2*z})	numbers too large for a double are compared as decimals	{False,False,False,True,3.5,0.75}
+{Floor(1.,1.*^-320)==1, Ceiling(1.,1.*^-320)==1, Floor(N(10^400),3.)<=N(10^400), Floor(N(10^400),3.)>10^399, Floor(10^400+0.5,0.5)==10^400}	numbers too large for a double are compared, and put together, with the digits that they have	{True,True,True,True,True}
+Block({z=1.5}, {z*10^400==15*10^399, z+10^400==10^400, z-10^400==-10^400, 10^400/7-z>10^399, 2+z, 1/2*z})	numbers too large for a double are compared, and put together, with the digits that they have	{True,True,True,True,3.5,0.75}
 Range(0.,1.,1.*^-320)	so in the tests of the newer Symja	Range(0.0,1.0,1.*10^-320)
 w = {{2, 4, 6}, {8, 10, 12}}; w[[All, 3]] += 100; w	so in the tests of the newer Symja	{{2,4,106},{8,10,112}}
 w = {{2, 4, 6}, {8, 10, 12}}; w[[All, 1]] *= {3, 5}; w	so in the tests of the newer Symja	{{6,4,6},{40,10,12}}
@@ -1021,9 +1019,9 @@ pv(x_) := 0; {MatchQ(Unevaluated(pv(7)), pv(_)), MatchQ(Hold(pv(1)), Hold(pv(_))
 Reduce(f,x)	so in the tests of the newer Symja	x<5
 Reduce(0 < x < 2&& 1 < x < 4, x)	so in the tests of the newer Symja	x>1&&x<2
 Reduce({0 < x < 2, 1 < x < 4}, x)	the same cases, written differently	Reduce({0<x<2,1<x<4},x)
-x=N(1/3,30); NSolve(t^2==a*x,t)	the zeros of decimals with many digits are doubles so far	{{t->-0.57735*a^0.5},{t->0.57735*a^0.5}}
-x=N(1/3,30); NSolve(t^2-x,t)	the zeros of decimals with many digits are doubles so far	{{t->-0.57735},{t->0.57735}}
-x=N(1/3,30); NSolve(t^2==x&&t>0,t)	the zeros of decimals with many digits are doubles so far	{{t->0.57735}}
+x=N(1/3,30); NSolve(t^2==a*x,t)	as many digits as the number in it has	{{t->-0.577350269189625764509148780502*Sqrt(a)},{t->0.577350269189625764509148780502*Sqrt(a)}}
+x=N(1/3,30); NSolve(t^2-x,t)	as many digits as the number in it has	{{t->-0.577350269189625764509148780502},{t->0.577350269189625764509148780502}}
+x=N(1/3,30); NSolve(t^2==x&&t>0,t)	as many digits as the number in it has	{{t->0.577350269189625764509148780502}}
 Solve({u^3 - 5 == 0, v == u^2 - u}, {u, v}, Reals)	so in the tests of the newer Symja	{{u->5^(1/3),v->-5^(1/3)+5^(2/3)}}
 sol = Solve({u^5 - 2*u + 3 == 0, v == u^3 - u}, {u, v}); {Length(sol), Max(Abs(N({u^5 - 2*u + 3, v - u^3 + u} /. sol))) < 10^(-8)}	there is no formula for all of these zeros, so the call stays	{2,True}
 sol = Solve({u^2 + v^2 == 2, u^3 - v^3 == 1/3}, {u, v}); {Length(sol), Max(Abs(N({u^2 + v^2 - 2, u^3 - v^3 - 1/3} /. sol))) < 10^(-8)}	there is no formula for all of these zeros, so the call stays	{2,True}
@@ -1039,21 +1037,17 @@ Take({5,Sqrt(2),c,5,5,1/2,1,3},{-2,3})	these parts are not all there	Take({5,Sqr
 Take({x,3,1/2},{1,6,3})	these parts are not all there	Take({x,3,1/2},{1,6,3})
 Delete({2,b,2,5},0)	the head becomes Sequence, as Symja says it in its manual	Sequence(2,b,2,5)
 Delete({3,1,x,5,Sqrt(2),0},{{1},{0}})	the head becomes Sequence, as Symja says it in its manual	Sequence(1,x,5,Sqrt(2),0)
-Delete({5},-2)	3.2.0 has a wrong value	Delete({5},-2)
 Delete({Pi,c,1/2,c},{{1},{0}})	the head becomes Sequence, as Symja says it in its manual	Sequence(c,1/2,c)
 Delete({a,3,x,4,x},0)	the head becomes Sequence, as Symja says it in its manual	Sequence(a,3,x,4,x)
 Delete({c},{{1},{0}})	the head becomes Sequence, as Symja says it in its manual	Sequence()
 Delete({g(g(a,4)),f({b,a,a,Pi},-1,Pi),b},0)	the head becomes Sequence, as Symja says it in its manual	Sequence(g(g(a,4)),f({b,a,a,Pi},-1,Pi),b)
 Delete({{2,b,Sqrt(2),2},g({3,3,0},3,g(4)),{x}},{{3},{0}})	the head becomes Sequence, as Symja says it in its manual	Sequence({2,b,Sqrt(2),2},g({3,3,0},3,g(4)))
-Delete({{f(3,1/2),f(3,1,x),{4,Sqrt(2)}},{},3},{2,-1})	3.2.0 has a wrong value	Delete({{f(3,1/2),f(3,1,x),{4,Sqrt(2)}},{},3},{2,-1})
 Insert({3,4,c},c,{{1},{0}})	3.2.0 has a wrong value	Insert({3,4,c},c,{{1},{0}})
 Insert({3,{},4,a},Pi,{{1},{2,1}})	3.2.0 has a wrong value	{Pi,3,{Pi},4,a}
 Insert({Sqrt(2),5,a},0,{{3},{0}})	3.2.0 has a wrong value	Insert({Sqrt(2),5,a},0,{{3},{0}})
 Insert({f({}),{{2,b,2,-1},f(c,2,b),{Sqrt(2)},c}},c,{{1},{2,2}})	3.2.0 has a wrong value	{c,f({}),{{2,b,2,-1},c,f(c,2,b),{Sqrt(2)},c}}
 Insert({g({2,3},{-1},2),{a,3,{}},g(g(1/2),f(Pi),Pi)},Pi,{{1},{2,1}})	3.2.0 has a wrong value	{Pi,g({2,3},{-1},2),{Pi,a,3,{}},g(g(1/2),f(Pi),Pi)}
 MapAt((#+1&),{4,{{4},g(3,c),b},{{1},Pi,1/2},{f(c),{a,-1}}},0)	3.2.0 has a wrong value	(1+List)[4,{{4},g(3,c),b},{{1},Pi,1/2},{f(c),{a,-1}}]
-MapAt(Head,{a,5,3},-4)	3.2.0 has a wrong value	MapAt(Head,{a,5,3},-4)
-MapAt(Head,{{{2,3,c},f(a,Pi),{2}},{1/2,{Pi,3,2},{2,0,b},{1/2}}},-3)	3.2.0 has a wrong value	MapAt(Head,{{{2,3,c},f(a,Pi),{2}},{1/2,{Pi,3,2},{2,0,b},{1/2}}},-3)
 Partition({{0,3,Pi,Sqrt(2),Pi},{5,5,c,3,-1},{1,3,x,b,0},{Pi,a,1,-1,b}},{2,1})	blocks are cut out of a matrix in both directions	{{{{0},{5}},{{3},{5}},{{Pi},{c}},{{Sqrt(2)},{3}},{{Pi},{-1}}},{{{1},{Pi}},{{3},{a}},{{x},{1}},{{b},{-1}},{{0},{b}}}}
 Partition({{1,3,Pi,-1},{Pi,2,1,a},{5,2,b,0},{-1,c,-1,5}},{2,2})	blocks are cut out of a matrix in both directions	{{{{1,3},{Pi,2}},{{Pi,-1},{1,a}}},{{{5,2},{-1,c}},{{b,0},{-1,5}}}}
 Partition({{1/2,3,c,Pi},{c,2,Pi,1/2},{3,0,2,Sqrt(2)},{a,c,3,4}},{2,2})	blocks are cut out of a matrix in both directions	{{{{1/2,3},{c,2}},{{c,Pi},{Pi,1/2}}},{{{3,0},{a,c}},{{2,Sqrt(2)},{3,4}}}}
@@ -1372,3 +1366,12 @@ Solve({a*x+b*y==c,x-b*y==2},{x,y})	the same values, written differently	{{x->(2+
 Reduce(z^(10^11)>2, z)	3.2.0 has no answer	z<-2^(1/100000000000)||z>2^(1/100000000000)
 v=Eigenvalues(N({{1,2,0},{-3,4,1},{1,-1,2}},30));v[[1]]===Conjugate(v[[2]])	as in the newer Symja	True
 Solve(a*x+b*x^2+O(x)^3==5*x-7*x^2+O(x)^3,{a,b})	these are series, and no equation between numbers	Solve(a*x+b*x^2+O(x)^3==5*x-7*x^2+O(x)^3,{a,b})
+{1,2,a,b} /. {__?IntegerQ,rest__?SymbolQ} :> {rest}	3.2.0 does not know SymbolQ	{a,b}
+Flatten({{a, b}, {c, d}}, {{2}, {1}})	Symja 3.2.0 only puts neighbouring levels together, the newest one any.	{{a,c},{b,d}}
+Flatten({{a, b}, {c, d}}, {{1, 2}})	Symja 3.2.0 only puts neighbouring levels together, the newest one any.	{a,b,c,d}
+Flatten({{1, 2, 3}, {4}, {6, 7}, {8, 9, 10}}, {{2}, {1}})	Symja 3.2.0 only puts neighbouring levels together, the newest one any.	{{1,4,6,8},{2,7,9},{3,10}}
+Flatten(m, {2})	Symja 3.2.0 only puts neighbouring levels together, the newest one any.	{{{1,2},{4}},{{3},{5,6}}}
+Flatten(m, {{2}})	Symja 3.2.0 only puts neighbouring levels together, the newest one any.	{{{1,2},{4}},{{3},{5,6}}}
+Flatten(m, {{2}, {1}})	Symja 3.2.0 only puts neighbouring levels together, the newest one any.	{{{1,2},{4}},{{3},{5,6}}}
+Flatten(m, {{2}, {1}, {3}})	Symja 3.2.0 only puts neighbouring levels together, the newest one any.	{{{1,2},{4}},{{3},{5,6}}}
+Map(g, {r, s}, {})	No levels are the usual ones, as in the newest Symja.	{g(r),g(s)}

@@ -1,28 +1,6 @@
 /// Functions that change their form at some places, such as `Abs(x)`, `Floor(x)`, `Max(x, 1)`, `If` and `Piecewise`, and their integrals: between two such places each of them is something simple.
 namespace symbloo
 
-/// The values of a `Piecewise` with their conditions, and what it is elsewhere. Nothing if it is not written as `Piecewise({{value, condition}, ..}, rest)`.
-fn Kernel.rows_of(k: Kernel, t: Term) -> Option<(Vec<(Term, Term)>, Term)> {
-    let args = k.args(t)
-    if k.what(t) != PIECEWISE || args.is_empty() || args.len() > 2 || k.what(args[0]) != LIST || !k.parts_of(args[0]).all({ r => k.what(r) == LIST && k.len(r) == 2 }) { return .None }
-    .Some(([(k.arg(r, 0), k.arg(r, 1)) for r in k.args(args[0])], if args.len() > 1 { args[1] } else { ZERO }))
-}
-/// `Piecewise` without the rows whose condition is false, and the first one whose condition is true is the rest. Nothing if it is not written as it should be, or if nothing changes.
-fn Kernel.piecewise(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (.Some((all, rest)), rows) = (k.rows_of(t), Vec.new<Term>()) else { return .None }
-    for (value, when) in all {
-        let w = k.evaluate(when)?
-        if w == Term.of(FALSE) { continue }
-        if w == Term.of(TRUE) { rest = value; break }
-        rows.push(k.make(LIST, [k.evaluate(value)?, w]))
-    }
-    rest = k.evaluate(rest)?
-    while !rows.is_empty() && k.arg(rows[rows.len() - 1], 0) == rest { rows.truncate(rows.len() - 1) }
-    let u = if rows.is_empty() { rest } else { k.make(PIECEWISE, [k.make(LIST, rows), rest]) }
-    if u == t { .None } else { .Some(u) }
-}
-fn Kernel.piece(mut k: Kernel, value: Term, when: Term, rest: Term) -> Term { k.make(PIECEWISE, [k.make(LIST, [k.make(LIST, [value, when])]), rest]) }
-
 fn Kernel.is_in_pieces(k: Kernel, t: Term) -> bool { match k.what(t) { ABS | SIGN | UNIT_STEP | HEAVISIDE_THETA | FLOOR | CEILING | ROUND | INTEGER_PART | FRACTIONAL_PART | MAX | MIN => true, PIECEWISE => k.rows_of(t) is .Some(_), _ => false } }
 fn Kernel.has_pieces(k: Kernel, t: Term, x: Term) -> bool { k.has_part(t, x) && (k.is_in_pieces(t) || k.args(t).any({ a => k.has_pieces(a, x) })) }
 /// `If`, `Boole`, `Clip`, `Mod` and `Quotient` in terms of these, and `Binomial(x, 8)` as a polynomial. And the `roots` of squares, which for real numbers are their size, also that of `1-Cos(x)`, which is `2*Sin(x/2)^2`.
@@ -35,6 +13,7 @@ fn Kernel.as_pieces(mut k: Kernel, t: Term, x: Term, roots: bool = true) -> Term
         BOOLE if a.len() == 1 => k.piece(ONE, a[0], ZERO)
         CLIP if a.len() == 1 => k.make(MIN, [ONE, k.make(MAX, [MINUS_ONE, a[0]])])
         CLIP if a.len() == 2 && k.what(a[1]) == LIST && k.len(a[1]) == 2 => k.make(MIN, [k.arg(a[1], 1), k.make(MAX, [k.arg(a[1], 0), a[0]])])
+        MOD if a.len() == 3 => { let u = k.as_pieces(k.make(MOD, [k.make(PLUS, [a[0], k.make(TIMES, [MINUS_ONE, a[2]])]), a[1]]), x, roots); k.make(PLUS, [a[2], u]) }
         MOD | QUOTIENT if a.len() == 2 => {
             let n = k.make(FLOOR, [k.make(TIMES, [a[0], k.make(POWER, [a[1], MINUS_ONE])])])
             if k.what(t) == QUOTIENT { n } else { k.make(PLUS, [a[0], k.make(TIMES, [MINUS_ONE, a[1], n])]) }
@@ -43,16 +22,18 @@ fn Kernel.as_pieces(mut k: Kernel, t: Term, x: Term, roots: bool = true) -> Term
             let all = [k.make(TIMES, [k.fraction(Fraction.small(1, j + 1)), k.make(PLUS, [a[0], k.whole(-j)])]) for j in 0..k.small(a[1]) ?? 0]
             k.make(TIMES, all)
         }
-        _ => k.apply(k.head(t), a)
+        _ => k.in_known_steps(t, a) ?? k.apply(k.head(t), a)
     }
 }
-/// `c*g^2` for a number `c` above 0: an even power, and `1+Cos(u)`, `1-Sin(u)` and so on by half of `u`.
+/// `c*g^2` for a number `c` above 0: an even power, and `1+Cos(u)`, `1-Sin(u)`, `Cosh(u)-1` and so on by half of `u`.
 fn Kernel.as_square(mut k: Kernel, t: Term) -> Option<(Term, Term)> {
     if k.is_power(t) { return if k.small(k.arg(t, 1)) is .Some(n) && n % 2 == 0 { .Some((ONE, k.make(POWER, [k.arg(t, 0), k.whole(n / 2)]))) } else { .None } }
     let all = k.args_of(t, PLUS)
     let .Some(c) = k.rational(all[0]) else { return .None }
-    if all.len() != 2 || c.sign() <= 0 { return .None }
+    if all.len() != 2 { return .None }
     let (front, wave) = if k.what(all[1]) == TIMES && k.len(all[1]) == 2 { (k.rational(k.arg(all[1], 0)) ?? Fraction.small(0), k.arg(all[1], 1)) } else { (Fraction.small(1), all[1]) }
+    if k.what(wave) == COSH && front.sign() > 0 && c.abs() == front { let half = k.multiple(k.arg(wave, 0), Fraction.small(1, 2)); return .Some((k.fraction(front.mul(Fraction.small(2))), k.make(if c.sign() > 0 { COSH } else { SINH }, [half]))) }
+    if c.sign() <= 0 { return .None }
     let plus = front == c
     if !plus && front.neg() != c || k.what(wave) != SIN && k.what(wave) != COS { return .None }
     let u = k.make(TIMES, [HALF, k.arg(wave, 0)])
@@ -103,7 +84,7 @@ fn Kernel.pieces_of(mut k: Kernel, f: Term, x: Term, a: Term, b: Term) -> Option
 /// The integral from `a` to `b`, piece by piece. Where something changes its form can depend on other letters, as in `Abs(x-c)`. So this is done with several numbers for them, above and below 0, that fit to what is `assumed`, and has to come to the same each time. The letters of
 /// `outer` integrals have to lie in the same way between these pieces all along.
 fn Kernel.integral_by_pieces(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, assumed: Term, outer: [Term]) -> Option<Term> fails { GivenUp } {
-    let (letters, found): (Vec<(Term, Term)>, Option<Term>) = ([], .None)
+    let (letters, found, places): (Vec<(Term, Term)>, Option<Term>, Vec<Term>) = ([], .None, [])
     for t in [f, a, b] { k.collect_letters(t, mut letters) }
     for r in outer { k.collect_letters(r, mut letters) }
     letters.retain({ l => l.0 != x })
@@ -122,7 +103,14 @@ fn Kernel.integral_by_pieces(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, 
         let sum = k.expanded(k.sum_term(parts)?)?
         let z = if p > q { k.expanded(k.negated(sum)?)? } else { sum }
         if found is .Some(y) && y != z && k.is_zero(k.difference(y, z)?)? == .No { return .None }
-        if found is .None { found = .Some(z) }
+        if found is .None { found = .Some(z); places = all.ends }
+    }
+    // These few numbers do not show everything, as that `3*x` is above `x^2+2` only between 1 and 2: for many others the places have to stand in the same order.
+    for n in 0..if outer.len == 0 && !letters.is_empty() { 40i64 } else { 0 } {
+        let (values, ends): (Vec<(Term, Term)>, Vec<f64>) = ([(letters[j].0, k.fraction(Fraction.small((n * (2 * j.to_i64() + 3) + 5 * j.to_i64()) % 29 + 1, 6))) for j in 0..letters.len()], [])
+        if !k.fits(assumed, values)? { continue }
+        for c in places { if k.end_as_double(c, values)? is .Some(at) { ends.push(at) } }
+        if [j for j in 1..ends.len()].any({ j => ends[j] < ends[j - 1] }) { return .None }
     }
     if found is .Some(z) && !k.holds_within(f, x, a, b, z, letters, outer)? { .None } else { found }
 }
@@ -185,6 +173,16 @@ fn Kernel.collect_places(mut k: Kernel, u: Term, v: Term, x: Term, at: Bounds, m
     if k.quotient_in(k.difference(u, v)?, x)? is .Some((r, o)) {
         for p in [r.numerator().to_owned(), r.denominator().to_owned()] { for f in p.factors(o.limits)?.list {
             let c = [k.from_ratio(y, o.ls)? for y in o.coefs(f.base).list]
+            let n = c.len() - 1
+            // `x^3-a`, and nothing between
+            if n > 2 && c[1..n].all({ y => y == ZERO }) {
+                let a = k.product_term([MINUS_ONE, c[0], k.make(POWER, [c[n], MINUS_ONE])])?
+                let .Some(s) = k.sign_given(a)? else { return false }
+                let root = k.evaluate(k.make(POWER, [if s < 0 { k.negated(a)? } else { a }, k.fraction(Fraction.small(1, n.to_i64()))]))?
+                if s >= 0 { all.push(root) }
+                if s != 0 && (s < 0) == (n % 2 == 1) { all.push(k.negated(root)?) }
+                continue
+            }
             if c.len() > 3 { return false }
             if c.len() == 2 { all.push(k.product_term([MINUS_ONE, c[0], k.make(POWER, [c[1], MINUS_ONE])])?) }
             if c.len() < 3 { continue }
