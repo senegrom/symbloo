@@ -10,7 +10,7 @@ fn Kernel.thread_call(mut k: Kernel, t: Term) -> Option<Term> {
     let long = [i for i in which if k.is_applied(args[i]) && k.head(args[i]) == over]
     if long.is_empty() { return .Some(x) }
     let many = k.len(args[long[0]])
-    if !long.all({ i => k.len(args[i]) == many }) { k.say("Thread: Objects of unequal length in ${k.shown(x)} cannot be combined."); return .Some(x) }
+    if !long.all({ i => k.len(args[i]) == many }) { k.say("Thread::tdlen: Objects of unequal length in ${k.shown(x)} cannot be combined."); return .Some(x) }
     let rows: Vec<Term> = []
     for j in 0..many { let row = args.clone(); for i in long { row[i] = k.arg(args[i], j) }; rows.push(k.apply(k.head(x), row)) }
     .Some(k.apply(over, rows))

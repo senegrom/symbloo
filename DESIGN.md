@@ -15,6 +15,7 @@
 | `steps` | whether something is zero; a field for the entries of a matrix, and its steps by Gauss and Jordan | `functions`, `forms` |
 | `lists` | lists, tables and loops; matrices; equations, and inequalities with one unknown | `steps` |
 | `calculus` | derivatives, limits, series, integrals, sums and products | `steps`, `integers` |
+| `talk` | texts of expressions, messages, options, definitions of all kinds, contexts, limits of time, functions about functions | `eval`, `lists` |
 
 `number`, `poly` and `digits` know nothing of expressions and are of use by themselves.
 
@@ -50,8 +51,8 @@ An expression is a name, a number, a text, or a head with arguments, as in Symja
 
 How an expression is typed and written, in which order its parts stand, and what a function makes of it are as in Symja, with round brackets: `Sin(x)`. Where this library differs on purpose, the test says why.
 
-`k.read(text)` and `k.write(t)` share one table of operators, `term/operators.blood`, so a new one is a line there. What is written means the same when it is read again, but a decimal has no more than six digits then, `HoldForm` is not
-shown, and a name that a program has made with capitals, such as `Foo`, is read as `foo`. `k.write_full(t)` shows the whole structure. `k.compare(a, b)` is the order in which the parts of a sum and a product stand: `x`, `2*x` and `x^2` are
+`k.read(text)` and `k.write(t)` share one table of operators, `term/operators.blood`, so a new one is a line there. `k.write` shows an expression as Symja does: decimals with six digits, texts without quotation marks, and `HoldForm(x)` as `x`. What `k.write_typed(t)` gives, which is
+what is shown for `InputForm(t)`, means the same when it is read again, but for a name that a program has made with capitals, such as `Foo`, which is read as `foo`. Both are one `Writer`, which carries how something is written. `k.write_full(t)` shows the whole structure. `k.compare(a, b)` is the order in which the parts of a sum and a product stand: `x`, `2*x` and `x^2` are
 neighbours, and it never goes round in a circle, which cannot be said of every order of this kind.
 
 ## Working out
@@ -261,6 +262,26 @@ a sine, so `1+1/k^2` gives `Sinh(Pi)/Pi`.
 
 What has no formula has a number (`numbers.blood`): `N(Integrate(x^x,{x,0,1}))`, by places that crowd towards the ends. There the places next to an end are reckoned exactly, and what they still add says whether something is left out: `1/x` from 0 to 1 has no value, however
 well the numbers seem to settle. The rest of a sum without an end is an integral, and how far that is off is known from the integral of the size of the sixth derivative. If that is too much, as for a peak that comes later, more terms are added one by one.
+
+## Talking with the kernel
+
+All of it is in `talk`.
+
+**Messages** (`said.blood`) are texts that begin with their name: `k.say("Power::infy: Infinite expression ..")`. Who listens takes the messages so far away, works something out, looks at what was said in the meantime and gives the others back (`k.listen`). `Check` says it all again, `Quiet` only what it is
+not asked to leave out, and a part that tries something on its way, as `Limit` does, nothing. So no message has to know who is there. What is known to be its own value is not worked out again,
+but what has said something on the way is, whenever somebody begins to listen (`k.hear_again`). What is printed is kept as well, and the library prints nothing.
+
+**Ending early.** `Abort()`, `Throw(x)`, `Goto(x)` and their relatives note what was said and fail, up to the one that they are meant for, and so does what takes too long. `TimeConstrained` sets a nearer limit for a while, and takes the end of the time for its own only if that of those around it is not over
+(`in_time.blood`). `MemoryConstrained` counts the parts of each value, as Symja does. Nothing that fails leaves something behind: whoever changes the kernel for a while, as `Block`, `Reap` and `Trace` do, puts it back before the failure goes on.
+
+**Definitions** are kept with a name (`eval/define.blood`). Beside what it stands for itself and in its own calls there is what is `around` it, in calls in which it is an argument: `g(f(x_)) ^= 1`, and in the same way `f::usage`, `Options(f)`, `N(f)` and `Format(f(x_))`. These are asked before all others,
+and only if there are any. `DownValues(f)` and its relatives make rules of them, and definitions of rules (`meanings.blood`).
+
+**Options** (`options.blood`): `OptionsPattern()` stands for any rules, and when a rule with one applies, `OptionValue(a)` in its right side becomes `OptionValue(f, {..}, a)`, which needs nothing from around it.
+
+**Contexts** (`contexts.blood`): a name of ``Global` `` has the text `x` in the kernel, one of ``a` `` the text ``a`x``. Where a name was typed without one it is looked for in the contexts of `$ContextPath`, and that is the only place that has to know about them.
+
+**All ways in which something fits**, for `ReplaceList`, need no search of their own: each way that is found is noted and then taken for a wrong one.
 
 ## Rules for the code
 

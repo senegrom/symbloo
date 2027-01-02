@@ -150,7 +150,7 @@ test "patterns for many arguments take no more time than they need" {
     // What was put down for a way that failed is gone.
     let k = Kernel.new()
     let (p, x) = (k.read("{(1|2)..,y__,3}")?, k.evaluate(k.read("Table(1,{100})")?)?)
-    let m = Match { cells: [Cell { goal: .One { p, x }, next: 0 }], names: [], whole: x }
+    let m = Match { cells: [Cell { goal: .One { p, x }, next: 0 }], names: [], left: p, whole: x }
     for _ in 0..3u64 { let start = m.with(.One { p, x }, 0); assert !k.try_way(mut m, start)? && m.cells.len() == start + 1 && m.names.is_empty() }
 }
 
@@ -163,13 +163,13 @@ test "a power that would fill the memory stays as it is" {
 }
 
 test "what went wrong is said, not printed" {
-    for (text, message) in [("1/0", "Power: Infinite expression 1/0 encountered."), ("0^(-2)", "Power: Infinite expression 1/0^2 encountered."), ("0^0", "Power: Indeterminate expression 0^0 encountered.")
-        ("Infinity-Infinity", "Infinity: Indeterminate expression -Infinity+Infinity encountered.")
-        ("0*Infinity", "Infinity: Indeterminate expression 0*Infinity encountered."), ("{1,2}+{1,2,3}", "Thread: Objects of unequal length cannot be combined.")
-        ("{1,2}[[3]]", "Part: Part 3 of {1,2} does not exist."), ("Pi=3", "Set: Pi is protected and cannot be defined.")
-        ("{a,b}={1}", "Set: {a,b} and {1} are not lists of the same length."), ("Function({x,y},x)[1]", "Function: Function({x,y},x) needs 2 arguments and has got 1.")
-        ("f(1)=.", "Unset: f(1) has not been defined."), ("First({})", "Part: {} has no first and no last part."), ("Clear(Pi)", "Clear: Pi is protected.")
-        ("Condition(f(x)):=1", "Set: Condition(f(x)) is protected and cannot be defined."), ("x++", "Increment: x has no value that could be changed."), ("x[[1]]=2", "Part: Part 1 of x does not exist.")
+    for (text, message) in [("1/0", "Power::infy: Infinite expression 1/0 encountered."), ("0^(-2)", "Power::infy: Infinite expression 1/0^2 encountered."), ("0^0", "Power::indet: Indeterminate expression 0^0 encountered.")
+        ("Infinity-Infinity", "Infinity::indet: Indeterminate expression -Infinity+Infinity encountered.")
+        ("0*Infinity", "Infinity::indet: Indeterminate expression 0*Infinity encountered."), ("{1,2}+{1,2,3}", "Thread::tdlen: Objects of unequal length cannot be combined.")
+        ("{1,2}[[3]]", "Part::partw: Part 3 of {1,2} does not exist."), ("Pi=3", "Set::write: Pi is protected and cannot be defined.")
+        ("{a,b}={1}", "Set::shape: {a,b} and {1} are not lists of the same length."), ("Function({x,y},x)[1]", "Function::fpct: Function({x,y},x) needs 2 arguments and has got 1.")
+        ("f(1)=.", "Unset::norep: f(1) has not been defined."), ("First({})", "First::nofirst: {} has no first and no last part."), ("Clear(Pi)", "Clear::wrsym: Pi is protected.")
+        ("Condition(f(x)):=1", "Set::write: Condition(f(x)) is protected and cannot be defined."), ("x++", "Increment::rvalue: x has no value that could be changed."), ("x[[1]]=2", "Part::partw: Part 1 of x does not exist.")
         ("1+1", "")] {
         let k = Kernel.new()
         let _ = k.value_of(text)
@@ -180,7 +180,7 @@ test "what went wrong is said, not printed" {
     }
     // And they are never long, whatever they are about: this one has a million parts.
     let k = Kernel.new()
-    assert k.last_of("y=x\nTable(y=f(y,y),{20});y[[3]];1") == "1" && std.text.join(k.take_messages(), "|") == "Part: Part 3 of a long expression does not exist."
+    assert k.last_of("y=x\nTable(y=f(y,y),{20});y[[3]];1") == "1" && std.text.join(k.take_messages(), "|") == "Part::partw: Part 3 of a long expression does not exist."
     let k = Kernel.new()
     let _ = k.value_of("Table(1/0,{1000})")
     assert k.take_messages().len() == 100
@@ -238,7 +238,7 @@ test "a new kernel has what was defined and what is kept, and nothing else" {
     let keep = [k.evaluate(k.read("{f(2),u,1.5,\"text\",-I*q,h(d,c)}")?)?, k.read("Sin(w)^2")?]
     let (texts, before) = ([k.write(t) for t in keep], k.size())
     let new = k.renewed(mut keep)
-    assert [new.write(t) for t in keep] == texts && texts[0] == "{7,u,1.5,\"text\",-I*q,h(c,d)}"
+    assert [new.write(t) for t in keep] == texts && texts[0] == "{7,u,1.5,text,-I*q,h(c,d)}"
     assert before > 1500 && new.size() < 800
     for (line, value) in [("f(0)", "7"), ("f(t)", "3+t^2"), ("g(5)", "6"), ("g(-1)", "g(-1)"), ("a+b", "10/3"), ("h(2,1)", "h(1,2)"), ("z", "z"), ("a=.", "Null"), ("f(t)", "a+t^2")] { assert "$line is ${new.value_of(line)}" == "$line is $value" }
     // What `Module` made does not come again.

@@ -107,7 +107,7 @@ test "what is no expression says from where on and why" {
     for (text, at, why) in [
         ("a+", 2u64, "the end comes too early"), ("a)", 1, "an operator or the end is missing"), ("f(a", 3, ") is missing"), ("{a,b)", 4, "} is missing"), ("x[[1]", 5, "] is missing"), ("*a", 0, "something else is expected here")
         ("2^^12", 4, "this digit does not belong to the base 2"), ("1^^1", 0, "a base is from 2 to 36"), ("16^^", 4, "the digits are missing"), ("16^^ FF", 4, "the digits are missing"), ("a (* b", 2, "the comment has no end")
-        ("\"ab", 0, "the text has no end"), ("a@@@b", 3, "something else is expected here")
+        ("\"ab", 0, "the text has no end"), ("a@@@", 4, "the end comes too early")
         ("a+1e999", 2, "a decimal this large is not known yet"), ("1*^1000001", 0, "this number has too many digits"), ("1*^-9223372036854775808", 0, "this number has too many digits")
         ("a+..", 2, "something else is expected here"), ("f([1]]", 2, "something else is expected here"), ("1.5``x", 5, "a number belongs behind the two marks"), ("a°b", 1, "an operator or the end is missing")
     ] { assert "$text: ${if (try k.read(text)) is .Err(e) { "${e.why} at ${e.at}" } else { "it can be read" }}" == "$text: $why at $at" }
@@ -130,8 +130,9 @@ test "whatever is typed is read or is an error, and what can be read can be writ
         // Mostly the brackets are closed in the end.
         if r.below(4) > 0 { text.push(close) }
         if (try k.read(text)) is .Ok(t) {
-            let again = k.read(k.write(t)) catch { Unreadable { at, why } => { assert "$text as ${k.write(t)}: $why at $at" == ""; ZERO } }
-            assert "$text as ${k.write(t)} ${worth(k, again)}" == "$text as ${k.write(t)} ${worth(k, t)}"
+            let typed = k.write_typed(t)
+            let again = k.read(typed) catch { Unreadable { at, why } => { assert "$text as $typed: $why at $at" == ""; ZERO } }
+            assert "$text as $typed ${worth(k, again)}" == "$text as $typed ${worth(k, t)}"
             seen += 1
         }
     }

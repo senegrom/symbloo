@@ -8,7 +8,7 @@ pub fn Kernel.renewed(k: Kernel, mut keep: [Term]) -> Kernel {
     for i in 0..k.nodes.len() {
         let .Name { name } = k.nodes[i] else { continue }
         let n = k.names[name.to_u64()]
-        if n.meaning.value is .None && n.meaning.calls.is_empty() && n.meaning.rules.is_empty() && (i < KNOWN.to_u64() || n.marks == 0) { continue }
+        if n.meaning.value is .None && n.meaning.calls.is_empty() && n.meaning.rules.is_empty() && n.meaning.around.is_empty() && (i < KNOWN.to_u64() || n.marks == 0) { continue }
         defined.push(i)
         todo.push(Term { at: i.to_u32() })
         for t in n.meaning.terms() { todo.push(t) }
@@ -31,14 +31,18 @@ pub fn Kernel.renewed(k: Kernel, mut keep: [Term]) -> Kernel {
     for i in defined {
         let (.Name { name }, .Name { name: to }) = (k.nodes[i], new.nodes[moved[i].at.to_u64()]) else { continue }
         let (old, place) = (k.names[name.to_u64()].meaning.clone(), to.to_u64())
-        let meaning = Meaning { value: if old.value is .Some(v) { .Some(moved[v.at.to_u64()]) } else { .None }, rules: [(moved[r.0.at.to_u64()], moved[r.1.at.to_u64()]) for r in old.rules] }
+        let meaning = Meaning { value: if old.value is .Some(v) { .Some(moved[v.at.to_u64()]) } else { .None }, rules: [(moved[r.0.at.to_u64()], moved[r.1.at.to_u64()]) for r in old.rules], around: [(moved[r.0.at.to_u64()], moved[r.1.at.to_u64()]) for r in old.around], delayed: Set.new() }
         for (call, v) in old.calls.entries() { meaning.calls.insert(moved[call.at.to_u64()], moved[v.at.to_u64()]) }
+        for left in old.delayed.items() { let _ = meaning.delayed.insert(moved[left.at.to_u64()]) }
         new.names[place].marks = k.names[name.to_u64()].marks
         new.names[place].meaning = move meaning
         new.begin_round(place)
     }
     // The next name that `Module` makes is still a new one.
     new.work.locals = k.work.locals
+    new.work.has_around = k.work.has_around
+    new.work.silent = k.work.silent.clone()
+    new.work.asserting = k.work.asserting
     for i in 0..keep.len { keep[i] = moved[keep[i].at.to_u64()] }
     new
 }
@@ -47,5 +51,7 @@ fn Meaning.terms(m: Meaning) -> Vec<Term> {
     if m.value is .Some(v) { all.push(v) }
     for (call, v) in m.calls.entries() { all.push(call); all.push(v) }
     for (left, right) in m.rules { all.push(left); all.push(right) }
+    for (left, right) in m.around { all.push(left); all.push(right) }
+    for left in m.delayed.items() { all.push(left) }
     all
 }

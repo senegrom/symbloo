@@ -131,7 +131,7 @@ fn Kernel.inverse(mut k: Kernel, m: Term) -> Option<Term> fails { GivenUp } {
     let n = rows.len()
     for i in 0..n { for j in 0..n { rows[i].push(if i == j { ONE } else { ZERO }) } }
     let .Some(r) = k.reduced_rows(rows, n)? else { return .None }
-    if r.pivots.len() < n { k.say("Inverse: The matrix ${k.shown(m)} is singular."); return .None }
+    if r.pivots.len() < n { k.say("Inverse::sing: The matrix ${k.shown(m)} is singular."); return .None }
     .Some(k.matrix([row[n..].to_vec() for row in r.rows]))
 }
 /// `RowReduce(m)`, `MatrixRank(m)` and `NullSpace(m)`
@@ -163,7 +163,7 @@ fn Kernel.linear_solve(mut k: Kernel, m: Term, b: Term) -> Option<Term> fails { 
     if k.what(b) != LIST || k.len(b) != rows.len() || vector && k.args(b).any({ a => k.what(a) == LIST }) { return .None }
     for i in 0..rows.len() { if vector { rows[i].push(k.arg(b, i)) } else { rows[i].append_move(k.args(k.arg(b, i))) } }
     let .Some(r) = k.reduced_rows(rows, columns)? else { return .None }
-    for row in r.rows[r.pivots.len()..] { for a in row[columns..] { if k.is_zero(a)? == .No { k.say("LinearSolve: The equations contradict each other."); return .None } } }
+    for row in r.rows[r.pivots.len()..] { for a in row[columns..] { if k.is_zero(a)? == .No { k.say("LinearSolve::nosol: The equations contradict each other."); return .None } } }
     let free = if r.rows.any({ row => row.any({ a => k.is_decimal(a) }) }) { k.double(0.0) } else { ZERO }
     let x = [[free for _ in columns..r.rows[0].len()] for _ in 0..columns]
     for i in 0..r.pivots.len() { x[r.pivots[i]] = r.rows[i][columns..].to_vec() }

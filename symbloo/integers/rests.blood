@@ -54,7 +54,7 @@ fn Kernel.quotient_and_rest(mut k: Kernel, t: Term) -> Option<Term> fails { Give
     // Two that are not known yet are not the same.
     if k.notes[t.at.to_u64()].pattern { return .None }
     if k.is_surely_zero(n)? {
-        k.say("${k.text_of(k.head(t))}: ${k.shown(t)} divides by 0.")
+        k.say("${k.text_of(k.head(t))}::divz: ${k.shown(t)} divides by 0.")
         return match name { MOD => .Some(Term.of(INDETERMINATE)), QUOTIENT => .Some(k.make(DIRECTED_INFINITY, [])), _ => .None }
     }
     if k.what(m) == DIRECTED_INFINITY || k.what(n) == DIRECTED_INFINITY { return k.rest_by_infinity(name, m, n)? }
@@ -101,7 +101,7 @@ fn Kernel.lower_whole(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
 fn Kernel.is_divisible(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     for i in 1..k.len(t) {
         let (a, b) = (k.arg(t, i - 1), k.arg(t, i))
-        if k.is_surely_zero(b)? { k.say("Divisible: ${k.shown(t)} divides by 0."); return .None }
+        if k.is_surely_zero(b)? { k.say("Divisible::divz: ${k.shown(t)} divides by 0."); return .None }
         let x = k.evaluate(k.make(TIMES, [a, k.make(POWER, [b, MINUS_ONE])]))?
         let whole: Option<bool> = if k.number_of(x) is .Some(n) { let (re, im) = n.exact_sides(); .Some(re.is_whole() && im.is_whole()) }
             else if k.is_surely_not_whole(x)? { .Some(false) } else { .None }
@@ -131,7 +131,7 @@ fn Kernel.power_modulo(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
     if (k.is_complex(x) || k.is_complex(y)) && k.is_number(x) && k.is_number(y) && k.whole_number(k.arg(t, 1)) is .Some(e) { return k.gaussian_power_modulo(k.coefficient(x), e, k.coefficient(y))? }
     let (.Some(a), .Some(e), .Some(m)) = (k.whole_number(x), k.rational(k.arg(t, 1)), k.whole_number(y)) else { return .None }
     if m.sign() <= 0 { return .None }
-    let .Some(power) = a.pow_mod(e.numerator(), m) else { k.say("PowerMod: $a has no inverse modulo $m."); return .None }
+    let .Some(power) = a.pow_mod(e.numerator(), m) else { k.say("PowerMod::ninv: $a has no inverse modulo $m."); return .None }
     if e.is_whole() { return .Some(k.big(power)) }
     // Among small numbers it is soon found.
     for x in 0..std.num.min(m.to_i64() ?? std.i64.MAX, 1 << 12) { k.count_step()?; if Whole.of(x).pow_mod(e.denominator(), m) is .Some(y) && y == power { return .Some(k.whole(x)) } }

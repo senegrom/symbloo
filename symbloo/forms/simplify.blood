@@ -411,7 +411,7 @@ fn Kernel.is_true_in(k: Kernel, t: Term, atoms: [(Term, Term)], row: u64) -> boo
 /// What is built in for `Simplify` and `FullSimplify`: they go to the parts of lists, equations, orders and logic. Behind it can stand what is assumed, as in `Simplify(Sqrt(x^2), x>0)`, also as `Assumptions->x>0`.
 fn Kernel.simplify(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, full, assumed, known): (Term, bool, Term, Vec<Known>) = (k.arg(t, 0), k.what(t) == FULL_SIMPLIFY, if k.len(t) == 2 { k.arg(t, 1) } else { Term.of(TRUE) }, [])
-    if k.what(assumed) == RULE && k.arg(assumed, 0) == Term.of(ASSUMPTIONS) { assumed = k.arg(assumed, 1) }
+    if k.is_rule(assumed) && k.arg(assumed, 0) == Term.of(ASSUMPTIONS) { assumed = k.arg(assumed, 1) }
     k.add_known(assumed, mut known)?
     if !known.is_empty() { x = k.with_known(x, known)? }
     match k.what(x) {

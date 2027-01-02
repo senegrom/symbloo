@@ -10,7 +10,7 @@ fn Kernel.part(mut k: Kernel, x: Term, where: [Term]) -> Option<Term> {
         for w in k.args(where[0]) { let one: Vec<Term> = [w]; for v in where[1..] { one.push(v) }; let .Some(y) = k.part(x, one) else { return .None }; parts.push(y) }
         return .Some(k.apply(k.head(x), parts))
     }
-    let .Some(places) = k.places_of(x, where[0]) else { k.say("Part: Part ${k.shown(where[0])} of ${k.shown(x)} does not exist."); return .None }
+    let .Some(places) = k.places_of(x, where[0]) else { k.say("${if k.what(where[0]) == SPAN { "Part::take" } else { "Part::partw" }}: Part ${k.shown(where[0])} of ${k.shown(x)} does not exist."); return .None }
     let parts: Vec<Term> = []
     for i in places { let .Some(y) = k.part(k.arg(x, i), where[1..]) else { return .None }; parts.push(y) }
     .Some(if k.is_number(where[0]) { parts[0] } else { k.apply(k.head(x), parts) })
@@ -20,7 +20,7 @@ fn Kernel.end_of(mut k: Kernel, t: Term) -> Option<Term> {
     let (x, many) = (k.arg(t, 0), k.len(k.arg(t, 0)))
     if many > 0 { return .Some(k.arg(x, if k.what(t) == FIRST { 0 } else { many - 1 })) }
     if k.len(t) == 2 { return .Some(k.arg(t, 1)) }
-    k.say("Part: ${k.shown(x)} has no first and no last part.")
+    k.say("${if k.what(t) == FIRST { "First::nofirst" } else { "Last::nolast" }}: ${k.shown(x)} has no first and no last part.")
     .None
 }
 /// The arguments that a whole number, a list of them, `All` or `Span(a, b, step)` stands for, counted from 0. Nothing if one of them is not there, or if `x` is a name, a number or a text.
@@ -55,7 +55,7 @@ fn Kernel.place(k: Kernel, many: i64, t: Term) -> Option<i64> { let .Some(i) = k
 fn Kernel.with_part(mut k: Kernel, x: Term, where: [Term], new: Term) -> Option<Term> {
     if where.is_empty() { return .Some(new) }
     if k.small(where[0]) is .Some(0) && k.is_applied(x) { return if k.with_part(k.head(x), where[1..], new) is .Some(head) { .Some(k.apply(head, k.args(x))) } else { .None } }
-    let .Some(places) = k.places_of(x, where[0]) else { k.say("Part: Part ${k.shown(where[0])} of ${k.shown(x)} does not exist."); return .None }
+    let .Some(places) = k.places_of(x, where[0]) else { k.say("Part::partw: Part ${k.shown(where[0])} of ${k.shown(x)} does not exist."); return .None }
     let args = k.args(x)
     let each = !k.is_number(where[0]) && k.what(new) == LIST && k.len(new) == places.len()
     for i in 0..places.len() { let .Some(y) = k.with_part(args[places[i]], where[1..], if each { k.arg(new, i) } else { new }) else { return .None }; args[places[i]] = y }
@@ -162,11 +162,14 @@ fn Kernel.iterator(mut k: Kernel, t: Term) -> Option<(Option<Term>, Vec<Term>)> 
     let args = k.args_of(t, LIST)
     if args.is_empty() || args.len() > 4 { return .None }
     for i in (if args.len() == 1 { 0u64 } else { 1 })..args.len() { args[i] = k.evaluate(args[i])? }
-    if args.len() == 1 { return if k.run_of(ONE, args[0], ONE)? is .Some(all) { .Some((.None, all)) } else { .None } }
-    if !k.is_name(args[0]) || k.owner(args[0]) is .None { return .None }
-    if args.len() == 2 && k.what(args[1]) == LIST { return .Some((.Some(args[0]), k.args(args[1]))) }
-    let (from, to) = if args.len() == 2 { (ONE, args[1]) } else { (args[1], args[2]) }
-    if k.run_of(from, to, if args.len() == 4 { args[3] } else { ONE })? is .Some(all) { .Some((.Some(args[0]), all)) } else { .None }
+    if args.len() > 1 && (!k.is_name(args[0]) || k.owner(args[0]) is .None) { return .None }
+    let name: Option<Term> = if args.len() > 1 { .Some(args[0]) } else { .None }
+    if args.len() == 2 && k.what(args[1]) == LIST { return .Some((name, k.args(args[1]))) }
+    // What is reckoned here is no step of a trace.
+    let trace = std.mem.take(mut k.work.trace)
+    let run = try k.run_of(if args.len() > 2 { args[1] } else { ONE }, args[std.num.min(args.len() - 1, 2)], if args.len() == 4 { args[3] } else { ONE })
+    k.work.trace = move trace
+    if run? is .Some(all) { .Some((name, all)) } else { .None }
 }
 
 /// `Join({a}, {b, c})`, for calls of the same head.

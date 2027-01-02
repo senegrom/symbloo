@@ -106,7 +106,7 @@ fn Kernel.held_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Giv
         FOR if n == 3 || n == 4 => k.go_round(t)?
         BREAK if n < 2 => k.leave(k.with_values(t)?)?
         THROW if n == 1 || n == 2 => k.leave(k.with_values(t)?)?
-        CATCH if n == 1 || n == 2 => .Some(k.catch_thrown(t)?)
+        CATCH if n >= 1 && n <= 3 => .Some(k.catch_thrown(t)?)
         _ => .None
     }
 }

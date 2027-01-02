@@ -66,6 +66,8 @@ fn Kernel.numeric(mut k: Kernel, t: Term, p: f64 = -1.0) -> Term fails { GivenUp
         let (re, im) = n.to_f64s()
         return if re.is_finite() && im.is_finite() { k.number(move n) } else { t }
     }
+    // What somebody has said about `N(f)`, or about `N(f, 20)`.
+    if k.work.has_around && !k.is_text(t) && k.around(if p < 0.0 { k.make(NUMERIC, [t]) } else { k.make(NUMERIC, [t, k.whole(p.to_i64())]) })? is .Some(v) { return k.evaluate(v)? }
     if !k.is_applied(t) || k.what(t) == DIRECTED_INFINITY { return t }
     let (args, marks) = (k.args(t), k.marks(k.head(t)))
     for i in 0..args.len() {

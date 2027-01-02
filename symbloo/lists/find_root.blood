@@ -29,7 +29,7 @@ fn Kernel.find_root(mut k: Kernel, asked: Term, starts: Vec<Vec<Term>>) -> Optio
     if names.len() == 1 && starts[0].len() == 3 { if k.halve(zeros[0], names[0], starts[0][1], starts[0][2])? is .Some(x) { at = [.Double { x }] } }
     let found = k.newton(zeros, names, mut at)?
     for i in 0..starts.len() { if found && starts[i].len() == 4 { let x = k.number(at[i].clone()); found = k.evaluate(k.make(LESS_EQUAL, [starts[i][2], x, starts[i][3]]))? == Term.of(TRUE) } }
-    if !found { k.say("FindRoot: No zero of ${k.shown(asked)} was found from there."); return .None }
+    if !found { k.say("FindRoot::lstol: No zero of ${k.shown(asked)} was found from there."); return .None }
     .Some(k.make(LIST, [k.make(RULE, [names[i], k.number(at[i].clone())]) for i in 0..names.len()]))
 }
 /// The value with these numbers for the names, if it is a number. They are defined for a moment, for a name in it can stand for something with them in it.

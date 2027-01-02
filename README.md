@@ -18,6 +18,7 @@ What is there:
 | The search for a zero that does not look like one; a matrix of expressions, solved step by step as Gauss and Jordan do it | `symbloo/steps` |
 | Lists, tables and loops; matrices of numbers and letters; equations, systems of them, and inequalities with one unknown | `symbloo/lists` |
 | Derivatives, integrals, limits, series, sums and products | `symbloo/calculus` |
+| Talking with the kernel: texts of expressions, messages, options, definitions of all kinds, contexts, limits of time and memory, and functions about functions | `symbloo/talk` |
 
 The first aim, a matrix whose entries are such expressions, solved step by step without missing a hidden zero, is reached. The next one is all that Symja can do, and that is a long way: see how far it is under [How it is proven](#how-it-is-proven). Names can still change until version 1.
 
@@ -103,9 +104,23 @@ Every integral is differentiated and compared before it is given out, and with l
 a series against the values of the function nearby, a series on both sides of its place. `NIntegrate` and `NSum` only give a number if they know how much they have left out. What is not found stays as it was typed.
 
 With letters in the limits or beside them, as in `Integrate(E^(-a*x),{x,0,Infinity})`, an integral is that for numbers above 0, here `1/a`, if it is the same for all of these that have a value. `Assumptions->a>b>0` says more, and what does not fit to numbers
-above 0 stays. If a letter may be below 0 by what is assumed, as by `a!=0` or `Element(a,Reals)`, the result is right for that as well. Where something jumps or
-has a corner at a place with a letter, as in `Integrate(Abs(x-b),{x,0,3*b})`, the integral only has a value if that is the same above and below 0. So this one needs `Assumptions->b>0`. In the limits of a sum
+above 0 stays. If a letter may be below 0 by what is assumed, as by `a!=0` or `Element(a,Reals)`, the result is right for that as well. In the limits of a sum
 letters are whole numbers, so `Sum(k,{k,1,n/2})` is `1/2*Floor(n/2)*(1+Floor(n/2))`. There are no elliptic integrals, and no sums over the roots of a polynomial that has no simpler factors.
+
+### Talking with the kernel
+
+| Typed | Written |
+| --- | --- |
+| `InputForm({1/3+x/2-0.1,"a b"})`, `ToString(a+b<c,OutputForm)`, `ToExpression("1+2",InputForm,Hold)`, `FullForm(a-b)` | ``{0.2333333333333333` + x/2,"a b"}``, `a + b < c`, `Hold(1+2)`, `Plus(a, Times(-1, b))` |
+| `Check(1/0,failed)`, `Quiet(1/0,Power::infy)`, `f::a="no `1`"` and then `Message(f::a,x)` | `failed`, `ComplexInfinity`, `f: no x` |
+| `TimeConstrained(While(True),0.1,late)`, `MemoryConstrained(Range(10^6),10^4)`, `CheckAbort(Abort(),7)` | `late`, `$Aborted`, `7` |
+| `f/:g(f(x_)):=x+1`, `f(a) ^= 2`, `N(c)=2.5`, `DownValues(f)`, `Definition(f)`, `Protect(f)`, `Unique(x)` | definitions for a name inside of other calls, for its decimal, and what there is for it |
+| `Options(f)={a->1}`, then `f(x_,OptionsPattern()):=x^OptionValue(a)` and `f(y,a->3)` | `y^3` |
+| ``Begin("a`")``, ``a`b`x``, ``Names("a`*")`` | names with a context |
+| `Reap(Sow(1);Sow(2,t))`, `Trace(1+2*3)`, `Operate(p,f(a)[b])`, `Curry(f)[x][y]`, `Inactivate(2+2)` | `{2,{{1},{2}}}`, `{{2*3,6},1+6,7}`, `p(f(a))[b]`, `f(y,x)`, `Inactive(Plus)[2,2]` |
+| `{1,2,3}/.{x__,PatternSequence(y_,z_)}:>{x,z}`, `ReplaceList({1,2,3},{___,x_,___}:>x)`, `ReplaceAt({a,a},a->b,2)` | `{1,3}`, `{1,2,3}`, `{a,b}` |
+
+What goes wrong is said by a message, which begins with its name, as in `Power::infy: Infinite expression 1/0 encountered.`; `k.take_messages()` has them, and `k.take_printed()` what `Print` and its relatives have printed.
 
 ### Whole numbers, and functions with names of their own
 
@@ -147,7 +162,7 @@ of it, whatever the numbers that it comes from are within their own bounds.
 | Whole numbers and fractions | Python | 1,579 | `tools/number_table.py` |
 | Polynomials | SymPy 1.14 | 1,475 | `tools/poly_table.py` |
 | Numbers with many digits | mpmath 1.3 | 3,391 | `tools/digits_table.py` |
-| Reading, writing, order | Symja 3.2.0 | 11,834 | `tools/term_table.py` |
+| Reading, writing, order | Symja 3.2.0 | 11,817 | `tools/term_table.py` |
 | Working out | Symja 3.2.0 | 10,123 | `tools/eval_table.py` |
 | Sines, logarithms, the parts of complex numbers, rounding | Symja 3.2.0 | 10,350 | `tools/functions_table.py` |
 | The value of an expression | mpmath 1.3 | 1,920 | `tools/values_table.py` |
@@ -165,9 +180,7 @@ of it, whatever the numbers that it comes from are within their own bounds.
 Of those of Symja more than 9 of 10 are the same letter by letter, of those of whole numbers and special functions, of which more is known here, 6 of 7, and of those of `Expand` and its relatives, of lists, matrices and equations, and of calculus, where there is more than one good form, 3 to 4 of 5. The others are listed in the `differs.txt` beside the table, each with its reason: mostly another form
 of the same value, and some where Symja 3.2.0 is wrong. Whatever has another form has to keep its value as well, whatever numbers stand in the place of its letters.
 
-After each part was built, somebody else tried to break it, with some hundred thousand more random cases and with faults planted on purpose. What was found is repaired, each with a test. Number theory and the special functions still have that before them.
-
-The newest Symja cannot be run here, but its own tests say what it expects: of 53,531 checks about 20,500 come out right so far, 38 percent. Most of the others ask for functions that are not there yet.
+After each part was built, somebody else tried to break it, with some hundred thousand more random cases and with faults planted on purpose. What was found is repaired, each with a test.
 
 [DESIGN.md](DESIGN.md) says how the library is built, and in which order.
 

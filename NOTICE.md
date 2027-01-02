@@ -46,6 +46,11 @@ Public License, version 3, as they are here.
 - `symbloo/calculus/limit.blood`: what functions are for something infinite, after `LimitRules.m`.
 - `symbloo/calculus/series.blood`: how a series is kept and written, after `ASTSeriesData.java`.
 - `tools/calculus_inputs.txt`, `symbloo/calculus/reference.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
+- `symbloo/talk/said.blood`: what messages are called and say, and who hears them, after `Errors.java`, `IOFunctions.java` and `Programming.java`.
+- `symbloo/talk/in_time.blood`, `operate.blood` and `trace.blood`: after `Programming.java`, `EvaluationControlFunctions.java`, `EvalEngine.java`, `TraceStack.java`, `MemoryLimits.java`, `ListFunctions.java`, `ListOperatorFunctions.java`, `StructureFunctions.java`, `Inactivate.java` and `Activate.java`.
+- `symbloo/talk/meanings.blood`, `options.blood` and `contexts.blood`: after `PatternMatching.java`, `AttributeFunctions.java`, `PredicateQ.java`, `FileFunctions.java` and `ContextPath.java`.
+- `symbloo/talk/texts_of.blood`: after `StringFunctions.java` and `OutputFormFactory.java`.
+- `tools/talk_inputs.txt`, `symbloo/talk/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's; those in `newest.txt` are what these tests expect.
 
 Changed in 2026: written anew in Blood, and much shorter. This is not Symja, and its authors have neither made nor approved it.
 

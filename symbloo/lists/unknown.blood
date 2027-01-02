@@ -215,7 +215,7 @@ fn Kernel.with_product_log(mut k: Kernel, there: str, formula: str, names: [(Ter
     .Some(all)
 }
 /// Says once that there are more solutions than those which are told.
-fn Kernel.tell_of_others(mut k: Kernel, name: str) { let said = "Solve: There are more solutions, with other values of $name."; if !k.work.messages.any({ m => m == said }) { k.say(said) } }
+fn Kernel.tell_of_others(mut k: Kernel, name: str) { let said = "Solve::ifun: There are more solutions, with other values of $name."; if !k.work.messages.any({ m => m == said }) { k.say(said) } }
 
 /// For `f(z) == x` what `z` is, one value or two, with which period others follow, and for which `x` it is so.
 const WAYS_BACK: [(u32, [str; 2], str, str); 25] = [

@@ -4,7 +4,7 @@ namespace symbloo
 
 /// What they cannot do stays as it was typed, and they say why, unless the time is up.
 fn Kernel.about_equations(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let answer: Option<Term> = k.equations_solved(t) catch { e => { k.limits.check()?; k.say("${k.text_of(k.head(t))}: ${e.why}."); .None } }
+    let answer: Option<Term> = k.equations_solved(t) catch { e => { k.limits.check()?; k.say("${k.text_of(k.head(t))}::nsmet: ${e.why}."); .None } }
     answer
 }
 fn Kernel.equations_solved(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
@@ -103,7 +103,7 @@ fn Kernel.main_value(mut k: Kernel, s: Solution, name: u32) -> Solution fails { 
             if best is .None || real && was_real && size < least - 1.0e-9 { least = size; was_real = real; best = .Some(Solution { values, conditions: [k.fill(o, at) for o in s.conditions if !(k.what(o) == ELEMENT && k.arg(o, 0) == c)] }) }
         }
         let .Some(one) = best else { continue }
-        let said = "${if name == N_SOLVE { "NSolve" } else { "Solve" }}: There are more solutions, one for each whole number of turns."
+        let said = "${if name == N_SOLVE { "NSolve" } else { "Solve" }}::ifun: There are more solutions, one for each whole number of turns."
         if !k.work.messages.any({ m => m == said }) { k.say(said) }
         return k.main_value(one, name)?
     }

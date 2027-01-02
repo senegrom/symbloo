@@ -75,11 +75,11 @@ pub const I: Term = Term { at: KNOWN + 5 }
 
 pub fn Kernel.new(limits: Limits = Limits {}) -> Kernel {
     let k = Kernel { nodes: [], notes: [], hashes: [], places: Vec.filled(4096, 0), parts: [], numbers: [], texts: [], names: [], limits, work: Work {} }
-    // They are their own values, but `Infinity` is short for `DirectedInfinity(1)`, and `Degree` for `Pi/180`.
+    // They are their own values, but `Infinity` is short for `DirectedInfinity(1)`, `Degree` for `Pi/180`, and `$Context` is what was chosen.
     for (text, marks) in KNOWN_NAMES {
         let t = k.name(text)
         k.names[k.names.len() - 1].marks = marks
-        k.notes[t.at.to_u64()] = Note { numeric: marks & IS_CONSTANT != 0, settled: if t.at == INFINITY || t.at == COMPLEX_INFINITY || t.at == DEGREE { 0 } else { 1 } }
+        k.notes[t.at.to_u64()] = Note { numeric: marks & IS_CONSTANT != 0, settled: if t.at == INFINITY || t.at == COMPLEX_INFINITY || t.at == DEGREE || is_setting(t.at) { 0 } else { 1 } }
     }
     for n in [0i64, 1, -1, 2] { let _ = k.whole(n) }
     let _ = k.number(.Fraction { x: Fraction.small(1, 2) })
@@ -133,6 +133,19 @@ pub fn Kernel.name(mut k: Kernel, text: str) -> Term {
         from = p + 1
     }
     ZERO
+}
+
+/// Whether there is a name with this text already.
+fn Kernel.has_name(k: Kernel, text: str) -> bool {
+    let hash = stir(1, std.Hash.hash(text))
+    let from = hash
+    while true {
+        let (found, p) = k.next(hash, from)
+        let .Some(t) = found else { return false }
+        if k.nodes[t.at.to_u64()] is .Name { name } && k.names[name.to_u64()].text == text { return true }
+        from = p + 1
+    }
+    false
 }
 
 /// A text, as in `"abc"`.
@@ -237,7 +250,7 @@ priv fn Kernel.note_of(k: Kernel, head: Term, args: [Term]) -> Note {
     n
 }
 fn is_for_patterns(name: u32) -> bool {
-    match name { BLANK | BLANK_SEQUENCE | BLANK_NULL_SEQUENCE | PATTERN | OPTIONAL | PATTERN_TEST | CONDITION | ALTERNATIVES | EXCEPT | REPEATED | REPEATED_NULL | HOLD_PATTERN | VERBATIM => true, _ => false }
+    match name { BLANK | BLANK_SEQUENCE | BLANK_NULL_SEQUENCE | PATTERN | OPTIONAL | PATTERN_TEST | CONDITION | ALTERNATIVES | EXCEPT | REPEATED | REPEATED_NULL | HOLD_PATTERN | VERBATIM | LONGEST | SHORTEST | PATTERN_SEQUENCE | ORDERLESS_PATTERN_SEQUENCE | KEY_VALUE_PATTERN | OPTIONS_PATTERN => true, _ => false }
 }
 
 /// The same for a name that is known: `k.make(PLUS, [a, b])`.

@@ -19,6 +19,7 @@ fn Kernel.built_in(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         OF_FORMS => k.of_forms(t, n)?
         OF_CALCULUS => k.of_calculus(t, n)?
         OF_WHOLE_NUMBERS => k.of_whole_numbers(t, n)?
+        OF_TALK => k.of_talk(t, n)?
         _ => .None
     }
 }
@@ -27,7 +28,7 @@ fn Kernel.built_in_held(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
     let (n, table) = (k.len(t), table_of(k.what(t)))
     if table == CHOICES { return k.choices(t, n)? }
     k.go_down()?
-    let value: Result<Option<Term>, GivenUp> = try { match table { HELD_LISTS => k.held_lists(t, n)?, HELD_SUMS => k.held_sums(t, n)?, _ => .None } }
+    let value: Result<Option<Term>, GivenUp> = try { match table { HELD_LISTS => k.held_lists(t, n)?, HELD_SUMS => k.held_sums(t, n)?, HELD_TALK => k.held_talk(t, n)?, _ => .None } }
     k.work.depth -= 1
     value?
 }
@@ -70,14 +71,14 @@ fn Kernel.basics(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp
         EVALUATE | SEQUENCE | IDENTITY if n == 1 => .Some(k.arg(t, 0))
         EVALUATE => .Some(k.make(SEQUENCE, k.args(t)))
         RELEASE_HOLD if n == 1 => .Some(k.release(k.arg(t, 0)))
-        SET_ATTRIBUTES | CLEAR_ATTRIBUTES if n == 2 => if k.change_marks(k.arg(t, 0), k.arg(t, 1), k.what(t)) { .Some(Term.of(NULL)) } else { .None }
+        SET_ATTRIBUTES | CLEAR_ATTRIBUTES if n == 2 => if k.change_marks(k.arg(t, 0), k.arg(t, 1), k.what(t)) is .Some(done) { .Some(Term.of(if done { NULL } else { THE_FAILED })) } else { .None }
         // `x_.` stands for 0 in a sum, and for 1 as a factor and as an exponent.
         DEFAULT if n > 0 => match k.arg(t, 0).at { PLUS => .Some(ZERO), TIMES => .Some(ONE), POWER if n == 2 && k.arg(t, 1) == TWO => .Some(ONE), _ => .None }
         REPLACE_ALL if n == 2 => k.replaced(t)?
         REPLACE | REPLACE_REPEATED if n >= 2 => k.replaced(t)?
 
         // `Function(..)(x)`, `Derivative(1)[f]`, and the functions that can be given an argument later
-        NOBODY if k.is_applied(k.head(t)) => match k.what(k.head(t)) { FUNCTION => k.call_function(t), DERIVATIVE => if n == 1 { k.derived_function(t)? } else { .None }, _ => k.call_later(t) }
+        NOBODY if k.is_applied(k.head(t)) => match k.what(k.head(t)) { FUNCTION => k.call_function(t), DERIVATIVE => if n == 1 { k.derived_function(t)? } else { .None }, _ => if k.call_operator(t) is .Some(u) { .Some(u) } else { k.call_later(t) } }
         _ => .None
     }
 }
@@ -99,11 +100,12 @@ fn Kernel.choices(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenU
 
         // Definitions, and names in one place
         SET | SET_DELAYED if n == 2 => .Some(k.set(k.arg(t, 0), k.arg(t, 1), k.what(t) == SET_DELAYED)?)
+        SET | SET_DELAYED if n > 0 => .Some(k.make(k.what(t), [k.arg(t, 0), k.make(SEQUENCE, k.args(t)[1..])]))
         ADD_TO | SUBTRACT_FROM | TIMES_BY | DIVIDE_BY if n == 2 => k.change_value(t, k.arg(t, 1))?
         INCREMENT | DECREMENT | PRE_INCREMENT | PRE_DECREMENT if n == 1 => k.change_value(t, ONE)?
-        UNSET if n == 1 => .Some(if k.undefine(k.left_side(k.arg(t, 0))?) { Term.of(NULL) } else { k.name(FAILED) })
+        UNSET if n == 1 => .Some(if k.undefine(k.left_side(k.arg(t, 0))?) { Term.of(NULL) } else { Term.of(THE_FAILED) })
         CLEAR | CLEAR_ALL => .Some(k.clear(t))
-        ATTRIBUTES if n == 1 && k.is_name(k.arg(t, 0)) => .Some(k.attributes(k.arg(t, 0)))
+        ATTRIBUTES if n == 1 => if k.named(k.arg(t, 0)) is .Some(i) { .Some(k.attributes(k.name_at(i))) } else { .None }
         MODULE | WITH | BLOCK if n == 2 => k.in_scope(t)?
         WITH if n > 2 => .Some(k.make(WITH, [k.arg(t, 0), k.make(WITH, k.args(t)[1..])]))
         _ => .None

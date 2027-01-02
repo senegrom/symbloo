@@ -21,8 +21,9 @@ namespace symbloo
 }
 /// The goals after this one begin at `next`, 0 for none.
 @derive(Copy) struct Cell { goal: Goal, next: u64 }
-/// `whole` is what the whole pattern has to have the form of; whether a name in it may stand for that, as a group of all arguments, says `itself`. `made` is what the right side of a rule has become.
-struct Match { cells: Vec<Cell>, names: Vec<(Term, Term)>, whole: Term, itself: bool = true, made: Option<Term> = .None }
+/// `whole` is what the whole pattern, `left`, has to have the form of; whether a name in it may stand for that, as a group of all arguments, says `itself`. `made` is what the right side of a rule has become. If `more` of these are wanted they are `found` one after the other, and each way is taken for a
+/// wrong one.
+struct Match { cells: Vec<Cell>, names: Vec<(Term, Term)>, left: Term, whole: Term, itself: bool = true, made: Option<Term> = .None, more: u64 = 0, found: Vec<Term> = [] }
 
 /// How it goes on after a goal: with the ones from `at` on, or it is decided.
 @derive(Copy) enum Outcome { Go { at: u64 }, Fails, Done }
@@ -30,7 +31,7 @@ struct Match { cells: Vec<Cell>, names: Vec<(Term, Term)>, whole: Term, itself: 
 /// The values of the names in `pattern` if `x` has its form.
 fn Kernel.matching(mut k: Kernel, pattern: Term, x: Term, itself: bool = true) -> Option<Vec<(Term, Term)>> fails { GivenUp } {
     if !k.notes[pattern.at.to_u64()].pattern { return if pattern == x { .Some([]) } else { .None } }
-    let m = Match { cells: [Cell { goal: .One { p: pattern, x }, next: 0 }], names: [], whole: x, itself }
+    let m = Match { cells: [Cell { goal: .One { p: pattern, x }, next: 0 }], names: [], left: pattern, whole: x, itself }
     if k.try_goal(mut m, .One { p: pattern, x }, 0)? { .Some(k.with_others(m.names, pattern)) } else { .None }
 }
 /// Names in the other ones of `a_Integer|b_Real` stand for nothing.
@@ -42,11 +43,28 @@ fn Kernel.with_others(mut k: Kernel, names: [(Term, Term)], pattern: Term) -> Ve
 }
 /// What the right side of a rule is with the names in the left one, and these, if `x` has its form. A condition in the right side belongs to the form: `{a___, x_, b___} :> h(x) /; x > 1` finds the first `x` above 1.
 fn Kernel.made_of(mut k: Kernel, left: Term, right: Term, x: Term, itself: bool = true) -> Option<(Term, Vec<(Term, Term)>)> fails { GivenUp } {
-    if !k.has_guard(right) { return if k.matching(left, x, itself)? is .Some(names) { .Some((k.fill(right, names), names)) } else { .None } }
-    let m = Match { cells: [Cell { goal: .One { p: left, x }, next: 0 }], names: [], whole: x, itself }
+    if !k.has_guard(right) { return if k.matching(left, x, itself)? is .Some(names) { .Some((k.filled(right, names, left), names)) } else { .None } }
+    let m = Match { cells: [Cell { goal: .One { p: left, x }, next: 0 }], names: [], left, whole: x, itself }
     let last = m.with(.Made { right, pattern: left }, 0)
     if !k.try_goal(mut m, .One { p: left, x }, last)? { return .None }
     if m.made is .Some(y) { .Some((y, k.with_others(m.names, left))) } else { .None }
+}
+/// What the right side of a rule is for each way in which `x` has the form of the left one, but no more than `most`.
+fn Kernel.made_in_all_ways(mut k: Kernel, left: Term, right: Term, x: Term, most: u64) -> Vec<Term> fails { GivenUp } {
+    let m = Match { cells: [Cell { goal: .One { p: left, x }, next: 0 }], names: [], left, whole: x, more: most }
+    let last = m.with(.Made { right, pattern: left }, 0)
+    let _ = k.try_goal(mut m, .One { p: left, x }, last)?
+    m.found
+}
+/// `t` with what the names stand for, and with the options that `OptionValue(a)` in it asks for, if there is an `OptionsPattern` in the left side of the rule.
+fn Kernel.filled(mut k: Kernel, t: Term, names: [(Term, Term)], left: Term) -> Term {
+    let u = t
+    for (n, x) in names {
+        if k.what(n) != OPTIONS_PATTERN { continue }
+        let (f, rules) = (if k.len(n) == 1 { k.arg(n, 0) } else if k.first_name(k.inside(left)) is .Some(i) { k.name_at(i) } else { ZERO }, k.make(LIST, k.args_of(x, SEQUENCE)))
+        u = k.with_option_values(u, f, rules)
+    }
+    k.fill(u, [y for y in names if k.what(y.0) != OPTIONS_PATTERN])
 }
 /// Whether `x` has the form of `pattern`.
 pub fn Kernel.matches(mut k: Kernel, pattern: Term, x: Term) -> bool fails { GivenUp } { k.begin_with(pattern)?; k.begin_with(x)?; k.matching(pattern, x)? is .Some(_) }
@@ -72,8 +90,12 @@ fn Kernel.solve(mut k: Kernel, mut m: Match, from: u64) -> bool fails { GivenUp 
             .Row { p, i, xs, j } => k.solve_row(mut m, goal, next)?
             .Share { p, i, xs, head } => k.solve_share(mut m, goal, next)?
             .Default { p, x } => Match.go_if(k.give_default(mut m, p, x), next)
-            .Made { right, pattern } => { m.made = k.guarded(k.fill(right, k.with_others(m.names, pattern)))?; Match.go_if(m.made is .Some(_), next) }
-            .Holds { t, filled } => { let u = if filled { k.fill(t, m.names) } else { t }; if k.evaluate(u)? == Term.of(TRUE) { Outcome.Go { at: next } } else { Outcome.Fails } }
+            .Made { right, pattern } => {
+                m.made = k.guarded(k.filled(right, k.with_others(m.names, pattern), pattern))?
+                if m.more > 0 && m.made is .Some(y) { m.found.push(y); m.more -= 1; if m.more > 0 { m.made = .None } }
+                Match.go_if(m.made is .Some(_), next)
+            }
+            .Holds { t, filled } => { let u = if filled { k.filled(t, m.names, m.left) } else { t }; if k.evaluate(u)? == Term.of(TRUE) { Outcome.Go { at: next } } else { Outcome.Fails } }
         }
         match outcome { .Go { at: to } => at = to, .Done => return true, .Fails => { m.names.truncate(before); return false } }
     }
@@ -98,7 +120,16 @@ fn Kernel.solve_one(mut k: Kernel, mut m: Match, p: Term, x: Term, next: u64) ->
     match k.what(p) {
         BLANK | BLANK_SEQUENCE | BLANK_NULL_SEQUENCE => Match.go_if(many == 0 || k.head(x) == k.arg(p, 0), next)
         PATTERN if many == 2 => if m.name(k.arg(p, 0), x) { .Go { at: m.with(.One { p: k.arg(p, 1), x }, next) } } else { .Fails }
-        HOLD_PATTERN | OPTIONAL | REPEATED | REPEATED_NULL if many > 0 => .Go { at: m.with(.One { p: k.arg(p, 0), x }, next) }
+        HOLD_PATTERN | OPTIONAL | REPEATED | REPEATED_NULL | LONGEST | SHORTEST if many > 0 => .Go { at: m.with(.One { p: k.arg(p, 0), x }, next) }
+        PATTERN_SEQUENCE | ORDERLESS_PATTERN_SEQUENCE | OPTIONS_PATTERN => .Go { at: m.with(.Run { p, xs: k.make(SEQUENCE, [x]) }, next) }
+        // `{a -> 1, b -> 2}` has the form of `KeyValuePattern({b -> _})`.
+        KEY_VALUE_PATTERN if many == 1 => {
+            if k.what(x) != LIST { return .Fails }
+            let parts = k.args_of(k.arg(p, 0), LIST)
+            parts.push(k.make(BLANK_NULL_SEQUENCE, []))
+            let q = k.make(ORDERLESS_PATTERN_SEQUENCE, parts)
+            .Go { at: m.with(k.goal_for_args(q, k.head(q), x), next) }
+        }
         VERBATIM if many == 1 => Match.go_if(k.arg(p, 0) == x, next)
         CONDITION if many == 2 => .Go { at: m.with(.One { p: k.arg(p, 0), x }, m.with(.Holds { t: k.arg(p, 1), filled: true }, next)) }
         PATTERN_TEST if many == 2 => .Go { at: m.with(.One { p: k.arg(p, 0), x }, m.with(.Holds { t: k.apply(k.arg(p, 1), [x]), filled: false }, next)) }
@@ -145,12 +176,15 @@ fn Kernel.goal_for_args(mut k: Kernel, p: Term, head: Term, xs: Term) -> Goal {
         args.sort_by({ a, b => k.freedom(a).cmp(k.freedom(b)).then(k.compare(k.without_default(a), k.without_default(b))) })
         k.make(LIST, args)
     }
-    .Share { p: q, i: 0, xs, head }
+    // Those of an orderless function are in order already.
+    let ordered = k.args(xs)
+    if head == Term.of(ORDERLESS_PATTERN_SEQUENCE) { ordered.sort_by({ a, b => k.compare(a, b) }) }
+    .Share { p: q, i: 0, xs: k.make(SEQUENCE, ordered), head }
 }
 fn Kernel.without_default(k: Kernel, p: Term) -> Term { if k.what(p) == OPTIONAL && k.len(p) > 0 { k.arg(p, 0) } else { p } }
-/// The pattern in `HoldPattern(p)`, `p/;c` and `p?t`. Nothing for anything else, and if they are not written as they should be.
+/// The pattern in `HoldPattern(p)`, `Longest(p)`, `p/;c` and `p?t`. Nothing for anything else, and if they are not written as they should be.
 fn Kernel.wrapped(k: Kernel, p: Term) -> Option<Term> {
-    match k.what(p) { HOLD_PATTERN if k.len(p) > 0 => .Some(k.arg(p, 0)), CONDITION | PATTERN_TEST if k.len(p) == 2 => .Some(k.arg(p, 0)), _ => .None }
+    match k.what(p) { HOLD_PATTERN | LONGEST | SHORTEST if k.len(p) > 0 => .Some(k.arg(p, 0)), CONDITION | PATTERN_TEST if k.len(p) == 2 => .Some(k.arg(p, 0)), _ => .None }
 }
 /// 0 for an expression without patterns, 1 for a call with some inside, 2 for one with a test, 3 for anything, perhaps of a certain head, 4 for anything without a name, 5 for several arguments, 6 for those that a rule leaves over.
 fn Kernel.freedom(k: Kernel, pattern: Term) -> u32 {
@@ -172,13 +206,17 @@ fn Kernel.takes(k: Kernel, p: Term) -> (u64, u64) {
     if !k.notes[p.at.to_u64()].pattern { return (1, 1) }
     let many = k.len(p)
     match k.what(p) {
-        HOLD_PATTERN | CONDITION | PATTERN_TEST => if k.wrapped(p) is .Some(q) { k.takes(q) } else { (1, 1) }
+        HOLD_PATTERN | LONGEST | SHORTEST | CONDITION | PATTERN_TEST => if k.wrapped(p) is .Some(q) { k.takes(q) } else { (1, 1) }
+        PATTERN_SEQUENCE | ORDERLESS_PATTERN_SEQUENCE => k.all_take(p, 0)
+        OPTIONS_PATTERN => (0, std.u64.MAX)
         BLANK_SEQUENCE => (1, std.u64.MAX)
         BLANK_NULL_SEQUENCE => (0, std.u64.MAX)
         OPTIONAL if many > 0 => (0, 1)
         PATTERN if many == 2 => k.takes(k.arg(p, 1))
         REPEATED | REPEATED_NULL if many > 0 => {
             let least = if k.what(p) == REPEATED { 1u64 } else { 0 }
+            // How many arguments several times something takes that takes several is not reckoned.
+            if k.takes(k.arg(p, 0)) != (1, 1) { return (if least == 1 { k.takes(k.arg(p, 0)).0 } else { 0 }, std.u64.MAX) }
             if many == 1 { return (least, std.u64.MAX) }
             // `Repeated(p, 3)`, `Repeated(p, {3})`, `Repeated(p, {1, 3})`
             let bounds = [std.num.max(k.small(b) ?? 0, 0).to_u64() for b in k.args_of(k.arg(p, 1), LIST)]
@@ -198,7 +236,7 @@ fn Kernel.all_take(k: Kernel, p: Term, i: u64) -> (u64, u64) {
 fn Kernel.sizes(k: Kernel, p: Term, from: u64, to: u64) -> Vec<u64> {
     let (least, most) = k.takes(p)
     let sizes = [n for n in std.num.max(least, from)..std.num.max(std.num.min(most, to) + 1, std.num.max(least, from))]
-    if most == 1 { sizes.reverse() }
+    if most == 1 || k.what(p) == LONGEST || k.what(p) == PATTERN && k.len(p) == 2 && k.what(k.arg(p, 1)) == LONGEST { sizes.reverse() }
     sizes
 }
 
@@ -207,14 +245,29 @@ fn Kernel.solve_run(mut k: Kernel, mut m: Match, p: Term, xs: Term, next: u64) -
     match k.what(p) {
         BLANK_SEQUENCE | BLANK_NULL_SEQUENCE => Match.go_if(many == 0 || args.all({ x => k.head(x) == k.arg(p, 0) }), next)
         PATTERN if many == 2 => if m.name(k.arg(p, 0), if args.len() == 1 { args[0] } else { xs }) { .Go { at: m.with(.Run { p: k.arg(p, 1), xs }, next) } } else { .Fails }
-        HOLD_PATTERN | OPTIONAL if many > 0 => .Go { at: m.with(.Run { p: k.arg(p, 0), xs }, next) }
+        HOLD_PATTERN | OPTIONAL | LONGEST | SHORTEST if many > 0 => .Go { at: m.with(.Run { p: k.arg(p, 0), xs }, next) }
+        PATTERN_SEQUENCE | ORDERLESS_PATTERN_SEQUENCE => { let goal = k.goal_for_args(p, k.head(p), xs); .Go { at: m.with(goal, next) } }
+        OPTIONS_PATTERN => if args.all({ x => k.is_option(x) }) && m.name(p, xs) { .Go { at: next } } else { .Fails }
         CONDITION if many == 2 => .Go { at: m.with(.Run { p: k.arg(p, 0), xs }, m.with(.Holds { t: k.arg(p, 1), filled: true }, next)) }
         PATTERN_TEST if many == 2 => { let at = next; for x in args { at = m.with(.Holds { t: k.apply(k.arg(p, 1), [x]), filled: false }, at) }; .Go { at: m.with(.Run { p: k.arg(p, 0), xs }, at) } }
+        REPEATED | REPEATED_NULL if many > 0 && k.takes(k.arg(p, 0)) != (1, 1) => {
+            if args.is_empty() { return .Go { at: next } }
+            // The first ones have the form of it, and the others again.
+            let q = k.arg(p, 0)
+            for n in k.sizes(q, 1, args.len()) {
+                if n == 0 { continue }
+                let rest = m.with(.Run { p, xs: k.make(SEQUENCE, args[n..]) }, next)
+                if k.try_goal(mut m, k.goal_for_run(q, args[0..n]), rest)? { return .Done }
+            }
+            .Fails
+        }
         REPEATED | REPEATED_NULL if many > 0 => { let (at, i) = (next, args.len()); while i > 0 { i -= 1; at = m.with(.One { p: k.arg(p, 0), x: args[i] }, at) }; .Go { at } }
         ALTERNATIVES => { for q in k.args(p) { if k.try_goal(mut m, .Run { p: q, xs }, next)? { return .Done } }; .Fails }
         _ => if args.len() == 1 { .Go { at: m.with(.One { p, x: args[0] }, next) } } else { .Fails }
     }
 }
+/// A rule, or a list of such ones, in which there can be other lists.
+fn Kernel.is_option(k: Kernel, x: Term) -> bool { k.what(x) == LIST && k.args(x).all({ a => k.is_option(a) }) || (k.what(x) == RULE || k.what(x) == RULE_DELAYED) && k.len(x) == 2 }
 /// The goal that `p`, an argument of a call of `head`, stands for these arguments.
 fn Kernel.goal_for_run(mut k: Kernel, p: Term, run: [Term]) -> Goal { if run.len() == 1 && k.takes(p).1 == 1 { .One { p, x: run[0] } } else { .Run { p, xs: k.make(SEQUENCE, run) } } }
 

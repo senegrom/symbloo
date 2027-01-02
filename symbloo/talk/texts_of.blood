@@ -1,0 +1,120 @@
+/// From an expression to a text and back: `ToString` and `ToExpression`.
+// After StringFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `ToString(x, form)` is the text that the form gives, `ToString(x)` the one that is shown, where `I` stands last, as in `1.5+2.5*I`. `FormatType -> form` means the same.
+fn Kernel.to_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, form, args): (Term, Option<Term>, Vec<Term>) = (k.arg(t, 0), .None, k.args(t)[1..].to_vec())
+    while !args.is_empty() && k.is_rule(args[args.len() - 1]) { let option = args[args.len() - 1]; if k.arg(option, 0) == Term.of(FORMAT_TYPE) { form = .Some(k.arg(option, 1)) }; let _ = args.try_pop() }
+    if args.len() > 1 { return .None }
+    if args.len() == 1 { form = .Some(args[0]) }
+    if k.is_text(x) && (form is .None || form is .Some(f) && f.at != INPUT_FORM && f.at != FULL_FORM) { return .Some(x) }
+    let y = k.with_formats(x, 0)?
+    k.check_text(y)?
+    let .Some(f) = form else { return .Some(k.text(Writer { k, how: .Told }.written(y).text)) }
+    .Some(k.text(match f.at { INPUT_FORM => k.write_typed(y), FULL_FORM => k.write_full(y), OUTPUT_FORM => Writer { k, how: .Spaced }.written(y).text, HOLD_FORM => Writer { k, held: true }.written(y).text, _ => return .None }))
+}
+/// The expression with what `Format(f(x_)) := ..` says in the place of each call, the outer ones first.
+fn Kernel.with_formats(mut k: Kernel, t: Term, depth: u64) -> Term fails { GivenUp } {
+    if !k.work.has_around || !k.is_applied(t) || depth > 100 { return t }
+    k.count_step()?
+    if k.around(k.make(FORMAT, [t]))? is .Some(y) { let z = k.evaluate(y)?; if z != t { return k.with_formats(z, depth + 1)? } }
+    let args = [k.with_formats(a, depth)? for a in k.args(t)]
+    k.apply(k.head(t), args)
+}
+
+/// The statements of a text, which a line that is complete ends; an empty one is `Null`. Nothing if it cannot be read.
+fn Kernel.statements(mut k: Kernel, text: str) -> Option<Vec<str>> fails { GivenUp } {
+    let (all, part, lines): (Vec<str>, str, Vec<str>) = ([], "", [l.clone() for l in std.text.split(text, "\n")])
+    if lines[lines.len() - 1].is_empty() { lines.truncate(lines.len() - 1) }
+    for line in lines {
+        k.limits.check()?
+        part = if part.is_empty() { line.clone() } else { "$part\n$line" }
+        // A line that ends with an operator goes on in the next one.
+        if (try k.read(part)) is .Ok(_) { all.push(part.clone()); part = "" }
+    }
+    if part.is_empty() { .Some(all) } else { .None }
+}
+/// `ToExpression(text, form, f)`: what the text means, or `f` around it, which is not worked out if `f` holds it. Several lines are worked out one after the other, or are the arguments of `f`. In the `TraditionalForm` `f(x)(y)` would be a call, which it is not here, so that is not read.
+fn Kernel.to_expression(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n) = (k.arg(t, 0), k.len(t))
+    if !k.is_text(x) {
+        if n > 1 { k.say("ToExpression::notstr: The form ${k.shown(k.arg(t, 1))} is only for texts."); return .None }
+        if !k.is_applied(x) { return .Some(x) }
+        k.say("ToExpression::notstrbox: ${k.shown(x)} is no text.")
+        return .Some(Term.of(THE_FAILED))
+    }
+    let text = k.text_of(x).to_owned()
+    if n > 1 && (match k.arg(t, 1).at { INPUT_FORM | STANDARD_FORM => false, TRADITIONAL_FORM => text.contains(")("), _ => true }) { return .None }
+    let parts: Vec<str> = if text.contains("\n") { k.statements(text)? ?? [text.clone()] } else { [text.clone()] }
+    let (last, all) = (Term.of(NULL), Vec.new<Term>())
+    for part in parts {
+        let u = k.read(part) catch { e => { k.say("ToExpression::sntx: ${e.why}, at ${e.at} in $part."); return .Some(Term.of(THE_FAILED)) } }
+        if n == 3 { all.push(u) } else { last = if parts.len() > 1 { k.evaluate(u)? } else { u } }
+    }
+    .Some(if n == 3 { k.apply(k.arg(t, 2), all) } else { last })
+}
+/// `SyntaxQ(text)` and `SyntaxLength(text)`: whether it can be read, and up to which place.
+fn Kernel.can_be_read(mut k: Kernel, t: Term) -> Option<Term> {
+    if !k.is_text(k.arg(t, 0)) { return if k.what(t) == SYNTAX_Q { .Some(truth(false)) } else { .None } }
+    let text = k.text_of(k.arg(t, 0)).to_owned()
+    let read = try k.read(text)
+    if k.what(t) == SYNTAX_Q { return .Some(truth(read is .Ok(_))) }
+    .Some(k.whole((match read { .Ok(_) => text.char_count(), .Err(e) => if e.at >= text.len() { text.char_count() + 1 } else { text[0..e.at].char_count() } }).to_i64()))
+}
+
+/// How many lines `Short(x, n)` is to have, 1 if nothing is said. Nothing if that is no number above 0.
+fn Kernel.lines_wanted(k: Kernel, t: Term) -> Option<f64> { if k.len(t) == 1 { return .Some(1.0) }; if k.number_of(k.arg(t, 1)) is .Some(n) && n.is_real() && !n.is_negative() && !n.is_zero() { .Some(n.sides().0.to_f64()) } else { .None } }
+/// How deep and how long `Shallow(x, {depth, length})` is to be.
+fn Kernel.shallow_sizes(k: Kernel, t: Term) -> Option<(i64, i64)> {
+    if k.len(t) == 1 { return .Some((4, 10)) }
+    let sizes = [if k.what(a) == DIRECTED_INFINITY { ENDLESS } else { k.small(a) ?? -1 } for a in k.args_of(k.arg(t, 1), LIST)]
+    if sizes.is_empty() || sizes.len() > 2 || sizes.any({ n => n < 0 }) { return .None }
+    .Some((sizes[0], if sizes.len() == 2 { sizes[1] } else { 10 }))
+}
+/// `Short(x, n)` and `Shallow(x, sizes)`. Nothing if it is not clear how short.
+fn Writer.shortened(w: Writer, t: Term) -> Option<Written> {
+    let x = w.k.arg(t, 0)
+    if w.k.what(t) == SHORT { return if w.k.lines_wanted(t) is .Some(n) { .Some(whole_text(w.short(x, n))) } else { .None } }
+    if w.k.shallow_sizes(t) is .Some((depth, length)) { .Some(whole_text(w.shallow(x, depth, length))) } else { .None }
+}
+/// `Short(x, n)` shown in so many lines of 80 letters: where that is too little, `<<85>>` stands for the parts left out, two thirds of the others before it.
+fn Writer.short(w: Writer, x: Term, lines: f64) -> str {
+    let (k, width) = (w.k, std.f64.max(lines * 80.0, 1.0).to_u64())
+    // A large expression is not written as a whole to see that.
+    let whole = if k.len(x) == 0 || k.notes[x.at.to_u64()].size.to_u64() <= 4 * width { w.written(x).text } else { "" }
+    if !whole.is_empty() && whole.char_count() <= width { return whole }
+    let room = std.num.max(width * 4 / 5, 1)
+    if k.len(x) == 0 {
+        let (letters, keep) = ([c for c in whole.chars()], std.num.max(room, 10) - 7)
+        let (front, back, s) = (keep * 2 / 3, keep - keep * 2 / 3, "")
+        for i in 0..front { s.push_scalar(letters[i]) }
+        s.push("<<${letters.len() - front - back}>>")
+        for i in letters.len() - back..letters.len() { s.push_scalar(letters[i]) }
+        return s
+    }
+    let (args, front, back) = (k.args(x), 0u64, 0u64)
+    // How long it is without any part, and then with each one that there is room for, and a letter between it and the next.
+    let used = 4 + "${args.len()}".len() + (if k.what(x) == PLUS { 0 } else if k.what(x) == LIST { 2 } else { w.written(k.head(x)).text.char_count() + 2 })
+    while front + back < args.len() - 1 {
+        let next = w.written(args[if (front + back) % 3 != 2 { front } else { args.len() - 1 - back }]).text.char_count() + 1
+        if used + next > room { break }
+        used += next
+        if (front + back) % 3 != 2 { front += 1 } else { back += 1 }
+    }
+    let parts = [w.written(a).text.clone() for a in args[0..front]]
+    parts.push("<<${args.len() - front - back}>>")
+    for a in args[args.len() - back..] { parts.push(w.written(a).text.clone()) }
+    if k.what(x) == LIST { "{${std.text.join(parts, ",")}}" } else if k.what(x) == PLUS { std.text.join(parts, "+").replace("+-", "-") } else { "${w.written(k.head(x)).text}(${std.text.join(parts, ",")})" }
+}
+/// `Shallow(x, {depth, length})`: `<<1>>` for what lies deeper, which is 4 if nothing is said, and `<<15>>` for so many arguments beyond the first ten.
+fn Writer.shallow(w: Writer, x: Term, depth: i64, length: i64) -> str {
+    let k = w.k
+    if !k.is_applied(x) { return w.written(x).text }
+    if depth <= 1 { return "<<1>>" }
+    let (many, parts) = (k.len(x).to_i64(), Vec.new<str>())
+    for i in 0..std.num.min(many, length) { parts.push(w.shallow(k.arg(x, i.to_u64()), depth - 1, length)) }
+    if many > length { parts.push("<<${many - length}>>") }
+    let inner = std.text.join(parts, ",")
+    if k.what(x) == LIST { "{$inner}" } else { "${w.written(k.head(x)).text}($inner)" }
+}

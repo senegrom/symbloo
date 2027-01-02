@@ -296,6 +296,7 @@ Integrate(Abs(x^2-2*x),{x,-10,10})	3.2.0 does not find it	2008/3
 Integrate(Abs(Sin(x)),{x,0,10})	3.2.0 does not find it	7+Cos(10)
 Integrate(UnitStep(x)*E^(-x),{x,-Infinity,Infinity})	3.2.0 does not find it	1
 Integrate(Abs(x),{x,1,-2})	3.2.0 does not find it	-5/2
+Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity})	3.2.0 does not find it	E^(-a)
 Integrate(Abs(1/x),{x,-1,1})	it stays, but another form of it	Integrate(1/Abs(x),{x,-1,1})
 Integrate(x-Abs(1/x),{x,-1,1})	it stays, but another form of it	Integrate(x-1/Abs(x),{x,-1,1})
 Integrate(Abs(x)/(x-1/3)^2,{x,-1,1})	it stays, but another form of it	Integrate(Abs(x)/(1/3-x)^2,{x,-1,1})
@@ -324,7 +325,11 @@ Integrate(E^x/(6*(3+2*Sqrt(3))-6*(1+Sqrt(3))*x+Sqrt(3)*x^2),x)	not found here	In
 Integrate(Tan(Sqrt(x^2+1)),x)	not found here	Integrate(Tan(Sqrt(1+x^2)),x)
 Integrate(t^2*UnitStep(t-2),t)	3.2.0 does not find it	Piecewise({{0,t<=2}},-8/3+t^3/3)
 Integrate(Cos(t)*UnitStep(2-t),t)	3.2.0 does not find it	Piecewise({{Sin(t),t<=2}},Sin(2))
-Integrate(x*Sign(x-2*c),{x,c,5*c})	the sign before	Integrate(-x*Sign(2*c-x),{x,c,5*c})
+Integrate(Abs(x-b),{x,0,3*b})	3.2.0 does not find it	5/2*b^2
+Integrate(x*Sign(x-2*c),{x,c,5*c})	3.2.0 does not find it	9*c^2
+Integrate(Abs(x-b)*x,{x,-b,2*b})	3.2.0 does not find it	b^3/6
+Integrate(UnitStep(x-b),{x,0,3*b})	3.2.0 does not find it	2*b
+Integrate(x*UnitStep(x-c),{x,-c,2*c})	3.2.0 does not find it	3/2*c^2
 Integrate((ArcTan(4*x)-ArcTan(5*x))/x,{x,0,Infinity})	not found here	Integrate((ArcTan(4*x)-ArcTan(5*x))/x,{x,0,Infinity})
 Integrate(BesselJ(1,x),x)	3.2.0 does not find it	-BesselJ(0,x)
 Integrate(x^2*(x^2-1)^(1/3)/(2*x^4-5),{x,1,2})	it stays, but another form of it	Integrate((x^2*(-1+x^2)^(1/3))/(-5+2*x^4),{x,1,2})
@@ -900,7 +905,7 @@ Series(ArcSinh(x),{x,I,2})	3.2.0 leaves a function of a series	I*1/2*Pi+(Sqrt(2)
 Series(Sqrt(-1+x),{x,0,2})	the rest begins with the next power	I-I*1/2*x-I*1/8*x^2+O(x)^3
 Series(Sqrt(-1+I*x),{x,0,2})	not found here	Series(Sqrt(-1+I*x),{x,0,2})
 Limit(ExpIntegralEi(-x-2*I),x->Infinity)	not found here	Limit(ExpIntegralEi(-I*2-x),x->Infinity)
-Limit(ExpIntegralEi(-2-I*x),x->0,Direction->"FromAbove")	not found here	Limit(ExpIntegralEi(-2-I*x),x->0,Direction->"FromAbove")
+Limit(ExpIntegralEi(-2-I*x),x->0,Direction->"FromAbove")	not found here	Limit(ExpIntegralEi(-2-I*x),x->0,Direction->FromAbove)
 Limit(CosIntegral(-x-I),x->Infinity)	not found here	Limit(CosIntegral(-I-x),x->Infinity)
 Limit((Log(-2+I*y)-Log(2)+I*Pi)/y,y->0,Direction->"FromBelow")	3.2.0 does not find it	-I*1/2
 Limit(Log(-1+I*x),x->0,Direction->"FromBelow")	3.2.0 is wrong, as numbers say	-I*Pi
@@ -1159,6 +1164,7 @@ Integrate(1/(x^2+1),{x,-2*I,2*I})	not found here	Integrate(1/(1+x^2),{x,-I*2,I*2
 Integrate(1/(x^3-x),{x,2,Infinity})	another form of the same	Log(2)-Log(3)/2
 Integrate(x^(-n),{x,1,Infinity})	3.2.0 does not find it	-1/(1-n)
 Integrate(x^(a-1)/(1+x),{x,0,Infinity})	3.2.0 does not find it	Pi*Csc(a*Pi)
+Integrate(Abs(x),{x,-a,a})	3.2.0 does not find it	a^2
 Integrate(x*Tan(x),{x,0,Pi/4})	not found here	Integrate(x*Tan(x),{x,0,Pi/4})
 Integrate(Log(Tan(x)),{x,0,Pi/2})	3.2.0 does not find it	0
 Integrate(BesselJ(0,x),{x,0,Infinity})	3.2.0 does not find it	1
@@ -1539,6 +1545,7 @@ Integrate(E^(-p*x)*BesselJ(0,q*x),{x,0,Infinity},Assumptions->p>0&&q>0)	3.2.0 do
 Integrate(Cos(x)/x^(1/3),{x,0,Infinity})	3.2.0 is wrong, as numbers say	Gamma(2/3)/2
 Integrate(Sin(x)/x^(3/2),{x,0,Infinity})	another form of the same	Sqrt(2*Pi)
 Integrate(x^(s-1)*Sin(a*x),{x,0,Infinity},Assumptions->-1<s&&s<1&&a>0)	3.2.0 does not find it	(Gamma(s)*Sin(1/2*Pi*s))/a^s
+Integrate(Abs(x-y),{x,0,a},{y,0,a})	3.2.0 does not find it	a^3/3
 Sum((-1)^k/(2*k+1)^2,{k,0,Infinity})	3.2.0 does not find it	Catalan
 Sum((-1)^k/(2*k+1)^5,{k,0,Infinity})	3.2.0 does not find it	5/1536*Pi^5
 Sum((-1)^k/(k^2+2)^2,{k,0,Infinity})	3.2.0 does not find it	1/8+1/32*Pi^2*Csch(Pi/Sqrt(2))^2+(Pi*Csch(Sqrt(2)*Pi))/(8*Sqrt(2))+1/32*Pi^2*Sech(Pi/Sqrt(2))^2
@@ -1546,7 +1553,7 @@ Sum(Sqrt(k)-Sqrt(k+1),{k,1,Infinity})	3.2.0 does not find it	-Infinity
 N(Sum(If(PrimeQ(k),1/k^2,0),{k,1,Infinity}))	it stays, but another form of it	N(Sum(If(PrimeQ(k),1/k^2,0),{k,1,Infinity}))
 Sum(1.0*k^2,{k,1,10})	decimals stay decimals	385.0
 Limit(BesselK(1/3,t)*Sqrt(t)*E^t,t->Infinity)	3.2.0 is wrong, as numbers say	Sqrt(Pi/2)
-Grad(x*y,{x,y},"Polar")	not found here	Grad(x*y,{x,y},"Polar")
+Grad(x*y,{x,y},"Polar")	not found here	Grad(x*y,{x,y},Polar)
 Dt(f(x,y))	it stays, but another form of it	Dt(y)*Derivative(0,1)[f][x,y]+Dt(x)*Derivative(1,0)[f][x,y]
 D(If(x>0,x^2,-x),x)	3.2.0 does not find it	If(x>0,2*x,-1)
 D(x->x^2,x)	3.2.0 does not find it	1->2*x

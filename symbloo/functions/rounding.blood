@@ -246,7 +246,7 @@ fn Kernel.sinc(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 fn Kernel.real_root(mut k: Kernel, t: Term, x: Term, n: Term) -> Option<Term> fails { GivenUp } {
     let .Some(m) = k.small(n) else { return .None }
     let sign = k.sign_or_way(x)?
-    if m == 0 || sign == .Some(-1) && m % 2 == 0 { k.say("Surd: ${k.shown(t)} has no real value."); return .Some(Term.of(INDETERMINATE)) }
+    if m == 0 || sign == .Some(-1) && m % 2 == 0 { k.say("Surd::noneg: ${k.shown(t)} has no real value."); return .Some(Term.of(INDETERMINATE)) }
     let .Some(s) = sign else { return if m < 0 && m > std.i64.MIN { .Some(k.over(ONE, if m == -1 { x } else { k.make(SURD, [x, k.whole(-m)]) })) } else { .None } }
     let root = k.make(POWER, [if s < 0 { k.negated(x)? } else { x }, k.make(POWER, [n, MINUS_ONE])])
     .Some(if s < 0 { k.make(TIMES, [MINUS_ONE, root]) } else { root })

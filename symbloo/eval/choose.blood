@@ -48,8 +48,12 @@ fn Kernel.switch(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
 }
 /// `a; b; c`: the value of the last one.
 fn Kernel.one_after_the_other(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
-    let last = Term.of(NULL)
-    for a in k.args(t) { last = k.evaluate(a)? }
+    let (last, i) = (Term.of(NULL), 0u64)
+    while i < k.len(t) {
+        let value = try k.evaluate(k.arg(t, i))
+        i += 1
+        if value is .Err(_) && k.after_label(t)? is .Some(at) { k.count_step()?; i = at; last = Term.of(NULL) } else { last = value? }
+    }
     last
 }
 
@@ -80,7 +84,7 @@ fn Kernel.question(mut k: Kernel, name: u32, x: Term) -> Option<Term> fails { Gi
 fn Kernel.release(mut k: Kernel, t: Term) -> Term {
     if !k.is_applied(t) { return t }
     match k.what(t) {
-        HOLD | HOLD_FORM | HOLD_PATTERN | DEFER => if k.len(t) == 1 { k.arg(t, 0) } else { k.make(SEQUENCE, k.args(t)) }
+        HOLD | HOLD_FORM | HOLD_PATTERN | HOLD_COMPLETE | HOLD_COMPLETE_FORM | DEFER => if k.len(t) == 1 { k.arg(t, 0) } else { k.make(SEQUENCE, k.args(t)) }
         _ => { let args = [k.release(a) for a in k.args(t)]; k.apply(k.release(k.head(t)), args) }
     }
 }
