@@ -1,0 +1,319 @@
+/// What follows from the eigenvalues of a matrix: functions of it, as `MatrixExp`, `MatrixLog` and powers with any exponent, its form of Jordan, its minimal polynomial; and its adjugate.
+///
+/// An exact function is the sum of all residues of `f(z)*adj(z-m)/det(z-m)`, by A. L. Cauchy. The adjugate is a polynomial in `z` whose matrices take no division (D. K. Faddeev, U. Le Verrier), so nobody has to ask whether something is 0, and a matrix without enough eigenvectors is nothing special. With decimals the form of Schur is taken, and
+/// the recurrence of B. N. Parlett; eigenvalues that lie too close together are moved apart by next to nothing, once to the one side and once to the other, and only what both agree on is told.
+// After MatrixExp.java, MatrixFunction.java, JordanDecomposition.java and LinearAlgebra.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `adj(z-m)` is the sum of `parts[i]*z^i`, and `det(z-m)` has the coefficients `poly`, that of the highest power first.
+struct Resolvent { ls: Letters, parts: Vec<Vec<Vec<Ratio>>>, poly: Vec<Ratio> }
+fn Kernel.resolvent(mut k: Kernel, rows: Vec<Vec<Term>>) -> Option<Resolvent> fails { GivenUp } {
+    let .Some(m) = k.exact_rows(rows)? else { return .None }
+    let (n, c, zero, one) = (rows.len(), k.berkowitz(m)?, Ratio.whole(Poly.zero(m.ls.len())), Ratio.whole(Poly.number(Whole.of(1), m.ls.len())))
+    let now = [[if i == j { one.clone() } else { zero.clone() } for j in 0..n] for i in 0..n]
+    let parts: Vec<Vec<Vec<Ratio>>> = [now.clone()]
+    for step in 1..n {
+        let next: Vec<Vec<Ratio>> = []
+        for i in 0..n {
+            let row: Vec<Ratio> = []
+            for j in 0..n { let x = k.sum_of_products(m.ls, m.rows[i], [r[j].clone() for r in now])?; row.push(if i == j { ls_reduced(m.ls, x.add(c[step], k.limits)?, k.limits)? } else { x }) }
+            next.push(row)
+        }
+        now = next
+        parts.push(now.clone())
+    }
+    parts.reverse()
+    .Some(Resolvent { ls: m.ls.clone(), parts, poly: c })
+}
+/// `Adjugate(m)`, for which `m.Adjugate(m)` is `Det(m)` times the identity.
+fn Kernel.adjugate(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.square_in(x) else { return .None }
+    let .Some(r) = k.resolvent(rows)? else { return .None }
+    let all: Vec<Vec<Term>> = []
+    for row in r.parts[0] { let line: Vec<Term> = []; for a in row { line.push(k.sum_from(if rows.len() % 2 == 0 { a.neg() } else { a.clone() }, r.ls)?) }; all.push(line) }
+    .Some(k.matrix(all))
+}
+
+/// For each eigenvalue and each derivative of a function that is needed there, by what it has to be multiplied: `f(m)` is the sum of `f^(order)(at)/order!*by`.
+struct SpectralPart { at: Term, order: u64, by: Vec<Vec<Term>> }
+/// Nothing if there is no short formula for the eigenvalues.
+fn Kernel.spectral_parts(mut k: Kernel, rows: Vec<Vec<Term>>) -> Option<Vec<SpectralPart>> fails { GivenUp } {
+    let m = k.matrix(rows)
+    let .Some(values) = k.eigenvalues(m)? else { return .None }
+    if values.any({ v => k.is_long_number(v) }) { return .None }
+    let .Some(r) = k.resolvent(rows)? else { return .None }
+    let (n, poly, parts) = (rows.len(), Vec.new<Term>(), Vec.new<Vec<Vec<Term>>>())
+    for c in r.poly { poly.push(k.from_ratio(c, r.ls)?) }
+    poly.reverse()
+    for p in r.parts { let some: Vec<Vec<Term>> = []; for row in p { let line: Vec<Term> = []; for a in row { line.push(k.from_ratio(a, r.ls)?) }; some.push(line) }; parts.push(some) }
+    let all: Vec<SpectralPart> = []
+    for i in 0..n {
+        if values[0..i].to_vec().contains(values[i]) { continue }
+        let (at, times, powers) = (values[i], values.count({ v => v == values[i] }), Vec.new<Term>())
+        powers.push(ONE)
+        for _ in 0..n { powers.push(k.shorter(k.make(TIMES, [powers[powers.len() - 1], at]))?) }
+        // The first coefficients around the eigenvalue of `det(z-m)` without its zeros there, and then of the quotient of both, entry by entry.
+        let below: Vec<Term> = []
+        for s in 0..times { below.push(k.coefficient_around(poly, powers, times + s)?) }
+        if k.is_zero(below[0])? != .No { return .None }
+        let inverse = k.evaluate(k.make(POWER, [below[0], MINUS_ONE]))?
+        let quotients = [[Vec.new<Term>() for _ in 0..n] for _ in 0..n]
+        for a in 0..n { for b in 0..n { for s in 0..times {
+            k.count_step()?
+            let sum: Vec<Term> = [k.coefficient_around([p[a][b] for p in parts], powers, s)?]
+            for l in 1..=s { sum.push(k.make(TIMES, [MINUS_ONE, below[l], quotients[a][b][s - l]])) }
+            // With a root below the line it can be shorter.
+            let above = k.shorter(k.make(PLUS, sum))?
+            let (one, other) = (k.evaluate(k.make(TIMES, [inverse, above]))?, k.shorter(k.make(TIMES, [inverse, above]))?)
+            quotients[a][b].push(if k.notes[one.at.to_u64()].size < k.notes[other.at.to_u64()].size { one } else { other })
+        } } }
+        for order in 0..times {
+            let by = [[quotients[a][b][times - 1 - order] for b in 0..n] for a in 0..n]
+            // Of a matrix with enough eigenvectors no derivative is needed.
+            if order > 0 { let some = false; for row in by { for a in row { if !some && a != ZERO && k.is_zero(a)? == .No { some = true } } }; if !some { continue } }
+            all.push(SpectralPart { at, order, by })
+        }
+    }
+    .Some(all)
+}
+/// The coefficient of `(z-a)^s` in the polynomial with these coefficients, where `powers` has those of `a`.
+fn Kernel.coefficient_around(mut k: Kernel, c: [Term], powers: [Term], s: u64) -> Term fails { GivenUp } {
+    let terms: Vec<Term> = []
+    for i in s..c.len() { if c[i] != ZERO { terms.push(k.make(TIMES, [k.whole(how_many_choices(i, s).to_i64()), powers[i - s], c[i]])) } }
+    k.shorter(k.make(PLUS, terms))?
+}
+/// The shortest of the sum as it is, without brackets, as one quotient, and as a product.
+fn Kernel.shortest_of_sum(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    if k.what(t) != PLUS || k.notes[t.at.to_u64()].size > 400 { return t }
+    let best = t
+    for u in [k.expanded(t)?, k.simplest(t)?, k.factored(t)?] { if k.notes[u.at.to_u64()].size < k.notes[best.at.to_u64()].size { best = u } }
+    best
+}
+/// The function `f` of an exact matrix. Nothing if it has no value, or no derivative that is needed, at one of the eigenvalues.
+fn Kernel.exact_function(mut k: Kernel, f: Term, rows: Vec<Vec<Term>>) -> Option<Vec<Vec<Term>>> fails { GivenUp } {
+    let (.Some(parts), said) = (k.spectral_parts(rows)?, k.work.messages.len()) else { return .None }
+    let (n, x, terms, plain) = (rows.len(), k.name("z "), [[Vec.new<Term>() for _ in rows] for _ in rows], rows.all({ r => !r.any({ a => k.has_complex(a) }) }))
+    let general = k.evaluate(k.apply(f, [x]))?
+    for p in parts {
+        let value = if p.order == 0 { k.evaluate(k.apply(f, [p.at]))? } else { k.evaluate(k.fill(k.evaluate(k.make(DERIVE, [general, k.make(LIST, [x, k.whole(p.order.to_i64())])]))?, [(x, p.at)]))? }
+        if k.is_infinite(value) || k.has_part(value, Term.of(DERIVE)) { k.work.messages.truncate(said); return .None }
+        // `e^(a+b*I)` by sines, which cancel with those of the other eigenvalue if the matrix has no `I`.
+        if plain && k.is_power(value) && k.arg(value, 0) == Term.of(EULER) && k.has_complex(k.arg(value, 1)) { let (a, b) = k.sides(k.arg(value, 1), [])?; value = k.evaluate(k.formula_of("E^a*(Cos(b)+I*Sin(b))", [(k.name("a"), a), (k.name("b"), b)])?)? }
+        let by = k.fraction(Fraction.whole(Whole.product_of_steps(Whole.of(1), Whole.of(1), p.order)).inverse())
+        for i in 0..n { for j in 0..n { if p.by[i][j] != ZERO { terms[i][j].push(k.make(TIMES, [by, value, p.by[i][j]])) } } }
+    }
+    let all: Vec<Vec<Term>> = []
+    for r in terms { let row: Vec<Term> = []; for s in r { let sum = k.evaluate(k.make(PLUS, s))?; row.push(k.shortest_of_sum(sum)?) }; all.push(row) }
+    .Some(all)
+}
+
+/// The function `f` of a matrix of numbers, of which one is a decimal. Nothing if the two ways of moving eigenvalues apart do not agree.
+fn Kernel.function_by_digits(mut k: Kernel, f: Term, rows: Vec<Vec<Term>>) -> Option<Term> fails { GivenUp } {
+    let .Some(rough) = k.digital(rows)? else { return .None }
+    let (x, n) = (k.name("z "), rows.len())
+    let (general, (_, t), size) = (k.evaluate(k.apply(f, [x]))?, k.schur_digits(rough, true)?, size_of_digits(rough.rows))
+    // How many eigenvalues lie together at most, and how different the values of the function are in size.
+    let (together, low, high) = (1u64, std.i64.MAX, std.i64.MIN)
+    for i in 0..n {
+        let (many, .Some(v)) = ([j for j in 0..n].count({ j => t[i][i].sub(t[j][j], 60).size() < size - 20 }), k.value_at_digits(general, x, t[i][i], 30)?) else { return .None }
+        together = std.num.max(together, many)
+        if !v.is_zero() { low = std.num.min(low, v.size()); high = std.num.max(high, v.size()) }
+    }
+    let wanted = rough.w
+    let w = rough.w * (if together > 1 { together.to_i64() + 1 } else { 1 }) + std.num.max(high.saturating_sub(low), 0)
+    if w > MOST_FOR_MATRICES { return .None }
+    let .Some(d) = k.digital(rows, w / rough.w + 1)? else { return .None }
+    let (p, s) = k.schur_digits(d, true)?
+    // If nothing but rounding is left beside the diagonal, as for every matrix that is its own transpose, equal eigenvalues do no harm.
+    let apart = together > 1 && [i for i in 0..n].any({ i => [j for j in i + 1..n].any({ j => !s[i][j].is_zero() && s[i][j].size() > size - d.w + 40 }) })
+    if together > 1 && !apart { for i in 0..n { for j in i + 1..n { s[i][j] = zero_of_digits() } } }
+    let .Some(y) = k.by_parlett(general, x, p, s, d.w, if apart { size - wanted + 20 } else { -EXACT_BITS })? else { return .None }
+    let most = size_of_digits(y)
+    if apart {
+        let .Some(other) = k.by_parlett(general, x, p, s, d.w, size - wanted + 20, true)? else { return .None }
+        for i in 0..n { for j in 0..n { if y[i][j].sub(other[i][j], d.w).size() > most - wanted / 2 { return .None } } }
+    }
+    let least = std.num.min(most - wanted + 50, low - wanted + 50)
+    .Some(k.matrix([[k.entry_of_digits(z, rough.right, least) for z in r] for r in y]))
+}
+/// The value of an expression for a number in the place of a letter.
+fn Kernel.value_at_digits(mut k: Kernel, t: Term, x: Term, z: Complex, bits: i64) -> Option<Complex> fails { GivenUp } {
+    let .Some(v) = k.value_with(t, bits, [(x, k.number(.Complex { re: z.re.to_fraction(), im: z.im.to_fraction() }))])? else { return .None }
+    .Some(v.middle())
+}
+/// `f(p.t.p')` for a `t` with 0 below its diagonal: each diagonal of `f(t)` follows from those below it, for `t` and `f(t)` can be exchanged in their product. The `i`th eigenvalue is moved by `i*2^apart`, or to the other side.
+fn Kernel.by_parlett(mut k: Kernel, general: Term, x: Term, p: Vec<Vec<Complex>>, given: Vec<Vec<Complex>>, w: i64, apart: i64, back: bool = false) -> Option<Vec<Vec<Complex>>> fails { GivenUp } {
+    let (t, n) = (given.clone(), given.len())
+    if apart > -EXACT_BITS { for i in 1..n { t[i][i] = t[i][i].add(Complex.real(Real.small(if back { -i.to_i64() } else { i.to_i64() }, apart)), w) } }
+    let f = [[zero_of_digits() for _ in 0..n] for _ in 0..n]
+    for i in 0..n { let .Some(v) = k.value_at_digits(general, x, t[i][i], w)? else { return .None }; f[i][i] = v }
+    for by in 1..n { for i in 0..n - by {
+        k.count_step()?
+        let j = i + by
+        let sum = t[i][j].mul(f[j][j].sub(f[i][i], w), w)
+        for m in i + 1..j { sum = sum.add(t[i][m].mul(f[m][j], w), w).sub(f[i][m].mul(t[m][j], w), w) }
+        let below = t[j][j].sub(t[i][i], w)
+        if below.is_zero() { if !t[i][j].is_zero() || !sum.is_zero() { return .None }; continue }
+        f[i][j] = sum.div(below, w)
+    } }
+    .Some(k.times_digits(k.times_digits(p, f, w)?, turned_digits(p), w)?)
+}
+
+/// `MatrixFunction(f, m)`, also for decimals beside letters, which are fractions as long as it takes.
+fn Kernel.function_of_matrix(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.square_in(x) else { return .None }
+    let n = rows.len()
+    if !k.has_decimal(x) { let .Some(all) = k.exact_function(f, rows)? else { return .None }; return .Some(k.matrix(all)) }
+    if given_is_numeric(k, x) { return k.function_by_digits(f, rows)? }
+    let .Some(all) = k.exact_function(f, [[k.exactly(a) ?? k.rationalized(a) for a in r] for r in rows])? else { return .None }
+    for i in 0..n { for j in 0..n { all[i][j] = if all[i][j] == ZERO { k.double(0.0) } else { k.evaluate(k.with_numbers_as_decimals(all[i][j])?)? } } }
+    .Some(k.matrix(all))
+}
+/// Every part without letters as a decimal, but for `E` below an exponent that has some, and whole exponents.
+fn Kernel.with_numbers_as_decimals(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    if k.notes[t.at.to_u64()].numeric { return k.decimal(t)? ?? t }
+    if k.what(t) == TIMES || k.what(t) == PLUS {
+        // Numbers that stand side by side are one.
+        let (numbers, others): (Vec<Term>, Vec<Term>) = ([], [])
+        for a in k.args(t) { if k.notes[a.at.to_u64()].numeric { numbers.push(a) } else { others.push(k.with_numbers_as_decimals(a)?) } }
+        if !numbers.is_empty() && numbers != [MINUS_ONE] { let one = k.evaluate(k.apply(k.head(t), numbers))?; numbers = [k.decimal(one)? ?? one] }
+        numbers.append_move(move others)
+        return k.apply(k.head(t), numbers)
+    }
+    if !k.is_applied(t) { return t }
+    let args = k.args(t)
+    for i in 0..args.len() { if !(k.is_power(t) && (i == 0 && args[0] == Term.of(EULER) || i == 1 && k.whole_number(args[1]) is .Some(_))) { args[i] = k.with_numbers_as_decimals(args[i])? } }
+    k.apply(k.head(t), args)
+}
+/// `MatrixExp(m, v)` with its option `Parameter`, `MatrixLog(m)` and `MatrixFunction(f, m)`
+fn Kernel.matrix_function(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [PARAMETER, METHOD]) else { return .None }
+    let (name, n) = (k.what(t), args.len())
+    if name == MATRIX_FUNCTION { return if n == 2 && (k.what(args[0]) == FUNCTION || k.is_name(args[0])) { k.function_of_matrix(args[0], args[1])? } else { .None } }
+    if n > (if name == MATRIX_EXP { 2 } else { 1 }) || options[0] is .Some(_) && name != MATRIX_EXP { return .None }
+    let m = if options[0] is .Some(s) { k.evaluate(k.make(TIMES, [args[0], s]))? } else { args[0] }
+    let .Some(y) = k.function_of_matrix(Term.of(if name == MATRIX_EXP { EXP } else { LOG }), m)? else { return .None }
+    .Some(if n == 2 { k.make(DOT, [y, args[1]]) } else { y })
+}
+/// `MatrixPower(m, e, v)` for an `e` that is no whole number: the function `x^e` of the matrix. With a vector `v` the product of both.
+fn Kernel.any_matrix_power(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let (m, e) = (k.arg(t, 0), k.arg(t, 1))
+    let x = k.name("z ")
+    let value = if k.small(e) is .Some(whole) { k.matrix_power(m, whole)? } else if k.whole_number(e) is .Some(_) || k.what(e) == LIST { return .None } else { k.function_of_matrix(k.make(FUNCTION, [x, k.make(POWER, [x, e])]), m)? }
+    let .Some(y) = value else { return .None }
+    .Some(if n == 3 { k.make(DOT, [y, k.arg(t, 2)]) } else { y })
+}
+
+/// `Eigensystem(m, n)`: `{Eigenvalues(m, n), Eigenvectors(m, n)}`
+fn Kernel.eigensystem(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, _)) = k.options_behind(t, [METHOD]) else { return .None }
+    if args.len() > 2 || k.square_in(args[0]) is .None { return .None }
+    let (.Some(values), .Some(vectors)) = (k.eigenvalues(args[0])?, k.eigenvectors(args[0])?) else { return .None }
+    let .Some(places) = k.places_to_take(values.len().to_i64(), if args.len() == 2 { args[1] } else { Term.of(ALL) }) else { return .None }
+    .Some(k.make(LIST, [k.make(LIST, [values[i] for i in places]), k.make(LIST, [vectors[i] for i in places])]))
+}
+/// `MatrixMinimalPolynomial(m, x)`: the polynomial of the lowest degree that makes `m` 0, by the first power of `m` that is a sum of multiples of those before it.
+fn Kernel.minimal_polynomial_of(mut k: Kernel, m: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.square_in(m) else { k.say("MatrixMinimalPolynomial::matsq: ${k.shown(m)} is no square matrix."); return .None }
+    let (n, powers, now) = (rows.len(), Vec.new<Vec<Term>>(), k.identity(rows.len(), rows.len()))
+    for i in 0..=n { let flat: Vec<Term> = []; for r in k.args(now) { flat.append_move(k.args(r)) }; powers.push(flat); if i < n { now = k.multiplied(now, m)? } }
+    // One column for each power.
+    let .Some(r) = k.reduced_rows([[p[i] for p in powers] for i in 0..n * n], n + 1)? else { return .None }
+    let degree = r.pivots.len()
+    let terms: Vec<Term> = [k.make(POWER, [x, k.whole(degree.to_i64())])]
+    for i in 0..degree { if r.pivots[i] != i { return .None }; terms.push(k.make(TIMES, [k.negated(r.rows[i][degree])?, k.make(POWER, [x, k.whole(i.to_i64())])])) }
+    .Some(k.evaluate(k.make(PLUS, terms))?)
+}
+
+/// The chains of Jordan for one eigenvalue: `m-value` makes each vector of a chain the one before it, and the first one 0. Each begins with a vector from the end of the longest ones that are not there yet.
+fn Kernel.jordan_chains(mut k: Kernel, m: Term, value: Term, times: u64) -> Option<Vec<Vec<Term>>> fails { GivenUp } {
+    let n = k.len(m)
+    let b = k.evaluate(k.make(PLUS, [m, k.make(TIMES, [MINUS_ONE, value, k.identity(n, n)])]))?
+    let (spaces, power): (Vec<Vec<Term>>, Term) = ([[]], b)
+    while spaces[spaces.len() - 1].len() < times {
+        let .Some(r) = k.reduced_rows(k.rows_in(power) ?? [], n)? else { return .None }
+        let space = k.null_space(r, n)
+        if space.len() == spaces[spaces.len() - 1].len() { return .None }
+        spaces.push(space)
+        power = k.multiplied(power, b)?
+    }
+    // First from below: a vector that becomes 0, one that becomes this one, and so on. That gives the simplest numbers, but not all vectors begin a chain.
+    let (chains, found) = (Vec.new<Vec<Term>>(), 0u64)
+    for v in spaces[1] {
+        let (chain, more): (Vec<Term>, bool) = ([v], true)
+        found += 1
+        let said = k.work.messages.len()
+        while more && found < times { if k.linear_solve(b, chain[chain.len() - 1])? is .Some(u) { chain.push(u); found += 1 } else { more = false; k.work.messages.truncate(said) } }
+        chains.push(chain)
+    }
+    if found != times || !k.are_independent(chains)? {
+        chains = []
+        for deep in 1..spaces.len() {
+            let depth = spaces.len() - deep
+            // What is there already at this level: the space below it, and the vectors of the chains that begin higher up.
+            let known = spaces[depth - 1].clone()
+            for c in chains { known.push(c[depth - 1]) }
+            for v in spaces[depth] {
+                let with = known.clone()
+                with.push(v)
+                let .Some(r) = k.reduced_rows([k.args(a) for a in with], n)? else { return .None }
+                if r.pivots.len() < with.len() { continue }
+                let chain: Vec<Term> = [v]
+                for _ in 1..depth { chain.insert(0, k.evaluate(k.make(DOT, [b, chain[0]]))?) ?? () }
+                chains.push(chain)
+                known = with
+            }
+        }
+    }
+    chains.sort_by({ a, c => c.len().cmp(a.len()) })
+    .Some(chains)
+}
+fn Kernel.are_independent(mut k: Kernel, chains: Vec<Vec<Term>>) -> bool fails { GivenUp } {
+    let all: Vec<Vec<Term>> = []
+    for c in chains { for v in c { all.push(k.args(v)) } }
+    k.reduced_rows(all, all[0].len())? is .Some(r) && r.pivots.len() == all.len()
+}
+/// `JordanDecomposition(m)`: `{s, j}` with `m == s.j.Inverse(s)`, where `j` has the eigenvalues on its diagonal, and a 1 above each two that belong to one chain.
+fn Kernel.jordan(mut k: Kernel, m: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.square_in(m) else { return .None }
+    let .Some(values) = k.eigenvalues(m)? else { return .None }
+    if k.has_decimal(m) {
+        // With numbers only for a matrix that has enough eigenvectors, which then are the columns.
+        let .Some(vectors) = k.eigenvectors(m)? else { return .None }
+        let (s, d) = ([[k.arg(v, i) for v in vectors] for i in 0..rows.len()], [[if i == j { values[i] } else { k.double(0.0) } for j in 0..rows.len()] for i in 0..rows.len()])
+        if !(k.reduced_rows(s, rows.len(), true)? is .Some(r) && r.pivots.len() == rows.len()) { return .None }
+        return .Some(k.make(LIST, [k.matrix(s), k.matrix(d)]))
+    }
+    if values.any({ v => k.is_long_number(v) }) { return .None }
+    let (n, columns, j, different) = (rows.len(), Vec.new<Vec<Term>>(), [[ZERO for _ in rows] for _ in rows], Vec.new<Term>())
+    for v in values { if !different.contains(v) { different.push(v) } }
+    different.sort_by({ a, b => k.compare(a, b) })
+    for v in different {
+        let .Some(chains) = k.jordan_chains(m, v, values.count({ u => u == v }))? else { return .None }
+        for c in chains { for i in 0..c.len() { let at = columns.len(); if at == n { return .None }; j[at][at] = v; if i + 1 < c.len() { j[at][at + 1] = ONE }; columns.push(k.args(c[i])) } }
+    }
+    if columns.len() != n { return .None }
+    .Some(k.make(LIST, [k.matrix([[columns[b][a] for b in 0..n] for a in 0..n]), k.matrix(j)]))
+}
+/// `JordanReduce(m)`: only the second of the two. The blocks stand in the order of the eigenvalues if these are all different, and otherwise by their real parts, the shorter ones of an eigenvalue first.
+fn Kernel.jordan_form(mut k: Kernel, m: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(rows), .Some(values)) = (k.square_in(m), k.eigenvalues(m)?) else { return .None }
+    let (n, j, blocks) = (rows.len(), [[ZERO for _ in rows] for _ in rows], Vec.new<(Term, u64)>())
+    if k.has_decimal(m) || values.any({ v => k.is_long_number(v) }) { return .None }
+    let different: Vec<Term> = []
+    for v in values { if !different.contains(v) { different.push(v) } }
+    if different.len() < n && different.len() > 1 {
+        let keys: Vec<(Term, Near)> = []
+        for v in different { let .Some(x) = k.near(v)? else { return .None }; keys.push((v, x)) }
+        keys.sort_by({ a, b => if a.1.re != b.1.re { if a.1.re < b.1.re { .Less } else { .Greater } } else if a.1.im < b.1.im { .Less } else { .Greater } })
+        different = [x.0 for x in keys]
+    }
+    for v in different {
+        let .Some(chains) = k.jordan_chains(m, v, values.count({ u => u == v }))? else { return .None }
+        chains.reverse()
+        for c in chains { blocks.push((v, c.len())) }
+    }
+    let at = 0u64
+    for (v, size) in blocks { for i in 0..size { if at == n { return .None }; j[at][at] = v; if i + 1 < size { j[at][at + 1] = ONE }; at += 1 } }
+    .Some(k.matrix(j))
+}

@@ -264,11 +264,26 @@ fn Kernel.put_spread(k: Kernel, args: [Term], from: Term, mut all: Vec<Term>) {
     for a in args { if k.is_applied(a) && k.head(a) == from { k.put_spread(k.parts_of(a), from, mut all) } else { all.push(a) } }
 }
 
+/// Whether it stands for a whole array of which the entries are not known: what has the mark `NonThreadable`, and a product or a function that goes entry by entry with such a one in it.
+fn Kernel.is_whole_array(k: Kernel, t: Term, depth: u64 = 0) -> bool {
+    if k.is_name(t) { return k.marks(t) & IS_NON_THREADABLE != 0 }
+    if !k.is_applied(t) || depth > 20 { return false }
+    let (name, marks) = (k.what(t), k.marks(k.head(t)))
+    marks & IS_NON_THREADABLE != 0 || is_constant_array(name) || name == NOBODY && k.symbol_parts(k.head(t)) is .Some(_) || (name == DOT || name == ARRAY_DOT || marks & IS_LISTABLE != 0) && k.parts_of(t).any({ a => k.is_whole_array(a, depth + 1) })
+}
 /// `f({a, b}, c)` as `{f(a, c), f(b, c)}`, and the same for the values of associations if there is no list. Nothing if there are neither, or if there are some of different lengths.
 fn Kernel.thread(mut k: Kernel, head: Term, args: [Term]) -> Option<Term> fails { GivenUp } {
     let lists = [a for a in args if k.what(a) == LIST]
     if args.any({ a => k.is_sealed(a) }) && !(lists.is_empty() && args.any({ a => k.what(a) == ASSOCIATION })) { return k.thread_sparse(head, args)? }
     if lists.is_empty() { return if args.any({ a => k.what(a) == ASSOCIATION }) { k.thread_associations(head, args) } else { .None } }
+    if args.any({ a => k.is_whole_array(a) }) {
+        // A whole array is no part of any entry. What stands beside it in a sum or a product goes on without it.
+        let (arrays, others) = ([a for a in args if k.is_whole_array(a)], [a for a in args if !k.is_whole_array(a)])
+        if head != Term.of(PLUS) && head != Term.of(TIMES) || others.len() < 2 { return .None }
+        let .Some(y) = k.thread(head, others)? else { return .None }
+        arrays.push(k.evaluate(y)?)
+        return .Some(k.evaluate(k.apply(head, arrays))?)
+    }
     let many = k.len(lists[0])
     if !lists.all({ l => k.len(l) == many }) { k.say("Thread::tdlen: Objects of unequal length cannot be combined."); return .None }
     let rows: Vec<Term> = []

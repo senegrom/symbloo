@@ -3,12 +3,16 @@
 namespace symbloo
 
 /// The options of the functions that the library knows, as they would be typed, and the names of these functions.
-const KNOWN_OPTIONS: [(str, str); 20] = [
+const KNOWN_OPTIONS: [(str, str); 27] = [
     ("{Heads->False}", "Apply Cases ComapApply Count Depth Level Map MapAll MapApply MapIndexed MemberQ Replace Scan"), ("{Heads->True}", "Activate Inactivate LeafCount Position")
-    ("{SameTest->Automatic}", "Complement Intersection Union FixedPoint FixedPointList"), ("{GaussianIntegers->False}", "Divisors DivisorSigma FactorInteger PrimeQ")
+    ("{SameTest->Automatic}", "Complement Intersection Union FixedPoint FixedPointList"), ("{GaussianIntegers->False}", "CompositeQ Divisors DivisorSigma FactorInteger PrimeQ")
     ("{Extension->None,Modulus->0,Trig->False}", "Cancel Together FactorSquareFree"), ("{Modulus->0,Trig->False}", "Apart"), ("{Trig->False}", "Numerator Denominator")
     ("{Method->Automatic,Modulus->0,Tolerance->Automatic,ZeroTest->Automatic}", "LinearSolve NullSpace RowReduce"), ("{Modulus->0,Tolerance->Automatic,ZeroTest->Automatic}", "Inverse MatrixRank")
-    ("{Method->Automatic,ZeroTest->Automatic}", "Eigenvectors"), ("{Method->Automatic}", "Eigenvalues ValueQ PrimePi"), ("{AllowedHeads->Automatic}", "ArrayDepth Dimensions")
+    ("{Method->Automatic,ZeroTest->Automatic}", "Eigenvectors Eigensystem"), ("{Method->Automatic}", "Eigenvalues ValueQ PrimePi"), ("{AllowedHeads->Automatic}", "ArrayDepth Dimensions")
+    ("{Method->Automatic,Modulus->0}", "Permanent"), ("{Method->Automatic,Parameter->1}", "MatrixExp"), ("{Tolerance->Automatic,ZeroTest->Automatic}", "PseudoInverse"), ("{Tolerance->Automatic}", "SingularValueList")
+    ("{TargetStructure->Automatic}", "CompanionMatrix DiagonalMatrix HankelMatrix LowerTriangularize ToeplitzMatrix UpperTriangularize VandermondeMatrix")
+    ("{SameTest->Automatic,Tolerance->Automatic}", "AntihermitianMatrixQ AntisymmetricMatrixQ DiagonalMatrixQ HermitianMatrixQ IndefiniteMatrixQ LowerTriangularMatrixQ NegativeDefiniteMatrixQ NegativeSemidefiniteMatrixQ NormalMatrixQ PositiveDefiniteMatrixQ PositiveSemidefiniteMatrixQ SymmetricMatrixQ UpperTriangularMatrixQ")
+    ("{Normalized->True,SameTest->Automatic,Tolerance->Automatic}", "OrthogonalMatrixQ UnitaryMatrixQ")
     ("{Assumptions->True,ComplexityFunction->Automatic,ExcludedForms->{}}", "Simplify"), ("{Assumptions->True}", "Series Refine"), ("{Modulus->0}", "Variables")
     ("{MaxIterations->65536}", "ReplaceRepeated"), ("{TraceDepth->Infinity}", "Trace TracePrint TraceScan"), ("{ResolveContextAliases->True}", "Contexts"), ("{WorkingPrecision->Automatic}", "Fit")
     ("{Assumptions->Automatic,GenerateConditions->True,GeneratedParameters->C,InverseFunctions->Automatic,MaxExtraConditions->0,MaxRoots->Infinity,Method->Automatic,Modulus->0,VerifySolutions->Automatic}", "Solve")
