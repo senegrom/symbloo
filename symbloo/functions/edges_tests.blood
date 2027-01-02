@@ -8,7 +8,7 @@ test "gigantic and tiny numbers are rounded as far as anybody can write that dow
         // What is 0 as far as anybody can see is nearer to 0 than to any other whole number, but nobody knows on which side.
         ("Round(Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)))", "0"), ("IntegerPart(Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)))", "0"), ("Floor(4*ArcTan(1/5)-ArcTan(1/239)-Pi/4)", "Floor(-Pi/4-ArcTan(1/239)+4*ArcTan(1/5))"), ("Round(10^10*(Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6)))+1/10^10^10)", "0"),
         // Functions with names of their own do not write it down either.
-        ("N(Gamma(10^10^10))", "Gamma(10^10000000000)"), ("Sign(Erf(E^(-10^13)))", "Sign(Erf(1/E^10000000000000))"), ("Im(Ceiling(GoldenRatio,10^10^10),-1.0)", "Im(10^10000000000,-1.0)"), ("Abs(Surd(Cosh(),3))", "Abs(Surd(Cosh(),3))"),
+        ("N(Gamma(10^10^10))", "Overflow()"), ("Sign(Erf(E^(-10^13)))", "Sign(Erf(1/E^10000000000000))"), ("Im(Ceiling(GoldenRatio,10^10^10),-1.0)", "Im(10^10000000000,-1.0)"), ("Abs(Surd(Cosh(),3))", "Abs(Surd(Cosh(),3))"),
         ("Rationalize(10^10^10,1/10)", "10^10000000000"), ("Rationalize(E^(10^11),1/10)", "E^100000000000"), ("Rationalize(E^(-10^11),1/10)", "0"), ("Rationalize(2+E^(-10^11)*I,1/10)", "2")] {
         assert "$text is ${k.value_of(text)}" == "$text is $wanted"
     }
@@ -52,8 +52,8 @@ test "the parts of powers with a base below 0 are those of the power, whatever n
 }
 test "powers of decimals have all their digits, and the smaller one of two parts as well" {
     let k = Kernel.new()
-    for (text, wanted) in [("E^28.0", "1.446257064291475`*^12"), ("E^0.0", "1.0`"), ("E^1.0", "2.718281828459045`"), ("E^(-1.0)", "0.36787944117144233`"), ("Sqrt(-0.17956045842121604-2.1866894428188507*^-7*I)", "Complex(2.5801904282783743`*^-7,-0.42374574737840454`)"), ("I^2.0", "-1.0`"), ("E^1000.0", "Power(E, 1000.0`)"),
-        ("(1.0*^200+1.0*^200*I)^2", "Power(Complex(1.0`*^200,1.0`*^200), 2)"), ("(-2.0)^0.3", "Complex(0.7236485296064105`,0.996016752925812`)"), ("N((Sqrt(10^60+1)-10^30)*I+1)", "Complex(1.0`,5.0`*^-31)"),
+    for (text, wanted) in [("E^28.0", "1.446257064291475`*^12"), ("E^0.0", "1.0`"), ("E^1.0", "2.718281828459045`"), ("E^(-1.0)", "0.36787944117144233`"), ("Sqrt(-0.17956045842121604-2.1866894428188507*^-7*I)", "Complex(2.5801904282783743`*^-7,-0.42374574737840454`)"), ("I^2.0", "-1.0`"), ("E^1000.0", "1.970071114017`12.9546*^434"),
+        ("(1.0*^200+1.0*^200*I)^2", "Complex(0``-384.196,2`16.1051*^400)"), ("(-2.0)^0.3", "Complex(0.7236485296064105`,0.996016752925812`)"), ("N((Sqrt(10^60+1)-10^30)*I+1)", "Complex(1.0`,5.0`*^-31)"),
         ("ArcSec(1.0000000000078926)", "3.973053103598875`*^-6"), ("ArcCsc(0.9999999999997784)", "Complex(1.5707963267948966`,-6.657334537413937`*^-7)"), ("Tan(-0.0067732530701331934-14.137166940154069*I)", "Complex(-1.4238256988572008`*^-14,-0.999999999998949`)")] {
         assert "$text is ${k.write_full(k.evaluate(k.read(text)?)?)}" == "$text is $wanted"
     }
