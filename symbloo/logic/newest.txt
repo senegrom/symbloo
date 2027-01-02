@@ -1,0 +1,939 @@
+Resolve(ForAll(y, Implies(y>a, y>b)), Reals)	b<=a
+
+Conjunction(p || q, q)	p
+Conjunction((p || q) && (!p || r), {p})	q&&r
+Conjunction(p && q, {p, q})	False
+
+Disjunction(p && q, q)	p
+Disjunction(Xor(p, q, r), {q, r})	True
+Disjunction(Implies(p, q), {p, q})	True
+
+UnateQ(p || (q && r))	True
+UnateQ(Xor(p, q))	False
+UnateQ(!p && q)	False
+UnateQ(!p && q, {q})	True
+UnateQ(Implies(p, q), {p})	False
+UnateQ(True)	True
+
+SatisfiabilityInstances(Function({p,q}, p && !q))	{{True,False}}
+SatisfiabilityInstances(#1 && #2 &, All)	{{True,True}}
+SatisfiabilityCount(#1 || #2 || #3 &)	7
+SatisfiableQ(#1 && !#1 &)	False
+TautologyQ(#1 || !#1 &)	True
+
+BooleanTable({p||q,p&&q},{p,q})	{{True,True},{True,False},{True,False},{False,False}}
+TautologyQ(p||!p,{1})	TautologyQ(p||!p,{1})
+BooleanFunction(6,{p,q})	(p&&!q)||(!p&&q)
+BooleanFunction(6,2,{p,q},"CNF")	(!p||!q)&&(p||q)
+
+AnyTrue({1, 3, 4}, EvenQ)	True
+NoneTrue({1, 3, 5}, EvenQ)	True
+
+Resolve(Exists(b, Xor(a, b)))	True
+Resolve(ForAll(a, Exists(b, Equivalent(a, !b))))	True
+Resolve(Exists({a, b}, !a && b))	True
+Resolve(ForAll({a, b}, Nand(a, b)))	False
+Resolve(Exists(a, a && c))	c
+Resolve(ForAll(a, Implies(a, c)))	c
+Resolve(ForAll({a, b}, Equivalent(Nor(a, b), !a && !b)), Booleans)	True
+Resolve(Exists(a, Majority(a, c, d)), Booleans)	c||d
+Reduce(Exists(b, Xnor(a, b)))	True
+Reduce(ForAll(b, a || b))	a
+
+AllTrue({}, EvenQ)	True
+AllTrue({1, 2, 3, 4, 5, 6}, EvenQ)	False
+AllTrue({2, 4, 6, 8}, EvenQ)	True
+AllTrue({2, 6, x, 4, y}, # < 10 &)	x<10&&y<10
+AllTrue({12, 16, x, 14, y}, TrueQ(# < 10) &)	False
+AllTrue(f(1, 7, 3), OddQ)	True
+
+AnyTrue({}, EvenQ)	False
+AnyTrue({1, 2, 3, 4, 5, 6}, EvenQ)	True
+AnyTrue(EvenQ)[{1, 2, 3, 4, 5, 6}]	True
+AnyTrue({1, 3, 5}, EvenQ)	False
+AnyTrue({12, 16, x, 14, y}, # < 10 &)	x<10||y<10
+AnyTrue({12, 16, x, 14, y}, TrueQ(# < 10) &)	False
+AnyTrue(f(2, 7, 6), OddQ)	True
+
+Between(a,{x,y})	x<=a<=y
+Between(a,{{x1,y1},{x2,y2}})	x1<=a<=y1||x2<=a<=y2
+Between(a,Interval({x1,y1},{x2,y2}))	x1<=a<=y1||x2<=a<=y2
+Between(42,{1,42})	True
+Between(42,{{1,42}})	True
+Between(42,{1,41})	False
+Between(42,{43,50})	False
+Between(42,{42,42})	True
+Between(3,{E,Pi})	True
+Select({5, 10, 15, 20, 25}, Between({10, 20}))	{10,15,20}
+Between({4, 10})[6]	True
+Between({4, 10})[206]	False
+Between({2,5})/@ Range(7)	{False,True,True,True,True,False,False}
+Between(7, Interval({0, 10}))	True
+
+BooleanConvert((a && !b || !a && b) && (c && b && !a && !d && !e || c && !b && a && !d && !e || c && !b && !a && d && !e || c && !b && !a && !d && e || !c && b && a && !d && !e || !c && b && !a && d && !e || !c && b && !a && !d && e || !c && !b && a && d && !e || !c && !b && a && !d && e || !c && !b && !a && d && e) && (a && !f || !a && f) && (e && !c || !e && c), "CNF")	(!a||!b)&&(!a||!c||!e)&&(!a||!c||!f)&&(!a||c||e)&&(!a||!d)&&(!a||!e||!f)&&(a||b)&&(!b||!c||!e)&&(!b||!c||f)&&(!b||c||e)&&(!b||!d)&&(!b||!e||f)
+BooleanConvert((a||b)&&(c||d), "CNF")	(a||b)&&(c||d)
+BooleanConvert(a&&!b||!a&&c||b&&!c, "DNF")	(a&&!b)||(!a&&c)||(b&&!c)
+BooleanConvert(Implies(x, y), "CNF")	!x||y
+BooleanConvert(! (a && b), "CNF")	!a||!b
+BooleanConvert(! (a || b || c), "CNF")	!a&&!b&&!c
+BooleanConvert(Xor(x,y), "CNF")	(!x||!y)&&(x||y)
+BooleanConvert(Xnor(x,y))	(x&&y)||(!x&&!y)
+BooleanConvert(Xnor(x,y), "CNF")	(!x||y)&&(x||!y)
+BooleanConvert(Xor(p,q,r),"CNF")	(!p||!q||r)&&(!p||q||!r)&&(p||!q||!r)&&(p||q||r)
+BooleanConvert(Nand(p, q, r), "CNF")	!p||!q||!r
+BooleanConvert(!Nand(p, q, r), "CNF")	p&&q&&r
+BooleanConvert(Nor(p, q, r), "CNF")	!p&&!q&&!r
+BooleanConvert(!Nor(p, q, r), "CNF")	p||q||r
+BooleanConvert(! (a && b), "CNF")	!a||!b
+BooleanConvert(! (a || b || c), "CNF")	!a&&!b&&!c
+BooleanConvert(Equivalent(x, y, z), "CNF")	(!x||y)&&(!x||z)&&(x||!y)&&(y||!z)
+BooleanConvert(Implies(x, y))	!x||y
+BooleanConvert(! (a && b))	!a||!b
+BooleanConvert(! (a || b || c))	!a&&!b&&!c
+BooleanConvert(Xor(x,y))	(x&&!y)||(!x&&y)
+BooleanConvert(Xor(p,q,r))	(p&&q&&r)||(p&&!q&&!r)||(!p&&q&&!r)||(!p&&!q&&r)
+BooleanConvert(Nand(p, q, r))	!p||!q||!r
+BooleanConvert(!Nand(p, q, r))	p&&q&&r
+BooleanConvert(Nor(p, q, r))	!p&&!q&&!r
+BooleanConvert(!Nor(p, q, r))	p||q||r
+BooleanConvert(! (a && b))	!a||!b
+BooleanConvert(! (a || b || c))	!a&&!b&&!c
+BooleanConvert(Equivalent(x, y, z))	(x&&y&&z)||(!x&&!y&&!z)
+BooleanConvert(Implies(x, y), "DNF")	!x||y
+BooleanConvert(! (a && b), "DNF")	!a||!b
+BooleanConvert(! (a || b || c), "DNF")	!a&&!b&&!c
+BooleanConvert(Xor(x,y), "DNF")	(x&&!y)||(!x&&y)
+BooleanConvert(Nand(p, q, r), "DNF")	!p||!q||!r
+BooleanConvert(!Nand(p, q, r), "DNF")	p&&q&&r
+BooleanConvert(Nor(p, q, r), "DNF")	!p&&!q&&!r
+BooleanConvert(!Nor(p, q, r), "DNF")	p||q||r
+BooleanConvert(! (a && b), "DNF")	!a||!b
+BooleanConvert(! (a || b || c), "DNF")	!a&&!b&&!c
+BooleanConvert(Equivalent(x, y, z), "DNF")	(x&&y&&z)||(!x&&!y&&!z)
+
+BooleanConvert(Implies(q, p), "IF")	If(q,If(p,True,False),True)
+BooleanConvert(w && (v || u), "IF")	If(w,If(v,True,If(u,True,False)),False)
+BooleanConvert(x > 0 && y, "IF")	If(x>0,If(y,True,False),False)
+BooleanConvert(p && (q || !r), "BDT")	p&&(q||(!q&&!r))
+BooleanConvert((v || u) && w, "BDT")	(v&&w)||(!v&&u&&w)
+BooleanConvert(Equivalent(p, q), "BDT")	(p&&q)||(!p&&!q)
+TautologyQ(Equivalent(BooleanConvert(Majority(p, q, r), "BDT"), Majority(p, q, r)))	True
+BooleanConvert(p || !p, "BDT")	True
+BooleanConvert(p && !p, "IF")	False
+BooleanTable(BooleanConvert(Xor(p, q, r, s), "BDT"), {p, q, r, s}) == BooleanTable(Xor(p, q, r, s), {p, q, r, s})	True
+TautologyQ(Equivalent(BooleanConvert(Majority(p, q, r), "IF"), Majority(p, q, r)))	True
+BooleanConvert(If(p, q, !q))	(p&&q)||(!p&&!q)
+BooleanConvert(Function(#1 && #2), "IF")	If(#1,If(#2,True,False),False)&
+BooleanConvert(Function(#1 && #2), "BDT")	#1&&#2&
+
+BooleanConvert(p || q || r, "IMPLIES")	!p⇒(!q⇒r)
+BooleanConvert(a || !b, "IMPLIES")	!a⇒!b
+BooleanConvert(!a && b, "IMPLIES")	!(!a⇒!b)
+BooleanConvert(Implies(a, Implies(b, c)), "IMPLIES")	a⇒(b⇒c)
+TautologyQ(Equivalent(BooleanConvert(Xor(p, q, r, s), "IMPLIES"), Xor(p, q, r, s)))	True
+BooleanConvert(Function(#1 && #2), "IMPLIES")	!(#1⇒!#2)&
+TautologyQ(Equivalent(BooleanConvert(Majority(p, q, r), "IMPLIES"), Majority(p, q, r)))	True
+BooleanConvert(p || !p, "IMPLIES")	True
+
+g = BooleanConvert(q || !p, "BFF"); Head(g)[False, False]	True
+BooleanConvert(g)	!p||q
+TautologyQ(Equivalent(BooleanConvert(BooleanConvert(Xor(p, q, r), "BFF")), Xor(p, q, r)))	True
+BooleanConvert(BooleanConvert(p && q, "BFF"), "IF")	If(p,If(q,True,False),False)
+BooleanConvert(False, "BFF")	False
+
+BooleanCountingFunction({2}, {a, b, c})	(a&&b&&!c)||(a&&!b&&c)||(!a&&b&&c)
+BooleanCountingFunction(1, {a, b, c})	(!a&&!b)||(!a&&!c)||(!b&&!c)
+BooleanCountingFunction(3, {a, b, c})	True
+BooleanCountingFunction({0}, {a, b, c})	!a&&!b&&!c
+Count(BooleanTable(BooleanCountingFunction({2, 3}, {a, b, c, d}), {a, b, c, d}), True)	10
+BooleanCountingFunction({2, 3}, {a, b, c, d})	(a&&b&&!c)||(a&&!b&&c)||(a&&!b&&d)||(!a&&b&&d)||(!a&&c&&d)||(b&&c&&!d)
+Length(BooleanCountingFunction({2, 3}, {a, b, c, d}))	6
+Count(BooleanTable(BooleanCountingFunction({0, 4, 2}, {a, b, c, d}), {a, b, c, d}), True)	8
+Count(BooleanTable(BooleanCountingFunction({1}, 3), {a, b, c}), True)	3
+Count(BooleanTable(BooleanCountingFunction({2}, {a, b, c}, "CNF"), {a, b, c}), True)	3
+
+b=BooleanFunction("BDD" -> {-3, 0, 1, -2, 1, 3, -1, 2, 1, -1})	BooleanFunction(Index: 8 Number of variables: 3)
+BooleanConvert(b)	!#1&&#2&&#3&
+BooleanFunction(127,{"", x, y})	!||!x||!y
+f=BooleanFunction(42,3)	BooleanFunction(Index: 42 Number of variables: 3)
+f(True,False)	BooleanFunction(Index: 42 Number of variables: 3)[True,False]
+BooleanConvert(f(True,False,x), "DNF")	x
+f(True,False,False)	False
+BooleanConvert(f, "DNF")	(!#1&&#3)||(!#2&&#3)&
+BooleanConvert(BooleanFunction({{True, True} -> True}, {x,y}))	True
+BooleanConvert(BooleanFunction({{False, True} -> True,{True, False} -> True,{True, True} ->True}, {x,y}))	True
+BooleanConvert(BooleanFunction({{True, True} -> True, {False, True} -> False}, {x,y}))	x
+f=BooleanConvert(!#1&&!#2 &, "BFF")	BooleanFunction(Index: 1 Number of variables: 2)&
+BooleanConvert(f)	!#1&&!#2&
+f=BooleanConvert(Xor(x,y,z), "BFF")	BooleanFunction(Index: 150 Number of variables: 3)[x,y,z]
+BooleanConvert(Xor(x,y,z))	(x&&y&&z)||(x&&!y&&!z)||(!x&&y&&!z)||(!x&&!y&&z)
+f=BooleanFunction(30, {x, y, z})	(x&&!y&&!z)||(!x&&y)||(!x&&z)
+
+BooleanFunction({True,False,False,True})	BooleanFunction(Index: 9 Number of variables: 2)
+BooleanTable(BooleanFunction({0,1,1,0,1,0,0,0}))	{False,True,True,False,True,False,False,False}
+BooleanFunction({True,False,True,True}, {x,y})	!x||y
+BooleanTable(BooleanFunction({False,False,False,False}))	{False,False,False,False}
+BooleanFunction({True,False,False})	BooleanFunction({True,False,False})
+BooleanFunction({True,False,True,True}, 2)	BooleanFunction({True,False,True,True},2)
+BooleanFunction({True,False,True,True}, {x})	BooleanFunction({True,False,True,True},{x})
+BooleanFunction({True,a})	BooleanFunction({True,a})
+
+BooleanConvert(!#2&&#1&, "BFF")	BooleanFunction(Index: 4 Number of variables: 2)&
+BooleanConvert(!#1&&#2&, "BFF")	BooleanFunction(Index: 2 Number of variables: 2)&
+f=BooleanConvert(#3||#1&, "BFF")	BooleanFunction(Index: 250 Number of variables: 3)&
+BooleanConvert(f)	#1||#3&
+
+f = BooleanFunction(30, 3)	BooleanFunction(Index: 30 Number of variables: 3)
+f(True, False, True)	False
+BooleanConvert(f(x, y, z), "DNF")	(x&&!y&&!z)||(!x&&y)||(!x&&z)
+BooleanConvert(BooleanFunction(30, 3)[x, y, z], "DNF")	(x&&!y&&!z)||(!x&&y)||(!x&&z)
+BooleanFunction({{False, False} -> True, {False, True} -> False, {True, False} -> True,  {True, True} -> True}, {x, y})	x||!y
+f=BooleanConvert(Xor(x,y,z), "BFF")	BooleanFunction(Index: 150 Number of variables: 3)[x,y,z]
+BooleanConvert(f)	(x&&y&&z)||(x&&!y&&!z)||(!x&&y&&!z)||(!x&&!y&&z)
+BooleanTable({f, Xor(x, y, z)}, {x, y, z})	{{True,True},{False,False},{False,False},{True,True},{False,False},{True,True},{True,True},{False,False}}
+f=BooleanFunction(11,2)	BooleanFunction(Index: 11 Number of variables: 2)
+
+BooleanMinimize(x>0&&Not(x<4))	x>0&&x>=4
+BooleanMinimize((x+1)&&(x+1))	1+x
+BooleanMinimize(f(x))	f(x)
+BooleanMinimize(Or(z,a, z))	a||z
+BooleanMinimize((a&&b&&!c)||(a&&!b&&c)||(a&&!c&&d)||(!a&&b&&c)||(b&&c&&!d)||(b&&!c&&d)||(!b&&c&&d))	(a&&b&&!c)||(a&&!b&&d)||(a&&c&&!d)||(!a&&b&&c)||(b&&!c&&d)||(!b&&c&&d)
+BooleanMinimize(a4 && a2 && a0 || a5 && a2 && a0 || a4 && a3 && a0 || a5 && a3 && a0 || a4 && a2 && a1 || a5 && a2 && a1 || a4 && a3 && a1 || a5 && a3 && a1)	(a0&&a2&&a4)||(a0&&a2&&a5)||(a0&&a3&&a4)||(a0&&a3&&a5)||(a1&&a2&&a4)||(a1&&a2&&a5)||(a1&&a3&&a4)||(a1&&a3&&a5)
+BooleanMinimize(a4 && a2 && a0 || a5 && a2 && a0 || a4 && a3 && a0 || a5 && a3 && a0 || a4 && a2 && a1 || a5 && a2 && a1 || a4 && a3 && a1 || a5 && a3 && a1, "CNF")	(a0||a1)&&(a2||a3)&&(a4||a5)
+BooleanMinimize(a8 && a6 || a9 && a6 || a8 && a7 || a9 && a7)	(a6&&a8)||(a6&&a9)||(a7&&a8)||(a7&&a9)
+BooleanMinimize(a8 && a6 || a9 && a6 || a8 && a7 || a9 && a7, "CNF")	(a6||a7)&&(a8||a9)
+BooleanMinimize(a4 && a2 && a0 || a5 && a2 && a0 || a4 && a3 && a0 || a5 && a3 && a0 || a4 && a2 && a1 || a5 && a2 && a1 || a4 && a3 && a1 || a5 && a3 && a1 || a8 && a6 || a9 && a6 || a8 && a7 || a9 && a7 || a10 || a11 || a12)	a10||a11||a12||(a0&&a2&&a4)||(a0&&a2&&a5)||(a0&&a3&&a4)||(a0&&a3&&a5)||(a1&&a2&&a4)||(a1&&a2&&a5)||(a1&&a3&&a4)||(a1&&a3&&a5)||(a6&&a8)||(a6&&a9)||(a7&&a8)||(a7&&a9)
+BooleanMinimize(a4 && a2 && a0 || a5 && a2 && a0 || a4 && a3 && a0 || a5 && a3 && a0 || a4 && a2 && a1 || a5 && a2 && a1 || a4 && a3 && a1 || a5 && a3 && a1 || a8 && a6 || a9 && a6 || a8 && a7 || a9 && a7 || a10 || a11 || a12, "CNF")	(a0||a1||a10||a11||a12||a2||!a3||a4||!a5||a6||a7||a8||!a9)&&(a0||a1||a10||a11||a12||a2||!a3||a4||!a5||a6||a7||!a8)&&(a0||a1||a10||a11||a12||a2||!a3||a4||!a5||a8||a9)&&(a0||a1||a10||a11||a12||a2||!a3||!a4||a6||a7||a8||!a9)&&(a0||a1||a10||a11||a12||a2||!a3||!a4||a6||a7||!a8)&&(a0||a1||a10||a11||a12||a2||!a3||!a4||a8||a9)&&(a0||a1||a10||a11||a12||!a2||a4||!a5||a6||a7||a8||!a9)&&(a0||a1||a10||a11||a12||!a2||a4||!a5||a6||a7||!a8)&&(a0||a1||a10||a11||a12||!a2||a4||!a5||a8||a9)&&(a0||a1||a10||a11||a12||!a2||!a4||a6||a7||a8||!a9)&&(a0||a1||a10||a11||a12||!a2||!a4||a6||a7||!a8)&&(a0||a1||a10||a11||a12||!a2||!a4||a8||a9)&&(a10||a11||a12||a2||a3||a6||a7||a8||!a9)&&(a10||a11||a12||a2||a3||a6||a7||!a8)&&(a10||a11||a12||a2||a3||a8||a9)&&(a10||a11||a12||a2||!a3||a4||a5||a6||a7||a8||!a9)&&(a10||a11||a12||a2||!a3||a4||a5||a6||a7||!a8)&&(a10||a11||a12||a2||!a3||a4||a5||a8||a9)&&(a10||a11||a12||!a2||a4||a5||a6||a7||a8||!a9)&&(a10||a11||a12||!a2||a4||a5||a6||a7||!a8)&&(a10||a11||a12||!a2||a4||a5||a8||a9)
+BooleanMinimize((a0 || a1) && (a2 || a3) && (a4 || a5) || (a6 || a7) && (a8 || a9) || a10 || a11 || a12)	a10||a11||a12||(a0&&a2&&a4)||(a0&&a2&&a5)||(a0&&a3&&a4)||(a0&&a3&&a5)||(a1&&a2&&a4)||(a1&&a2&&a5)||(a1&&a3&&a4)||(a1&&a3&&a5)||(a6&&a8)||(a6&&a9)||(a7&&a8)||(a7&&a9)
+BooleanMinimize((a0 || a1) && (a2 || a3) && (a4 || a5) || (a6 || a7) && (a8 || a9) || a10 || a11 || a12, "CNF")	(a0||a1||a10||a11||a12||a6||a7)&&(a0||a1||a10||a11||a12||a6||!a7||a8||a9)&&(a0||a1||a10||a11||a12||!a6||a8||a9)&&(a0||!a1||a10||a11||a12||a2||a3||a6||a7)&&(a0||!a1||a10||a11||a12||a2||a3||a6||!a7||a8||a9)&&(a0||!a1||a10||a11||a12||a2||a3||!a6||a8||a9)&&(a0||!a1||a10||a11||a12||a2||!a3||a4||a5||a6||a7)&&(a0||!a1||a10||a11||a12||a2||!a3||a4||a5||a6||!a7||a8||a9)&&(a0||!a1||a10||a11||a12||a2||!a3||a4||a5||!a6||a8||a9)&&(a0||!a1||a10||a11||a12||!a2||a4||a5||a6||a7)&&(a0||!a1||a10||a11||a12||!a2||a4||a5||a6||!a7||a8||a9)&&(a0||!a1||a10||a11||a12||!a2||a4||a5||!a6||a8||a9)&&(!a0||a10||a11||a12||a2||a3||a6||a7)&&(!a0||a10||a11||a12||a2||a3||a6||!a7||a8||a9)&&(!a0||a10||a11||a12||a2||a3||!a6||a8||a9)&&(!a0||a10||a11||a12||a2||!a3||a4||a5||a6||a7)&&(!a0||a10||a11||a12||a2||!a3||a4||a5||a6||!a7||a8||a9)&&(!a0||a10||a11||a12||a2||!a3||a4||a5||!a6||a8||a9)&&(!a0||a10||a11||a12||!a2||a4||a5||a6||a7)&&(!a0||a10||a11||a12||!a2||a4||a5||a6||!a7||a8||a9)&&(!a0||a10||a11||a12||!a2||a4||a5||!a6||a8||a9)
+BooleanMinimize(!e && !d && c && b && a || !c && !f && !b && a || !f && a && !c && b || !i && f && h && !a || c && d && b && a || !b && g && a || !j && !h && !a)	(a&&b&&c&&d)||(a&&b&&c&&!e)||(a&&!b&&g)||(a&&!c&&!f)||(!a&&f&&h&&!i)||(!a&&!h&&!j)
+BooleanMinimize((a && !b || !a && b) && (c && b && !a && !d && !e || c && !b && a && !d && !e || c && !b && !a && d && !e || c && !b && !a && !d && e || !c && b && a && !d && !e || !c && b && !a && d && !e || !c && b && !a && !d && e || !c && !b && a && d && !e || !c && !b && a && !d && e || !c && !b && !a && d && e) && (a && !f || !a && f) && (e && !c || !e && c))	(a&&!b&&c&&!d&&!e&&!f)||(a&&!b&&!c&&!d&&e&&!f)||(!a&&b&&c&&!d&&!e&&f)||(!a&&b&&!c&&!d&&e&&f)
+BooleanMinimize((a&&!b)||(!a&&b)||(b&&!c)||(!b&&c))	(a&&!b)||(!a&&c)||(b&&!c)
+BooleanMinimize((a||b)&&(c||d))	(a&&c)||(a&&d)||(b&&c)||(b&&d)
+BooleanMinimize(a && b || ! a && b)	b
+BooleanMinimize(Equivalent(x, y, z))	(x&&y&&z)||(!x&&!y&&!z)
+BooleanMinimize(Equivalent(x, y, z), "CNF")	(x||y||!z)&&(x||!y)&&(!x||y)&&(!x||!y||z)
+BooleanMinimize((a&&!b)||(!a&&b)||(b&&!c)||(!b&&c), "CNF")	(a||b||c)&&(!a||!b||!c)
+BooleanMinimize((a||b)&&(c||d), "CNF")	(a||b)&&(c||d)
+
+BooleanMaxterms({{1,1,1,1}}, {a, b, c,d})	a||b||c||d
+BooleanMaxterms({{True,True,True,True}}, {a, b, c,d})	a||b||c||d
+BooleanMaxterms({{True,False,True}}, {a, b, c})	a||!b||c
+BooleanMaxterms({{1, 0, 1}}, {a, b, c})	a||!b||c
+BooleanMaxterms({IntegerDigits(11,2,3)},{a,b,c})	!a||b||c
+BooleanMaxterms(3, {a, b, c})	!a||b||c
+BooleanMaxterms({6, 7}, {a, b, c})	a||b
+BooleanMaxterms(a || b, {a, b, c})	BooleanMaxterms(a||b,{a,b,c})
+BooleanMaxterms({1,2}, {a, b})	(a||!b)&&(!a||b)
+
+BooleanMinterms({{1,1,1,1}}, {a, b, c,d})	a&&b&&c&&d
+BooleanMinterms({{True,True,True,True}}, {a, b, c,d})	a&&b&&c&&d
+BooleanMinterms({{True,False,True}}, {a, b, c})	a&&!b&&c
+BooleanMinterms({{1, 0, 1}}, {a, b, c})	a&&!b&&c
+BooleanMinterms({IntegerDigits(11,2,3)},{a,b,c})	!a&&b&&c
+BooleanMinterms(3, {a, b, c})	!a&&b&&c
+BooleanMinterms({1, 3}, {a, b, c})	!a&&c
+BooleanMinterms(a && b, {a, b, c})	BooleanMinterms(a&&b,{a,b,c})
+
+BooleanQ(True)	True
+BooleanQ(False)	True
+BooleanQ(f(x))	False
+BooleanQ(Together(x/y + y/x))	False
+
+BooleanTable(BooleanFunction(30, 3))	{False,False,False,True,True,True,True,False}
+BooleanTable(Xor(p, q, r))	{True,False,False,True,False,True,True,False}
+BooleanTable(Xor(p, q, r), {p, q, r})	{True,False,False,True,False,True,True,False}
+BooleanTable(Implies(Implies(p, q), r), {p, q, r})	{True,False,True,True,True,False,True,False}
+BooleanTable(p || q, {p, q})	{True,True,True,False}
+BooleanTable(And(a, b, c), {a, b, c})	{True,False,False,False,False,False,False,False}
+
+BooleanVariables(#1 && #199 &)	199
+BooleanVariables(BooleanFunction(30,3))	3
+BooleanVariables(a || ! b && b)	{a,b}
+BooleanVariables(Xor(a, And(b, Or(c, d))))	{a,b,c,d}
+BooleanVariables(a && b || ! a && b)	{a,b}
+BooleanVariables(Xor(p,q,r))	{p,q,r}
+BooleanVariables(a + b*c)	{}
+
+Equivalent(True, True, False)	False
+Equivalent(a,b,c)	a⇔b⇔c
+Equivalent(a,b,True,c)	a&&b&&c
+Equivalent(a)	True
+Equivalent()	True
+Equivalent(4)	True
+Equivalent(a,a)	True
+Equivalent(a,b,a,b,c)	a⇔b⇔c
+Equivalent(a,b,c,True,False)	False
+Equivalent(a,b,c,True)	a&&b&&c
+Equivalent(a,b,c,False)	!a&&!b&&!c
+Equivalent(a && (b || c), a && b || a && c) // TautologyQ	True
+
+f = BooleanFunction(11,2)	BooleanFunction(Index: 11 Number of variables: 2)
+SatisfiabilityInstances(f(x, y), {x, y},All)	{{True,True},{False,True},{False,False}}
+
+Implies(!a,!a)	True
+Implies(False, a)	True
+Implies(True, a)	a
+Implies(a,Implies(b,Implies(True,c)))	a⇒(b⇒c)
+Implies(p,q)	p⇒q
+Implies(a,True)	True
+Implies(a,False)	!a
+Implies(a,a)	True
+
+LogicalExpand(Xor(v1,Or(v2,!v3),!v2))	(v2&&!v1)||(v3&&!v1)||(v1&&!v2&&!v3)
+LogicalExpand(Xor(Xor(v2,v1,!v1),Equivalent(v1,v2),Xor(v2,v1,v2)))	False
+
+LogicalExpand((x==1||x==-1||x==(-1)^(1/3)||x==-(-1)^(1/3)||x==(-1)^(2/3)||x==-(-1)^(2/3))&&x<0)	(x==-1&&x<0)||(x==1&&x<0)||(x==-(-1)^(1/3)&&x<0)||(x==(-1)^(1/3)&&x<0)||(x==-(-1)^(2/3)&&x<0)||(x==(-1)^(2/3)&&x<0)
+LogicalExpand(Series(f(x)^2, {x, 0, 2}) == 2 + x)	-2+f(0)^2==0&&-1+2*f(0)*f'(0)==0&&f'(0)^2+f(0)*f''(0)==0
+LogicalExpand(r && s && q || r || s)	r||s
+LogicalExpand(x == a && y == b || x == a || y == b)	x==a||y==b
+LogicalExpand((a || b) && ! (c || d || e))	(a&&!c&&!d&&!e)||(b&&!c&&!d&&!e)
+LogicalExpand(p && ! (q || r))	p&&!q&&!r
+LogicalExpand(a || b || ! a)	True
+LogicalExpand(a && b && ! a)	False
+LogicalExpand(Xor(p, q, r))	(p&&q&&r)||(p&&!q&&!r)||(q&&!p&&!r)||(r&&!p&&!q)
+LogicalExpand(Xor(p, q, r, s))	(p&&q&&r&&!s)||(p&&q&&s&&!r)||(p&&r&&s&&!q)||(p&&!q&&!r&&!s)||(q&&r&&s&&!p)||(q&&!p&&!r&&!s)||(r&&!p&&!q&&!s)||(s&&!p&&!q&&!r)
+LogicalExpand(Xor(p, q, r, s, t))	(p&&q&&r&&s&&t)||(p&&q&&r&&!s&&!t)||(p&&q&&s&&!r&&!t)||(p&&q&&t&&!r&&!s)||(p&&r&&s&&!q&&!t)||(p&&r&&t&&!q&&!s)||(p&&s&&t&&!q&&!r)||(p&&!q&&!r&&!s&&!t)||(q&&r&&s&&!p&&!t)||(q&&r&&t&&!p&&!s)||(q&&s&&t&&!p&&!r)||(q&&!p&&!r&&!s&&!t)||(r&&s&&t&&!p&&!q)||(r&&!p&&!q&&!s&&!t)||(s&&!p&&!q&&!r&&!t)||(t&&!p&&!q&&!r&&!s)
+
+SatisfiabilityCount(p,{p,q,q})	2
+
+SatisfiabilityCount(Equivalent(a, b), {a, b})	2
+SatisfiabilityCount(a || b, {a, b})	3
+SatisfiabilityCount(a || b)	3
+SatisfiabilityCount(Xor(a, b, c), {a, b, c} )	4
+SatisfiabilityCount(a&&!(b||!c) )	1
+SatisfiabilityCount((a || b) && (! a || ! b) )	2
+SatisfiabilityCount((a || b) && (! a || ! b), {a, b})	2
+SatisfiabilityCount(!Implies(Implies(a, b) && ! b, ! a))	0
+SatisfiabilityCount((a && b) && (! a || ! b) )	0
+SatisfiabilityCount((a && b) && (! a || ! b), {a, b})	0
+
+SatisfiabilityInstances(BooleanFunction(30, 3), 3)	{{True,False,False},{False,True,False},{False,False,True}}
+SatisfiabilityInstances(Null,{x},3)	SatisfiabilityInstances(Null,{x},3)
+SatisfiabilityInstances(a || b,All)	{{True,True},{True,False},{False,True}}
+SatisfiabilityInstances(a || b, {a, b, c},All)	{{True,True,True},{True,True,False},{True,False,True},{True,False,False},{False,True,True},{False,True,False}}
+SatisfiabilityInstances((a || b || c) && (! a || ! b || ! c), {a, b, c},2)	{{False,True,True},{False,True,False}}
+SatisfiabilityInstances((a || b || c) && (! a || ! b || ! c), {a, b, c},All)	{{True,True,False},{True,False,True},{True,False,False},{False,True,True},{False,True,False},{False,False,True}}
+SatisfiabilityInstances(a&&!(b||!c), {b,a,c}, All )	{{False,True,True}}
+SatisfiabilityInstances(a&&!(b||!c), {a,b,c}, All )	{{True,False,True}}
+SatisfiabilityInstances(a || b, {a, b}, All)	{{True,True},{True,False},{False,True}}
+SatisfiabilityInstances(Equivalent(a, b), {a, b}, 4)	{{True,True},{False,False}}
+SatisfiabilityInstances(Equivalent(a, b), {a, b})	{{True,True}}
+SatisfiabilityInstances(Xor(a, b, c), {a, b, c}, 2^3)	{{True,True,True},{True,False,False},{False,True,False},{False,False,True}}
+SatisfiabilityInstances(a&&!(b||!c) )	{{True,False,True}}
+SatisfiabilityInstances((a || b) && (! a || ! b) )	{{False,True}}
+SatisfiabilityInstances((a || b) && (! a || ! b), {a, b}, All)	{{True,False},{False,True}}
+SatisfiabilityInstances(!Implies(Implies(a, b) && ! b, ! a))	{}
+SatisfiabilityInstances((a && b) && (! a || ! b) )	{}
+SatisfiabilityInstances((a && b) && (! a || ! b), {a, b})	{}
+
+SatisfiableQ(BooleanFunction(110, 3))	True
+SatisfiableQ(BooleanFunction(0,20))	False
+SatisfiableQ(a&&!(b||!c) )	True
+SatisfiableQ((a || b) && (! a || ! b) )	True
+SatisfiableQ((a || b) && (! a || ! b), {a, b})	True
+SatisfiableQ(!Implies(Implies(a, b) && ! b, ! a))	False
+SatisfiableQ((a && b) && (! a || ! b) )	False
+SatisfiableQ((a && b) && (! a || ! b), {a, b})	False
+SatisfiableQ((Equivalent(b11D, b21U)) && (Equivalent(b12D, b22U)) &&   (Equivalent(b13D, b23U)) && (Equivalent(b14D, b24U)) &&   (Equivalent(b15D, b25U)) && (Equivalent(b21D, b31U)) &&   (Equivalent(b22D, b32U)) && (Equivalent(b23D, b33U)) &&   (Equivalent(b24D, b34U)) && (Equivalent(b25D, b35U)) &&   (Equivalent(b31D, b41U)) && (Equivalent(b32D, b42U)) &&   (Equivalent(b33D, b43U)) && (Equivalent(b34D, b44U)) &&   (Equivalent(b35D, b45U)) && (Equivalent(b41D, b51U)) &&   (Equivalent(b42D, b52U)) && (Equivalent(b43D, b53U)) &&   (Equivalent(b44D, b54U)) && (Equivalent(b45D, b55U)) &&   (Equivalent(b11R, b12L)) && (Equivalent(b12R, b13L)) &&   (Equivalent(b13R, b14L)) && (Equivalent(b14R, b15L)) &&   (Equivalent(b21R, b22L)) && (Equivalent(b22R, b23L)) &&   (Equivalent(b23R, b24L)) && (Equivalent(b24R, b25L)) &&   (Equivalent(b31R, b32L)) && (Equivalent(b32R, b33L)) &&   (Equivalent(b33R, b34L)) && (Equivalent(b34R, b35L)) &&   (Equivalent(b41R, b42L)) && (Equivalent(b42R, b43L)) &&   (Equivalent(b43R, b44L)) && (Equivalent(b44R, b45L)) &&   (Equivalent(b51R, b52L)) && (Equivalent(b52R, b53L)) &&   (Equivalent(b53R, b54L)) && (Equivalent(b54R, b55L)) &&  !b11L &&  !b21L &&    !b31L &&  !b41L &&  !b51L &&  !b15R &&  !b25R &&  !b35R &&  !b45R &&    !b55R &&  !b11U &&  !b12U &&  !b13U &&  !b14U &&  !b15U &&  !b51D &&    !b52D &&  !b53D &&  !b54D &&  !b55D &&   ((b11U &&  !b11D &&  !b11L &&  !b11R) || (b11D &&  !b11U &&  !b11L &&      !b11R) || (b11L &&  !b11U &&  !b11D &&  !b11R) ||    (b11R &&  !b11U &&  !b11D &&  !b11L)) &&   ((b13U &&  !b13D &&  !b13L &&  !b13R) || (b13D &&  !b13U &&  !b13L &&      !b13R) || (b13L &&  !b13U &&  !b13D &&  !b13R) ||    (b13R &&  !b13U &&  !b13D &&  !b13L)) &&   ((b15U &&  !b15D &&  !b15L &&  !b15R) || (b15D &&  !b15U &&  !b15L &&      !b15R) || (b15L &&  !b15U &&  !b15D &&  !b15R) ||    (b15R &&  !b15U &&  !b15D &&  !b15L)) &&   ((b23U &&  !b23D &&  !b23L &&  !b23R) || (b23D &&  !b23U &&  !b23L &&      !b23R) || (b23L &&  !b23U &&  !b23D &&  !b23R) ||    (b23R &&  !b23U &&  !b23D &&  !b23L)) &&   ((b25U &&  !b25D &&  !b25L &&  !b25R) || (b25D &&  !b25U &&  !b25L &&      !b25R) || (b25L &&  !b25U &&  !b25D &&  !b25R) ||    (b25R &&  !b25U &&  !b25D &&  !b25L)) &&   ((b42U &&  !b42D &&  !b42L &&  !b42R) || (b42D &&  !b42U &&  !b42L &&      !b42R) || (b42L &&  !b42U &&  !b42D &&  !b42R) ||    (b42R &&  !b42U &&  !b42D &&  !b42L)) &&   ((b44U &&  !b44D &&  !b44L &&  !b44R) || (b44D &&  !b44U &&  !b44L &&      !b44R) || (b44L &&  !b44U &&  !b44D &&  !b44R) ||    (b44R &&  !b44U &&  !b44D &&  !b44L)) &&   ((b52U &&  !b52D &&  !b52L &&  !b52R) || (b52D &&  !b52U &&  !b52L &&      !b52R) || (b52L &&  !b52U &&  !b52D &&  !b52R) ||    (b52R &&  !b52U &&  !b52D &&  !b52L)) &&   ((b53U &&  !b53D &&  !b53L &&  !b53R) || (b53D &&  !b53U &&  !b53L &&      !b53R) || (b53L &&  !b53U &&  !b53D &&  !b53R) ||    (b53R &&  !b53U &&  !b53D &&  !b53L)) &&   ((b55U &&  !b55D &&  !b55L &&  !b55R) || (b55D &&  !b55U &&  !b55L &&      !b55R) || (b55L &&  !b55U &&  !b55D &&  !b55R) ||    (b55R &&  !b55U &&  !b55D &&  !b55L)) &&   ((b12U && b12D &&  !b12L &&  !b12R) || (b12U && b12L &&  !b12D &&  !b12R) ||    (b12U && b12R &&  !b12D &&  !b12L) || (b12D && b12L &&  !b12R &&  !b12U) ||    (b12D && b12R &&  !b12L &&  !b12U) || (b12L && b12R &&  !b12D &&      !b12U)) && ((b14U && b14D &&  !b14L &&  !b14R) ||    (b14U && b14L &&  !b14D &&  !b14R) || (b14U && b14R &&  !b14D &&  !b14L) ||    (b14D && b14L &&  !b14R &&  !b14U) || (b14D && b14R &&  !b14L &&  !b14U) ||    (b14L && b14R &&  !b14D &&  !b14U)) &&   ((b21U && b21D &&  !b21L &&  !b21R) || (b21U && b21L &&  !b21D &&  !b21R) ||    (b21U && b21R &&  !b21D &&  !b21L) || (b21D && b21L &&  !b21R &&  !b21U) ||    (b21D && b21R &&  !b21L &&  !b21U) || (b21L && b21R &&  !b21D &&      !b21U)) && ((b22U && b22D &&  !b22L &&  !b22R) ||    (b22U && b22L &&  !b22D &&  !b22R) || (b22U && b22R &&  !b22D &&  !b22L) ||    (b22D && b22L &&  !b22R &&  !b22U) || (b22D && b22R &&  !b22L &&  !b22U) ||    (b22L && b22R &&  !b22D &&  !b22U)) &&   ((b24U && b24D &&  !b24L &&  !b24R) || (b24U && b24L &&  !b24D &&  !b24R) ||    (b24U && b24R &&  !b24D &&  !b24L) || (b24D && b24L &&  !b24R &&  !b24U) ||    (b24D && b24R &&  !b24L &&  !b24U) || (b24L && b24R &&  !b24D &&      !b24U)) && ((b31U && b31D &&  !b31L &&  !b31R) ||    (b31U && b31L &&  !b31D &&  !b31R) || (b31U && b31R &&  !b31D &&  !b31L) ||    (b31D && b31L &&  !b31R &&  !b31U) || (b31D && b31R &&  !b31L &&  !b31U) ||    (b31L && b31R &&  !b31D &&  !b31U)) &&   ((b32U && b32D &&  !b32L &&  !b32R) || (b32U && b32L &&  !b32D &&  !b32R) ||    (b32U && b32R &&  !b32D &&  !b32L) || (b32D && b32L &&  !b32R &&  !b32U) ||    (b32D && b32R &&  !b32L &&  !b32U) || (b32L && b32R &&  !b32D &&      !b32U)) && ((b33U && b33D &&  !b33L &&  !b33R) ||    (b33U && b33L &&  !b33D &&  !b33R) || (b33U && b33R &&  !b33D &&  !b33L) ||    (b33D && b33L &&  !b33R &&  !b33U) || (b33D && b33R &&  !b33L &&  !b33U) ||    (b33L && b33R &&  !b33D &&  !b33U)) &&   ((b34U && b34D &&  !b34L &&  !b34R) || (b34U && b34L &&  !b34D &&  !b34R) ||    (b34U && b34R &&  !b34D &&  !b34L) || (b34D && b34L &&  !b34R &&  !b34U) ||    (b34D && b34R &&  !b34L &&  !b34U) || (b34L && b34R &&  !b34D &&      !b34U)) && ((b35U && b35D &&  !b35L &&  !b35R) ||    (b35U && b35L &&  !b35D &&  !b35R) || (b35U && b35R &&  !b35D &&  !b35L) ||    (b35D && b35L &&  !b35R &&  !b35U) || (b35D && b35R &&  !b35L &&  !b35U) ||    (b35L && b35R &&  !b35D &&  !b35U)) &&   ((b41U && b41D &&  !b41L &&  !b41R) || (b41U && b41L &&  !b41D &&  !b41R) ||    (b41U && b41R &&  !b41D &&  !b41L) || (b41D && b41L &&  !b41R &&  !b41U) ||    (b41D && b41R &&  !b41L &&  !b41U) || (b41L && b41R &&  !b41D &&      !b41U)) && ((b43U && b43D &&  !b43L &&  !b43R) ||    (b43U && b43L &&  !b43D &&  !b43R) || (b43U && b43R &&  !b43D &&  !b43L) ||    (b43D && b43L &&  !b43R &&  !b43U) || (b43D && b43R &&  !b43L &&  !b43U) ||    (b43L && b43R &&  !b43D &&  !b43U)) &&   ((b45U && b45D &&  !b45L &&  !b45R) || (b45U && b45L &&  !b45D &&  !b45R) ||    (b45U && b45R &&  !b45D &&  !b45L) || (b45D && b45L &&  !b45R &&  !b45U) ||    (b45D && b45R &&  !b45L &&  !b45U) || (b45L && b45R &&  !b45D &&      !b45U)) && ((b51U && b51D &&  !b51L &&  !b51R) ||    (b51U && b51L &&  !b51D &&  !b51R) || (b51U && b51R &&  !b51D &&  !b51L) ||    (b51D && b51L &&  !b51R &&  !b51U) || (b51D && b51R &&  !b51L &&  !b51U) ||    (b51L && b51R &&  !b51D &&  !b51U)) &&   ((b54U && b54D &&  !b54L &&  !b54R) || (b54U && b54L &&  !b54D &&  !b54R) ||    (b54U && b54R &&  !b54D &&  !b54L) || (b54D && b54L &&  !b54R &&  !b54U) ||    (b54D && b54R &&  !b54L &&  !b54U) || (b54L && b54R &&  !b54D &&      !b54U)) && ((c12a &&  !c12b &&  !c12c &&  !c12d &&  !c12e) ||    (c12b &&  !c12a &&  !c12c &&  !c12d &&  !c12e) ||    (c12c &&  !c12a &&  !c12b &&  !c12d &&  !c12e) ||    (c12d &&  !c12a &&  !c12b &&  !c12c &&  !c12e) ||    (c12e &&  !c12a &&  !c12b &&  !c12c &&  !c12d)) &&   ((c14a &&  !c14b &&  !c14c &&  !c14d &&  !c14e) ||    (c14b &&  !c14a &&  !c14c &&  !c14d &&  !c14e) ||    (c14c &&  !c14a &&  !c14b &&  !c14d &&  !c14e) ||    (c14d &&  !c14a &&  !c14b &&  !c14c &&  !c14e) ||    (c14e &&  !c14a &&  !c14b &&  !c14c &&  !c14d)) &&   ((c21a &&  !c21b &&  !c21c &&  !c21d &&  !c21e) ||    (c21b &&  !c21a &&  !c21c &&  !c21d &&  !c21e) ||    (c21c &&  !c21a &&  !c21b &&  !c21d &&  !c21e) ||    (c21d &&  !c21a &&  !c21b &&  !c21c &&  !c21e) ||    (c21e &&  !c21a &&  !c21b &&  !c21c &&  !c21d)) &&   ((c22a &&  !c22b &&  !c22c &&  !c22d &&  !c22e) ||    (c22b &&  !c22a &&  !c22c &&  !c22d &&  !c22e) ||    (c22c &&  !c22a &&  !c22b &&  !c22d &&  !c22e) ||    (c22d &&  !c22a &&  !c22b &&  !c22c &&  !c22e) ||    (c22e &&  !c22a &&  !c22b &&  !c22c &&  !c22d)) &&   ((c24a &&  !c24b &&  !c24c &&  !c24d &&  !c24e) ||    (c24b &&  !c24a &&  !c24c &&  !c24d &&  !c24e) ||    (c24c &&  !c24a &&  !c24b &&  !c24d &&  !c24e) ||    (c24d &&  !c24a &&  !c24b &&  !c24c &&  !c24e) ||    (c24e &&  !c24a &&  !c24b &&  !c24c &&  !c24d)) &&   ((c31a &&  !c31b &&  !c31c &&  !c31d &&  !c31e) ||    (c31b &&  !c31a &&  !c31c &&  !c31d &&  !c31e) ||    (c31c &&  !c31a &&  !c31b &&  !c31d &&  !c31e) ||    (c31d &&  !c31a &&  !c31b &&  !c31c &&  !c31e) ||    (c31e &&  !c31a &&  !c31b &&  !c31c &&  !c31d)) &&   ((c32a &&  !c32b &&  !c32c &&  !c32d &&  !c32e) ||    (c32b &&  !c32a &&  !c32c &&  !c32d &&  !c32e) ||    (c32c &&  !c32a &&  !c32b &&  !c32d &&  !c32e) ||    (c32d &&  !c32a &&  !c32b &&  !c32c &&  !c32e) ||    (c32e &&  !c32a &&  !c32b &&  !c32c &&  !c32d)) &&   ((c33a &&  !c33b &&  !c33c &&  !c33d &&  !c33e) ||    (c33b &&  !c33a &&  !c33c &&  !c33d &&  !c33e) ||    (c33c &&  !c33a &&  !c33b &&  !c33d &&  !c33e) ||    (c33d &&  !c33a &&  !c33b &&  !c33c &&  !c33e) ||    (c33e &&  !c33a &&  !c33b &&  !c33c &&  !c33d)) &&   ((c34a &&  !c34b &&  !c34c &&  !c34d &&  !c34e) ||    (c34b &&  !c34a &&  !c34c &&  !c34d &&  !c34e) ||    (c34c &&  !c34a &&  !c34b &&  !c34d &&  !c34e) ||    (c34d &&  !c34a &&  !c34b &&  !c34c &&  !c34e) ||    (c34e &&  !c34a &&  !c34b &&  !c34c &&  !c34d)) &&   ((c35a &&  !c35b &&  !c35c &&  !c35d &&  !c35e) ||    (c35b &&  !c35a &&  !c35c &&  !c35d &&  !c35e) ||    (c35c &&  !c35a &&  !c35b &&  !c35d &&  !c35e) ||    (c35d &&  !c35a &&  !c35b &&  !c35c &&  !c35e) ||    (c35e &&  !c35a &&  !c35b &&  !c35c &&  !c35d)) &&   ((c41a &&  !c41b &&  !c41c &&  !c41d &&  !c41e) ||    (c41b &&  !c41a &&  !c41c &&  !c41d &&  !c41e) ||    (c41c &&  !c41a &&  !c41b &&  !c41d &&  !c41e) ||    (c41d &&  !c41a &&  !c41b &&  !c41c &&  !c41e) ||    (c41e &&  !c41a &&  !c41b &&  !c41c &&  !c41d)) &&   ((c43a &&  !c43b &&  !c43c &&  !c43d &&  !c43e) ||    (c43b &&  !c43a &&  !c43c &&  !c43d &&  !c43e) ||    (c43c &&  !c43a &&  !c43b &&  !c43d &&  !c43e) ||    (c43d &&  !c43a &&  !c43b &&  !c43c &&  !c43e) ||    (c43e &&  !c43a &&  !c43b &&  !c43c &&  !c43d)) &&   ((c45a &&  !c45b &&  !c45c &&  !c45d &&  !c45e) ||    (c45b &&  !c45a &&  !c45c &&  !c45d &&  !c45e) ||    (c45c &&  !c45a &&  !c45b &&  !c45d &&  !c45e) ||    (c45d &&  !c45a &&  !c45b &&  !c45c &&  !c45e) ||    (c45e &&  !c45a &&  !c45b &&  !c45c &&  !c45d)) &&   ((c51a &&  !c51b &&  !c51c &&  !c51d &&  !c51e) ||    (c51b &&  !c51a &&  !c51c &&  !c51d &&  !c51e) ||    (c51c &&  !c51a &&  !c51b &&  !c51d &&  !c51e) ||    (c51d &&  !c51a &&  !c51b &&  !c51c &&  !c51e) ||    (c51e &&  !c51a &&  !c51b &&  !c51c &&  !c51d)) &&   ((c54a &&  !c54b &&  !c54c &&  !c54d &&  !c54e) ||    (c54b &&  !c54a &&  !c54c &&  !c54d &&  !c54e) ||    (c54c &&  !c54a &&  !c54b &&  !c54d &&  !c54e) ||    (c54d &&  !c54a &&  !c54b &&  !c54c &&  !c54e) ||    (c54e &&  !c54a &&  !c54b &&  !c54c &&  !c54d)) &&   Implies(b11D, c21a &&  !c21b &&  !c21c &&  !c21d &&  !c21e) &&   Implies(b12D, (Equivalent(c12a, c22a)) && (Equivalent(c12b, c22b)) &&     (Equivalent(c12c, c22c)) && (Equivalent(c12d, c22d)) &&     (Equivalent(c12e, c22e))) &&  !b13D &&   Implies(b14D, (Equivalent(c14a, c24a)) && (Equivalent(c14b, c24b)) &&     (Equivalent(c14c, c24c)) && (Equivalent(c14d, c24d)) &&     (Equivalent(c14e, c24e))) &&  !b15D &&   Implies(b21D, (Equivalent(c21a, c31a)) && (Equivalent(c21b, c31b)) &&     (Equivalent(c21c, c31c)) && (Equivalent(c21d, c31d)) &&     (Equivalent(c21e, c31e))) && Implies(b22D, (Equivalent(c22a, c32a)) &&     (Equivalent(c22b, c32b)) && (Equivalent(c22c, c32c)) &&     (Equivalent(c22d, c32d)) && (Equivalent(c22e, c32e))) &&   Implies(b23D,  !c33a &&  !c33b && c33c &&  !c33d &&  !c33e) &&   Implies(b24D, (Equivalent(c24a, c34a)) && (Equivalent(c24b, c34b)) &&     (Equivalent(c24c, c34c)) && (Equivalent(c24d, c34d)) &&     (Equivalent(c24e, c34e))) && Implies(b25D,  !c35a &&  !c35b &&  !c35c &&      !c35d && c35e) && Implies(b31D, (Equivalent(c31a, c41a)) &&     (Equivalent(c31b, c41b)) && (Equivalent(c31c, c41c)) &&     (Equivalent(c31d, c41d)) && (Equivalent(c31e, c41e))) &&   Implies(b32D,  !c32a && c32b &&  !c32c &&  !c32d &&  !c32e) &&   Implies(b33D, (Equivalent(c33a, c43a)) && (Equivalent(c33b, c43b)) &&     (Equivalent(c33c, c43c)) && (Equivalent(c33d, c43d)) &&     (Equivalent(c33e, c43e))) && Implies(b34D,  !c34a &&  !c34b &&  !c34c &&     c34d &&  !c34e) && Implies(b35D, (Equivalent(c35a, c45a)) &&     (Equivalent(c35b, c45b)) && (Equivalent(c35c, c45c)) &&     (Equivalent(c35d, c45d)) && (Equivalent(c35e, c45e))) &&   Implies(b41D, (Equivalent(c41a, c51a)) && (Equivalent(c41b, c51b)) &&     (Equivalent(c41c, c51c)) && (Equivalent(c41d, c51d)) &&     (Equivalent(c41e, c51e))) &&  !b42D &&   Implies(b43D,  !c43a &&  !c43b && c43c &&  !c43d &&  !c43e) &&   Implies(b44D,  !c54a &&  !c54b &&  !c54c && c54d &&  !c54e) &&   Implies(b45D,  !c45a &&  !c45b &&  !c45c &&  !c45d && c45e) &&   Implies(b11R, c12a &&  !c12b &&  !c12c &&  !c12d &&  !c12e) &&   Implies(b12R,  !c12a && c12b &&  !c12c &&  !c12d &&  !c12e) &&   Implies(b13R,  !c14a && c14b &&  !c14c &&  !c14d &&  !c14e) &&   Implies(b14R,  !c14a &&  !c14b &&  !c14c && c14d &&  !c14e) &&   Implies(b21R, (Equivalent(c21a, c22a)) && (Equivalent(c21b, c22b)) &&     (Equivalent(c21c, c22c)) && (Equivalent(c21d, c22d)) &&     (Equivalent(c21e, c22e))) && Implies(b22R,  !c22a &&  !c22b && c22c &&      !c22d &&  !c22e) && Implies(b23R,  !c24a &&  !c24b && c24c &&  !c24d &&      !c24e) && Implies(b24R,  !c24a &&  !c24b &&  !c24c &&  !c24d && c24e) &&   Implies(b31R, (Equivalent(c31a, c32a)) && (Equivalent(c31b, c32b)) &&     (Equivalent(c31c, c32c)) && (Equivalent(c31d, c32d)) &&     (Equivalent(c31e, c32e))) && Implies(b32R, (Equivalent(c32a, c33a)) &&     (Equivalent(c32b, c33b)) && (Equivalent(c32c, c33c)) &&     (Equivalent(c32d, c33d)) && (Equivalent(c32e, c33e))) &&   Implies(b33R, (Equivalent(c33a, c34a)) && (Equivalent(c33b, c34b)) &&     (Equivalent(c33c, c34c)) && (Equivalent(c33d, c34d)) &&     (Equivalent(c33e, c34e))) && Implies(b34R, (Equivalent(c34a, c35a)) &&     (Equivalent(c34b, c35b)) && (Equivalent(c34c, c35c)) &&     (Equivalent(c34d, c35d)) && (Equivalent(c34e, c35e))) &&   Implies(b41R,  !c41a && c41b &&  !c41c &&  !c41d &&  !c41e) &&   Implies(b42R,  !c43a && c43b &&  !c43c &&  !c43d &&  !c43e) &&   Implies(b43R,  !c43a &&  !c43b &&  !c43c && c43d &&  !c43e) &&   Implies(b44R,  !c45a &&  !c45b &&  !c45c && c45d &&  !c45e) &&   Implies(b51R, c51a &&  !c51b &&  !c51c &&  !c51d &&  !c51e) &&  !b52R &&   Implies(b53R,  !c54a &&  !c54b && c54c &&  !c54d &&  !c54e) &&   Implies(b54R,  !c54a &&  !c54b &&  !c54c &&  !c54d && c54e))	False
+
+Xnor(False, True,a)	a
+Xnor(False, False,a)	!a
+Xnor(False, False,a,b)	Xnor(a,b)
+Xnor(c,a,b)	Xnor(a,b,c)
+Xnor(a,b,c,True)	!Xnor(a,b,c)
+
+Xor(False, True)	True
+Xor(True, True)	False
+Xor(a, False, b)	a⊻b
+Xor(a, b)	a⊻b
+Xor()	False
+Xor(False)	False
+Xor(True)	True
+Xor(f(x))	f(x)
+Xor(a,a)	False
+Xor(a,a,a,b)	a⊻b
+Xor(a,c,a,b)	b⊻c
+Xor(True, False, False)	True
+Xor(True, True, True)	True
+Xor(True, True, True, True)	False
+Xor(False, False, False, False)	False
+Xor(True, False, True)	False
+
+Xor(Greater(-3, ComplexInfinity), True)	-3<=ComplexInfinity
+
+BooleanTable(BooleanFunction({{0, _} -> 1, {1, 1} -> 0}))	{False,False,True,True}
+BooleanTable(BooleanFunction({{0, 0} -> 0, {0, 1} -> 0}))	{False,False,False,False}
+BooleanTable(BooleanFunction(0, 2))	{False,False,False,False}
+BooleanFunction({{1, 2} -> 1})	BooleanFunction({{1,2}->1})
+
+SatisfiabilityCount((a||b||!a)&&c,{a,b,c})	4
+SatisfiabilityCount(a||!a,{a,b,c})	8
+SatisfiabilityCount(a&&!a,{a,b,c})	0
+SatisfiabilityCount(Or(Implies(u,v),And(v,!u),u),{u,v})	4
+SatisfiabilityCount(Nor(!s,Nor(p||t||Equivalent(t,s),r&&(!s&&p)&&q,!p),Nand(q,s)),{p,q,r,s,t})	8
+
+BooleanMinimize(p&&q||r,"NAND")	(p⊼q)⊼!r
+BooleanMinimize(p&&q||r&&!p||q&&r,"NOR")	(!p⊽q)⊽(p⊽r)
+BooleanMinimize(p||!p,"NAND")	True
+
+BooleanConvert(p||q,"ANF")	p⊻q⊻p&&q
+BooleanConvert(p&&q||!r,"ANF")	!(r⊻p&&q&&r)
+BooleanConvert(!p,"ANF")	!p
+BooleanConvert(p||!p,"ANF")	True
+BooleanConvert(Equivalent(p,q,r),"ANF")	!(p⊻q⊻r⊻p&&q⊻p&&r⊻q&&r)
+BooleanConvert(#1||#2&,"ANF")	#1⊻#2⊻#1&&#2&
+
+BooleanConvert(BooleanFunction(6,2)[p,q],"ANF")	p⊻q
+BooleanConvert(BooleanFunction(1,1)[p],"NAND")	!p
+BooleanConvert(BooleanFunction(7,2),"NAND")	#1⊼#2&
+BooleanConvert(#1||#2&,"NAND")	!#1⊼!#2&
+
+SubsetQ(f(b,a,b,c), f(c, c, c))	True
+SubsetQ(f(b,a,b,c), f(a, b, d))	False
+SubsetQ({b,a,b,c}, {a, b})	True
+SubsetQ({b,a,b,c}, {c, c, c})	True
+SubsetQ({b,a,b,c}, {a, b, d})	False
+SubsetQ({b, a, d}, {a, b, c})	False
+SubsetQ({ }, {a, b, c})	False
+SubsetQ({ },{ })	True
+SubsetQ({a, b, c},{ })	True
+SubsetQ(1, {1,2,3})	SubsetQ(1,{1,2,3})
+SubsetQ({1,2,3}, 4)	SubsetQ({1,2,3},4)
+SubsetQ({1.0,2.0}, {1,2,3})	False
+SubsetQ({1.0,2.0}, {1,2,3}, SameTest->Equal)	False
+SubsetQ({1,2,3}, {1.0,2.0})	False
+SubsetQ({1,2,3}, {1.0,2.0}, SameTest->Equal)	True
+
+DivideSides(p*q == r, p)	Piecewise({{q==r/p,p!=0}},p*q==r)
+DivideSides(p*q == r, 3)	1/3*p*q==r/3
+DivideSides(p*q == r, p, Assumptions -> p > 1)	q==r/p
+
+{TautologyQ(p||!p),TautologyQ(Implies(p&&q,p),{p,q}),SatisfiableQ(p&&!p)}	{True,True,False}
+{TautologyQ(x>1||x<=1),TautologyQ(y==2||y!=2),TautologyQ(x>1),SatisfiableQ(x>=3&&3>x)}	{True,True,False,False}
+TautologyQ(p||q,{p})	TautologyQ(p||q,{p})
+SatisfiableQ(p&&q,{p})	SatisfiableQ(p&&q,{p})
+
+BooleanConvert(BooleanCountingFunction({2, 10^15}, 3)[a, b, c])	(a&&b)||(a&&c)||(b&&c)
+BooleanCountingFunction({4}, 3)[a, b, c]	False
+BooleanCountingFunction(4, 3)[a, b, c]	True
+BooleanConvert(BooleanCountingFunction({4, 9}, 3)[a, b, c])	False
+BooleanConvert(BooleanCountingFunction({0, 10^15, 2}, 2)[a, b])	(a&&b)||(!a&&!b)
+
+BooleanConvert(BooleanCountingFunction({-2,1},3)[a,b,c])	(!a&&!b)||(!a&&!c)||(!b&&!c)
+BooleanConvert(BooleanCountingFunction({-3,3,2},3)[a,b,c])	(a&&b&&c)||(a&&!b&&!c)||(!a&&b&&!c)||(!a&&!b&&c)
+BooleanConvert(BooleanCountingFunction({-4,-2},3)[a,b,c])	False
+
+MinMax(Interval({2,7}))	{2,7}
+MinMax(Interval({-3,4}))	{-3,4}
+MinMax(Interval({1,2},{5,8}))	{1,8}
+MinMax(Interval({2,7}),1)	{1,8}
+MinMax(Interval({a,b}))	MinMax(Interval({a,b}))
+
+Between(y, Interval({p, q}))	(p<=y&&y<=q)||(q<=y&&y<=p)
+
+DivideSides(p*q < r, q, GenerateConditions -> True)	ConditionalExpression(p<r/q,q>0)
+DivideSides(p*q < r, q, GenerateConditions -> False)	p<r/q
+DivideSides(p*q == r, q, GenerateConditions -> True)	ConditionalExpression(p==r/q,q!=0)
+DivideSides(p*q == r, q, GenerateConditions -> Automatic)	p==r/q
+MultiplySides(0 <= y < 3, -2)	-6<-2*y<=0
+AddSides(0 <= y < 3, 1)	1<=1+y<4
+
+LogicalExpand({p, {q}} == {1, {2}})	p==1&&q==2
+LogicalExpand({p, q} == {1})	False
+LogicalExpand(u == w == v)	v==u&&w==u
+LogicalExpand(3 == p)	p==3
+
+ContainsAny({b, a, b}, {a, b, c})	True
+ContainsAny({d,f,e}, {a, b, c})	False
+ContainsAny({ }, {a, b, c})	False
+ContainsAny(1, {1,2,3})	ContainsAny(1,{1,2,3})
+ContainsAny({1,2,3}, 4)	ContainsAny({1,2,3},4)
+ContainsAny({1.0,2.0}, {1,2,3})	False
+ContainsAny({1.0,2.0}, {1,2,3}, SameTest->Equal)	True
+
+ContainsAll({b,a,b,c}, {a, b})	True
+ContainsAll({b,a,b,c}, {a, b, d})	False
+ContainsAll({b, a, d}, {a, b, c})	False
+ContainsAll({ }, {a, b, c})	False
+ContainsAll({a, b, c},{ })	True
+ContainsAll(1, {1,2,3})	ContainsAll(1,{1,2,3})
+ContainsAll({1,2,3}, 4)	ContainsAll({1,2,3},4)
+ContainsAll({1.0,2.0}, {1,2,3})	False
+ContainsAll({1.0,2.0}, {1,2,3}, SameTest->Equal)	False
+ContainsAll({1,2,3}, {1.0,2.0})	False
+ContainsAll({1,2,3}, {1.0,2.0}, SameTest->Equal)	True
+
+ContainsOnly({b, a, a}, {a, b, c})	True
+ContainsOnly({b, a, d}, {a, b, c})	False
+ContainsOnly({ }, {a, b, c})	True
+ContainsOnly(1, {1,2,3})	ContainsOnly(1,{1,2,3})
+ContainsOnly({1,2,3}, 4)	ContainsOnly({1,2,3},4)
+ContainsOnly({1.0,2.0}, {1,2,3})	False
+ContainsOnly({1.0,2.0}, {1,2,3}, SameTest->Equal)	True
+
+ContainsExactly({a, b, c},{ })	False
+ContainsExactly({b,a,b,c}, {a, b,c})	True
+ContainsExactly({b,a,d,d}, {a, b,c})	False
+ContainsExactly({b, a, d}, {a, b, c})	False
+ContainsExactly({ }, {a, b, c})	False
+ContainsExactly({a, b, c},{ })	False
+ContainsExactly(1, {1,2,3})	ContainsExactly(1,{1,2,3})
+ContainsExactly({1,2,3}, 4)	ContainsExactly({1,2,3},4)
+ContainsExactly({1.0,2.0}, {1,2,3})	False
+ContainsExactly({1.0,2.0}, {1,2,3}, SameTest->Equal)	False
+ContainsExactly({1,2,3}, {1.0,2.0})	False
+ContainsExactly({1,2,1,2}, {1.0,2.0}, SameTest->Equal)	True
+
+ContainsNone({d,f,e}, {a, b, c})	True
+ContainsNone({b, a, b}, {a, b, c})	False
+ContainsNone({ }, {a, b, c})	True
+ContainsNone(1, {1,2,3})	ContainsNone(1,{1,2,3})
+ContainsNone({1,2,3}, 4)	ContainsNone({1,2,3},4)
+ContainsNone({1.0,2.0}, {1,2,3})	True
+ContainsNone({1.0,2.0}, {1,2,3}, SameTest->Equal)	False
+
+DisjointQ(f(d,f,e), f(a, b, c))	True
+DisjointQ(f(b, a, b), f(a, b, c))	False
+DisjointQ({d,f,e}, {a, b, c})	True
+DisjointQ({b, a, b}, {a, b, c})	False
+DisjointQ({ }, {a, b, c})	True
+DisjointQ(1, {1,2,3})	DisjointQ(1,{1,2,3})
+DisjointQ({1,2,3}, 4)	DisjointQ({1,2,3},4)
+DisjointQ({1.0,2.0}, {1,2,3})	True
+DisjointQ({1.0,2.0}, {1,2,3}, SameTest->Equal)	False
+
+BooleanMinimize(2*x==4 || 2*x==4)	x==2
+
+SatisfiabilityInstances(a && !a, {a}, 2)	{}
+SatisfiabilityInstances(u == !v, {u, v}, All)	{{True,False},{False,True}}
+SatisfiabilityInstances(u && v, {u, v, w}, All)	{{True,True,True},{True,True,False}}
+SatisfiabilityInstances(u || v, {u}, 3)	SatisfiabilityInstances(u||v,{u},3)
+
+BooleanMinterms({2, 6}, {u, v, w}, "DNF") === BooleanMinterms({2, 6}, {u, v, w})	True
+BooleanMaxterms({2, 6}, {u, v, w}, "CNF") === BooleanMaxterms({2, 6}, {u, v, w})	True
+TautologyQ(Equivalent(BooleanMinterms({1, 4}, {u, v, w}, "CNF"), BooleanMinterms({1, 4}, {u, v, w})), {u, v, w})	True
+
+DivideSides(p*x > q, p, Assumptions -> p > 0)	x>q/p
+DivideSides(p*x > q, p, Assumptions -> p < 0)	q/p>x
+MultiplySides(x < q, p, Assumptions -> p > 1)	p*x<p*q
+MultiplySides(x < q, p, Assumptions -> p < -1)	p*q<p*x
+DivideSides(u == v, w, Assumptions -> w > 0)	u/w==v/w
+DivideSides(x > 3, -4)	-3/4>-x/4
+MultiplySides(x <= 3, -4)	-12<=-4*x
+DivideSides(y > 2, 4)	y/4>1/2
+DivideSides(6 > 2, -3)	True
+
+IntersectingQ({1.0,2.0}, {1,2,3}, SameTest->Equal)	True
+IntersectingQ(f(b, a, b,d), f(c,c,c,d))	True
+IntersectingQ(f(b, a, b,d), f(e,g))	False
+IntersectingQ({b, a, b}, {a, b, c})	True
+IntersectingQ({b, a, b,d}, {c,c,c,d})	True
+IntersectingQ({d,f,e}, {a, b, c})	False
+IntersectingQ({ }, {a, b, c})	False
+IntersectingQ(1, {1,2,3})	IntersectingQ(1,{1,2,3})
+IntersectingQ({1,2,3}, 4)	IntersectingQ({1,2,3},4)
+IntersectingQ({1.0,2.0}, {1,2,3})	False
+IntersectingQ({1.0,2.0}, {1,2,3}, SameTest->Equal)	True
+
+Select({0, 0., 0.1, 0.001}, EqualTo(0))	{0,0.0}
+
+Select({0, 0., 0.1, 0.001}, UnequalTo(0))	{0.1,0.001}
+
+GreaterThan(42)[2]	False
+GreaterThan(y)[x]	x>y
+
+GreaterEqualThan(42)[2]	False
+GreaterEqualThan(y)[x]	x>=y
+Select({0, 5, 10, 15}, GreaterEqualThan(10))	{10,15}
+
+LessThan(42)[2]	True
+LessThan(y)[x]	x<y
+
+LessEqualThan(42)[2]	True
+LessEqualThan(y)[x]	x<=y
+
+MinMax({1, 2, 3, 4})	{1,4}
+MinMax({1, 2, 3, 4},.2)	{0.8,4.2}
+MinMax({1, 2, 3, 4}, Scaled(.2))	{0.4,4.6}
+MinMax({Pi, 1.3, E, Sqrt(10)})	{1.3,Sqrt(10)}
+MinMax({Pi, 1.3, E, Sqrt(10)}, 1)	{0.3,1+Sqrt(10)}
+MinMax({Pi, 1.3, E, Sqrt(10)}, Scaled(1/4))	{0.834431,3.62785}
+MinMax({Pi, 1.3, E, Sqrt(10)}, {0, 1})	{1.3,1+Sqrt(10)}
+MinMax({{1, 2}, {a, b}, {3, 2}})	{Min(1,a,b),Max(3,a,b)}
+MinMax(Interval({1, 5}))	{1,5}
+MinMax(Interval({1, 2}, {5, 8}))	{1,8}
+MinMax(Interval({1, 5}), 1)	{0,6}
+MinMax({ })	{Infinity,-Infinity}
+MinMax({3, 1, 2, 5, 4})	{1,5}
+
+Nand( )	False
+Nand(a)	!a
+Nand(2+2)	!4
+Nand(x,y,z)	x⊼y⊼z
+Nand(x,True,z)	x⊼z
+Nand(x,False,z)	True
+Nand(True,False)	True
+Nand(False, True)	True
+Nand(Print(1); False, Print(2); True)	True
+Nand(Print(1); True, Print(2); True)	False
+
+NoneTrue({1, 3, 5}, EvenQ)	True
+NoneTrue({1, 4, 5}, EvenQ)	False
+NoneTrue({}, EvenQ)	True
+NoneTrue({1, 2, 3, 4, 5, 6}, EvenQ)	False
+NoneTrue({1, 3, 5, 7}, EvenQ)	True
+NoneTrue({12, 16, x, 14, y}, # < 10 &)	x<10⊽y<10
+NoneTrue({12, 16, x, 14, y}, TrueQ(# < 10) &)	True
+NoneTrue(f(1, 7, 3), OddQ)	False
+
+Nor( )	True
+Nor(2+2)	!4
+Nor(True,False)	False
+Nor(x,y,z)	x⊽y⊽z
+Nor(x,True,z)	False
+Nor(x,False,z)	x⊽z
+BooleanConvert(Nor(p, q, r))	!p&&!q&&!r
+BooleanConvert(! Nor(p, q, r))	p||q||r
+
+TautologyQ(a || !a)	True
+TautologyQ((a || b) && (! a || ! b))	False
+TautologyQ((a || b) || (! a && ! b))	True
+TautologyQ((a || b) && (! a || ! b), {a, b})	False
+TautologyQ((a || b) || (! a && ! b), {a, b})	True
+
+BooleanMinterms({4},{p,q})	!p&&!q
+BooleanMinterms({6},{p,q})	p&&!q
+BooleanMaxterms({7},{p,q})	p||q
+BooleanMinterms(9,{p,q,r})	!p&&!q&&r
+BooleanMinterms({-1},{p,q})	p&&q
+
+Between(3,{})	False
+
+EqualTo(4)[4,4]	True
+
+UnequalTo(4)[3,5]	True
+
+BooleanMaxterms({{4,3}},{u,v})	!u||v
+BooleanMinterms(-1,{u,v})	u&&v
+BooleanFunction(5,0)	True&
+
+Between(x, {2, 7})	2<=x<=7
+Between(x, {{0, 1}, {4, 5}})	0<=x<=1||4<=x<=5
+
+ApplySides(g, p == q || r < s)	g(p)==g(q)||g(r)<g(s)
+ApplySides(g, u > 1 && Not(w <= 2))	g(u)>g(1)&&g(w)>g(2)
+ApplySides(g, p == q && t)	ApplySides(g,p==q&&t)
+ApplySides(g, 2 < t <= 5 && u > 0)	g(2)<g(t)<=g(5)&&g(u)>g(0)
+ApplySides(g, Nand(p == q, r > s))	g(p)==g(q)⊼g(r)>g(s)
+
+BooleanQ(jfile@exists())	False
+
+BooleanConvert((p && !q && !r) || (!p && q && !r) || (!p && !q && r), "CNF")	(!p||!q)&&(!p||!r)&&(p||q||r)&&(!q||!r)
+
+TautologyQ(Equivalent(Majority(p, q, r, s), BooleanConvert(Majority(p, q, r, s), "NOR")))	True
+
+LogicalExpand((!u || 2) || Equivalent(u, w))	2||w||!u
+LogicalExpand(Xor(p, q))	(p&&!q)||(q&&!p)
+
+LogicalExpand(Xor(u, v, w))	(u&&v&&w)||(u&&!v&&!w)||(v&&!u&&!w)||(w&&!u&&!v)
+
+BooleanCountingFunction({{1,3}},3)[True,True,True]	True
+BooleanCountingFunction({{1,3}},3)[True,True,False]	False
+BooleanFunction(6,2)[u&&v,w]	BooleanFunction(Index: 6 Number of variables: 2)[u&&v,w]
+BooleanVariables(If(u,v,w))	{u,v,w}
+BooleanConvert(If(u,v,w))	(u&&v)||(!u&&w)
+
+AddSides(x - 5 == 5, 5)	x==10
+AddSides(x - b > 7, b)	x>7+b
+AddSides(Sin(a)/a == Sin(b)/b == Sin(c)/c, r)	r+Sin(a)/a==r+Sin(b)/b==r+Sin(c)/c
+AddSides(ConditionalExpression(a/c==b/d, c!=0), -b/d)	ConditionalExpression(a/c-b/d==0,c!=0)
+
+ApplySides(Log10, ConditionalExpression(a/c == b/d, c != 0))	ConditionalExpression(Log(a/c)/Log(10)==Log(b/d)/Log(10),c!=0)
+ApplySides(f, a==a)	True
+ApplySides(Sqrt, x^2 + 1 > 4)	Sqrt(1+x^2)>2
+ApplySides(#^4 &, a == I*b)	a^4==b^4
+ApplySides(Log, a==b^2==c^3)	Log(a)==Log(b^2)==Log(c^3)
+ApplySides(Exp, Log(x)==7)	x==E^7
+
+DivideSides(a==b,x)	Piecewise({{a/x==b/x,x!=0}},a==b)
+DivideSides(a==b,0)	DivideSides(a==b,0)
+DivideSides(a>b>c>d,v)	Piecewise({{a/v>b/v>c/v>d/v,v>0},{d/v>c/v>b/v>a/v,v<0}},a>b>c>d)
+DivideSides(a>=b,v)	Piecewise({{a/v>=b/v,v>0},{b/v>=a/v,v<0}},a>=b)
+DivideSides(a<b<c<d,v)	Piecewise({{a/v<b/v<c/v<d/v,v>0},{d/v<c/v<b/v<a/v,v<0}},a<b<c<d)
+DivideSides(a<=b<=c<=d,v)	Piecewise({{a/v<=b/v<=c/v<=d/v,v>0},{d/v<=c/v<=b/v<=a/v,v<0}},a<=b<=c<=d)
+DivideSides(x/11==122)	x/1342==1
+DivideSides(x/11==121,11)	x/121==11
+DivideSides(x/11>=a>=b,3)	x/33>=a/3>=b/3
+DivideSides(x/11>a>b,-3)	-b/3>-a/3>-x/33
+DivideSides(1 == 1, c)	True
+DivideSides(ConditionalExpression(a/c==b/d, c!=0))	ConditionalExpression(Piecewise({{(a*d)/(b*c)==1},b/d!=0},a/c==b/d),c!=0)
+
+MultiplySides(a==b,x)	a*x==b*x
+MultiplySides(a>b>c>d,v)	Piecewise({{a*v>b*v>c*v>d*v,v>0},{d*v>c*v>b*v>a*v,v<0}},a>b>c>d)
+MultiplySides(a>=b,v)	Piecewise({{a*v>=b*v,v>0},{b*v>=a*v,v<0}},a>=b)
+MultiplySides(a<b<c<d,v)	Piecewise({{a*v<b*v<c*v<d*v,v>0},{d*v<c*v<b*v<a*v,v<0}},a<b<c<d)
+MultiplySides(a<=b<=c<=d,v)	Piecewise({{a*v<=b*v<=c*v<=d*v,v>0},{d*v<=c*v<=b*v<=a*v,v<0}},a<=b<=c<=d)
+MultiplySides(x/3==7,3)	x==21
+MultiplySides(x - b > 7, b)	Piecewise({{b*(-b+x)>7*b,b>0},{7*b>b*(-b+x),b<0}},-b+x>7)
+MultiplySides(x/11<a<b,3)	3/11*x<3*a<3*b
+MultiplySides(x/11<a<b,-3)	-3*b<-3*a<-3/11*x
+MultiplySides(ConditionalExpression(a/c == b/d, c != 0),w)	ConditionalExpression(Piecewise({{(a*w)/c==(b*w)/d},w!=0},a/c==b/d),c!=0)
+
+SubtractSides(x - 5 == 5)	-10+x==0
+SubtractSides(x - 5 == 5, 5)	-10+x==0
+SubtractSides(x - b > 7, b)	-2*b+x>7-b
+SubtractSides(1 == 0, c)	False
+SubtractSides(ConditionalExpression(a/c==b/d, c!=0))	ConditionalExpression(a/c-b/d==0,c!=0)
+
+Solve(Xor(x==2,x==5),x)	{{x->2},{x->5}}
+Solve(Implies(x==3,x^2==4)&&x^2==9,x)	{{x->-3}}
+
+SatisfiabilityInstances(p && q, {p, q}, z)	SatisfiabilityInstances(p&&q,{p,q},z)
+
+TautologyQ(p || !p, {p, False})	TautologyQ(p||!p,{p,False})
+
+BooleanConvert(Xor(a,b), "dnf")	(a&&!b)||(!a&&b)
+BooleanConvert(a||b, "nand")	!a⊼!b
+BooleanConvert(a&&!b, "cnf")	a&&!b
+
+SatisfiableQ(u && !v, {u, v}, Method -> "SAT")	True
+
+Resolve(ForAll(m, m>0, Exists(n, n>0, ForAll(x, x>n, x^2>m))), Reals)	True
+Resolve(ForAll(m, m>0, Exists(n, n>0, ForAll(x, x>n, x^2<m))), Reals)	False
+Resolve(ForAll(m, m>0, Exists(dl, dl>0, ForAll(x, 0<x<dl, m*x<1))), Reals)	True
+Resolve(ForAll(m, m>0, Exists(dl, dl>0, ForAll(x, 0<x<dl, m*x>1))), Reals)	False
+Resolve(ForAll(ep, ep>0, Exists(n, n>0, ForAll(x, x>n, ep*x>1))), Reals)	True
+Resolve(ForAll(m, m>0, Exists(dl, dl>0, ForAll(x, 0<Abs(x)<dl, 1/x^2>m))), Reals)	True
+Resolve(ForAll(ep, ep>0, Exists(n, n>0, ForAll(x, x>n, 1/x^2<ep))), Reals)	True
+Resolve(ForAll(ep, ep>0, Exists(n, n>0, ForAll(x, x>n, Abs(1/x)<ep))), Reals)	True
+
+Resolve(ForAll(x, x^2-4*x+4>=0), Reals)	True
+Resolve(ForAll(x, x^2-4*x+4>0), Reals)	False
+Resolve(Exists(x, x^2+3<0), Reals)	False
+Resolve(Exists(x, x^2-3==0), Reals)	True
+Resolve(ForAll({a, b}, a^2+b^2>=2*a*b), Reals)	True
+Resolve(ForAll({a, b}, a^2+b^2>2*a*b), Reals)	False
+Resolve(ForAll(x, Exists(y, x*y==2)), Reals)	False
+Resolve(ForAll(x, x!=0, Exists(y, x*y==2)), Reals)	True
+Resolve(Exists({x, y}, x^2+y^2<1 && x+y>2), Reals)	False
+Resolve(Exists({x, y}, x^2+y^2<1 && x+y>1), Reals)	True
+Resolve(ForAll(a, -1<a<1, a<1), Reals)	True
+Resolve(ForAll(a, Exists(x, x^2+a*x+1==0)), Reals)	False
+Resolve(ForAll(a, a^2>=4, Exists(x, x^2+a*x+1==0)), Reals)	True
+
+Resolve(Exists(x, x>n && x^2<=m), Reals)	m>=0&&(n<0||n^2<m)
+Resolve(Exists(y, x/y<=0 && y>1), Reals)	x<=0
+Resolve(Exists(y, x*y>1 && y^2<m), Reals)	m*x^2>1
+Resolve(ForAll(y, y>0, x*y+m>0), Reals)	m>=0&&x>=0&&(x!=0||m!=0)
+Resolve(ForAll(x, x^2+b*x+c>0), Reals)	b^2<4*c
+Resolve(Exists(y, y^2+x*y+1<0), Reals)	x<-2||x>2
+Resolve(ForAll(y, y^2+a*y+b>=0), Reals)	a^2<=4*b
+Resolve(Exists({y,z}, y+z==a && y*z==b), Reals)	4*b<=a^2
+Resolve(Exists(y, y>a && y<b), Reals)	b>a
+Resolve(ForAll(y, Implies(y>a, y>b)), Reals)	b<=a
+Resolve(Exists(y, Abs(y-a)<1 && y>b), Reals)	b<1+a
+Resolve(Exists(y, y^2<a && y>1 && x<y), Reals)	(a>1&&x<=1)||(x^2<a&&x>=1)
+Resolve(Exists(x, x^2+b*x+c==0), Reals)	b^2-4*c>=0
+
+Resolve(Exists(x, x^3+a*x+1==0 && x>b), Reals)	(a<-3/2^(2/3)&&b<Root(-1-a*#1-#1^3&,3,0))||(a==-3/2^(2/3)&&b<1/2^(1/3))||(a>-3/2^(2/3)&&b<Root(-1-a*#1-#1^3&,1,0))
+
+Resolve(ForAll(ep, ep>0, Exists(dl, dl>0, ForAll(x, Abs(x-3)<dl, Abs(x^2-9)<ep))), Reals)	True
+Resolve(ForAll(ep, ep>0, Exists(dl, dl>0, ForAll(x, Abs(x-3)<dl, Abs(x^2-8)<ep))), Reals)	False
+Resolve(ForAll(ep, ep>0, Exists(dl, dl>0, ForAll({x,y}, 0<x^2+y^2<dl^2, Abs(x+y)<ep))), Reals)	Resolve(ForAll(ep,ep>0,Exists(dl,dl>0,ForAll({x,y},0<x^2+y^2<dl^2,Abs(x+y)<ep))),Reals)
+
+Resolve(Exists(x, x^2 == 4), Method -> Automatic)	True
+Resolve(ForAll(x, x^2 + 1 > 0), Reals, Method -> Automatic)	True
+
+ForAll({u, v, w}, u > v)	ForAll({u,v},u>v)
+Exists({u, v}, u < 1, v > 0)	Exists({u,v},u<1,v>0)
+Exists({u, v, z}, z < 1, v > 0)	Exists({v,z},z<1,v>0)
+Exists(Sqrt(5), z > Sqrt(5))	Exists(Sqrt(5),z>Sqrt(5))
+Exists({u, v}, z < 2, z > 1)	z<2&&z>1
+
+Resolve(Exists(b, Xor(a, b)))	True
+Resolve(ForAll(a, Exists(b, Equivalent(a, !b))))	True
+Resolve(Exists({a, b}, !a && b))	True
+Resolve(ForAll({a, b}, Nand(a, b)))	False
+Resolve(Exists(a, a && c))	c
+Resolve(ForAll(a, Implies(a, c)))	c
+Resolve(ForAll({a, b}, Equivalent(Nor(a, b), !a && !b)), Booleans)	True
+Resolve(Exists(a, Majority(a, c, d)), Booleans)	c||d
+Reduce(Exists(b, Xnor(a, b)))	True
+Reduce(ForAll(b, a || b))	a
+Resolve(Exists(y, y > 0 && c), Booleans)	(True>0&&c)||(False>0&&c)
+
+Exists(a, f(b)>c)	f(b)>c
+Exists(y, y > 4-1)	Exists(y,y>3)
+Exists(y, y > 4-1, y < 2+3)	Exists(y,y>3,y<5)
+Exists(y, y > 3)	Exists(y,y>3)
+
+ForAll(a, f(b)>c)	f(b)>c
+ForAll(y, y > 4-1)	ForAll(y,y>3)
+ForAll(y, y > 4-1, y < 2+3)	ForAll(y,y>3,y<5)
+ForAll({y, z}, y > 4-1)	ForAll({y},y>3)
+ForAll({y, z}, w > 4-1)	w>3
+
+CylindricalDecomposition(t^2 > 9, {t})	t<-3||t>3
+CylindricalDecomposition(t^2 == 16, {t})	t==-4||t==4
+CylindricalDecomposition(t^2 == -9, {t})	False
+CylindricalDecomposition(t^2 > 9, t)	t<-3||t>3
+
+CylindricalDecomposition(u^2 + v^2 < 4, {u, v})	-2<u<2&&-Sqrt(4-u^2)<v<Sqrt(4-u^2)
+CylindricalDecomposition(u^2 + v^2 <= 4, {u, v})	(u==-2&&v==0)||(-2<u<2&&-Sqrt(4-u^2)<=v<=Sqrt(4-u^2))||(u==2&&v==0)
+CylindricalDecomposition(u^2 + v^2 <= 3, {u, v})	(u==-Sqrt(3)&&v==0)||(-Sqrt(3)<u<Sqrt(3)&&-Sqrt(3-u^2)<=v<=Sqrt(3-u^2))||(u==Sqrt(3)&&v==0)
+CylindricalDecomposition(u^2 + v^2 == 4, {u, v})	(u==-2&&v==0)||(-2<u<2&&(v==-Sqrt(4-u^2)||v==Sqrt(4-u^2)))||(u==2&&v==0)
+
+CylindricalDecomposition(u^2/9 + v^2 < 1 && u^2 + v^2/9 < 1, {u, v})	(-1<u<=-3/Sqrt(10)&&-Sqrt(9-9*u^2)<v<Sqrt(9-9*u^2))||(-3/Sqrt(10)<u<3/Sqrt(10)&&-Sqrt(9-u^2)/3<v<Sqrt(9-u^2)/3)||(3/Sqrt(10)<=u<1&&-Sqrt(9-9*u^2)<v<Sqrt(9-9*u^2))
+
+CylindricalDecomposition(u^2 + v^2 + w^2 == 4 && u > 0 && v > 0 && w > 0, {u, v, w})	0<u<2&&0<v<Sqrt(4-u^2)&&w==Sqrt(4-u^2-v^2)
+
+CylindricalDecomposition(a*t + b == 0, {a, b, t})	(a<0&&t==-b/a)||(a==0&&b==0)||(a>0&&t==-b/a)
+
+CylindricalDecomposition({u^2 + v^2 < 4, u > 0}, {u, v})	0<u<2&&-Sqrt(4-u^2)<v<Sqrt(4-u^2)
+CylindricalDecomposition(u^2 + v^2 < 4 && u > 0, {u, v})	0<u<2&&-Sqrt(4-u^2)<v<Sqrt(4-u^2)
+CylindricalDecomposition(u^2 + v^2 < 1 && u^2 + v^2 > 4, {u, v})	False
+
+CylindricalDecomposition(u^2 + v^2 + w^2 < 9, {u, v, w})	-3<u<3&&-Sqrt(9-u^2)<v<Sqrt(9-u^2)&&-Sqrt(9-u^2-v^2)<w<Sqrt(9-u^2-v^2)
+
+CylindricalDecomposition(u^3 + v^3 < 8, {u, v})	v<Surd(8-u^3,3)
+CylindricalDecomposition(v^5 + u*v + 1 < 0, {u, v})	(u<-5/(2*2^(3/5))&&(v<Root(1+u*#1+#1^5&,1,0)||Root(1+u*#1+#1^5&,2,0)<v<Root(1+u*#1+#1^5&,3,0)))||(u>=-5/(2*2^(3/5))&&v<Root(1+u*#1+#1^5&,1,0))
+
+CylindricalDecomposition(u^2 + v^2 < 1, {u, v}, Reals)	CylindricalDecomposition(u^2+v^2<1,{u,v},Reals)
+CylindricalDecomposition(u^2 + v^2 < 1, {u, v}, Complexes)	CylindricalDecomposition(u^2+v^2<1,{u,v},Complexes)
+CylindricalDecomposition(u^2 + v^2 < 1, u)	CylindricalDecomposition(u^2+v^2<1,u)
+CylindricalDecomposition(u^2 + v^2 < 1, {u, 2})	CylindricalDecomposition(u^2+v^2<1,{u,2})
+CylindricalDecomposition(Sin(u) + v^2 < 1, {u, v})	CylindricalDecomposition(v^2+Sin(u)<1,{u,v})
+
+CylindricalDecomposition(t > s && t > -s, {s, t})	(s<=0&&t>-s)||(s>0&&t>s)
+CylindricalDecomposition(t < 2*s && t < -2*s, {s, t})	(s<=0&&t<2*s)||(s>0&&t<-2*s)
+CylindricalDecomposition(t > 3*s^2 && t > 4 - s^2, {s, t})	(s<=-1&&t>3*s^2)||(-1<s<=1&&t>4-s^2)||(s>1&&t>3*s^2)
+
+Resolve(Exists(t,1/t==c))	c!=0
+Resolve(Exists(t,(2*t+1)/(t-3)==c))	c!=2
+Resolve(Exists(t,1/(t^2+4)==c))	c!=0
+
+Resolve(ForAll(x, 2*x==4, x==2))	True
+
+!Exists(x, f(x))	ForAll(x,!f(x))
+
+!ForAll(x, f(x))	Exists(x,!f(x))
+
+Reduce(ForAll(x, x^2 + 1 > 0))	True
+
+Reduce(Exists(x, x^2 == 4))	True
+
+Reduce(ForAll(y, x^2 + y^2 >= 1), {x}, Reals)	x<=-1||x>=1
+Reduce(Exists(y, x^2 + y^2 < 1), {x}, Reals)	x>-1&&x<1
+Reduce(ForAll(y, y^2 + x^2 > 0), {x}, Reals)	x<0||x>0
+
+Reduce(Exists(y, y^2 == x && y > 1), x, Reals)	x>1
+Reduce(ForAll(x, a*x^2 + x + 1 > 0), a, Reals)	a>1/4
+Reduce(Exists(y, x^2 + y^2 <= 1 && y > x^2 + 1/2), x, Reals)	x>-Sqrt(-1+Sqrt(7)/2)&&x<Sqrt(-1+Sqrt(7)/2)
+Reduce(Exists(y, x*y > 1 && y < 2), x, Reals)	x<0||x>1/2
+Reduce(ForAll({x, y}, x^2 + y^2 >= 2*a*x*y), a, Reals)	a>=-1&&a<=1
+Reduce(Exists(x, x^3 + a*x + 1 == 0 && x > 0), a, Reals)	a<=-3/2^(2/3)
+Reduce(Exists({x, y}, x^2 + y^2 < a && x + y > 1), a, Reals)	a>1/2
+Resolve(ForAll(x, Exists(y, x^2 + y^3 == a)), Reals)	True
+Resolve(ForAll(x, Exists(y, y^2 == x)), Reals)	False
+Resolve(Exists(x, ForAll(y, x*y^2 <= 1)), Reals)	True
+Reduce(x > 0 && Exists(y, y^2 < x && y > 1), x, Reals)	x>1
+
+Reduce(ArcTan(Sqrt(x)) < 2, x, Reals)	x>=0
+Reduce(Abs(x - 2*I) <= 3 && x > 0, x)	Reduce(Abs(-I*2+x)<=3&&x>0,x)
+Reduce(Exists(y, y^2 == -1 && x > 0), x)	Exists(y,y^2==-1&&x>0)
+Resolve(Exists(x, x > 0 && x + a == 1))	a<1
+Reduce(Exists(y, y^2 == x && y > 1), x)	x>1
+Resolve(Exists(y, 0 < y <= x))	x>0
+Reduce(Exists(y, y > 0 && Exists(z, z^3 + z == y && z < x)), x, Reals)	x>0
+Resolve(Exists(y, y == x + 1 && x > 0))	x>0
+Reduce(Exists(y, 2*y == x - 3 && x < 1), x)	x<1
+Resolve(Exists(y, y == x + 1 && x > 0) && ForAll(y, y^2 != -1))	False
+
+Reduce(0<x<=2&&x*y<=6,{x,y},Reals)	x>0&&x<=2&&y<=6/x
+Reduce(0<x<=2&&y>x^2,{x,y},Reals)	x>0&&x<=2&&y>x^2
+Reduce(0<x<=2&&x*y==6,{x,y},Reals)	x>0&&x<=2&&y==6/x
+CylindricalDecomposition(x*y<=6&&0<x<=2&&y>=3,{x,y})	(0<x<2&&3<=y<=6/x)||(x==2&&y==3)
+Resolve(Exists(y,0<y<=2&&x*y>1),Reals)	x>1/2
+
+Resolve(Exists(x, 2*x == 1), Integers)	False
+Resolve(Exists(x, 2*x == 4), Integers)	True
+Resolve(Exists(x, x > 3 && x < 4), Integers)	False
+Resolve(Exists(x, x >= 3 && x <= 3), Integers)	True
+
+Resolve(Exists(x, Mod(x, 4) == 1 && Mod(x, 6) == 2), Integers)	False
+Resolve(Exists(x, Mod(x, 4) == 1 && Mod(x, 6) == 3), Integers)	True
+
+Resolve(Exists(x, x > a && Mod(x, 2) == 0), Integers)	True
+Resolve(ForAll(x, x <= 3 || x > 3), Integers)	True
+
+Resolve(ForAll(x, Exists(y, y > x)), Integers)	True
+Resolve(Exists(x, ForAll(y, y <= x)), Integers)	False
+
+Resolve(Exists(y, x == 2*y + 1), Integers)	Mod(x,2)==1
+
+Resolve(Exists(x, x*y == 1), Integers)	Resolve(Exists(x,x*y==1),Integers)
+
+Resolve(Exists(x,x^2==7),Integers)	False
+Resolve(Exists(x,x^2==49),Integers)	True
+Resolve(ForAll(x,x^2>=x),Integers)	True
+Resolve(ForAll(x,x^2>x),Integers)	False
+Resolve(Exists({x,y},6*x+10*y==4),Integers)	True
+Resolve(Exists({x,y},6*x+10*y==5),Integers)	False
+
+Resolve(ForAll(x, x > 0, Exists(y, y > 0, y^2 == x)), Reals)	True
+Resolve(ForAll({x, y}, x > 0 && y > 0, x + y > 0), Reals)	True
+Resolve(Exists(y, y > 0 && y^2 == x), Reals)	x>0
+Resolve(ForAll(x, x > -1, Exists(y, y > 0, y^2 == x)), Reals)	False
+Resolve(ForAll(x, 0 < Abs(x - 1) < 1, Abs(2*x - 2) < 3), Reals)	True
+Resolve(ForAll(ep, ep > 0, Exists(dl, dl > 0, ForAll(x, 0 < Abs(x - 1) < dl, Abs((2*x + 1) - 3) < ep))), Reals)	True
+Resolve(ForAll(ep, ep > 0, Exists(dl, dl > 0, ForAll(x, 0 < Abs(x - 1) < dl, Abs((2*x + 1) - 4) < ep))), Reals)	False
+Resolve(Exists(x, 1 < x < 1 + dl && 2*x - 2 >= ep), Reals)	dl>0&&ep<2*dl
+
+Resolve(Exists(x, x^2 == 4), Reals)	True
+Resolve(Exists(x, x^2 == -1), Reals)	False
+Resolve(Exists(x, x > 0 && x < 1))	True
+Resolve(Exists({x}, x^2 < 1))	True
+
+Resolve(ForAll(x, x^2 >= 0), Reals)	True
+Resolve(ForAll(x, x^2 > 0), Reals)	False
+
+Resolve(Exists(x, x^2 == c), Reals)	c>=0
+Resolve(ForAll(x, x^2 + c > 0), Reals)	c>0
+
+Resolve(Exists({x, y}, x^2 + y^2 == -1))	True
+Resolve(Exists({x, y}, x^2 + y^2 == -1), Reals)	False
+
+Resolve(Exists({x, y}, x^2 + y^2 < 1))	True
+Resolve(Exists({x, y}, x^2 + y^2 < 1), Reals)	True
+Resolve(Exists({x, y}, x^2 + y^2 < -1))	False
+Resolve(Exists({x, y}, x^2 - y^2 == 5), Reals)	True
+Resolve(Exists({x, y, z}, x^2 + y^2 + z^2 < 1), Reals)	True
+
+Resolve(ForAll({x, y}, x^2 + y^2 >= 0), Reals)	True
+Resolve(ForAll({x, y}, x^2 + y^2 > 0), Reals)	False
+Resolve(ForAll({x, y}, x^2 + y^2 + 1 > 0), Reals)	True
+Resolve(ForAll({x, y}, x^2 - y^2 > 0), Reals)	False
+Resolve(ForAll({x, y}, x^2 + y^2 != -1), Reals)	True
+
+Resolve(x > 0)	x>0
+Resolve(True)	True
+
+Resolve(Exists(x, x^3 + a*x + b == 0))	True
+Reduce(Exists(x, x^3 + a*x + b == 0))	True
+Resolve(ForAll(x, x^2 - 2*x + 1 >= 0))	True
+Reduce(ForAll(x, x^2 - 2*x + 1 >= 0))	True
+
+CylindricalDecomposition(y^2 < 1 && Element(y, Reals), y)	-1<y<1
+
+CylindricalDecomposition(1/y > 4, y)	0<y<1/4
+
+CylindricalDecomposition(Sqrt(y) < 3, y)	y>=0&&y<9
+
+CylindricalDecomposition(Abs(y) < 2, y)	-2<y<2
+
+CylindricalDecomposition(y^3, y)	CylindricalDecomposition(y^3,y)
+
+CylindricalDecomposition(Cos(y) < 0, y)	CylindricalDecomposition(Cos(y)<0,y)
+
+Solve(ForAll(), x)	Solve(ForAll(),x)

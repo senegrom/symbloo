@@ -1,0 +1,1320 @@
+Integrate(1/(x^4+a^4), {x,0,Infinity}, Assumptions->a>0)	Pi/(2*Sqrt(2)*a^3)
+
+Integrate(1/Sqrt((x-a)*(b-x)), {x,a,b}, Assumptions->a<b)	Pi
+
+Integrate(1/(c^4+x^4), {x,0,Infinity}, Assumptions->c>0)	Pi/(2*Sqrt(2)*c^3)
+
+D(x^2, x, Assumptions -> x > 0)	D(x^2,x,Assumptions->x>0)
+
+D(Piecewise({{x^2,x>0}},x),x)	Piecewise({{1,x<0},{2*x,x>0}},Indeterminate)
+
+Refine(Abs(x), x>0)	x
+Refine(1 + Abs(x), x>0)	1+x
+Refine(Abs(x), x<0)	-x
+Refine(1 + Abs(x), x<0)	1-x
+Refine(Abs(x^2), Element(x,Reals))	x^2
+Refine(Abs(z)^2, Element(z,Reals))	z^2
+
+Refine((-1)^x, Element(x/2,Integers))	1
+Refine((-1)^x, Element((x-1)/2,Integers))	-1
+Refine((-2)^x, Element(x/2,Integers))	2^x
+Refine(Sqrt(x^2), Element(x,Reals))	Abs(x)
+Refine(Sqrt(x^2), x>0)	x
+Refine((x^3)^(1/3), x>0)	x
+Refine(Sqrt(1/x), x>0)	1/Sqrt(x)
+Refine((-1)^(x + y), Element(x/2,Integers))	(-1)^y
+Refine((-1)^(x + y + z), Element((x-1)/2,Integers) && Element((z-1)/2,Integers))	(-1)^y
+Refine((-1)^(x + y + 1), Element((x-1)/2,Integers))	(-1)^y
+Refine((-1)^(x + y + 2), Element((x-1)/2,Integers))	(-1)^(1+y)
+Refine((-1)^(x + 3))	(-1)^(1+x)
+Refine((-1)^((-1)^x/2 - 1/2), Element(x,Integers))	(-1)^x
+Refine((-1)^((-1)^x/2 + 1/2), Element(x,Integers))	(-1)^(1+x)
+Refine((-1)^((-1)^x/2 + 5/2), Element(x,Integers))	(-1)^(1+x)
+
+Refine((-1)^((-1)^x/2 - 7/2), Element(x,Integers))	(-1)^(1+x)
+Refine((-1)^((-1)^x/2 - 9/2), Element(x,Integers))	(-1)^x
+Refine(Abs(x)^2, Element(x,Reals))	x^2
+Refine(Abs(x)^3, Element(x,Reals))	Abs(x)^3
+Refine(Abs(x)^2)	Abs(x)^2
+
+Refine(Exp(Pi*I*2*x), Element(x,Integers))	1
+Refine(Exp(Pi*I*x), Element(x/2,Integers))	1
+Refine(Exp(Pi*I*2*(x + 1/2)), Element(x,Integers))	-1
+Refine(Exp(Pi*I*x), Element((x-1)/2,Integers))	-1
+Refine(Exp(Pi*I*2*(x + 1/4)), Element(x,Integers))	I
+Refine(Exp(Pi*I*2*(x + 3/4)), Element(x,Integers))	-I
+Refine(Exp(Pi*I*(x + 1/2)), Element(x/2,Integers))	I
+Refine(Exp(Pi*I*(x + 1/2)), Element((x-1)/2,Integers))	-I
+Refine(Exp(Pi*I*(x + 3/2)), Element((x-1)/2,Integers))	I
+Refine(Exp(Pi*I*(x + 1/2)), Element(x,Integers))	I*(-1)^x
+Refine(Exp(2*Pi*I*(x + y + 1/4)), Element(x,Integers) && Element(y,Integers))	I
+Refine(Exp(Pi*I*x), Element(x,Integers))	(-1)^x
+
+Refine(Piecewise({{1, x < 0}}, 3), x < 0)	1
+Refine(Piecewise({{1, x < 0}}, 3), !(x < 0))	3
+Refine(Piecewise({{1, x < 0}}, 3), y < 0)	Piecewise({{1,x<0}},3)
+Refine(Piecewise({{1, x > 0}}, 3), x > 0)	1
+Refine(Piecewise({{1, x > 0}}, 3), !(x > 0))	3
+Refine(Piecewise({{1, x <= 0}}, 3), x <= 0)	1
+Refine(Piecewise({{1, x <= 0}}, 3), !(x <= 0))	3
+Refine(Piecewise({{1, x >= 0}}, 3), x >= 0)	1
+Refine(Piecewise({{1, x >= 0}}, 3), !(x >= 0))	3
+Refine(Piecewise({{1, x == 0}}, 3), x == 0)	1
+Refine(Piecewise({{1, x == 0}}, 3), 0 == x)	1
+Refine(Piecewise({{1, x == 0}}, 3), !(x == 0))	3
+Refine(Piecewise({{1, x != 0}}, 3), x != 0)	1
+Refine(Piecewise({{1, x != 0}}, 3), !(x != 0))	3
+
+Refine(ArcTan(x,y), Element(y,Reals) && x>0)	ArcTan(y/x)
+Refine(ArcTan(x,y), y<0 && x>0)	ArcTan(y/x)
+Refine(ArcTan(x,y), y<0 && x<0)	-Pi+ArcTan(y/x)
+Refine(ArcTan(x,y), y>0 && x<0)	Pi+ArcTan(y/x)
+Refine(ArcTan(x,y), y==0 && x<0)	Pi
+Refine(ArcTan(x,y), y>0 && x==0)	Pi/2
+Refine(ArcTan(x,y), y<0 && x==0)	-Pi/2
+Refine(ArcTan(x,y), y==0 && x==0)	Indeterminate
+
+Refine(Re(x), Element(x,Reals))	x
+Refine(Re(x+y), Element(x,Reals) && Element(y,Reals))	x+y
+Refine(Re(x*y), Element(x,Reals) && Element(y,Reals))	x*y
+Refine(Re(x*y*z), Element(x,Reals) && Element(y,Reals) && Element(z,Reals))	x*y*z
+
+Refine(Im(x), Element(x,Reals))	0
+
+Refine(Re(1/(x + I*y)), Element(x,Reals) && Element(y,Reals))	x/(x^2+y^2)
+Refine(Im(1/(x + I*y)), Element(x,Reals) && Element(y,Reals))	-y/(x^2+y^2)
+Refine(Re((w + I*x)*(y + I*z)), Element(w,Reals) && Element(x,Reals) && Element(y,Reals) && Element(z,Reals))	w*y-x*z
+Refine(Im((w + I*x)*(y + I*z)), Element(w,Reals) && Element(x,Reals) && Element(y,Reals) && Element(z,Reals))	x*y+w*z
+
+Refine(Sign(x), x>0)	1
+Refine(Sign(x), x<0)	-1
+Refine(Sign(x), x==0)	0
+Refine(Sign(x))	Sign(x)
+Refine(Sign(Abs(x)), x!=0)	1
+
+Refine(Arg(x), x>0)	0
+Refine(Arg(x), x<0)	Pi
+
+Refine(Piecewise({{1, x < 0}}, 0), x>0)	0
+Refine(Piecewise({{1, x < 0}}, 0), x<0)	1
+Refine(Piecewise({{1, x > 0}}, 0), x>0)	1
+Refine(Piecewise({{1, x > 0}}, 0), x<0)	0
+
+Refine(Abs(x*y), x>0)	x*Abs(y)
+Refine(Abs(x*y*z), x>0)	x*Abs(y*z)
+Refine(Abs(x*y1^2*z), x>0 && Element(y1,Reals))	x*y1^2*Abs(z)
+
+Refine(Floor(x), Element(x,Integers))	x
+Refine(Ceiling(x), Element(x,Integers))	x
+Refine(Floor(y), Element(y,Reals))	Floor(y)
+Refine(Ceiling(y), Element(y,Reals))	Ceiling(y)
+Refine(Floor(x + y), Element(x,Integers))	x+Floor(y)
+Refine(Ceiling(x + y), Element(x,Integers))	x+Ceiling(y)
+Refine(Floor(x + y + z), Element(x,Integers) && Element(y,Integers))	x+y+Floor(z)
+Refine(Ceiling(x + y + z), Element(x,Integers) && Element(z,Integers))	x+z+Ceiling(y)
+Refine(Floor(x + y - z))	Floor(x+y-z)
+Refine(Ceiling(Ceiling(x) + y + Floor(z)))	Ceiling(x)+Ceiling(y)+Floor(z)
+Refine(Floor(Floor(x) + Floor(y)))	Floor(x)+Floor(y)
+Refine(Ceiling(Ceiling(x) - Ceiling(y)))	Ceiling(x)-Ceiling(y)
+
+Refine(HeavisideTheta(x), x>0)	1
+Refine(HeavisideTheta(x), x<0)	0
+Refine(HeavisideTheta(x), x>=0)	HeavisideTheta(x)
+Refine(HeavisideTheta(x), x<=0)	HeavisideTheta(x)
+Refine(HeavisideTheta(x))	HeavisideTheta(x)
+
+Simplify(Log(Csc(w)^2)+Log(Sin(w)^2),Element(w,Reals))	0
+Simplify(Log(v^4)+Log(1/v^4),Element(v,Reals))	0
+
+Refine({z, !z}, z)	{True,False}
+
+Block({w = 7}, Refine(w - 2, w))	5
+
+Assuming(u>0,Simplify(Sqrt(u^2*w^2),w<0))	-u*w
+Assuming(u>0,Refine(Sqrt(u^2*v^2),v>0))	u*v
+Assuming(u>0,Assuming(v<0,Simplify(Sqrt(u^2*v^2))))	-u*v
+
+Refine(x>0,x>1||x>3)	True
+Refine(x>1,x>1||x<-3)	x>1
+Refine(Abs(x),x>1||x>3)	x
+Refine(Abs(x),x>1||x<-3)	Abs(x)
+Refine(Sqrt(x^2),x>=0||x>5)	x
+
+Refine(Element(p,Rationals),Element(p,PositiveIntegers))	True
+Refine(p>0,Element(p,PositiveIntegers))	True
+Refine(p>=1,Element(p,PositiveIntegers))	True
+Refine(Element(p,Reals),Element(p,Primes))	True
+Refine(Element(p,Algebraics),Element(p,Rationals))	True
+
+Refine(a<d,a<b<c<d)	True
+Refine(a>d,a>b&&b>c&&c>d)	True
+Refine(b>2,b>a&&a>2)	True
+Refine(Abs(b),b>a&&a>2)	b
+
+Refine(x>=1,x>0&&Element(x,Integers))	True
+Refine(Element(x,Reals),x>3)	True
+Refine(Re(x),x^2<1)	x
+Refine(x^4>0,x^2==-1)	x^4>0
+Refine(x^2,x==I)	-1
+Refine(Abs(x),x==I)	1
+
+Refine(Sin(n*Pi),Element(n,Integers)&&foo(n))	0
+Refine(Abs(x),Positive(x))	x
+Refine(Abs(x),NonPositive(x))	-x
+Refine(Abs(x),x>1&&x<0)	Abs(x)
+
+Refine(KroneckerDelta(a,b),a!=b)	0
+Refine(KroneckerDelta(a,b),a==b)	1
+Refine(DiracDelta(x),x!=0&&Element(x,Reals))	0
+
+Assuming(x>0,Refine(Abs(x),True))	x
+Assuming(x>0,Refine(Sqrt(x^2*y^2),y>0))	x*y
+$Assumptions=x>0;r=Simplify(Sqrt(x^2));$Assumptions=True;{r,Simplify(Sqrt(x^2))}	{x,Sqrt(x^2)}
+$Assumptions=x>0;r=FullSimplify(Sqrt(x^2));$Assumptions=True;{r,FullSimplify(Sqrt(x^2))}	{x,Sqrt(x^2)}
+$Assumptions=x>0&&y>0;r=FunctionExpand(Log(x*y));$Assumptions=True;{r,FunctionExpand(Log(x*y))}	{Log(x)+Log(y),Log(x*y)}
+{Assuming(x>0,Simplify(Sqrt(x^2))),Assuming(x<0,Simplify(Sqrt(x^2))),Simplify(Sqrt(x^2))}	{x,-x,Sqrt(x^2)}
+
+Solve(x^2==9,x,Assumptions->x>0)	{{x->3}}
+Solve(x^2==9,x,Assumptions->x>5)	{}
+Solve(x^2-7*x+10==0,x,Assumptions->x>3)	{{x->5}}
+Solve({x^2+y^2==10,x+y==4},{x,y},Assumptions->x>y)	{{x->3,y->1}}
+Assuming(a>0,Solve(x^2==a,x,Reals))	{{x->-Sqrt(a)},{x->Sqrt(a)}}
+Assuming(a>0,Solve(x^2==-a,x,Reals))	{}
+
+PiecewiseExpand(Abs(x),Assumptions->x<0)	-x
+Assuming(x>0,PiecewiseExpand(Abs(x)))	x
+PiecewiseExpand(Abs(x)+Abs(y),x<0,Assumptions->y>0)	-x+y
+PowerExpand(Sqrt(x*y),Assumptions->x<0&&y<0)	Sqrt(x*y)
+PowerExpand(Sqrt(x^2),Assumptions->x<0)	-x
+PowerExpand(Log(x^3),Assumptions->x>0)	3*Log(x)
+
+Assuming(x>0,Limit(Abs(x)/x,x->-Infinity))	-1
+Assuming(x>3,Limit(Abs(x)/x,x->-2))	-1
+Limit(Sqrt(x^2)/x,x->0,Assumptions->x>0)	1
+Limit(Sin(n*Pi),n->Infinity,Assumptions->Element(n,Integers))	0
+
+Refine(n>1,Element(n,PositiveIntegers)&&n!=1)	True
+Refine(n>=4,Element(n,Integers)&&n>1&&n!=2&&n!=3)	True
+Refine(n>=5,Element(n,Integers)&&n>1&&n!=2&&n!=3)	n>=5
+Refine(x>1,x>=1&&x!=1)	True
+Refine(x>=2,x>=1&&x!=1)	x>=2
+{PrimeQ(-5),Element(-5,Primes),Element(5,Primes)}	{True,False,True}
+
+Sum(q^n,{n,1,Infinity},Assumptions->q>2)	Sum(q^n,{n,1,Infinity},Assumptions->q>2)
+Sum(q^n,{n,1,Infinity},Assumptions->0<q<1)	-q/(-1+q)
+Sum(3/n^p,{n,1,Infinity},Assumptions->p<1/2)	Sum(3/n^p,{n,1,Infinity},Assumptions->p<1/2)
+Sum(1/n^p,{n,1,Infinity},Assumptions->p>2)	Zeta(p)
+
+PowerExpand(Sqrt(4*x^2),Assumptions->Element(x,Reals))	2*Abs(x)
+PowerExpand(Sqrt(x*y),Assumptions->x<0&&y<0)	Sqrt(x*y)
+
+FunctionExpand(BesselK(5/2,3))	7/3*Sqrt(Pi/6)/E^3
+
+Refine(Infinity>x, x>0)	True
+Refine(-Infinity>x, x>0)	False
+
+Refine(Infinity>=x, x>0)	True
+Refine(-Infinity>=x, x>0)	False
+
+Refine(Infinity<x, x>0)	False
+Refine(-Infinity<x, x>0)	True
+
+Refine(Infinity<=x, x>0)	False
+Refine(-Infinity<=x, x>0)	True
+
+Integrate(Cos(b*x)/(x^2 + 9), {x, -Infinity, Infinity}, Assumptions -> b > 0)	Pi/(3*E^(3*b))
+
+Refine(Arg(a+I*x),{Element(a,Reals), Element(x,Reals)})	Arg(a+I*x)
+
+N(Pi,30);{Element(Im(Sqrt(Pi+I)),Reals),NotElement(Im(Sqrt(Pi+I)),Reals)}	{True,False}
+N(Element(Zeta(1/2+I)*Zeta(1/2-I),Reals),30)	True
+N(Pi,20);{Element((7+2*10^-35*I)^(1/3),Reals),Element((7+2*10^-100*I)^(1/3),Reals)}	{False,False}
+
+ContourIntegrate(f(z), Element(z, Circle()))	ContourIntegrate(f(z),z∈Circle())
+ContourIntegrate(1/z, Element(z, HalfLine({{0,0},{1,0}})))	ContourIntegrate(1/z,z∈HalfLine({{0,0},{1,0}}))
+ContourIntegrate(1/(z-8*I), Element(z, Polygon({{0,10},{6,-8},{-10,3},{10,3},{-6,-8}})))	ContourIntegrate(1/(z-8*I),z∈Polygon({{0,10},{6,-8},{-10,3},{10,3},{-6,-8}}))
+ContourIntegrate(1/z, Element(z, Polygon({{0,10},{6,-8},{-10,3},{10,3},{-6,-8}})))	ContourIntegrate(1/z,z∈Polygon({{0,10},{6,-8},{-10,3},{10,3},{-6,-8}}))
+ContourIntegrate(1/z, Element(z, ParametricRegion({s,t},{{s,0,1},{t,0,1}})))	ContourIntegrate(1/z,z∈ParametricRegion({s,t},{{s,0,1},{t,0,1}}))
+ContourIntegrate(Log(z)/(z-1/2), Element(z, Circle()))	ContourIntegrate(Log(z)/(z-1/2),z∈Circle())
+
+ContourIntegrate(1/(z-5/2-I*5/2), Element(z, Polygon({{0,0},{1,0},{1,1},{0,1}} -> {{2,2},{3,2},{3,3},{2,3}})))	ContourIntegrate(1/(z-5/2-I*5/2),z∈Polygon({{0,0},{1,0},{1,1},{0,1}}->{{2,2},{3,2},{3,3},{2,3}}))
+ContourIntegrate(1/(z-3/2-I/2), Element(z, Polygon({{0,0},{3,0},{3,3},{0,3}} -> {{1,1},{4,1},{4,2},{1,2}})))	ContourIntegrate(1/(z-3/2-I*1/2),z∈Polygon({{0,0},{3,0},{3,3},{0,3}}->{{1,1},{4,1},{4,2},{1,2}}))
+ContourIntegrate(1/(z-3/2-I/2), Element(z, Polygon({{0,0},{3,0},{3,3},{0,3}} -> {{{1,1},{2,1},{2,2},{1,2}},{{1,1},{2,1},{2,2},{1,2}}})))	ContourIntegrate(1/(z-3/2-I*1/2),z∈Polygon({{0,0},{3,0},{3,3},{0,3}}->{{{1,1},{2,1},{2,2},{1,2}},{{1,1},{2,1},{2,2},{1,2}}}))
+ContourIntegrate(1/(z-3/2-I*3/2), Element(z, Polygon({{{0,0},{2,0},{2,2},{0,2}},{{1,1},{3,1},{3,3},{1,3}}})))	ContourIntegrate(1/(z-3/2-I*3/2),z∈Polygon({{{0,0},{2,0},{2,2},{0,2}},{{1,1},{3,1},{3,3},{1,3}}}))
+ContourIntegrate(1/(z-1/2-I/2), Element(z, Polygon({{{0,0},{3,0},{3,3},{0,3}},{{1,1},{2,1},{2,2},{1,2}}})))	ContourIntegrate(1/(z-1/2-I*1/2),z∈Polygon({{{0,0},{3,0},{3,3},{0,3}},{{1,1},{2,1},{2,2},{1,2}}}))
+
+Block({k = 0}, {Product(k++; 3, {i, 1, 4}), k})	{81,4}
+Assuming(Element(m, Reals), Sum(y, {m}, {2}))	Sum(y,{m},{2})
+
+FunctionExpand(CauchyWindow(t, 2))	Piecewise({{1/(1+16*t^2),-1/2<=t<=1/2}},0)
+FunctionExpand(WelchWindow(t))	Piecewise({{1-4*t^2,-1/2<=t<=1/2}},0)
+
+FunctionExpand(Erfc(2*t))	1-Erf(2*t)
+FunctionExpand(HeavisidePi(2*t))	-HeavisideTheta(-1/2+2*t)+HeavisideTheta(1/2+2*t)
+FunctionExpand(DiracComb(a, b, c))	DiracComb(a)*DiracComb(b)*DiracComb(c)
+{DiracComb(1/3), DiracComb(-2*t), DiracComb(2)}	{0,DiracComb(2*t),DiracComb(2)}
+
+Refine(KroneckerDelta(a, b), a > 0 && b < 0)	0
+Refine(KroneckerDelta(a, b), a > 0 && b > 0)	KroneckerDelta(a,b)
+
+{Element(Log(3), Rationals), Element(2 + 5*Pi^3, Algebraics), Element(Exp(2/3), Algebraics), Element(Sqrt(Pi), Algebraics), Element(Log(7), Integers)}	{False,False,False,False,False}
+{Element((1 + Sqrt(3))^2 - 2*Sqrt(3), Integers), Element((1 + Sqrt(3))^2 - 2*Sqrt(3), Rationals), Element(Sqrt(3) + Sqrt(5), Rationals), Element((Sqrt(2) + 1)^3, Integers)}	{True,True,False,False}
+Element(Pi + Log(2), Rationals)	Pi+Log(2)∈Rationals
+Element(EulerGamma, Rationals)	EulerGamma∈Rationals
+Which(Element(Log(3), Rationals), 1, True, 2)	2
+
+D(Piecewise({{x^3, -1 <= x <= 2}}, 5*x), x)	Piecewise({{5,x<-1},{3*x^2,-1<x<2},{5,x>2}},Indeterminate)
+D(Piecewise({{x, x > 3}, {x^2, x > 1}}, 2), x)	Piecewise({{0,x<1},{2*x,1<x<3},{1,x>3}},Indeterminate)
+
+Integrate(Piecewise({{3, c + 1 <= x <= c + 4}}, 0), {x, -Infinity, Infinity})	9
+Integrate(Piecewise({{x - c, c <= x <= c + 2}}, 0), {x, -Infinity, Infinity})	2
+Integrate(Piecewise({{1, x < 3}}, 0), {x, 0, c})	Integrate(Piecewise({{1,x<3}},0),{x,0,c})
+
+FunctionExpand(PolyGamma(0,7/2))	46/15-EulerGamma-Log(4)
+
+Integrate(UnitBox(x/3)*x^2,{x,-5,5})	9/4
+Integrate(UnitTriangle(x-2)*x,{x,0,5})	2
+
+FunctionContinuous(t+Infinity,t)	False
+
+FunctionExpand(Sqrt(x^2-9))	Sqrt(-9+x^2)
+FunctionExpand(Sqrt(9-x^2))	Sqrt(3-x)*Sqrt(3+x)
+Refine(Sqrt(u)*Sqrt(v), u<0 && v<0)	-Sqrt(u*v)
+Refine(Sqrt(u*v), u<0 && v>0)	I*Sqrt(-u*v)
+
+Sum(1/k^4, {k, 1, Infinity}, Assumptions -> Element(k, Integers))	Pi^4/90
+Sum(x^k, {k, 0, Infinity}, Assumptions -> 0 < x < 1)	1/(1-x)
+Product(1 + 1/k, {k, 1, n}, Assumptions -> Element(n, Integers) && n > 0) // FunctionExpand	1+n
+Sum(f(k), {k, 1, Infinity}, Assumptions -> k > 0)	Sum(f(k),{k,1,Infinity},Assumptions->k>0)
+
+FunctionExpand(FactorialPower(x,4))	(-3+x)*(-2+x)*(-1+x)*x
+
+FunctionContinuous(x^2,x)	True
+FunctionContinuous(x^2+3*x+1,x)	True
+
+FunctionContinuous(Sin(x),x)	True
+FunctionContinuous(Cos(x),x)	True
+FunctionContinuous(Tan(x),x)	False
+
+FunctionContinuous(Exp(x),x)	True
+
+FunctionContinuous(1/x,x)	False
+FunctionContinuous(Floor(x),x)	False
+FunctionContinuous(Sign(x),x)	False
+FunctionContinuous(Sqrt(x),x)	False
+FunctionContinuous(Log(x),x)	False
+
+FunctionContinuous(Abs(x),x)	True
+
+FunctionContinuous(5,x)	True
+
+FunctionContinuous(x^2+Sin(x),x)	True
+
+FunctionContinuous({Log(x),x>0},x)	True
+FunctionContinuous({Sqrt(x),x>0},x)	True
+FunctionContinuous({1/x,x>0},x)	True
+
+FunctionContinuous(x+y,{x,y})	True
+
+FunctionContinuous(x^(1/3),x)	False
+
+FunctionExpand(Cos(3*Degree))	(1/8*Sqrt(3)*(-1+Sqrt(5))+Sqrt(1/2*(5+Sqrt(5)))/4)/Sqrt(2)+(1/8*(1-Sqrt(5))+Sqrt(3/2*(5+Sqrt(5)))/4)/Sqrt(2)
+
+FunctionExpand(ExpIntegralE(1,z))	-ExpIntegralEi(-z)+1/2*(-Log(-1/z)+Log(-z))-Log(z)
+FunctionExpand(ExpIntegralE(-1,z))	(z+z^2)/(E^z*z^3)
+FunctionExpand(ExpIntegralE(1/2,z))	(Sqrt(Pi)*Erfc(Sqrt(z)))/Sqrt(z)
+FunctionExpand(ExpIntegralE(-1/2,z))	(Sqrt(z)/E^z+1/2*Sqrt(Pi)*(1-Erf(Sqrt(z))))/z^(3/2)
+
+FunctionExpand(Sin(3*Degree))	(1/8*Sqrt(3)*(-1+Sqrt(5))+Sqrt(1/2*(5+Sqrt(5)))/4)/Sqrt(2)+(1/8*(-1+Sqrt(5))-Sqrt(3/2*(5+Sqrt(5)))/4)/Sqrt(2)
+
+FunctionExpand(FactorialPower(b,3))	(-2+b)*(-1+b)*b
+FunctionExpand(FactorialPower(b,3,-1))	b*(1+b)*(2+b)
+FunctionExpand(FactorialPower(a,b))	Gamma(1+a)/Gamma(1+a-b)
+FunctionExpand(FactorialPower(a,b,-1))	(a^b*Gamma(1-a))/((-a)^b*Gamma(1-a-b))
+FunctionExpand(FactorialPower(x, 3))	(-2+x)*(-1+x)*x
+FunctionExpand(FactorialPower(x, 4))	(-3+x)*(-2+x)*(-1+x)*x
+FunctionExpand(FactorialPower(x, 0))	1
+FunctionExpand(FactorialPower(x, 1))	x
+FunctionExpand(FactorialPower(5, 3))	60
+FunctionExpand(FactorialPower(y, 2, 3))	(-3+y)*y
+FunctionExpand(FactorialPower(a, 3, 2))	(-4+a)*(-2+a)*a
+FunctionExpand(FactorialPower(x, n))	Gamma(1+x)/Gamma(1-n+x)
+
+FunctionExpand(Re(x + y))	Re(x)+Re(y)
+FunctionExpand(Im(a + b + c))	Im(a)+Im(b)+Im(c)
+FunctionExpand(Re(x))	Re(x)
+FunctionExpand(Im(x))	Im(x)
+
+FunctionExpand(Abs(x)^2)	Im(x)^2+Re(x)^2
+FunctionExpand(Abs(x)^4)	(Im(x)^2+Re(x)^2)^2
+FunctionExpand(Abs(x)^3)	Abs(x)^3
+FunctionExpand(Abs(3)^2)	9
+FunctionExpand(Abs(x + y)^2)	(Im(x)+Im(y))^2+(Re(x)+Re(y))^2
+
+FunctionExpand(Sqrt(1 - x^2))	Sqrt(1-x)*Sqrt(1+x)
+FunctionExpand(Sqrt(4 - x^2))	Sqrt(2-x)*Sqrt(2+x)
+FunctionExpand(Sqrt(1 - x^4))	Sqrt(1-x)*Sqrt(1+x)*Sqrt(1+x^2)
+FunctionExpand(Sqrt(1 - 2*x^2))	Sqrt(1-2*x^2)
+
+FunctionExpand(Fibonacci(n))	((1/2*(1+Sqrt(5)))^n-(2/(1+Sqrt(5)))^n*Cos(n*Pi))/Sqrt(5)
+FunctionExpand(LucasL(n))	(1/2*(1+Sqrt(5)))^n+(2/(1+Sqrt(5)))^n*Cos(n*Pi)
+
+FunctionExpand(HarmonicNumber(1/3-1))	-Pi/(2*Sqrt(3))-3/2*Log(3)
+
+FunctionExpand(JacobiP(n,a,b,1))	Gamma(1+a+n)/(Gamma(1+a)*Gamma(1+n))
+
+FunctionExpand(Beta(z,3,b))	(2*(1-(1-z)^b*(1+b*z+1/2*b*(1+b)*z^2)))/(b*(1+b)*(2+b))
+FunctionExpand(Beta(z1,z2,a,b))	-Beta(z1,a,b)+Beta(z2,a,b)
+FunctionExpand(BetaRegularized(z, a, b))	(Beta(z,a,b)*Gamma(a+b))/(Gamma(a)*Gamma(b))
+FunctionExpand(BetaRegularized(z,a,b))	(Beta(z,a,b)*Gamma(a+b))/(Gamma(a)*Gamma(b))
+FunctionExpand(BetaRegularized(z0,z1,a,b))	((-Beta(z0,a,b)+Beta(z1,a,b))*Gamma(a+b))/(Gamma(a)*Gamma(b))
+
+FunctionExpand(ChebyshevT(n, Cos(theta)))	Cos(n*ArcCos(Cos(theta)))
+FunctionExpand(ChebyshevT(n, Sin(theta)))	Cos(n*ArcCos(Sin(theta)))
+
+FunctionExpand(ChebyshevU(n, Cos(theta)))	Csc(theta)*Sin((1+n)*theta)
+FunctionExpand(ChebyshevU(n, Sin(theta)))	Sin((1+n)*ArcCos(Sin(theta)))/(Sqrt(1-Sin(theta))*Sqrt(1+Sin(theta)))
+
+FunctionExpand(Binomial(a,b))	Gamma(1+a)/(Gamma(1+a-b)*Gamma(1+b))
+
+FunctionExpand(Factorial(k)/Factorial(-3+k))	(-2+k)*(-1+k)*k
+FunctionExpand(Factorial(k)/Factorial(3+k))	1/((1+k)*(2+k)*(3+k))
+FunctionExpand(Gamma(1+k)/Gamma(4+k))	1/((1+k)*(2+k)*(3+k))
+FunctionExpand(Gamma(k)/Gamma(4+k))	1/(k*(1+k)*(2+k)*(3+k))
+FunctionExpand(Gamma(k)/Gamma(-4+k))	(-4+k)*(-3+k)*(-2+k)*(-1+k)
+
+FunctionExpand(Cos(ArcSin(x)/2))	Sqrt(1+Sqrt(1-x)*Sqrt(1+x))/Sqrt(2)
+FunctionExpand(Cot(ArcCsc(x)/2))	x*Sqrt(1+Sqrt((-1+x)*(1+x))/Sqrt(x^2))*Sqrt((x^2+Sqrt(x^2)*Sqrt(-1+x^2))/x^2)
+FunctionExpand(Csc(ArcTan(x)/2))	(Sqrt(2)*Sqrt(1+x^2)*Sqrt(1+1/Sqrt(1+x^2)))/x
+FunctionExpand(Sec(ArcCot(x)/2))	Sqrt(2)/Sqrt(1+Sqrt(-x^2)/Sqrt(-1-x^2))
+FunctionExpand(Sin(ArcCos(x)/2))	Sqrt(1-x)/Sqrt(2)
+FunctionExpand(Tan(ArcSin(x)/2))	x/(1+Sqrt(1-x)*Sqrt(1+x))
+
+FunctionExpand(Multinomial(a,b))	Gamma(1+a+b)/(Gamma(1+a)*Gamma(1+b))
+FunctionExpand(Multinomial(a,b,c,d,e))	Gamma(1+a+b+c+d+e)/(Gamma(1+a)*Gamma(1+b)*Gamma(1+c)*Gamma(1+d)*Gamma(1+e))
+
+FunctionExpand(PolyGamma(-2,1/4))	Catalan/(4*Pi)+9/8*Log(Glaisher)+1/8*(Log(2)+Log(Pi))
+FunctionExpand(PolyGamma(-2,1/2))	5/24*Log(2)+3/2*Log(Glaisher)+Log(Pi)/4
+FunctionExpand(PolyGamma(-3,1/2))	Log(Glaisher)/2+1/16*(Log(2)+Log(Pi))+7/32*Zeta(3)/Pi^2
+FunctionExpand(PolyGamma(-2,1))	1/2*(Log(2)+Log(Pi))
+FunctionExpand(PolyGamma(-2,2))	-1+Log(2)+Log(Pi)
+FunctionExpand(PolyGamma(-3,2))	-3/4+Log(2)+2*Log(Glaisher)+Log(Pi)
+FunctionExpand(PolyGamma(2, 3/4))	2*Pi^3-56*Zeta(3)
+FunctionExpand(PolyGamma(2,5/6))	4*Sqrt(3)*Pi^3-182*Zeta(3)
+FunctionExpand(PolyGamma(10, 1/2))	-7428153600*Zeta(11)
+FunctionExpand(PolyGamma(-2, 1))	1/2*(Log(2)+Log(Pi))
+FunctionExpand(PolyGamma(-3, 1))	Log(Glaisher)+1/4*(Log(2)+Log(Pi))
+FunctionExpand(PolyGamma(-z))	1/z+Pi*Cot(Pi*z)+PolyGamma(0,z)
+FunctionExpand(PolyGamma(0,-1-x))	1/(1+x)+Pi*Cot(Pi*(1+x))+PolyGamma(0,1+x)
+FunctionExpand(PolyGamma(0,-2*x))	1/(2*x)+Pi*Cot(2*Pi*x)+PolyGamma(0,2*x)
+FunctionExpand(PolyGamma(0,x-1))	PolyGamma(0,-1+x)
+FunctionExpand(PolyGamma(0,1-x))	PolyGamma(0,1-x)
+FunctionExpand(PolyGamma(0,Log(x)-1/(2*x)))	PolyGamma(0,-1/(2*x)+Log(x))
+FunctionExpand(PolyGamma(0,1/2))	-EulerGamma-Log(4)
+FunctionExpand(PolyGamma(0,1/3))	-EulerGamma-Pi/(2*Sqrt(3))-3/2*Log(3)
+FunctionExpand(PolyGamma(0,1/5))	-EulerGamma-1/2*Sqrt(1+2/Sqrt(5))*Pi-Log(10)+1/4*(-1+Sqrt(5))*Log(5/8-Sqrt(5)/8)+1/4*(-1-Sqrt(5))*Log(5/8+Sqrt(5)/8)
+
+FunctionExpand(SphericalHankelH1(3,b))	((-I*15-15*b+I*6*b^2+b^3)*E^(I*b))/b^4
+FunctionExpand(SphericalHankelH1(a,b))	(Sqrt(Pi/2)*BesselJ(1/2*(1+2*a),b))/Sqrt(b)+(I*Sqrt(Pi/2)*BesselY(1/2*(1+2*a),b))/Sqrt(b)
+
+FunctionExpand(SphericalHankelH2(3,b))	(I*15-15*b-I*6*b^2+b^3)/(b^4*E^(I*b))
+FunctionExpand(SphericalHankelH2(a,b))	(Sqrt(Pi/2)*BesselJ(1/2*(1+2*a),b))/Sqrt(b)+(-I*Sqrt(Pi/2)*BesselY(1/2*(1+2*a),b))/Sqrt(b)
+
+FunctionExpand(I^(x+y))	E^(I*1/2*Pi*x+I*1/2*Pi*y)
+FunctionExpand(I^(3*x))	E^(I*3/2*Pi*x)
+
+FunctionExpand(Log((1 + I Sqrt(3))/2))	I*1/3*Pi
+
+FunctionExpand(PolyLog(2,(3-Sqrt(5))/2))	Pi^2/15-ArcCsch(2)^2
+FunctionExpand(PolyLog(2,(-1+Sqrt(5))/2))	Pi^2/10-ArcCsch(2)^2
+FunctionExpand(PolyLog(2,(1-Sqrt(5))/2))	-Pi^2/10+ArcCsch(2)^2+1/2*(Pi^2/15-ArcCsch(2)^2)
+FunctionExpand(PolyLog(2,(-1-Sqrt(5))/2))	-Pi^2/10-ArcCsch(2)^2
+FunctionExpand( PolyLog(2, E^( 4/5*Pi*I )) )	-11/150*Pi^2+I*1/25*(Sqrt(5/8-Sqrt(5)/8)*PolyGamma(1,1/5)-Sqrt(5/8+Sqrt(5)/8)*PolyGamma(1,2/5)+Sqrt(5/8+Sqrt(5)/8)*PolyGamma(1,3/5)-Sqrt(5/8-Sqrt(5)/8)*PolyGamma(1,4/5))
+FunctionExpand({PolyLog(5, I), PolyLog(3, E^(2*Pi*I/3)), PolyLog(5, -I) + PolyLog(5, I)})	{I*5/1536*Pi^5-15/512*Zeta(5),I*2/81*Pi^3-4/9*Zeta(3),-15/256*Zeta(5)}
+
+FunctionExpand( Sqrt(5+4*Sqrt(9)) )	Sqrt(17)
+FunctionExpand( Sqrt(9+4*Sqrt(5)) )	2+Sqrt(5)
+FunctionExpand( Sqrt(5+4*Sqrt(-9)) )	3+I*2
+FunctionExpand( Sqrt(9+4*Sqrt(-5)) )	Sqrt(9+I*4*Sqrt(5))
+FunctionExpand( Sqrt(-5+4*Sqrt(-9)) )	2+I*3
+FunctionExpand( Sqrt(-9+4*Sqrt(-5)) )	Sqrt(-9+I*4*Sqrt(5))
+FunctionExpand( Sqrt(5-4*Sqrt(-9)) )	3-I*2
+FunctionExpand( Sqrt(9-4*Sqrt(-5)) )	Sqrt(9-I*4*Sqrt(5))
+FunctionExpand( Sqrt(-5+4*Sqrt(9)) )	Sqrt(7)
+FunctionExpand( Sqrt(-9+4*Sqrt(5)) )	I*(-2+Sqrt(5))
+FunctionExpand( Sqrt(5-4*Sqrt(9)) )	I*Sqrt(7)
+FunctionExpand( Sqrt(9-4*Sqrt(5)) )	-2+Sqrt(5)
+
+FunctionExpand(StruveH(a,I*b))	((I*b)^(1+a)*StruveL(a,b))/b^(1+a)
+FunctionExpand(StruveH(a,3/2*I))	((I*3/2)^(1+a)*StruveL(a,3/2))/(3/2)^(1+a)
+
+FunctionExpand(StruveL(a,I*b))	((I*b)^(1+a)*StruveH(a,b))/b^(1+a)
+FunctionExpand(StruveL(a,1/3*I))	I^(1+a)*StruveH(a,1/3)
+
+FunctionExpand(Zeta'(2))	1/6*Pi^2*(EulerGamma+Log(2)-12*Log(Glaisher)+Log(Pi))
+
+Assuming(m>=0, Refine(Binomial(m, m+2)))	0
+With({eps = 10^-6.},   Table(Binomial(-3 - p eps, -5 - eps), {p, {-3, -2, -1,      1, 2, 3, 4}}))	{-2.0,-3.0,-6.0,6.0,3.0,2.0,1.5}
+
+Refine(Gamma(n), Element(n,Integers)&&n>=0)	(-1+n)!
+
+FunctionExpand(HyperHarmonicNumber(r, n))	(Gamma(n+r)*(-PolyGamma(0,r)+PolyGamma(0,n+r)))/(Gamma(1+n)*Gamma(r))
+
+FunctionExpand(QPochhammer(a, q, 7))	(1-a)*(1-a*q)*(1-a*q^2)*(1-a*q^3)*(1-a*q^4)*(1-a*q^5)*(1-a*q^6)
+FunctionExpand(QPochhammer(a, q, -7))	1/((1-a/q^7)*(1-a/q^6)*(1-a/q^5)*(1-a/q^4)*(1-a/q^3)*(1-a/q^2)*(1-a/q))
+FunctionExpand(QPochhammer(b, r, 2))	(1-b)*(1-b*r)
+FunctionExpand(QPochhammer(b, r, 0))	1
+FunctionExpand(QPochhammer(b, r, 250000))	QPochhammer(b,r,250000)
+FunctionExpand(QPochhammer(b, r, -250000))	QPochhammer(b,r,-250000)
+
+Integrate(1/(1+y^2), {y,-Infinity,Infinity}, Assumptions->c>0)	Pi
+Integrate(1/(2+y^4), {y,-Infinity,Infinity}, Assumptions->c<0)	Pi/(2*2^(1/4))
+
+Assuming(c>0, -Infinity < -Sqrt(1-c))	-Infinity<-Sqrt(1-c)
+Refine(Element(Sqrt(1-c), Reals), c>0)	Sqrt(1-c)∈Reals
+Refine(Element(Sqrt(1+c), Reals), c>0)	True
+Assuming(a>0, Refine(Re(1/Sqrt(1-Sqrt(1-2*a)-a))))	Re(1/Sqrt(1-Sqrt(1-2*a)-a))
+Assuming(a>0, Refine(Im(Sqrt(1-Sqrt(1-2*a)-a))))	Im(Sqrt(1-Sqrt(1-2*a)-a))
+Assuming(a>0, Refine(Re(Sqrt(2+a))))	Sqrt(2+a)
+Limit(ArcTan(x*Sqrt(1-c)), x->Infinity, Assumptions->c<1)	Pi/2
+
+FunctionContinuous(Clip(t,{1,Infinity}),t)	True
+FunctionContinuous({Piecewise({{t^2,t>1}},Infinity),t>1},t)	True
+FunctionContinuous({t,Infinity},t)	False
+
+FunctionExpand(Hypergeometric2F1(-w/2+3/4, -w/2+5/4, w, -1/3))	(3^(3-2*w)*Gamma(4/3)*Gamma(w))/(2^(7/2-3*w)*Sqrt(Pi)*Gamma(-1/6+w))
+FunctionExpand(Hypergeometric2F1(-w/2+5/4, -w/2+3/4, w, -1/3))	(3^(3-2*w)*Gamma(4/3)*Gamma(w))/(2^(7/2-3*w)*Sqrt(Pi)*Gamma(-1/6+w))
+FunctionExpand(Hypergeometric2F1(w, 3*w-1, 2*w, E^(I*Pi/3)))	(((I*4/3)/Sqrt(3))^w*(-I*1/2+Sqrt(3)/2)*Sqrt(Pi)*Gamma(1/2+w))/(Gamma(2/3)*Gamma(1/3+w))
+FunctionExpand(Hypergeometric2F1(w, 3*w-1, 2*w, E^(-I*Pi/3)))	(((-I*4/3)/Sqrt(3))^w*(I*1/2+Sqrt(3)/2)*Sqrt(Pi)*Gamma(1/2+w))/(Gamma(2/3)*Gamma(1/3+w))
+FunctionExpand(Hypergeometric2F1(w, 3*w-1, 2*w, 1/2+I*Sqrt(3)/2))	(((I*4/3)/Sqrt(3))^w*(-I*1/2+Sqrt(3)/2)*Sqrt(Pi)*Gamma(1/2+w))/(Gamma(2/3)*Gamma(1/3+w))
+FunctionExpand(Hypergeometric2F1(3*w-5/6, 3*w-1/3, 3*w, 1/9))	Hypergeometric2F1(-5/6+3*w,-1/3+3*w,3*w,1/9)
+
+FunctionExpand(Hypergeometric2F1(w, -w+1/2, 3*w, 1/2))	(Csc(Pi/8)*Gamma(1/3+w)*Gamma(2/3+w))/(2^(1/2+5*w)*3^(1/2-3*w)*Gamma(3/8+w)*Gamma(5/8+w))
+FunctionExpand(Hypergeometric2F1(w+1/3, -w+7/6, 3*w, 1/2))	(2^(5/6-5*w)*Gamma(2/3+w)*Gamma(w)*Sec(Pi/8))/(3^(1/2-3*w)*Gamma(5/24+w)*Gamma(11/24+w))
+FunctionExpand(Hypergeometric2F1(4*w-3, -4*w+7, 2*w, 1/2))	(2*3^(7/2-3*w)*Cos(Pi*w)*Gamma(-3/2+w)*Gamma(1/2+w))/(Gamma(-2/3+w)*Gamma(-1/3+w))
+FunctionExpand(Hypergeometric2F1(6*w+2, -2*w, 2*w, 1/2))	(-2^(3+2*w)*(1/4+w)*w*Gamma(w)^2*Sin(Pi*w))/(3^(1+3*w)*(1/6+w)*Gamma(1/6+w)*Gamma(5/6+w))
+
+FunctionExpand(HypergeometricPFQ({a,b},{},z))	(-1/z)^a*HypergeometricU(a,1+a-b,-1/z)
+
+FunctionExpand(Hypergeometric1F1Regularized(a, -1, z))	1/2*a*(1+a)*z^2*Hypergeometric1F1(2+a,3,z)
+FunctionExpand(Hypergeometric2F1Regularized(a, b, -1, z))	1/2*a*(1+a)*b*(1+b)*z^2*Hypergeometric2F1(2+a,2+b,3,z)
+
+Refine(ArcCot(Cot(w)), 0 < w < 1)	w
+
+Element(4, PositiveIntegers)	True
+Element(0, PositiveIntegers)	False
+Element(-7, PositiveIntegers)	False
+Element(5/2, PositiveIntegers)	False
+Element(Sqrt(9), PositiveIntegers)	True
+Element(0, NonNegativeIntegers)	True
+Element(12, NonNegativeIntegers)	True
+Element(-1, NonNegativeIntegers)	False
+Element(-3, NegativeIntegers)	True
+Element(0, NegativeIntegers)	False
+Element(2.0, NegativeIntegers)	False
+Element(Pi, PositiveIntegers)	False
+Element(I, PositiveIntegers)	False
+Element(m, PositiveIntegers)	m∈PositiveIntegers
+Element({1, 2, 3}, PositiveIntegers)	True
+Element({1, -2, 3}, PositiveIntegers)	False
+Element({1, k}, PositiveIntegers)	k∈Integers&&k>0
+Element(m, PositiveReals)	m∈PositiveReals
+
+Refine(m > 0, Element(m, PositiveIntegers))	True
+Refine(m >= 1, Element(m, PositiveIntegers))	True
+Refine(m < 0, Element(m, NonNegativeIntegers))	False
+Refine(Element(m, Integers), Element(m, NegativeIntegers))	True
+Refine(Sin(m*Pi), Element(m, PositiveIntegers))	0
+Refine(Cos(2*m*Pi), Element(m, NonNegativeIntegers))	1
+Refine((-1)^(2*m), Element(m, NegativeIntegers))	1
+Refine(Sqrt(m^2), Element(m, PositiveIntegers))	m
+Refine(Abs(m), Element(m, NegativeIntegers))	-m
+Refine(Element(m, PositiveIntegers), Element(m, PositiveIntegers))	True
+Refine(Element(m, PositiveIntegers), m > 3 && Element(m, Integers))	True
+Refine(m > 0, Element({m, n}, PositiveIntegers))	True
+
+Simplify(Floor(m), Element(m, NonNegativeIntegers))	m
+Simplify(Sin(n*Pi) + Abs(n), Element(n, PositiveIntegers))	n
+
+Assuming(Element(m, PositiveIntegers), Refine(m > -2))	True
+
+FunctionExpand(QBinomial(n, k, q))	(QPochhammer(q^(1+k),q)*QPochhammer(q^(1-k+n),q))/(QPochhammer(q,q)*QPochhammer(q^(1+n),q))
+
+FunctionExpand(QFactorial(n, q))	QPochhammer(q,q)/((1-q)^n*QPochhammer(q^(1+n),q))
+
+FunctionExpand(QFactorial(40, E^(I*x))) /. x->0	815915283247897734345611269596115894272000000000
+FunctionExpand(QBinomial(60, 30, x+y)) /. {x->1, y->0}	118264581564861424
+
+Integrate(If(x<1/3, 2, 1)*Piecewise({{4, x<2/3}}, 1), {x,0,1})	13/3
+
+Integrate(x*y, x, y, Assumptions->x>0)	1/4*x^2*y^2
+
+Integrate(ConditionalExpression(x^2*c, c>0), {x,0,3})	ConditionalExpression(9*c,c>0)
+
+NIntegrate(UnitStep(x-1/2)*x,{x,0,1})	0.375
+NIntegrate(Piecewise({{x^2,x<1/3},{1-x,x>=1/3}}),{x,0,1})	0.234568
+
+NIntegrate(RealAbs(1/x),{x,-1,1})	NIntegrate(RealAbs(1/x),{x,-1,1})
+
+Integrate(Piecewise({{x^2, x<b}}, b^2), {x,0,3*b}, Assumptions->b>0)	7/3*b^3
+Integrate(Piecewise({{x^2, x<b}}, b^2), {x,0,3*b})	Integrate(Piecewise({{x^2,x<b}},b^2),{x,0,3*b})
+Integrate(Abs(x-b), {x,0,3*b}, Assumptions->b>0)	5/2*b^2
+Integrate(Abs(x-b), {x,0,3*b}, Assumptions->b<0)	-5/2*b^2
+Integrate(UnitStep(x-b), {x,0,3*b})	b*UnitStep(-b)+2*b*UnitStep(b)
+Integrate(x*UnitStep(x-c), {x,-c,2*c})	3/2*c^2*UnitStep(c)
+Integrate(Sign(x-2*b), {x,0,3*b}, Assumptions->b>0)	-b
+Integrate(Min(x,b), {x,0,4*b}, Assumptions->b>0)	7/2*b^2
+Integrate(Max(x,b), {x,0,4*b}, Assumptions->b>0)	17/2*b^2
+Integrate(x^2*UnitStep(x-b), {x,0,2*b}, Assumptions->b>0)	7/3*b^3
+Integrate(Abs(x-b), {x,0,2}, Assumptions->b>3)	1/2*(-(2-b)^2+b^2)
+Integrate(Abs(x-b)*Exp(-2*x), {x,0,Infinity}, Assumptions->b>0)	-1/4+b/2+1/(2*E^(2*b))
+Integrate(Abs(x), {x,-c,2*c}, Assumptions->c>0)	5/2*c^2
+
+w = Function(Piecewise({{#^2,#<1},{#^3,#<2}},5*#)); {w'(1/2), w'(3/2), w'(3), w'(2)}	{1,27/4,5,Indeterminate}
+
+Assuming(Element(a|b,Reals),1/IntervalData({a,LessEqual,LessEqual,b}))	1/IntervalData({a,LessEqual,LessEqual,b})
+
+Assuming(Element(a|b,Reals),Cosh(IntervalData({a,LessEqual,LessEqual,b})))	Cosh(IntervalData({a,LessEqual,LessEqual,b}))
+Assuming(Element(a|b,Reals),Sech(IntervalData({a,LessEqual,LessEqual,b})))	Sech(IntervalData({a,LessEqual,LessEqual,b}))
+Assuming(Element(a|b,Reals),Cosh(Interval({a,b})))	Cosh(Interval({a,b}))
+
+Integrate(Exp(-x*y),{x,b,3*b},{y,0,Infinity},Assumptions->b>0)	-Log(b)+Log(3*b)
+
+FunctionExpand({QBinomial(-2,0,q), QBinomial(n,0,q)})	{1,1}
+
+Limit(SinIntegral(t*(1-w)),t->Infinity, Assumptions->w>1)	-Pi/2
+Limit(t*(1-w),t->Infinity, Assumptions->w>1)	-Infinity
+
+Simplify(RealAbs(x + 2)/(x+2))	Piecewise({{-1,x<-2}},1)
+Simplify(RealAbs(x - 2)/(x-2))	Piecewise({{-1,x<2}},1)
+Limit(RealAbs(x + 2), x -> -2, Direction -> -1)	0
+Limit(RealAbs(x + 2)/(x+2), x -> -2, Direction -> -1)	1
+Limit(RealAbs(x + 2)/(x+2), x -> -2, Direction -> 1)	-1
+Limit(RealAbs(x + 2)/(x+2), x -> -2)	Indeterminate
+
+f(x_):=Piecewise({{2*x+3,x<5},{-x+12,x>5}});	
+Limit(RealAbs(x + 2)/(x+2), x -> -2)	Indeterminate
+
+f(x_) := Piecewise({{x, x < -1}, {x^2, x >= -1}}); Limit(f(x), x -> -1, Direction -> 1)	-1
+f(x_) := Piecewise({{x, x < -1}, {x^2, x >= -1}}); Limit(f(x), x -> -1, Direction -> -1)	1
+f(x_) := Piecewise({{x, x < -1}, {x^2, x >= -1}}); Limit(f(x), x -> -1)	Indeterminate
+g(x_) := Piecewise({{x^2, x < 0}, {x, x >= 0}}); Limit(g(x), x -> 0)	0
+Limit(Piecewise({{x, x <= -1}, {x^2, x > -1}}), x -> -1, Direction -> -1)	1
+Limit(Piecewise({{x, x <= -1}, {x^2, x > -1}}), x -> -1, Direction -> 1)	-1
+Limit(Piecewise({{x, x < -1}, {x^2, -1 <= x < 2}}), x -> -1, Direction -> 1)	-1
+Limit(Piecewise({{x, x < -1}, {x^2, -1 <= x < 2}}), x -> -1, Direction -> -1)	1
+
+Limit(RealAbs(x)/x, x->0)	Indeterminate
+Limit(RealAbs(x)/x, x->0, Direction->1)	-1
+Limit(RealAbs(x)/x, x->0, Direction->-1)	1
+Limit(RealAbs(Sin(x))/Sin(x), x->0)	Indeterminate
+Limit(RealAbs(Sin(x))/x, x->0, Direction->1)	-1
+Limit(RealAbs(x-2)/(x-2), x->2, Direction->1)	-1
+Limit(RealAbs(x-2)/(x-2), x->2, Direction->-1)	1
+Limit(RealAbs(x-2)/(x-2), x->2)	Indeterminate
+Limit(RealAbs(x), x->0)	0
+
+Limit(SawtoothWave(x), x->1)	Indeterminate
+Limit(UnitBox(x), x->1/2)	Limit(UnitBox(x),x->1/2)
+Limit(Boole(x>0), x->0)	Limit(Boole(x>0),x->0)
+Limit(UnitBox(x), x->0)	1
+Limit(SawtoothWave(x), x->1/2)	1/2
+
+Limit(Abs(x-a), x->2, Direction->"FromBelow", Assumptions->a>3)	-2+a
+
+Limit(Piecewise({{1,x>0},{2,x>-1}}),x->1)	1
+Limit(Piecewise({{x,x<5},{x^2,x<9}},7),x->2)	2
+Limit(Piecewise({{Sin(x)/x,x!=0}},5),x->0)	1
+Limit(Piecewise({{(x^2-1)/(x-1),x>1}},3),x->1)	Indeterminate
+Limit(Piecewise({{1,x>Pi}},0),x->Pi,Direction->"FromAbove")	1
+Limit(Piecewise({{0,x<=0}},Sqrt(x^2/(2+x^2))),x->Infinity)	1
+Limit(Piecewise({{x,x>0}},Sqrt(x^2/(2+x^2))),x->-Infinity)	1
+Limit(Piecewise({{1,Sin(x)>0}},0),x->Infinity)	Indeterminate
+
+Limit(ArcTan(x/b)/(b*(a^2-b^2))-ArcTan(x/a)/(a*(a^2-b^2)),x->Infinity,Assumptions->a>0&&b>0)	Pi/(2*a*b*(a+b))
+
+{HeavisidePi(y, 2), HeavisideLambda(y, 1/4), UnitBox(u, v), UnitBox(u, v, 1/4), UnitTriangle(u, 1/2), UnitBox(1/4, 3/4)}	{0,3/4*HeavisideLambda(y),UnitBox(u,v),UnitBox(u,v),UnitTriangle(u)/2,0}
+
+FunctionExpand(GoldenRatio)	1/2*(1+Sqrt(5))
+
+$Assumptions = { Element(A, Matrices({l,m})), Element(B, Matrices({m,n})), Element(C, Matrices({h,h}))};	
+
+{HeavisidePi(-3*y), HeavisideLambda(-y/2)}	{HeavisidePi(3*y),HeavisideLambda(y/2)}
+
+Refine(Sqrt(p^2) + Abs(q), p < 0, Assumptions -> q > 0)	-p+q
+FullSimplify(Sqrt(p^2) + Abs(q), p < 0, Assumptions -> q > 0)	-p+q
+
+Refine(ArcCoth(Coth(x)),Element(x,Reals))	x
+
+Refine(ArcCsch(Csch(x)),Element(x,Reals))	x
+
+Refine(ArcTanh(Tanh(x)),Element(x,Reals))	x
+
+$Assumptions = { x > 0 }	{x>0}
+Assuming(y>0, $Assumptions)	y>0&&x>0
+Assuming(y>0, ConditionalExpression(y x^2, y>0)//Simplify)	x^2*y
+Assuming(a > 0, {Refine(Sqrt(a^2)), Integrate(x^a, {x, 0, 1})})	{a,1/(1+a)}
+Assuming(x>0, Simplify(Sqrt(x^2)))	x
+
+$Assumptions = Element(m, Matrices({4, 4}, Reals, Symmetric({1, 2})))	m∈Matrices({4,4},Reals,Symmetric({1,2}))
+Assuming(y>0, ConditionalExpression(y x^2, y>0)//Simplify)	x^2*y
+Assuming(a > 0, {Refine(Sqrt(a^2)), Integrate(x^a, {x, 0, 1})})	{a,1/(1+a)}
+Assuming(x>0, Simplify(Sqrt(x^2)))	x
+
+$Assumptions = Element(a | b | c, Vectors(3));	
+
+Refine(Cos(x+k*Pi), Element(k, Integers))	(-1)^k*Cos(x)
+
+Refine(Cosh(x+I*k*Pi), Element(k, Integers))	(-1)^k*Cosh(x)
+Refine(Cosh(x-I*k*Pi), Element(k, Integers))	(-1)^k*Cosh(x)
+Refine(Cosh(x+4*I*k*Pi), Element(k, Integers))	Cosh(x)
+
+Refine(Csch(x+I*k*Pi), Element(k, Integers))	(-1)^k*Csch(x)
+Refine(Csch(x-I*k*Pi), Element(k, Integers))	(-1)^k*Csch(x)
+Refine(Csch(x-42*I*k*Pi), Element(k, Integers))	Csch(x)
+
+FunctionExpand(DawsonF(z))	(Sqrt(Pi)*Erfi(z))/(2*E^z^2)
+
+Denominator(ConditionalExpression(a/13,Element(C1,Integers)))	1
+
+Element(N(1,50), Integers)	1∈Integers
+Element(Sqrt(2), #) & /@ {Complexes, Algebraics, Reals, Rationals, Integers, Primes}	{True,True,True,False,False,False}
+Element(ComplexInfinity, Complexes)	False
+Element(Undefined, Reals)	Undefined
+Element(ComplexInfinity, Reals)	False
+Element(Infinity, Reals)	False
+Element(-Infinity, Reals)	False
+Element(a | b | c, Reals)	(a|b|c)∈Reals
+Element(a | 2 | c, Reals)	(a|c)∈Reals
+Element(pi, reals)	True
+Element(sin, reals)	Sin∈Reals
+Element(E, Algebraics)	False
+Element(Pi, Algebraics)	False
+Element(ComplexInfinity, Algebraics)	False
+Element(I, Algebraics)	True
+
+Refine(Hold(Sqrt(k^4*x)), k > 0)	Hold(Sqrt(k^4*x))
+
+D(Piecewise({{Sin(x), a > 0}}, x^3), x)	Piecewise({{Cos(x),a>0}},3*x^2)
+
+VectorQ(Eigenvalues({{2.0, 1.0+I, 0.0}, {1.0-I, 3.0, 0.5*I}, {0.0, -0.5*I, 1.0}}), Element(#, Reals)&)	True
+VectorQ(Eigenvalues({{2.0, 1.0+I}, {1.0+I, 3.0}}), Element(#, Reals)&)	False
+
+Reduce(Element(y,Reals),y)	y∈Reals
+
+{UnitBox(Sqrt(3)/2), UnitBox(1/2), UnitTriangle(E/5), HeavisideLambda(1/3, 1), UnitBox(2, 1/3), UnitBox(x, 0)}	{0,1,1-E/5,0,0,UnitBox(x)}
+{UnitBox(Pi/7), UnitTriangle(-Pi/5), HeavisidePi(Pi/7), UnitBox(Sqrt(5)/3)}	{1,1-Pi/5,1,0}
+{HeavisideLambda(1/4, -1/3), HeavisideLambda(E/3), UnitTriangle(Sqrt(2)/2, 1/2)}	{1/2,1-E/3,1/2*(1-1/Sqrt(2))}
+HeavisideLambda(x, 1/2)	HeavisideLambda(x)/2
+
+{HeavisideLambda(y, 3/2), HeavisideLambda(-2, y)}	{0,0}
+HeavisideLambda(y, 1/4)	3/4*HeavisideLambda(y)
+
+FunctionExpand(PolyGamma(1,3))	-5/4+Pi^2/6
+FunctionExpand(PolyGamma(2,3))	2*(9/8-Zeta(3))
+FunctionExpand(PolyGamma(1,1))	Pi^2/6
+
+Refine((E^v)^(2/3),v<0)	E^(2/3*v)
+Simplify(Sqrt(3^v),Element(v,Reals))	3^(v/2)
+Refine(Sqrt(E^(I*v)),v>0)	Sqrt(E^(I*v))
+
+{Element(-2, NonPositiveReals), Element(0, NonPositiveReals), Element(3, NonPositiveReals), Element(I, NonPositiveReals), Element(-Pi, NonPositiveReals)}	{True,True,False,False,True}
+
+PiecewiseExpand(y*Piecewise({{1,y>1}},0)+Piecewise({{3,y<1}},0))	Piecewise({{3,y<1},{y,y>1}},0)
+PiecewiseExpand(Piecewise({{2,y<0}},1)+Piecewise({{4,y>3}},6))	Piecewise({{5,y>3},{8,y<0}},7)
+PiecewiseExpand(Piecewise({{y,1<y<=2}},0)^3)	Piecewise({{y^3,1<y<=2}},0)
+PiecewiseExpand(Piecewise({{2,y==2}},0)+Piecewise({{1,y>=2}},0))	Piecewise({{1,y>2},{3,y==2}},0)
+Simplify(-(-2+v)*Piecewise({{1,0<=v<2}},0))	Piecewise({{2-v,0<=v<2}},0)
+Simplify(v^2*Piecewise({{1,0<=v<1}},0)+2*v*Piecewise({{1,1<=v<3}},0)+v*Piecewise({{1,1<=v<3}},0))	Piecewise({{3*v,1<=v<3},{v^2,0<=v<1}},0)
+PiecewiseExpand(k*Piecewise({{1,y>w}},0)+1)	Piecewise({{1+k,y>w}},1)
+
+Refine(Arg(-c - I*Sqrt(3)*c), c > 0)	-2/3*Pi
+Refine(Arg(3*c + 3*I*c), c > 0)	Pi/4
+
+FunctionExpand(HypergeometricPFQ({(3 + 3*k)/3, 1}, {1 + k, 2}, y))	(-1+E^y)/y
+
+FunctionContinuous(Sin(x), x)	True
+FunctionContinuous({Log(x), x > 0}, x)	True
+
+FunctionDiscontinuities(Piecewise({{1,x<0}},2),x)	x==0
+FunctionDiscontinuities(Piecewise({{1,0<=x<=1}},0),x)	x==0||x==1
+FunctionDiscontinuities(Piecewise({{1,x<-1||x>1}},0),x)	x==-1||x==1
+FunctionDiscontinuities(If(x>2,1,0),x)	x==2
+FunctionDiscontinuities(If(x>2,1/x,Floor(x)),x)	x==2||x==0||Sin(Pi*x)==0
+FunctionDiscontinuities(Piecewise({{1,x<0},{Tan(x),x<1}},0),x)	x==0||x==1||Cos(x)==0
+FunctionDiscontinuities(Piecewise({{1,a<0}},0),x)	False
+FunctionDiscontinuities(Piecewise({{y,x+y<1}},0),{x,y})	x+y==1
+FunctionSingularities(Piecewise({{1/x,x<2}},0),x)	x==0||x==2
+
+FunctionDiscontinuities(Mod[x,y], x)	y==0||Sin((Pi*x)/y)==0
+FunctionDiscontinuities(Floor(x), x)	Sin(Pi*x)==0
+FunctionDiscontinuities(Round(x,y), x)	Sin(Pi*(1/2+x/y))==0
+FunctionDiscontinuities(Tan(x), x)	Cos(x)==0
+FunctionDiscontinuities(Log(x), x, Complexes)	x==0||(Im(x)==0&&Re(x)<=0)
+FunctionDiscontinuities(Beta(x, y), {x, y})	(Sin(Pi*x)==0&&Re(x)<=0)||(Sin(Pi*y)==0&&Re(y)<=0)
+FunctionDiscontinuities(Gamma(x), x)	Sin(Pi*x)==0&&x<=0
+
+FunctionDomain(Gamma(z),z,Complexes)	Re(z)>0||z∉Integers
+FunctionDomain(Tanh(z),z,Complexes)	1/2+(-I*z)/Pi∉Integers
+FunctionDomain(Tan(z),z,Complexes)	1/2+z/Pi∉Integers
+FunctionDomain(ArcCoth(z),z,Complexes)	z!=1&&z!=-1
+
+FunctionDomain(Sqrt(x^2-2*x+1), x)	True
+FunctionDomain(Sqrt(-x^2+2*x-1), x)	x==1
+FunctionDomain(Log(x^2-6*x+9), x)	x<3||x>3
+FunctionDomain(Log(-x^2+6*x-9), x)	False
+FunctionDomain(Sqrt(x^2-4), x)	x<=-2||x>=2
+FunctionDomain(Sqrt(-x^2+5*x-6), x)	2<=x<=3
+FunctionDomain(Log(-x^2+5*x-6), x)	2<x<3
+FunctionDomain(Log(x^2-5*x+6), x)	x<2||x>3
+
+FunctionDomain(x^x, x)	(x∈Integers&&x<=-1)||x>0
+FunctionDomain(x^(2*x), x)	(2*x∈Integers&&x<0)||x>0
+FunctionDomain((x-1)^x, x)	x∈Integers||x>=1
+FunctionDomain(x^Sin(x), x)	(Sin(x)∈Integers&&x!=0)||(Sin(x)∈Integers&&Sin(x)>=1)||(x>=0&&Sin(x)>0)||x>0
+FunctionDomain(x^y, {x,y})	(y∈Integers&&x!=0)||(y∈Integers&&y>=1)||(x>=0&&y>0)||x>0
+FunctionDomain(Sqrt(x)+x^x, x)	x>0
+FunctionDomain(2^x, x)	True
+FunctionDomain(x^(-1/2), x)	x>0
+FunctionDomain((x-3)^(-3/4), x)	x>3
+FunctionDomain(x^(-Pi), x)	x>0
+FunctionDomain(x^(1/2), x)	x>=0
+FunctionDomain(x^Pi, x)	x>=0
+
+FunctionPeriod(E^Sin(x), x)	2*Pi
+FunctionPeriod(Sin(x), x)	2*Pi
+FunctionPeriod(Cos(x) + Sin(y), {x, y})	FunctionPeriod(Cos(x)+Sin(y),{x,y})
+
+Refine(a^2*b^2, a>0&&b>0)	a^2*b^2
+Refine(a^(1/2)*b^(1/2), a>0&&b>0)	Sqrt(a*b)
+Integrate(D(Erf(a*Sqrt(x^2+z^2)/Sqrt(2))/Sqrt(x^2+z^2), {z,2}) /. x->Sqrt(R^2-z^2), {z,-R,R}, Assumptions->R>0&&a>0)	-2/3*(a^3*Sqrt(2/Pi)*R)/E^(1/2*a^2*R^2)
+
+FunctionSingularities(-1/x, x)	x==0
+FunctionSingularities(Tan(x), x)	Cos(x)==0
+FunctionSingularities(Tan(x^2), x)	Cos(x^2)==0
+FunctionSingularities(1/x^2, x)	x==0
+FunctionSingularities(Log(x), x, Complexes)	x==0||(Im(x)==0&&Re(x)<=0)
+FunctionSingularities(ArcTan(x^y), {x, y}, Complexes)	x==0||(Im(x)==0&&Re(x)<=0)||x^y==-I||x^y==I||(Re(x^y)==0&&Im(x^y)>=1)||(Re(x^y)==0&&Im(x^y)<=-1)
+
+FunctionExpand(GoldenAngle)	(3-Sqrt(5))*Pi
+
+HeavisideLambda(1/4, 1/3, 1/8)	7/16
+HeavisideLambda(0.8,0.6)	0.08
+Table(HeavisideLambda(n), {n, -1, 1, 1/3})	{0,1/3,2/3,1,2/3,1/3,0}
+FunctionExpand(HeavisideLambda(x))	-HeavisideTheta(-1+x)+x*HeavisideTheta(-1+x)-2*x*HeavisideTheta(x)+HeavisideTheta(1+x)+x*HeavisideTheta(1+x)
+HeavisideLambda(D(Sin(x),x))	HeavisideLambda(Cos(x))
+HeavisideLambda(x)	HeavisideLambda(x)
+D(HeavisideLambda(x), x)	-HeavisidePi(1/2-x)+HeavisidePi(1/2+x)
+HeavisideLambda(1/2)	1/2
+HeavisideLambda(1)	0
+HeavisideLambda(-1)	0
+HeavisideLambda(-1/3)	2/3
+HeavisideLambda({1.6, 0.330000000000000000000000})	{0,0.67}
+HeavisideLambda({-1/4, 1/2, 1})	{3/4,1/2,0}
+
+HeavisidePi(D(Sin(x),x))	HeavisidePi(Cos(x))
+HeavisidePi(x)	HeavisidePi(x)
+D(HeavisideTheta(x), x)	DiracDelta(x)
+HeavisidePi(1/2)	HeavisidePi(1/2)
+HeavisidePi(42)	0
+HeavisidePi(-1)	0
+HeavisidePi(-42)	0
+HeavisidePi({1.6, 0.330000000000000000000000})	{0,1}
+HeavisidePi({-1/4, 1/2, 1})	{1,HeavisidePi(1/2),0}
+HeavisidePi(1/4, 1/3, 1/8)	1
+HeavisidePi(-2, -1, 1, 2)	0
+
+Refine(Log(Exp(x)),Element(x, Reals))	x
+
+Refine(Max(Infinity,x), x>0)	Infinity
+Refine(Max(Infinity,x,y), x>0&&y>0)	Infinity
+Refine(Max(Infinity,x,y), x>0)	Max(Infinity,y)
+Refine(Max(x,Infinity), x>0)	Infinity
+Refine(Max(x,y,Infinity), x>0&&y>0)	Infinity
+Refine(Max(-Infinity,x), x>0)	x
+Refine(Max(-Infinity,x,y), x>0&&y>0)	Max(x,y)
+Refine(Max(x,-Infinity), x>0)	x
+Refine(Max(x,y,-Infinity), x>0&&y>0)	Max(x,y)
+Refine(Max(x,y,-Infinity), x>0)	Max(x,y)
+
+Refine(Min(-Infinity,x), x>0)	-Infinity
+Refine(Min(-Infinity,x,y), x>0&&y>0)	-Infinity
+Refine(Min(-Infinity,x,y), x>0)	Min(-Infinity,y)
+Refine(Min(x,-Infinity), x>0)	-Infinity
+Refine(Min(x,y,-Infinity), x>0&&y>0)	-Infinity
+Refine(Min(Infinity,x), x>0)	x
+Refine(Min(Infinity,x,y), x>0&&y>0)	Min(x,y)
+Refine(Min(x,Infinity), x>0)	x
+Refine(Min(x,y,Infinity), x>0&&y>0)	Min(x,y)
+Refine(Min(x,y,Infinity), x>0&&y>0)	Min(x,y)
+Refine(Infinity<x, x>0)	False
+
+a = N(g(3/4)); b = N(g(3/4), 22); {Precision(a), Precision(b)}	{16,22}
+With({r = N({N(g(2/5)), 3}, 25)}, {Precision(r[[1]]), Precision(r[[2]])})	{16,25}
+ConditionalExpression(x==-157079632679/100000000000*C(1),C(1)∈Integers) // N	ConditionalExpression(x==-1.5708*C(1),C(1)∈Integers)
+expr=Integrate(Sin(x*Pi/3), {x, 1, 2}); N(expr)	0.95493
+
+NotElement(Pi, Integers)	True
+NotElement(a, Reals)	a∉Reals
+NotElement(Sqrt(2), #)& /@ {Complexes, Algebraics, Reals, Rationals, Integers, Primes}	{False,False,False,True,True,True}
+
+Numerator(ConditionalExpression(a/13,Element(C1,Integers)))	ConditionalExpression(a/13,c1∈Integers)
+
+Piecewise({{{10,20},3>1}},Indeterminate)	{10,20}
+Piecewise({{a, d1}, {b, d2}, {r,d7},{b, d3}, {c, d4}}, e)	Piecewise({{a,d1},{b,d2},{r,d7},{b,d3},{c,d4}},e)
+Piecewise({{a, d1}, {a, d2}, {a, d3}}, ef)	Piecewise({{a,d1||d2||d3}},ef)
+Piecewise({{a, d1}, {b, d2}, {b, d3}, {c, d4}}, e)	Piecewise({{a,d1},{b,d2||d3},{c,d4}},e)
+Piecewise(x)	Piecewise(x)
+Piecewise({{(-1)^(1+n)/n,n>=1},{0,n==0}},0)	Piecewise({{(-1)^(1+n)/n,n>=1}},0)
+Piecewise({{x^2, x < 0}, {x, x > 0}})	Piecewise({{x^2,x<0},{x,x>0}},0)
+Piecewise({{-Log(x),x<=(0+(-1)*0)*1/1}},Log(x))	Piecewise({{-Log(x),x<=0}},Log(x))
+Piecewise({{x^2, x < 0}, {x, x > 0}}) /. x->3	3
+Piecewise({{(a^0*Log(a)^n)/n!,n>=0}},0)	Piecewise({{Log(a)^n/n!,n>=0}},0)
+Piecewise({})	0
+Piecewise({},0)	0
+Piecewise({{0, x <= 0}}, 1)	Piecewise({{0,x<=0}},1)
+Piecewise({{1, False}})	0
+Piecewise({{0 ^ 0, False}}, -1)	-1
+$pw = Piecewise({{Sin(x)/x, x < 0}, {1, x == 0}}, -x^2/100 + 1); $pw /. {{x -> -5}, {x -> 0}, {x -> 5}}	{Sin(5)/5,1,3/4}
+Piecewise({{e1, True}, {e2, d2}, {e3, d3}}, e0)	e1
+Piecewise({{e1, d1}, {e2, d2}, {e3, True}, {e4, d4}, {e5, d5}}, e0)	Piecewise({{e1,d1},{e2,d2}},e3)
+Piecewise({{e1, d1}, {e2, d2}, {e3, d2 && d3}, {e4, d4}}, e0)	Piecewise({{e1,d1},{e2,d2},{e3,d2&&d3},{e4,d4}},e0)
+Piecewise({{e1, d1}, {e2, d2}, {e3, False}, {e4, d4}, {e5, d5}}, e0)	Piecewise({{e1,d1},{e2,d2},{e4,d4},{e5,d5}},e0)
+
+Piecewise({{1, True}})	1
+Piecewise({{1, False}, {2, True}})	2
+Piecewise({{1, False}, {2, False}}, 42)	42
+Piecewise({{1, False}})	0
+x = 5; Piecewise({{1, x < 0}, {2, x >= 0}})	2
+Piecewise({{1, True}, {2, False}})	1
+Piecewise({{1, False}, {2, True}})	2
+x = 3; Piecewise({{1, x < 0}, {2, x >= 0}})	2
+x = 0.5; Piecewise({{1, 0 <= x < 1}, {2, 1 <= x < 2}})	1
+x = 1.5; Piecewise({{1, 0 <= x < 1}, {2, 1 <= x < 2}})	2
+x = {{1, True}, {2, False}}; Piecewise(x)	1
+
+PiecewiseExpand(f(Min(1-x,3+2*x)))	f(Piecewise({{1-x,x>=-2/3}},3+2*x))
+PiecewiseExpand(Piecewise({{Min(1-x,3+2*x),x<-1/2}},7))	Piecewise({{1-x,-2/3<=x<-1/2},{3+2*x,x<-2/3}},7)
+PiecewiseExpand(Piecewise({{-3*x+3,-2*x-1>0}},1)+Min(-x+1,2*x+3))	Piecewise({{4-4*x,-2/3<=x<-1/2},{2-x,x>=-1/2},{6-x,x<-2/3}},4+2*x)
+PiecewiseExpand(Max(x-1,2-x)+Min(2*x,1)+UnitStep(x-3))	Piecewise({{3-x,1/2<=x<=3/2},{x,3/2<x<3},{1+x,x>=3},{2+x,x<1/2}},-1+3*x)
+
+PiecewiseExpand(KroneckerDelta(x, y,z,u,v))	Piecewise({{1,u-v==0&&v-x==0&&x-y==0&&y-z==0}},0)
+PiecewiseExpand(f(x) + Piecewise({{g(x),x>=0}},0) + z(x) )	Piecewise({{f(x)+g(x)+z(x),x>=0}},f(x)+z(x))
+PiecewiseExpand(f(x) + Piecewise({{g(x),x>=0}},0) )	Piecewise({{f(x)+g(x),x>=0}},f(x))
+PiecewiseExpand(f(x) * Piecewise({{g(x),x>=0}},0) * z(x) )	Piecewise({{f(x)*g(x)*z(x),x>=0}},0)
+PiecewiseExpand(f(x) * Piecewise({{g(x),x>=0}},0) )	Piecewise({{f(x)*g(x),x>=0}},0)
+PiecewiseExpand(f(x)*Boole(x))	Piecewise({{f(x),x}},0)
+PiecewiseExpand(KroneckerDelta(x))	Piecewise({{1,x==0}},0)
+PiecewiseExpand(DiscreteDelta(x))	Piecewise({{1,x==0}},0)
+PiecewiseExpand(KroneckerDelta(x, y))	Piecewise({{1,x-y==0}},0)
+PiecewiseExpand(DiscreteDelta(x, y))	Piecewise({{1,x==0&&y==0}},0)
+PiecewiseExpand(KroneckerDelta(x, y,z,u,v))	Piecewise({{1,u-v==0&&v-x==0&&x-y==0&&y-z==0}},0)
+PiecewiseExpand(DiscreteDelta(x, y,z,u,v))	Piecewise({{1,u==0&&v==0&&x==0&&y==0&&z==0}},0)
+PiecewiseExpand(Abs(x), Reals)	Piecewise({{-x,x<0}},x)
+PiecewiseExpand(Arg(x), Reals)	Piecewise({{Pi,x<0}},0)
+PiecewiseExpand(Sign(x), Reals)	Piecewise({{-1,x<0},{1,x>0}},0)
+PiecewiseExpand(Abs(x))	Abs(x)
+PiecewiseExpand(Clip(x))	Piecewise({{-1,x<-1},{1,x>1}},x)
+PiecewiseExpand(Clip(x,{-7,5}))	Piecewise({{-7,x<-7},{5,x>5}},x)
+PiecewiseExpand(Clip(x,{-7,5},{a,b}))	Piecewise({{a,x<-7},{b,x>5}},x)
+PiecewiseExpand(If(x, y, z))	Piecewise({{y,x}},z)
+PiecewiseExpand(UnitStep(x, y, z))	Piecewise({{1,x>=0&&y>=0&&z>=0}},0)
+PiecewiseExpand(UnitBox(x))	Piecewise({{1,-1/2<=x<=1/2}},0)
+PiecewiseExpand(UnitTriangle(x))	Piecewise({{1-Abs(x),-1<=x<=1}},0)
+PiecewiseExpand(Ramp(x))	Piecewise({{x,x>=0}},0)
+PiecewiseExpand(Which(x > 0, 1, x < 0, -1, True, 0))	Piecewise({{1,x>0},{-1,x<0}},0)
+PiecewiseExpand(Which(x > 0, a, x < 0, b))	Piecewise({{a,x>0},{b,x<0}},0)
+PiecewiseExpand(Unitize(x))	Piecewise({{1,x!=0}},0)
+PiecewiseExpand(Unitize(x, dx))	Piecewise({{1,dx-Abs(x)<=0}},0)
+PiecewiseExpand(Max(x, y,z))	Piecewise({{x,x-y>=0&&x-z>=0},{y,x-y<0&&y-z>=0}},z)
+PiecewiseExpand(Min(x, y,z))	Piecewise({{x,x-y<=0&&x-z<=0},{y,x-y>0&&y-z<=0}},z)
+PiecewiseExpand(Max(x, y))	Piecewise({{x,x-y>=0}},y)
+PiecewiseExpand(Min(x, y))	Piecewise({{x,x-y<=0}},y)
+
+Refine(Infinity+x, x>0)	Infinity
+Refine(Infinity+x, x>0)	Infinity
+
+PossibleZeroQ(Sqrt(x^2)-x,Assumptions -> Re(x)>0)	True
+
+Refine(Exp(I*k*Pi),Element(k,Integers))	(-1)^k
+
+PowerExpand(Log(x*y), Assumptions->True)	I*2*Pi*Floor((Pi-Arg(x)-Arg(y))/(2*Pi))+Log(x)+Log(y)
+PowerExpand(Log(z^a), Assumptions->True)	I*2*Pi*Floor((Pi-Im(a*Log(z)))/(2*Pi))+a*Log(z)
+PowerExpand((E^x)^(y), Assumptions->True)	E^(x*y+I*2*Pi*y*Floor(1/2-Im(x)/(2*Pi)))
+PowerExpand((x*y)^(1/2), Assumptions->True)	(-1)^Floor(1/2-Arg(x)/(2*Pi)-Arg(y)/(2*Pi))*Sqrt(x)*Sqrt(y)
+PowerExpand((a*b*c)^(1/3), Assumptions->True)	a^(1/3)*b^(1/3)*c^(1/3)*E^(I*2/3*Pi*Floor(1/2-Arg(a)/(2*Pi)-Arg(b)/(2*Pi)-Arg(c)/(2*Pi)))
+
+Refine(ProductLog(k, 0), k>1)	-Infinity
+
+Element(Sqrt(2)+2^(1/3), Algebraics)	True
+
+Ramp(-1)	0
+Ramp(3.7)	3.7
+Ramp(Pi-E)	-E+Pi
+
+{Refine(0<=x<=1, 0<x<=1), Refine(2<=x<=3, x<1)}	{True,False}
+{Refine(0<=x<=1, x>=0), Refine(0<x<y<5, x>0&&y<5)}	{x<=1,x<y}
+Refine(Piecewise({{x,0<=x<=1}},0), 0<x<=1)	x
+
+Refine(2/3*Round(x), Element(x,Integers))	2/3*x
+
+SawtoothWave(-1.444444)	0.555556
+SawtoothWave({0, 5},{0.4, 1.2, 3.6})	{2.0,1.0,3.0}
+SawtoothWave(0.333)	0.333
+SawtoothWave(17.333)	0.333
+SawtoothWave(41/42)	41/42
+SawtoothWave(42/41)	1/41
+N(SawtoothWave(-1/47), 50)	0.97872340425531914893617021276595744680851063829787
+SawtoothWave({0.4, 1.2, 3.6})	{0.4,0.2,0.6}
+
+Refine(Sech(x+I*k*Pi), Element(k, Integers))	(-1)^k*Sech(x)
+Refine(Sech(x-I*k*Pi), Element(k, Integers))	(-1)^k*Sech(x)
+Refine(Sech(x-42*I*k*Pi), Element(k, Integers))	Sech(x)
+Refine(Sech(x-43*I*k*Pi), Element(k, Integers))	(-1)^k*Sech(x)
+
+Refine(Sqrt(x^2*y^2), x > 0 && y > 0)	x*y
+Refine((x^2)^r, x > 0)	x^(2*r)
+Refine(Exp(2*Pi*I*k), Element(k, Integers))	1
+Refine(Exp(Pi*I*k), Element(k, Integers))	(-1)^k
+Refine(Sin((2*k + 1)*Pi/2), Element(k, Integers))	(-1)^k
+Refine(Cos((2*k + 1)*Pi/2), Element(k, Integers))	0
+Refine(x^3 > 0, x > 0)	True
+Refine(a > c, a > b && b > c)	True
+Refine(a >= c, a >= b && b >= c)	True
+Refine(x^2 + 1 == 0, Element(x, Reals))	False
+Refine(a == b, a == b)	True
+Refine(Element(x, Reals), x^2 < 1)	True
+Refine(x^r > 0, x > 0)	x^r>0
+
+Refine(Sign(x), x >= 0)	Sign(x)
+Refine(Sign(x), x <= 0)	Sign(x)
+Refine(Sign(x), Element(x, Reals))	Sign(x)
+Refine(Sign(x), x > 0)	1
+Refine(Sign(x - 1), x > 1)	1
+Refine(Sign(3 - 2*x), x > 2)	-1
+Refine(Sign(-x^2 - 1), Element(x, Reals))	-1
+Refine(UnitStep(-x), x >= 0)	UnitStep(-x)
+Refine(UnitStep(x - 1), x >= 1)	1
+Refine(Positive(x - 1), x > 1)	True
+Refine(Positive(x - 1), x >= 1)	Positive(-1+x)
+Refine(Abs(x - 1), x > 1)	-1+x
+Refine(Sqrt(-x^2), Element(x, Reals))	I*Abs(x)
+
+trigs={Sin,Cos,Tan,Cot}	{Sin,Cos,Tan,Cot}
+Refine(Sin(x+k*Pi), Element(k, Integers))	(-1)^k*Sin(x)
+
+{FunctionExpand(PolyGamma(0,3/4)), FunctionExpand(PolyGamma(2,2))}	{-EulerGamma+Pi/2-Log(8),2*(1-Zeta(3))}
+
+{Unitize(ComplexInfinity), Unitize(-Infinity), Unitize(DirectedInfinity(I))}	{1,1,1}
+Unitize(I,2)	0
+Unitize(-I,1)	1
+Unitize(I)	1
+Unitize(-I)	1
+Unitize(Infinity)	1
+Unitize(-Infinity)	1
+Unitize((E + Pi)^2 - E^2 - Pi^2 - 2*E*Pi)	0
+Unitize(2^(2*I) - 2^(-2*I) - 2*I*Sin(Log(4)))	0
+Unitize(Sqrt(2) + Sqrt(3) - Sqrt(5 + 2*Sqrt(6)))	0
+Unitize({0, -1})	{0,1}
+Unitize(0)	0
+Unitize(0.0)	0
+Unitize(x)	Unitize(x)
+Unitize(3/4)	1
+Unitize(3*I)	1
+Unitize(Pi)	1
+Unitize(x)	Unitize(x)
+Unitize(x,dx)	Unitize(x,dx)
+
+UnitTriangle(0.8)	0.2
+UnitTriangle(1/4)	3/4
+UnitTriangle(1, Pi, 5.3)	0
+UnitTriangle({-3, -1, 0, 1/3, 1})	{0,0,1,2/3,0}
+
+UnitBox(1/4)	1
+UnitBox(3/4)	0
+UnitBox(1/2)	1
+UnitBox(-1/2)	1
+UnitBox(0.4)	1
+UnitBox(0.6)	0
+Table(UnitBox(x/4), {x, -3, 3})	{0,1,1,1,1,1,0}
+UnitBox(-1/4, 0, 1)	0
+UnitBox({-1, -1/4, 0, 1/2, 1})	{0,1,1,1,0}
+
+Reduce(u < v && Element(u, Integers))	Reduce(u<v&&u∈Integers)
+
+Refine(Abs(n), n>=0)	n
+Refine(Abs(n+1), n>=0)	1+n
+Refine(Abs(n+Abs(m)), n>=0)	n+Abs(m)
+Refine(Abs(n), n<0)	-n
+Refine(Abs(n*Abs(m)), n<0)	-n*Abs(m)
+
+Assuming(c>0, Maximize(c*Log(x)-x, x))	Maximize(-x+c*Log(x),x)
+
+RealSign(Indeterminate)	Indeterminate
+
+{KroneckerDelta(3.*^-20), DiscreteDelta(3.*^-20), Unitize(3.*^-20), Unitize(3.*^-20,1.*^-10), KroneckerDelta(0.), Unitize(0.), DiscreteDelta(0,0.)}	{0,0,1,0,1,0,1}
+Block({z=N(7^-30,20)}, PossibleZeroQ(z))	False
+
+DiracComb(-2 y)	DiracComb(2*y)
+DiracComb(0.5)	0
+
+Refine(Sqrt(a)*Sqrt(Pi)*b, a > 0)	Sqrt(a)*b*Sqrt(Pi)
+
+D(Piecewise({{t^3,t<0}},t^2),t)	Piecewise({{3*t^2,t<0},{0,t==0}},2*t)
+D(Piecewise({{t^3,t<0}},t^2),t)/.t->0	0
+D(Piecewise({{t^4,t<0},{t,t>5}}),t)	Piecewise({{4*t^3,t<0},{0,t==0||0<t<5},{1,t>5}},Indeterminate)
+D(Piecewise({{Sin(t),t<0},{t,t>=0}}),t)	Piecewise({{Cos(t),t<0}},1)
+D(Piecewise({{3,t<1},{t^2,t>4}},7),t)	Piecewise({{0,t<1||1<t<4},{2*t,t>4}},Indeterminate)
+D(Piecewise({{t^2,t<2},{4*t-4,t>=2}}),t)	Piecewise({{2*t,t<2}},4)
+D(Piecewise({{t^2,t<2},{4*t-3,t>=2}}),t)	Piecewise({{2*t,t<2},{4,t>2}},Indeterminate)
+D(Piecewise({{(t^2-4)^2,-2<t<2}}),t)	Piecewise({{0,t<-2||t==-2},{-4*t*(4-t^2),-2<t<2}},0)
+D(Piecewise({{a*t^2,t<0},{b*t,t>=0}}),t)	Piecewise({{2*a*t,t<0},{b,t>0}},Indeterminate)
+D(Piecewise({{t,2<t<3},{t^2,5<t<6}}),t)	Piecewise({{0,t<2},{1,2<t<3},{0,3<t<5},{2*t,5<t<6},{0,t>6}},Indeterminate)
+
+D(Piecewise({{(t^2-9)/(t-3),t!=3}},6),t)	Piecewise({{(2*t)/(-3+t)+(9-t^2)/(3-t)^2,t!=3}},1)
+D(Piecewise({{Sin(t)/t,t!=0}},1),t)	Piecewise({{Cos(t)/t-Sin(t)/t^2,t!=0}},0)
+D(Piecewise({{Sin(t)/t,t!=0}},4),t)	Piecewise({{Cos(t)/t-Sin(t)/t^2,t!=0}},Indeterminate)
+D(Piecewise({{t^2*Cos(1/t),t!=0}},0),t)	Piecewise({{2*t*Cos(1/t)+Sin(1/t),t!=0}},0)
+D(Piecewise({{t^3,t!=b}},b^3),t)	Piecewise({{3*t^2,t!=b}},3*b^2)
+D(Piecewise({{t^2,t!=1}},t),t)	Piecewise({{2*t,t!=1}},2)
+D(Piecewise({{t^2,t!=3}},t),t)	Piecewise({{2*t,t!=3}},Indeterminate)
+
+Simplify(LegendreP(k,-1), Element(k,Integers))	LegendreP(k,-1)
+
+Limit(x/E^(a*x^2), x->Infinity, Assumptions->a>0)	0
+Integrate(x^2/E^(a*x^2), {x,0,Infinity}, Assumptions->a>0)	Sqrt(Pi)/(4*a^(3/2))
+
+DiracComb(3, z)	DiracComb(3)*DiracComb(z)
+
+FunctionDomain(Sqrt(Cosh(x)-3), x)	x<=-ArcCosh(3)||x>=ArcCosh(3)
+FunctionDomain(Sqrt(x^4-81), x)	x<=-3||x>=3
+FunctionDomain(Log(5-Cosh(x)), x)	-ArcCosh(5)<x<ArcCosh(5)
+FunctionDomain(Sqrt(Sech(x)-1/3), x)	-ArcSech(1/3)<=x<=ArcSech(1/3)
+FunctionDomain(1/Sqrt(x^6-64), x)	x<-2||x>2
+
+FunctionDomain(Sqrt(2*x-Sqrt(x)), x)	x==0||x>=1/4
+FunctionDomain(Sqrt((x-3)/(x+5)), x)	x<-5||x>=3
+FunctionDomain(Log((2-x)/(2+x)), x)	-2<x<2
+FunctionDomain(Sqrt(x^3-4*x), x)	-2<=x<=0||x>=2
+
+FunctionDomain(Zeta(2*x), x, Complexes)	2*x!=1
+FunctionDomain(ArcSec(x), x, Complexes)	x!=0
+
+FunctionSingularities(1/Surd(x^5-32,5),x)	x^5==32
+FunctionSingularities(Surd(x-3,3),x)	x==3
+FunctionSingularities(Surd(x-3,3),x,Complexes)	True
+
+Reduce(x > 0 && x < 4 && Element(x, Integers))	x==1||x==2||x==3
+
+Reduce(Element(x, Reals) && x != 1)	x<1||x>1
+
+Reduce(UnitStep(x - 3) == 1, x, Reals)	x>=3
+Reduce(Ramp(x) > 2, x, Reals)	x>2
+Reduce(Boole(x > 0) + Boole(x > 1) == 2, x, Reals)	x>1
+Reduce(UnitBox(x) == 1, x, Reals)	x>=-1/2&&x<=1/2
+Reduce(Piecewise({{x^2, x > 0}}, -x) > 2, x, Reals)	x<-2||x>Sqrt(2)
+
+Reduce(Element(x, Integers) && x + y < 1 && y > 0, {x, y}, Reals)	Reduce(x∈Integers&&x+y<1&&y>0,{x,y},Reals)
+
+Reduce(Element(x, Integers) && Element(y, Primes) && x + y == 5, {x, y})	Reduce(x∈Integers&&y∈Primes&&x+y==5,{x,y})
+
+Refine({Arg(c^2), Arg(I*c), Arg(-c), Arg(1/c^3), Arg(-5*c^2), Arg(-3*I*c)}, c>0)	{0,Pi/2,Pi,0,Pi,-Pi/2}
+Refine({Arg(c*d), Arg(I*c*d), Arg(c+d)}, c>0&&d>0)	{0,Pi/2,0}
+Refine(Arg(c*d), c>0)	Arg(d)
+
+Integrate(g(x,y), Element({x,y}, Disk()))	Integrate(g(x,y),{x,y}∈Disk())
+Integrate(x, Element({x,y,z}, Disk()))	Integrate(x,{x,y,z}∈Disk())
+Integrate(x, Element({x,y}, foo))	Integrate(x,{x,y}∈foo)
+
+Integrate(Log(x)/(x^2+c^2), {x,0,Infinity}, Assumptions->c>0)	(Pi*Log(c))/(2*c)
+
+FreeQ(Integrate(Log(x)/(x^2-c*x+1), {x,0,Infinity}, Assumptions->c>0), Pi)	True
+
+Integrate(Cos(c*x)/x^2, {x,0,Infinity}, Assumptions->c>0)	Integrate(Cos(c*x)/x^2,{x,0,Infinity},Assumptions->c>0)
+
+D(ConditionalExpression(Sin(x),x<1),x)	ConditionalExpression(Cos(x),x<1)
+Integrate(Boole(x<3),{x,0,7})	3
+
+HeavisideLambda(x+O(x)^2)	HeavisideLambda(x+O(x)^2)
+
+Simplify((-2)^(2*x),Element(x,Integers))	4^x
+
+Refine(Sqrt(x*y),Element(x,Reals))	Sqrt(x*y)
+Refine((x/y)^(2/3),Element(x,Reals))	(x/y)^(2/3)
+Refine(Sqrt(x*y),x>=0)	Sqrt(x)*Sqrt(y)
+
+Refine((x/y)^(1/4),x<0&&y<0)	(x/y)^(1/4)
+
+Refine(x^2-3*x*y+3*y^2>=0,Element(x|y,Reals))	True
+Refine(x^2-4*x*y+3*y^2>=0,Element(x|y,Reals))	x^2-4*x*y+3*y^2>=0
+Refine(2*x^2-2*x*y+y^2+1>0,Element(x|y,Reals))	True
+
+FullSimplify(I*Sqrt(1+x^2),Element(x,Reals))	I*Sqrt(1+x^2)
+
+Simplify(E^(6*I*k*Pi + w), Element(k, Integers))	E^w
+Simplify(E^(3*I*k*Pi + w), Element(k, Integers))	(-1)^k*E^w
+Simplify(E^(6*I*k*Pi + w), Element(k, Reals))	E^(I*6*k*Pi+w)
+s=2*a + 2*Sqrt(a - Sqrt(-b))*Sqrt(a + Sqrt(-b));	
+Simplify(Abs(x)^2,Element(x,Reals))	x^2
+Simplify(Abs(x)^3,Element(x,Reals))	Abs(x)^3
+Simplify(Element(x, Reals), x>0)	True
+Simplify(Sin(n*Pi), Element(n, Integers))	0
+Simplify(Tan(x + Pi*n), Element(n, Integers))	Tan(x)
+complexity(x_) := 2*Count(x, _Abs, {0, 10}) + LeafCount(x)	
+Simplify(Sqrt(x^2), Assumptions -> x>0)	x
+$Assumptions=(x>0);Simplify(0^x)	0
+
+Simplify(ArcSinh(Sinh(t)) - t, Element(t, Reals))	0
+
+Simplify(Sqrt(Exp(6*t))-Exp(3*t), Element(t,Reals))	0
+Simplify(Conjugate(Cot(u+I*v))-Cot(u-I*v), Element(u,Reals)&&Element(v,Reals))	0
+Simplify(Conjugate(Sech(2*u+3*I*v)), Element(u,Reals)&&Element(v,Reals))	Sech(2*u-I*3*v)
+Simplify(Conjugate(Cos(u)), Element(u,Reals))	Cos(u)
+Simplify(Conjugate(Log(u+I*v)), Element(u,Reals)&&Element(v,Reals))	Conjugate(Log(u+I*v))
+Simplify(Sqrt(3+3*Cos(4*t)), Element(t,Reals))	Sqrt(6)*Abs(Cos(2*t))
+Simplify(Sqrt(5*Sin(t)^2), Element(t,Reals))	Sqrt(5)*Abs(Sin(t))
+Simplify(Sqrt(7*t^2), Element(t,Reals))	Sqrt(7)*Abs(t)
+Refine((t^2)^(3/2), Element(t,Reals))	Abs(t)^3
+
+Refine(Sqrt((b+c)^2*(b-c)^2), b>c>0)	(b-c)*(b+c)
+Refine(Sqrt((b-c)^2), b>c>0)	b-c
+Refine(c>0, b>c>0)	True
+Refine(Sqrt(x^2), 5>x>2)	x
+Integrate(x^b/(1+x^2), {x,0,Infinity}, Assumptions->-1<b<1)	1/2*Pi*Sec(1/2*b*Pi)
+
+Simplify(Max(u,v)-(u+v+Abs(u-v))/2,Element({u,v},Reals))	0
+Simplify(Min(u,v)-(u+v-Abs(u-v))/2,Element({u,v},Reals))	0
+Simplify(Max(u,v)+Min(u,v),Element({u,v},Reals))	u+v
+Simplify((1+u+v+w)^20*Max(u,v),Element({u,v,w},Reals))	(1+u+v+w)^20*Max(u,v)
+
+FunctionContinuous({ArcCos(x), -1 < x < 1}, x)	True
+FunctionContinuous({IntegerPart(x), -1 < x < 1}, x)	True
+FunctionContinuous({Mod(x, 3, 1), 1 < x < 5}, x)	False
+
+FunctionRange(4, x, y)	y==4
+FunctionRange(ArcTanh(x), x, y)	True
+FunctionRange(ArcSec(x), x, y)	0<=y<Pi/2||Pi/2<y<=Pi
+
+FunctionContinuous({ArcSin(x), -1 <= x <= 1}, x)	True
+FunctionContinuous({ArcCosh(x), x >= 1}, x)	True
+FunctionContinuous({ArcSech(x), 0 < x <= 1}, x)	True
+FunctionContinuous({ArcTanh(x), 0 <= x <= 1}, x)	False
+FunctionContinuous(ArcSin(x), x)	False
+
+FunctionRange({3, 4}, x, y)	FunctionRange({3,4},x,y)
+FunctionRange(3*I, x, y)	y==I*3
+FunctionRange(b+2*I, x, y)	y==I*2+b
+FunctionRange(Infinity, x, y)	False
+
+FunctionDiscontinuities(ArcCsc(x), x)	-1<=x<=1
+FunctionDiscontinuities(ArcCos(x), x)	x<=-1||x>=1
+FunctionDiscontinuities(ArcSech(x), x)	x<=0||x>=1
+FunctionContinuous({ArcCsc(x), x>=1}, x)	True
+
+NSolve(x^4==16&&NotElement(x,Reals),x)	{{x->I*(-2.0)},{x->I*2.0}}
+Solve(x^3-6*x^2+11*x-6==0&&Element(x/2,Integers),x)	{{x->2}}
+Solve(x^4==16&&NotElement(x,Reals),x)	{{x->-I*2},{x->I*2}}
+Reduce(x^4==16&&NotElement(x,Reals),x)	x==-I*2||x==I*2
+Reduce(x^2==7&&Element(x,Integers),x)	False
+
+Solve({y^2 == 9, Element(y, Integers)}, y)	{{y->-3},{y->3}}
+Solve({y^2 == -9, Element(y, Reals)}, y)	{}
+Solve({u + v == 4, u - v == 2, Element({u, v}, Reals)}, {u, v})	{{u->3,v->1}}
+Solve({y^2 == a, Element(a, Reals)}, y)	Solve({y^2==a,a∈Reals},y)
+
+Solve({Tan(x)==4,E^y==x},{x,y})/.ConditionalExpression(a_,_):>a	{{x->ArcTan(4)+Pi*C(1),y->I*2*Pi*C(2)+Log(ArcTan(4)+Pi*C(1))}}
+
+Solve({Tan(x)==C(2),E^y==C(1)},{x,y})/.ConditionalExpression(a_,_):>a	{{x->ArcTan(C(2))+Pi*C(3),y->I*2*Pi*C(4)+Log(C(1))}}
+Reduce(Tan(x)==C(1),x)//FreeQ(#,Element(C(1),_))&	True
+
+Solve({Tan(x+3*y)==2,x-y==4},{x,y})/.ConditionalExpression(a_,_):>a	{{x->3+ArcTan(2)/4+1/4*Pi*C(1),y->-1+ArcTan(2)/4+1/4*Pi*C(1)}}
+
+FunctionExpand({JacobiCS(x,m),JacobiDS(x,m),JacobiNS(x,m)})	{JacobiCN(x,m)/JacobiSN(x,m),JacobiDN(x,m)/JacobiSN(x,m),1/JacobiSN(x,m)}
+
+SquareWave(1/3)	1
+SquareWave(0.7)	-1
+SquareWave(-0.2)	-1
+SquareWave({2,5},1/3)	5
+TriangleWave(1/3)	2/3
+TriangleWave(3/4)	-1
+TriangleWave(0.2)	0.8
+TriangleWave({2,5},1/4)	5
+N(TriangleWave(37/10),30)	-0.8
+SquareWave(x)	SquareWave(x)
+
+NIntegrate(1, Element({x, y, z}, Sphere({0, 0}, 1)))	NIntegrate(1,{x,y,z}∈Sphere({0,0},1))
+NIntegrate(1, Element({x, y, z}, Ball({0, 0, 0}, -1)))	NIntegrate(1,{x,y,z}∈Ball({0,0,0},-1))
+NIntegrate(1, Element({x, y, z}, Ball({0, 0, 0}, r)))	NIntegrate(1,{x,y,z}∈Ball({0,0,0},r))
+NIntegrate(f(x), Element({x, y, z}, Sphere()))	NIntegrate(f(x),{x,y,z}∈Sphere())
+
+Element({x, 3, y, z}, Integers)	(x|y|z)∈Integers
+Element({p, q}, Reals)	(p|q)∈Reals
+Element({x, 1/2}, Integers)	False
+Element({x, 4}, Integers)	x∈Integers
+
+HeavisidePi(2*I)	HeavisidePi(I*2)
+HeavisidePi(1/3)	1
+HeavisidePi(-3/2)	0
+HeavisidePi(3*I, t)	HeavisidePi(I*3,t)
+HeavisidePi(1/3, t)	HeavisidePi(t)
+
+Integrate(Ramp(2*x-6),x)	Piecewise({{0,x<=3}},9-6*x+x^2)
+
+Integrate(Boole(x>2),x)	Piecewise({{0,x<=2}},-2+x)
+Integrate(UnitBox(x/2),x)	Piecewise({{0,x<=-1},{1+x,-1<x<=1}},2)
+Integrate(UnitTriangle(x-1),x)	Piecewise({{0,x<=0},{x^2/2,0<x<=1},{-1+2*x-x^2/2,1<x<=2}},1)
+Integrate(RealAbs(x^2-4),x)	Piecewise({{-4*x+x^3/3,x<=-2},{32/3+4*x-x^3/3,-2<x<=2}},64/3-4*x+x^3/3)
+
+FunctionMonotonicity(x^3, x)	1
+FunctionMonotonicity(-x, x)	-1
+FunctionMonotonicity(x^2, x)	Indeterminate
+FunctionMonotonicity({x^2, x>0}, x)	1
+FunctionMonotonicity(5, x)	0
+FunctionMonotonicity({Log(x), x>0}, x)	1
+FunctionMonotonicity(E^(-x), x)	-1
+FunctionMonotonicity(x^3, x, StrictInequalities->True)	1
+FunctionMonotonicity(-x^3-x, x, StrictInequalities->True)	-1
+FunctionMonotonicity(5, x, StrictInequalities->True)	Indeterminate
+FunctionMonotonicity(x^2, x, StrictInequalities->True)	Indeterminate
+FunctionMonotonicity({x^2, x>0}, x, Reals, StrictInequalities->True)	1
+FunctionMonotonicity(x^3, x, StrictInequalities->False)	1
+
+FunctionConvexity(x^2, x)	1
+FunctionConvexity(-x^2, x)	-1
+FunctionConvexity(x^3, x)	Indeterminate
+FunctionConvexity(2*x+1, x)	0
+FunctionConvexity(E^x, x)	1
+FunctionConvexity({x^3, x>0}, x)	1
+FunctionConvexity(x^4, x, StrictInequalities->True)	1
+FunctionConvexity(-E^x, x, StrictInequalities->True)	-1
+FunctionConvexity(2*x+1, x, StrictInequalities->True)	Indeterminate
+
+$Assumptions = Element(m, Matrices({4,4}, Reals, Symmetric({1,2})));	
+$Assumptions = Element(q, Matrices({4,4}, Reals));	
+$Assumptions=True;	
+
+Refine(Sqrt(w^2), foo -> 1)	Refine(Sqrt(w^2),foo->1)
+
+FunctionExpand(HankelH1())	HankelH1()
+FunctionExpand(HankelH2(n))	HankelH2(n)
+FunctionExpand(1+Pochhammer(a))	1+Pochhammer(a)
+FunctionExpand(SphericalBesselJ())	SphericalBesselJ()
+FunctionExpand(SphericalBesselY(n))	SphericalBesselY(n)
+FunctionExpand(KelvinBer())	KelvinBer()
+FunctionExpand(WeberE(a))	WeberE(a)
+FunctionExpand(HermiteH())	HermiteH()
+FunctionExpand(HermiteH(-2))	HermiteH(-2)
+FunctionExpand(Subfactorial())	Subfactorial()
+FunctionExpand(EllipticExp(u))	EllipticExp(u)
+FunctionExpand(EllipticLog())	EllipticLog()
+FunctionExpand(WeierstrassP(u))	WeierstrassP(u)
+FunctionExpand(WeierstrassPPrime(u))	WeierstrassPPrime(u)
+FunctionExpand(Pochhammer(a,b,c))	Pochhammer(a,b,c)
+FunctionExpand(Pochhammer(a,b))	Gamma(a+b)/Gamma(a)
+
+Integrate(E^(-2*t - I*k*t), {t, 0, Infinity}, Assumptions -> Element(k, Reals))	1/(2+I*k)
+Integrate(Cos(3*t)*E^(-c*t), {t, 0, Infinity}, Assumptions -> c > 0)	c/(9+c^2)
+
+FunctionExpand(z!*(z-1)!^2/(z-2)!^3)	(-1+z)^3*z
+FunctionExpand(Gamma(z+3)^2/(Gamma(z)*Gamma(z+1)))	z*(1+z)^2*(2+z)^2
+FunctionExpand(Gamma(z+3)^2/Gamma(z))	Gamma(3+z)^2/Gamma(z)

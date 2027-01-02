@@ -10,7 +10,7 @@ fn Kernel.thread_call(mut k: Kernel, t: Term) -> Option<Term> {
     let long = [i for i in which if k.is_applied(args[i]) && k.head(args[i]) == over]
     if long.is_empty() { return .Some(x) }
     let many = k.len(args[long[0]])
-    if !long.all({ i => k.len(args[i]) == many }) { k.say("Thread: Objects of unequal length in ${k.shown(x)} cannot be combined."); return .Some(x) }
+    if !long.all({ i => k.len(args[i]) == many }) { k.say("Thread::tdlen: Objects of unequal length in ${k.shown(x)} cannot be combined."); return .Some(x) }
     let rows: Vec<Term> = []
     for j in 0..many { let row = args.clone(); for i in long { row[i] = k.arg(args[i], j) }; rows.push(k.apply(k.head(x), row)) }
     .Some(k.apply(over, rows))
@@ -162,9 +162,13 @@ fn Kernel.call_later(mut k: Kernel, t: Term) -> Option<Term> {
     if name == COMPOSITION { for i in 1..=h.len() { args = [k.apply(h[h.len() - i], args)] }; return if args.len() == 1 { .Some(args[0]) } else { .None } }
     let whole: Vec<Term> = match name {
         MAP | APPLY | FOLD | FOLD_LIST | MAP_THREAD | MAP_INDEXED | LINEAR_SOLVE if h.len() == 1 => { h.append_move(move args); h }
-        MATCH_Q | FREE_Q | CASES | REPLACE_ALL | REPLACE_REPEATED | REPLACE | APPEND | PREPEND | SELECT | COUNT | MEMBER_Q | POSITION | DELETE_CASES | DELETE | SORT_BY if h.len() == 1 && args.len() == 1 => [args[0], h[0]]
+        MATCH_Q | FREE_Q | CASES | REPLACE_ALL | REPLACE_REPEATED | REPLACE | APPEND | PREPEND | SELECT | COUNT | MEMBER_Q | POSITION | DELETE_CASES | DELETE | SORT_BY | ALL_TRUE | ANY_TRUE | NONE_TRUE | BETWEEN | SUBSET_Q | INTERSECTING_Q | DISJOINT_Q | CONTAINS_ALL | CONTAINS_ANY | CONTAINS_NONE | CONTAINS_ONLY | CONTAINS_EXACTLY if h.len() == 1 && args.len() == 1 => [args[0], h[0]]
         INSERT if h.len() == 2 && args.len() == 1 => [args[0], h[0], h[1]]
         MAP_AT if h.len() == 2 && args.len() == 1 => [h[0], args[0], h[1]]
+        STRING_TEMPLATE | TEMPLATE_OBJECT | XML_TEMPLATE => return .Some(k.make(TEMPLATE_APPLY, [k.head(t), if args.len() == 1 && k.what(args[0]) == ASSOCIATION { args[0] } else { k.make(LIST, args) }]))
+        ALPHABETIC_ORDER => return k.alphabetic_order(t)
+        // Options can stand behind the pattern.
+        STRING_CASES | STRING_CONTAINS_Q | STRING_FREE_Q | STRING_MATCH_Q | STRING_STARTS_Q | STRING_ENDS_Q | STRING_REPLACE | STRING_DELETE | STRING_POSITION | STRING_REPLACE_PART if h.len() > 0 && args.len() == 1 => { h.insert(0, args[0]) ?? (); return .Some(k.make(name, h)) }
         _ => return .None
     }
     if name != LINEAR_SOLVE && whole.len() > 3 { return .None }

@@ -73,7 +73,7 @@ fn Kernel.in_scope(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (names, values): (Vec<Term>, Vec<Option<Term>>) = ([], [])
     for a in k.args(vars) {
         let (name, x) = k.variable(a)
-        if !(k.is_name(name) && k.owner(name) is .Some(_)) || names.contains(name) || kind == WITH && x is .None { return .Some(t) }
+        if !(k.is_name(name) && (k.owner(name) is .Some(_) || kind != BLOCK)) || names.contains(name) || kind == WITH && x is .None { return .Some(t) }
         names.push(name)
         values.push(if x is .Some(y) && k.what(a) == SET { .Some(k.evaluate(y)?) } else { x })
     }
@@ -94,21 +94,24 @@ fn Kernel.finished(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } { i
 /// Gives a name another meaning and gives back the one that it had.
 fn Kernel.exchange_meaning(mut k: Kernel, name: Term, move new: Meaning) -> Meaning {
     let i = k.owner(name) ?? 0
+    let old = std.mem.replace(mut k.names[i].meaning, move new)
     k.begin_round(i)
-    std.mem.replace(mut k.names[i].meaning, move new)
+    if i == THE_MESSAGE_LIST.to_u64() { k.work.listed = k.work.messages.len() }
+    old
 }
 
 /// `Function(..)(args)`: the body with the arguments for the names, or for `#1`, `#2`.
 fn Kernel.call_function(mut k: Kernel, t: Term) -> Option<Term> {
     let (f, args) = (k.head(t), k.args(t))
-    if k.len(f) == 1 {
-        let slots: Vec<Term> = []
-        k.find_slots(k.arg(f, 0), mut slots)
-        return .Some(k.fill(k.arg(f, 0), [(s, k.in_slot(s, f, args)) for s in slots]))
+    // `Function(Null, body, marks)` is the one that has to be used for marks.
+    if k.len(f) == 1 || k.len(f) > 1 && k.arg(f, 0) == Term.of(NULL) {
+        let (slots, body): (Vec<Term>, Term) = ([], k.arg(f, if k.len(f) == 1 { 0 } else { 1 }))
+        k.find_slots(body, mut slots)
+        return .Some(k.fill(body, [(s, k.in_slot(s, f, args)) for s in slots]))
     }
     if k.len(f) == 0 { return .None }
     let names = k.args_of(k.arg(f, 0), LIST)
-    if names.len() > args.len() { k.say("Function: ${k.shown(f)} needs ${names.len()} arguments and has got ${args.len()}."); return .None }
+    if names.len() > args.len() { k.say("Function::fpct: ${k.shown(f)} needs ${names.len()} arguments and has got ${args.len()}."); return .None }
     if !names.all({ n => k.is_name(n) }) { return .None }
     .Some(k.fill(k.arg(f, 1), [(names[i], args[i]) for i in 0..names.len()]))
 }

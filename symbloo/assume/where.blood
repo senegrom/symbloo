@@ -1,0 +1,307 @@
+/// Where a function has a value, where it is not continuous and where it is singular: `FunctionDomain`, `FunctionDiscontinuities`, `FunctionSingularities` and `FunctionContinuous`.
+// Which places each function has, and how they are told, follows MinMaxFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// What is asked of a function, for real numbers and for complex ones: where it is defined, where it may jump or end, where it may be singular, and where it may jump although it is defined.
+@derive(Copy, Eq) enum PlacesWanted { Defined, Jumps, Singular, Breaks }
+/// The first three answers for a function of `u` in this order, each for real and for complex numbers, where nothing stands for everywhere if it is defined, and for nowhere otherwise.
+const PLACES_OF: [(u32, [str; 6]); 57] = [
+    (LOG, ["u>0", "u!=0", "u<=0", "u==0||(Im(u)==0&&Re(u)<=0)", "u==0", "u==0||(Im(u)==0&&Re(u)<=0)"])
+    (TAN, ["NotElement(1/2+u/Pi,Integers)", "NotElement(1/2+u/Pi,Integers)", "Cos(u)==0", "Cos(u)==0", "Cos(u)==0", "Cos(u)==0"]), (SEC, ["NotElement(1/2+u/Pi,Integers)", "NotElement(1/2+u/Pi,Integers)", "Cos(u)==0", "Cos(u)==0", "Cos(u)==0", "Cos(u)==0"])
+    (COT, ["NotElement(u/Pi,Integers)", "NotElement(u/Pi,Integers)", "Sin(u)==0", "Sin(u)==0", "Sin(u)==0", "Sin(u)==0"]), (CSC, ["NotElement(u/Pi,Integers)", "NotElement(u/Pi,Integers)", "Sin(u)==0", "Sin(u)==0", "Sin(u)==0", "Sin(u)==0"])
+    (TANH, ["", "NotElement(1/2-I*u/Pi,Integers)", "", "Cosh(u)==0", "", "Cosh(u)==0"]), (SECH, ["", "NotElement(1/2-I*u/Pi,Integers)", "", "Cosh(u)==0", "", "Cosh(u)==0"])
+    (COTH, ["u!=0", "NotElement(-I*u/Pi,Integers)", "u==0", "Sinh(u)==0", "u==0", "Sinh(u)==0"]), (CSCH, ["u!=0", "NotElement(-I*u/Pi,Integers)", "u==0", "Sinh(u)==0", "u==0", "Sinh(u)==0"])
+    (ARC_SIN, ["-1<=u<=1", "", "u<=-1||u>=1", "(Im(u)==0&&Re(u)<-1)||(Im(u)==0&&Re(u)>1)", "u==-1||u==1", "u==1||u==-1||(Im(u)==0&&Re(u)<=-1)||(Im(u)==0&&Re(u)>=1)"])
+    (ARC_COS, ["-1<=u<=1", "", "u<=-1||u>=1", "(Im(u)==0&&Re(u)<-1)||(Im(u)==0&&Re(u)>1)", "u==-1||u==1", "u==1||u==-1||(Im(u)==0&&Re(u)<=-1)||(Im(u)==0&&Re(u)>=1)"])
+    (ARC_TAN, ["", "u!=I&&u!=-I", "", "(Re(u)==0&&Im(u)>=1)||(Re(u)==0&&Im(u)<=-1)", "", "u==-I||u==I||(Re(u)==0&&Im(u)>=1)||(Re(u)==0&&Im(u)<=-1)"])
+    (ARC_COT, ["", "u!=I&&u!=-I", "u==0", "Re(u)==0&&-1<=Im(u)<=1", "u==0", "u==-I||u==I||(Re(u)==0&&-1<=Im(u)<=1)"])
+    (ARC_SEC, ["u<=-1||u>=1", "u!=0", "-1<=u<=1", "Im(u)==0&&-1<Re(u)<1", "u==0||u==-1||u==1", "u==0||u==1||u==-1||(Im(u)==0&&-1<=Re(u)<=1)"])
+    (ARC_CSC, ["u<=-1||u>=1", "u!=0", "-1<=u<=1", "Im(u)==0&&-1<Re(u)<1", "u==0||u==-1||u==1", "u==0||u==1||u==-1||(Im(u)==0&&-1<=Re(u)<=1)"])
+    (ARC_SINH, ["", "", "", "(Re(u)==0&&Im(u)>1)||(Re(u)==0&&Im(u)<-1)", "", "u==-I||u==I||(Re(u)==0&&Im(u)>=1)||(Re(u)==0&&Im(u)<=-1)"]), (ARC_COSH, ["u>=1", "", "u<=1", "Im(u)==0&&Re(u)<1", "u==1", "u==1||u==-1||(Im(u)==0&&Re(u)<=1)"])
+    (ARC_TANH, ["-1<u<1", "u!=1&&u!=-1", "u<=-1||u>=1", "(Im(u)==0&&Re(u)<=-1)||(Im(u)==0&&Re(u)>=1)", "u==-1||u==1", "u==1||u==-1||(Im(u)==0&&Re(u)<=-1)||(Im(u)==0&&Re(u)>=1)"])
+    (ARC_COTH, ["u<-1||u>1", "u!=1&&u!=-1", "-1<=u<=1", "Im(u)==0&&-1<=Re(u)<=1", "u==-1||u==1", "u==1||u==-1||(Im(u)==0&&-1<=Re(u)<=1)"])
+    (ARC_SECH, ["0<u<=1", "u!=0", "u<=0||u>=1", "(Im(u)==0&&Re(u)<=0)||(Im(u)==0&&Re(u)>1)", "u==0||u==1", "u==0||u==1||u==-1||(Im(u)==0&&Re(u)<=0)||(Im(u)==0&&Re(u)>=1)"])
+    (ARC_CSCH, ["u!=0", "u!=0", "u==0", "Re(u)==0&&-1<Im(u)<1", "u==0", "u==0||u==-I||u==I||(Re(u)==0&&-1<=Im(u)<=1)"])
+    (GAMMA, ["u>0||NotElement(u,Integers)", "Re(u)>0||NotElement(u,Integers)", "Sin(Pi*u)==0&&u<=0", "Sin(Pi*u)==0&&Re(u)<=0", "Sin(Pi*u)==0&&u<=0", "Sin(Pi*u)==0&&Re(u)<=0"])
+    (FACTORIAL, ["u>-1||NotElement(u,Integers)", "Re(u)>-1||NotElement(u,Integers)", "Sin(Pi*u)==0&&u<0", "Sin(Pi*u)==0&&Re(u)<0", "Sin(Pi*u)==0&&u<0", "Sin(Pi*u)==0&&Re(u)<0"])
+    (LOG_GAMMA, ["u>0", "Re(u)>0||NotElement(u,Integers)", "u<=0", "Im(u)==0&&Re(u)<=0", "u<=0", "Im(u)==0&&Re(u)<=0"])
+    (SIGN, ["", "", "u==0", "u==0", "u==0", "True"]), (UNIT_STEP, ["", "Im(u)==0", "u==0", "True", "u==0", "True"]), (HEAVISIDE_THETA, ["u!=0", "Im(u)==0&&u!=0", "u==0", "True", "u==0", "True"]), (DIRAC_DELTA, ["u!=0", "u!=0", "u==0", "u==0", "u==0", "u==0"])
+    (FLOOR, ["", "", "Sin(Pi*u)==0", "Sin(Pi*Re(u))==0||Sin(Pi*Im(u))==0", "Sin(Pi*u)==0", "True"]), (CEILING, ["", "", "Sin(Pi*u)==0", "Sin(Pi*Re(u))==0||Sin(Pi*Im(u))==0", "Sin(Pi*u)==0", "True"])
+    (ROUND, ["", "", "Sin(Pi*(1/2+u))==0", "Cos(Pi*Re(u))==0||Cos(Pi*Im(u))==0", "Sin(Pi*(1/2+u))==0", "True"]), (INTEGER_PART, ["", "", "(Sin(Pi*u)==0&&u>=1)||(Sin(Pi*u)==0&&u<=-1)", "True", "(Sin(Pi*u)==0&&u>=1)||(Sin(Pi*u)==0&&u<=-1)", "True"])
+    (FRACTIONAL_PART, ["", "", "(Sin(Pi*u)==0&&u>=1)||(Sin(Pi*u)==0&&u<=-1)", "True", "(Sin(Pi*u)==0&&u>=1)||(Sin(Pi*u)==0&&u<=-1)", "True"]), (SAWTOOTH_WAVE, ["", "False", "Sin(Pi*u)==0", "True", "Sin(Pi*u)==0", "True"]), (SQUARE_WAVE, ["", "False", "Sin(2*Pi*u)==0", "True", "Sin(2*Pi*u)==0", "True"])
+    (UNIT_BOX, ["", "False", "u==-1/2||u==1/2", "True", "u==-1/2||u==1/2", "True"]), (ZETA, ["u!=1", "u!=1", "u==1", "u==1", "u==1", "u==1"]), (EXP_INTEGRAL_EI, ["u!=0", "u!=0", "u==0", "u==0||(Im(u)==0&&Re(u)<=0)", "u==0", "u==0||(Im(u)==0&&Re(u)<=0)"])
+    (LOG_INTEGRAL, ["u>=0&&u!=1", "u!=1", "u<0||u==1", "u==1||(Im(u)==0&&Re(u)<1)", "u==0||u==1", "u==0||u==1||(Im(u)==0&&Re(u)<1)"]), (PRODUCT_LOG, ["u>=-1/E", "", "u<-1/E", "Im(u)==0&&Re(u)<-1/E", "u==-1/E", "u==-1/E||(Im(u)==0&&Re(u)<=-1/E)"])
+    (ABS, ["", "", "", "", "u==0", "True"]), (REAL_ABS, ["", "Im(u)==0", "", "True", "u==0", "True"]), (RAMP, ["", "Im(u)==0", "", "True", "u==0", "True"]), (UNIT_TRIANGLE, ["", "False", "", "True", "u==-1||u==0||u==1", "True"])
+    (RE, ["", "", "", "", "", "True"]), (IM, ["", "", "", "", "", "True"]), (CONJUGATE, ["", "", "", "", "", "True"]), (EXP, ["", "", "", "", "", ""]), (SIN_INTEGRAL, ["", "", "", "", "", ""]), (SINH_INTEGRAL, ["", "", "", "", "", ""])
+    (HARMONIC_NUMBER, ["u>=0||NotElement(u,Integers)", "Re(u)>=0||NotElement(u,Integers)", "Sin(Pi*u)==0&&u<0", "Sin(Pi*u)==0&&Re(u)<0", "Sin(Pi*u)==0&&u<0", "Sin(Pi*u)==0&&Re(u)<0"])
+    (ELLIPTIC_K, ["u<1", "u!=1", "u>=1", "Im(u)==0&&Re(u)>=1", "u==1", "u==1||(Im(u)==0&&Re(u)>=1)"]), (ELLIPTIC_E, ["u<=1", "", "u>=1", "Im(u)==0&&Re(u)>1", "u==1", "u==1||(Im(u)==0&&Re(u)>=1)"])
+    (HEAVISIDE_PI, ["u!=-1/2&&u!=1/2", "False", "u==-1/2||u==1/2", "True", "u==-1/2||u==1/2", "True"]), (HEAVISIDE_LAMBDA, ["", "False", "", "True", "u==-1||u==0||u==1", "True"])
+    (COS_INTEGRAL, ["u>0", "u!=0", "u<=0", "u==0||(Im(u)==0&&Re(u)<=0)", "u==0", "u==0||(Im(u)==0&&Re(u)<=0)"]), (TRIANGLE_WAVE, ["", "False", "", "True", "Sin(2*Pi*(u+1/4))==0", "True"])
+]
+/// Functions of one argument that are analytic everywhere.
+fn is_entire(name: u32) -> bool { match name { SIN | COS | SINH | COSH | ERF | ERFC | ERFI | SINC | FRESNEL_C | FRESNEL_S => true, _ => false } }
+
+/// What holds where `t` is defined, or what holds at all of its jumps or singular places, and perhaps at some others, each by itself. False if there is a function in it of which nobody knows that.
+fn Kernel.add_places_of(mut k: Kernel, t: Term, xs: [Term], ask: PlacesWanted, complex: bool, mut all: Vec<Term>) -> bool fails { GivenUp } {
+    k.count_step()?
+    if xs.any({ x => x == t }) || !xs.any({ x => k.has_part(t, x) }) { return true }
+    let (args, name, defined) = (k.args(t), k.what(t), ask == .Defined)
+    if name == IF && args.len() > 1 { return k.add_places_of(k.piece(args[1], args[0], if args.len() > 2 { args[2] } else { ZERO }), xs, ask, complex, mut all)? }
+    if k.rows_of(t) is .Some((rows, rest)) { return k.add_places_of_cases(rows, rest, xs, ask, complex, mut all)? }
+    for a in args { if !k.add_places_of(a, xs, ask, complex, mut all)? { return false } }
+    if is_entire(name) && args.len() == 1 { return true }
+    let text = match name {
+        PLUS | TIMES | LIST => return true
+        MAX | MIN => return !complex
+        CLIP if args.len() < 3 => return !complex
+        POWER if args.len() == 2 => { k.add_places_of_power(args[0], args[1], xs, ask, complex, mut all)?; return true }
+        // By `v`, or to multiples of it
+        MOD | QUOTIENT | ROUND | FLOOR | CEILING if args.len() == 2 || args.len() == 3 && name != ROUND => if defined { "v!=0" } else if name == ROUND { "Sin(Pi*(1/2+u/v))==0" } else { "v==0||Sin(Pi*u/v)==0" }
+        BETA if args.len() == 2 => {
+            for a in args { all.push(k.expanded_by(if defined { "Re(u)>0||NotElement(u,Integers)" } else { "Sin(Pi*u)==0&&Re(u)<=0" }, [("u", a)])?) }
+            return true
+        }
+        // The real root of something real
+        SURD if args.len() == 2 && k.small(args[1]) is .Some(n) && n != 0 => {
+            let even = k.small(args[1]) is .Some(m) && m % 2 == 0
+            if complex { if defined { "" } else { "True" } } else if defined { if even { "u>=0" } else { "" } } else if ask == .Singular || even { "u==0" } else { "" }
+        }
+        POLY_LOG if args.len() == 2 && k.small(args[0]) is .Some(n) && n > 1 => { args[0] = args[1]; match ask { .Defined => if complex { "" } else { "u<=1" }, _ => if complex { "Im(u)==0&&Re(u)>=1" } else { "u>=1" } } }
+        BESSEL_K | BESSEL_Y if args.len() == 2 && k.notes[args[0].at.to_u64()].numeric => {
+            if !k.is_real_constant(args[0])? { return false }
+            args[0] = args[1]
+            match ask { .Defined => if complex { "u!=0" } else { "u>0" }, _ => if complex { "u==0||(Im(u)==0&&Re(u)<=0)" } else { "u<=0" } }
+        }
+        _ => {
+            if args.len() != 1 { return false }
+            let .Some(i) = [f.0 for f in PLACES_OF].find_index({ f => f == name }) else { return false }
+            let texts = PLACES_OF[i].1
+            // A real function that is not defined everywhere ends there, and jumps nowhere else.
+            if ask == .Breaks && !complex && !texts[0].is_empty() { return true }
+            texts[(match ask { .Defined => 0u64, .Singular => 4, _ => 2 }) + if complex { 1 } else { 0 }].clone()
+        }
+    }
+    if text.is_empty() { return true }
+    // `Mod(x, 3, 1)` begins at 1.
+    let u = if args.len() == 3 { k.difference(args[0], args[2])? } else { args[0] }
+    all.push(k.expanded_by(text, [("u", u), ("v", args[args.len() - 1 - if args.len() == 3 { 1 } else { 0 }])])?)
+    true
+}
+/// The same for `b^e`.
+fn Kernel.add_places_of_power(mut k: Kernel, b: Term, e: Term, xs: [Term], ask: PlacesWanted, complex: bool, mut all: Vec<Term>) fails { GivenUp } {
+    let (fixed, q) = (!xs.any({ x => k.has_part(e, x) }), k.rational(e))
+    // A number above 0 has every power.
+    if !xs.any({ x => k.has_part(b, x) }) && k.notes[b.at.to_u64()].numeric && (complex || k.sign(b)? == .Some(1)) && b != ZERO { return }
+    let whole = q is .Some(n) && n.is_whole()
+    let (below, above) = (q is .Some(n) && n.sign() < 0 || q is .None && k.sign(e)? == .Some(-1), q is .Some(n) && n.sign() > 0 || q is .None && k.sign(e)? == .Some(1))
+    if whole && !below || ask == .Breaks && !complex { return }
+    let text = match ask {
+        .Defined => if complex { if below { "b!=0" } else if fixed { "" } else { "b!=0||Re(e)>0" } } else if whole { "b!=0" } else if below { "b>0" } else if above { "b>=0" } else { "(Element(e,Integers)&&b!=0)||(Element(e,Integers)&&e>=1)||(b>=0&&e>0)||b>0" }
+        .Singular if !complex => "b==0"
+        _ => if whole { "b==0" } else if complex { "b==0||(Im(b)==0&&Re(b)<=0)" } else { "b<=0" }
+    }
+    // Where a real root is 0 what stands in it is.
+    if !text.is_empty() { all.push(k.expanded_by(text, [("b", if k.what(b) == SURD && whole { k.arg(b, 0) } else { b }), ("e", e)])?) }
+}
+/// The same for cases: each is defined where its condition holds and its value is, and it can jump at every border.
+fn Kernel.add_places_of_cases(mut k: Kernel, rows: [(Term, Term)], rest: Term, xs: [Term], ask: PlacesWanted, complex: bool, mut all: Vec<Term>) -> bool fails { GivenUp } {
+    if ask == .Defined {
+        let (parts, before): (Vec<Term>, Vec<Term>) = ([], [])
+        for i in 0..rows.len + 1 {
+            let (value, own) = (if i < rows.len { rows[i].0 } else { rest }, before.clone())
+            if i < rows.len { own.push(rows[i].1); before.push(k.make(NOT, [rows[i].1])) }
+            if !k.add_places_of(value, xs, ask, complex, mut own)? { return false }
+            parts.push(k.joined_by(AND, own))
+        }
+        all.push(k.evaluate(k.joined_by(OR, parts))?)
+        return true
+    }
+    let (borders, inside): (Vec<Term>, Vec<Term>) = ([], [])
+    for (value, when) in rows { if !k.add_places_of(value, xs, ask, complex, mut inside)? || !k.add_borders_of(when, xs, mut borders)? { return false } }
+    if !k.add_places_of(rest, xs, ask, complex, mut inside)? { return false }
+    if ask == .Singular { all.append_move(inside); all.append_move(borders) } else { all.append_move(borders); all.append_move(inside) }
+    true
+}
+fn Kernel.add_borders_of(mut k: Kernel, when: Term, xs: [Term], mut all: Vec<Term>) -> bool fails { GivenUp } {
+    if !xs.any({ x => k.has_part(when, x) }) { return true }
+    match k.what(when) {
+        AND | OR | NOT => { for a in k.args(when) { if !k.add_borders_of(a, xs, mut all)? { return false } }; true }
+        EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY => {
+            // The letter stands on the left: `x==0` for `0<=x`.
+            for (a, _, b) in k.comparisons(when) { if xs.any({ x => k.has_part(a, x) || k.has_part(b, x) }) { all.push(k.evaluate(k.make(EQUAL, if xs.any({ x => b == x }) { [b, a] } else { [a, b] }))?) } }
+            true
+        }
+        _ => false
+    }
+}
+
+/// The function, its letters, and whether these are complex. Nothing if the call is not as it should be.
+fn Kernel.function_asked(mut k: Kernel, t: Term) -> Option<(Term, Vec<Term>, bool)> {
+    let (f, xs, domain) = (k.arg(t, 0), k.args_of(k.arg(t, 1), LIST), if k.len(t) > 2 { k.arg(t, 2) } else { Term.of(REALS) })
+    if domain != Term.of(REALS) && domain != Term.of(COMPLEXES) { k.say("${k.text_of(k.head(t))}: ${k.shown(domain)} is neither Reals nor Complexes."); return .None }
+    if xs.is_empty() || !xs.all({ x => k.is_variable(x) }) { .None } else { .Some((f, xs, domain == Term.of(COMPLEXES))) }
+}
+/// `FunctionDomain(f, x)`: what has to hold for `x` so that `f` has a value that is real, or with `Complexes` any value.
+fn Kernel.function_domain(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((f, xs, complex)) = k.function_asked(t) else { return .None }
+    let all: Vec<Term> = []
+    if !complex {
+        // For a real `x` the sign of `E^x` is 1, and not `E^(I*Im(x))`.
+        f = k.with_known(f, k.facts_in(k.make(ELEMENT, [k.make(LIST, xs), Term.of(REALS)]))?)?
+        if k.has_unreal_part(f)? { return if k.notes[f.at.to_u64()].numeric { .Some(Term.of(FALSE)) } else { .None } }
+    }
+    if !k.add_places_of(f, xs, .Defined, complex, mut all)? { return .None }
+    let both = k.evaluate(k.joined_by(AND, all))?
+    if is_truth(both) || complex || xs.len() != 1 { return .Some(both) }
+    // What only compares is told as ranges of `x`, and what is about whole numbers stands beside that.
+    let (orders, whole, others, open): (Vec<Term>, Vec<Term>, Vec<Term>, Vec<Term>) = ([], [], [], [])
+    for a in k.args_of(both, AND) {
+        if k.has_part(a, Term.of(ELEMENT)) { whole.push(a) } else if k.has_part(a, Term.of(NOT_ELEMENT)) { others.push(a) } else if k.reduce_on_line(a, xs[0], true)? is .Some(_) { orders.push(a) } else { open.push(a) }
+    }
+    let (order, met) = (k.joined_by(AND, orders), false)
+    // What is said of a power has the orders in it then.
+    for i in 0..whole.len() { if k.whole_or_in_range(whole[i], xs[0], order)? is .Some(u) { whole[i] = u; met = true } }
+    for a in others { whole.push(k.whole_or_in_range(a, xs[0], Term.of(TRUE))? ?? a) }
+    if !met && !orders.is_empty() { whole.push(k.in_chains(k.reduce_on_line(order, xs[0], true)? ?? order)) }
+    whole.append_move(open)
+    let found = k.evaluate(k.joined_by(AND, whole))?
+    .Some(if k.what(found) == AND { k.without_what_follows(found, xs[0])? } else { found })
+}
+/// Whether there is a number in it that is not real.
+fn Kernel.has_unreal_part(mut k: Kernel, t: Term) -> bool fails { GivenUp } {
+    if k.notes[t.at.to_u64()].numeric { return k.is_in_domain(t, Term.of(REALS))? == .Some(false) }
+    for a in k.args(t) { if k.has_unreal_part(a)? { return true } }
+    false
+}
+/// Of `a || Element(e, Integers) && b` the ranges that the orders in it make, where `also` holds: `x^x` has a value above 0, and for whole numbers below it. Nothing if they are not known.
+fn Kernel.whole_or_in_range(mut k: Kernel, t: Term, x: Term, also: Term) -> Option<Term> fails { GivenUp } {
+    let (ranges, whole, other, e): (Vec<Term>, Vec<Term>, Vec<Term>, Option<Term>) = ([], [], [], .None)
+    for a in k.args_of(t, OR) {
+        let (parts, domain): (Vec<Term>, Option<Term>) = ([], .None)
+        for b in k.args_of(a, AND) { if k.what(b) == ELEMENT && k.arg(b, 1) == Term.of(INTEGERS) { domain = .Some(k.arg(b, 0)) } else { parts.push(b) } }
+        if k.has_part(k.joined_by(AND, parts), Term.of(NOT_ELEMENT)) { other.push(a) } else if domain is .Some(d) { if e is .Some(c) && c != d { return .None }; e = .Some(d); whole.push(k.joined_by(AND, parts)) } else { ranges.push(a) }
+    }
+    let (within, free) = (k.make(AND, [k.joined_by(OR, ranges), also]), k.make(AND, [k.joined_by(OR, whole), also]))
+    let .Some(all) = k.reduce_on_line(within, x, true)? else { return .None }
+    let parts: Vec<Term> = []
+    if e is .Some(d) {
+        // What the ranges have already need not be told again. A whole `x` lies between whole numbers.
+        let .Some(left) = k.reduce_on_line(if k.reduce_on_line(free, x, true)? == .Some(Term.of(TRUE)) { free } else { k.make(AND, [free, k.make(NOT, [all])]) }, x, true)? else { return .None }
+        for r in k.args_of(left, OR) {
+            if r == Term.of(FALSE) { continue }
+            let own = k.make(ELEMENT, [d, Term.of(INTEGERS)])
+            if r == Term.of(TRUE) { parts.push(own) } else { let bounds = [if d == x { k.to_whole_bound(b)? } else { b } for b in k.args_of(r, AND)]; bounds.insert(0, own) ?? (); parts.push(k.make(AND, bounds)) }
+        }
+    }
+    if all != Term.of(FALSE) { parts.push(k.in_chains(all)) }
+    for a in other { parts.push(a) }
+    .Some(k.evaluate(k.joined_by(OR, parts))?)
+}
+/// `x>=3` for `x>5/2`, if `x` is whole.
+fn Kernel.to_whole_bound(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    let (x, b) = (k.arg(t, 0), k.arg(t, 1))
+    match k.what(t) {
+        GREATER => k.evaluate(k.make(GREATER_EQUAL, [x, k.make(PLUS, [k.make(FLOOR, [b]), ONE])]))?
+        GREATER_EQUAL => k.evaluate(k.make(GREATER_EQUAL, [x, k.make(CEILING, [b])]))?
+        LESS => k.evaluate(k.make(LESS_EQUAL, [x, k.make(PLUS, [k.make(CEILING, [b]), MINUS_ONE])]))?
+        LESS_EQUAL => k.evaluate(k.make(LESS_EQUAL, [x, k.make(FLOOR, [b])]))?
+        _ => t
+    }
+}
+/// `&&` without the parts that follow from the others for a real `x`.
+fn Kernel.without_what_follows(mut k: Kernel, t: Term, x: Term) -> Term fails { GivenUp } {
+    let all = k.args_of(t, AND)
+    if all.len() < 2 { return t }
+    for i in 0..all.len() {
+        let others = k.joined_by(AND, [all[j] for j in 0..all.len() if j != i])
+        if k.with_known(all[i], k.facts_in(k.make(AND, [k.make(ELEMENT, [x, Term.of(REALS)]), others]))?)? == Term.of(TRUE) { return k.without_what_follows(others, x)? }
+    }
+    t
+}
+/// `x>=1&&x<2` as `1<=x<2`, in every part of `||`.
+fn Kernel.in_chains(mut k: Kernel, t: Term) -> Term {
+    if k.what(t) == OR { let all = [k.in_chains(a) for a in k.args(t)]; return k.make(OR, all) }
+    if k.what(t) != AND || k.len(t) != 2 { return t }
+    let (a, b) = (k.arg(t, 0), k.arg(t, 1))
+    if (k.what(a) != GREATER && k.what(a) != GREATER_EQUAL) || (k.what(b) != LESS && k.what(b) != LESS_EQUAL) || k.arg(a, 0) != k.arg(b, 0) { return t }
+    let from = mirrored(k.what(a))
+    if from == k.what(b) { k.make(from, [k.arg(a, 1), k.arg(a, 0), k.arg(b, 1)]) } else { k.make(INEQUALITY, [k.arg(a, 1), Term.of(from), k.arg(a, 0), Term.of(k.what(b)), k.arg(b, 1)]) }
+}
+
+/// `FunctionDiscontinuities(f, x)` and `FunctionSingularities(f, x)`: what holds at all of these places, `False` if there are none. It may hold at others as well, for nobody looks here whether two of them make none.
+fn Kernel.function_places(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((f, xs, complex)) = k.function_asked(t) else { return .None }
+    let (all, each): (Vec<Term>, Vec<Term>) = ([], [])
+    if !k.add_places_of(f, xs, if k.what(t) == FUNCTION_SINGULARITIES { .Singular } else { .Jumps }, complex, mut all)? { return .None }
+    for a in all { for b in k.args_of(a, OR) { if !each.contains(b) { each.push(b) } } }
+    .Some(k.evaluate(k.joined_by(OR, each))?)
+}
+/// `FunctionContinuous(f, x)`, and `FunctionContinuous({f, condition}, x)` where that holds.
+fn Kernel.function_continuous(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((given, xs, complex)) = k.function_asked(t) else { return .None }
+    let (f, when) = k.function_and_condition(given)
+    if k.args_of(f, LIST).any({ a => k.args_of(a, PLUS).any({ b => k.what(b) == DIRECTED_INFINITY }) }) { return .Some(Term.of(FALSE)) }
+    if k.is_continuous(f, when, xs, complex)? is .Some(yes) { .Some(truth(yes)) } else { .None }
+}
+/// `{f, condition}` as both, and `True` for a condition that is not there.
+fn Kernel.function_and_condition(k: Kernel, t: Term) -> (Term, Term) {
+    if k.what(t) != LIST || k.len(t) != 2 { return (t, Term.of(TRUE)) }
+    match k.what(k.arg(t, 1)) { EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | AND | OR | NOT | ELEMENT => (k.arg(t, 0), k.arg(t, 1)), _ => if is_truth(k.arg(t, 1)) { (k.arg(t, 0), k.arg(t, 1)) } else { (t, Term.of(TRUE)) } }
+}
+/// Whether `f` has a value and does not jump wherever the condition holds. Nothing if nobody knows.
+fn Kernel.is_continuous(mut k: Kernel, f: Term, when: Term, xs: [Term], complex: bool) -> Option<bool> fails { GivenUp } {
+    let (defined, breaks, clear): (Vec<Term>, Vec<Term>, bool) = ([], [], true)
+    if !k.add_places_of(f, xs, .Defined, complex, mut defined)? || !k.add_places_of(f, xs, .Breaks, complex, mut breaks)? { return .None }
+    for c in defined { match k.can_hold(if k.what(c) == NOT_ELEMENT { k.make(ELEMENT, k.args(c)) } else { k.evaluate(k.make(NOT, [c]))? }, when, xs, complex)? { .Some(true) => return .Some(false), .Some(false) => {}, .None => clear = false } }
+    for a in breaks { for b in k.args_of(a, OR) {
+        if k.can_hold(b, when, xs, complex)? == .Some(false) { continue }
+        clear = false
+        if complex || xs.len != 1 { continue }
+        // It may jump there, but what the sides come to can also be the same, as for `Piecewise({{-x, x<0}}, x)`.
+        let places: Vec<Term> = []
+        clear = k.add_places(b, xs[0], mut places)?
+        // Between two numbers a wave has only a few zeros, and else some of them are looked at.
+        if !clear && k.what(b) == EQUAL && k.spans_where(when, xs[0])? is .Some(spans) && spans.all({ s => s.low is .Some(_) && s.high is .Some(_) }) {
+            clear = true
+            for s in spans { clear = k.add_zeros_within(k.difference(k.arg(b, 0), k.arg(b, 1))?, xs[0], s, mut places)? && clear }
+        }
+        if !clear { places = k.places_of_wave(b, xs[0])? }
+        for p in places {
+            if k.holds_at(k.make(AND, [b, when]), xs[0], p)? == .Some(true) { match k.meets_at(f, xs[0], p, when)? { .Some(true) => {}, .Some(false) => return .Some(false), .None => clear = false } }
+        }
+        if !clear { return .None }
+    } }
+    if clear { .Some(true) } else { .None }
+}
+/// Whether there are numbers for the letters for which both hold.
+fn Kernel.can_hold(mut k: Kernel, a: Term, when: Term, xs: [Term], complex: bool) -> Option<bool> fails { GivenUp } {
+    if a == Term.of(FALSE) || when == Term.of(FALSE) { return .Some(false) }
+    let own = [k.make(ELEMENT, [x, if complex { Term.of(COMPLEXES) } else { Term.of(REALS) }]) for x in xs]
+    own.push(when)
+    if k.with_known(a, k.facts_in(k.make(AND, own))?)? == Term.of(FALSE) { return .Some(false) }
+    if complex { return if when == Term.of(TRUE) && (a == Term.of(TRUE) || k.what(a) == EQUAL && xs.any({ x => k.arg(a, 0) == x })) { .Some(true) } else { .None } }
+    let both = k.evaluate(k.make(AND, [a, when]))?
+    if xs.len == 1 {
+        if k.reduce_on_line(both, xs[0], true)? is .Some(r) { return .Some(r != Term.of(FALSE)) }
+        for p in k.places_of_wave(a, xs[0])? { if k.holds_at(when, xs[0], p)? == .Some(true) { return .Some(true) } }
+        return .None
+    }
+    // With several letters a few numbers can show that there are some.
+    let letters = [(x, x) for x in xs]
+    for i in 0..TRIALS { if k.evaluate(k.fill(both, k.point_for(letters, i, true)))? == Term.of(TRUE) { return .Some(true) } }
+    .None
+}
+/// Some numbers for which `Sin(u)==0`, `Cos(u)==0` or `Element(u, Integers)` holds, if `u` is linear in `x`.
+fn Kernel.places_of_wave(mut k: Kernel, t: Term, x: Term) -> Vec<Term> fails { GivenUp } {
+    let all: Vec<Term> = []
+    for a in k.args_of(t, AND) {
+        let (wave, whole) = (k.what(a) == EQUAL && k.arg(a, 1) == ZERO && (k.what(k.arg(a, 0)) == SIN || k.what(k.arg(a, 0)) == COS), k.what(a) == ELEMENT && k.arg(a, 1) == Term.of(INTEGERS))
+        if !wave && !whole || !all.is_empty() { continue }
+        let u = if whole { k.arg(a, 0) } else { k.arg(k.arg(a, 0), 0) }
+        let .Some(c) = k.linear_slope(u, x)? else { continue }
+        let (start, step) = (k.with_value(u, x, ZERO)?, if whole { ONE } else { Term.of(PI) })
+        let first = if wave && k.what(k.arg(a, 0)) == COS { HALF } else { ZERO }
+        for n in -12i64..13 { all.push(k.evaluate(k.make(TIMES, [k.make(PLUS, [k.make(TIMES, [step, k.make(PLUS, [k.whole(n), first])]), k.make(TIMES, [MINUS_ONE, start])]), k.make(POWER, [c, MINUS_ONE])]))?) }
+    }
+    all
+}

@@ -40,7 +40,7 @@ fn Kernel.set_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if args.is_empty() { return if k.what(t) == UNION { .Some(k.make(LIST, [])) } else { .None } }
     if !args.all({ a => k.is_applied(a) }) { return .None }
     let head = k.head(args[0])
-    if !args.all({ a => k.head(a) == head }) { k.say("${k.text_of(k.head(t))}: The heads are not all the same."); return .None }
+    if !args.all({ a => k.head(a) == head }) { k.say("${k.text_of(k.head(t))}::heads: The heads are not all the same."); return .None }
     let all: Vec<Term> = []
     if k.what(t) == UNION { for a in args { all.append_move(k.args(a)) } } else { all = k.args(args[0]) }
     all.sort_by({ a, b => k.compare(a, b) })
@@ -66,8 +66,8 @@ fn Kernel.those_in(mut k: Kernel, some: [Term], others: [Term], ask: Option<Term
 /// The arguments without the options behind them, which can be in a list, and what the one with this name is set to, if that is not `Automatic`.
 fn Kernel.without_option(k: Kernel, move args: Vec<Term>, name: u32) -> (Vec<Term>, Option<Term>) {
     let value: Option<Term> = .None
-    if !args.is_empty() { let last = args[args.len() - 1]; if k.what(last) == LIST && k.len(last) > 0 && k.args(last).all({ r => k.what(r) == RULE && k.arg(r, 0) == Term.of(name) }) { args.truncate(args.len() - 1); args.append_move(k.args(last)) } }
-    while !args.is_empty() && k.what(args[args.len() - 1]) == RULE && k.arg(args[args.len() - 1], 0) == Term.of(name) { value = .Some(k.arg(args[args.len() - 1], 1)); args.truncate(args.len() - 1) }
+    if !args.is_empty() { let last = args[args.len() - 1]; if k.what(last) == LIST && k.len(last) > 0 && k.args(last).all({ r => k.is_rule(r) && k.arg(r, 0) == Term.of(name) }) { args.truncate(args.len() - 1); args.append_move(k.args(last)) } }
+    while !args.is_empty() && k.is_rule(args[args.len() - 1]) && k.arg(args[args.len() - 1], 0) == Term.of(name) { value = .Some(k.arg(args[args.len() - 1], 1)); args.truncate(args.len() - 1) }
     (args, if value == .Some(Term.of(AUTOMATIC)) { .None } else { value })
 }
 

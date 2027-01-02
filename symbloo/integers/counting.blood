@@ -56,7 +56,7 @@ fn Kernel.binomial_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
         // For an `i` below 0 it is 0, but not where `n` is one, too.
         if k.small(b) is .Some(i) && (i < 0 && k.is_surely_not_whole(n)? || i > 0 && (i < 6 || number && i < 10_000)) { return .Some(if i < 0 { ZERO } else { k.falling_product(n, i)? }) }
     }
-    if !number || !k.is_number(m) { return .None }
+    if !number || !k.is_number(m) || k.is_beyond_gamma([n, m]) { return .None }
     let below = k.make(TIMES, [k.gamma_after(m)?, k.gamma_after(k.difference(n, m)?)?])
     .Some(k.make(TIMES, [k.gamma_after(n)?, k.make(POWER, [below, MINUS_ONE])]))
 }
@@ -66,6 +66,8 @@ fn Kernel.falling_product(mut k: Kernel, n: Term, many: i64) -> Term fails { Giv
     for i in 0..many { k.count_step()?; factors.push(k.evaluate(k.make(PLUS, [n, k.whole(-i)]))?) }
     k.make(TIMES, factors)
 }
+/// Whether one of these numbers is so large that its gamma function could not be written down. Quotients of such ones have a value as long as nobody takes them apart.
+fn Kernel.is_beyond_gamma(k: Kernel, all: [Term]) -> bool { all.to_vec().any({ a => k.number_of(a) is .Some(x) && { let (re, im) = x.to_f64s(); re.abs() + im.abs() > 1.0e9 } }) }
 /// `Gamma(1+x)`
 fn Kernel.gamma_after(mut k: Kernel, x: Term) -> Term fails { GivenUp } { let y = k.make(PLUS, [ONE, x]); k.evaluate(k.make(GAMMA, [k.evaluate(y)?]))? }
 /// `Multinomial(a, b, ..)`, which is `(a+b+..)!/(a!*b!*..)`.
@@ -87,7 +89,7 @@ fn Kernel.pochhammer(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if m == ZERO { return .Some(ONE) }
     if a == ONE { return .Some(k.make(FACTORIAL, [m])) }
     let .Some(n) = k.small(m) else {
-        if !k.is_number(a) || !k.is_number(m) { return .None }
+        if !k.is_number(a) || !k.is_number(m) || k.is_beyond_gamma([a]) { return .None }
         return .Some(k.make(TIMES, [k.make(GAMMA, [k.evaluate(k.make(PLUS, [a, m]))?]), k.make(POWER, [k.make(GAMMA, [a]), MINUS_ONE])]))
     }
     // (a - 1) (a - 2) .. stands below the line for an `n` below 0.
@@ -123,9 +125,17 @@ fn Kernel.fibonacci_at(mut k: Kernel, t: Term) -> Option<Term> {
 
 /// 1 / a^r + 1 / (a + 1)^r + .., put together by halves.
 fn harmonic_sum(a: i64, end: i64, r: i32) -> Fraction { if end - a == 1 { Fraction.small(a).pow(-r) } else { let m = (a + end) / 2; harmonic_sum(a, m, r).add(harmonic_sum(m, end, r)) } }
-/// `HarmonicNumber(n)`, the sum of 1/i up to `n`, and `HarmonicNumber(n, r)`, that of 1/i^r.
+/// `HarmonicNumber(n)`, the sum of 1/i up to `n`, `HarmonicNumber(n, r)`, that of 1/i^r, and `HarmonicNumber(n, r, x)`, that of x^i/i^r.
 fn Kernel.harmonic(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (n, r) = (k.arg(t, 0), if k.len(t) > 1 { k.arg(t, 1) } else { ONE })
+    if k.len(t) > 2 {
+        let x = k.arg(t, 2)
+        if x == ONE { return .Some(k.make(HARMONIC_NUMBER, [n, r])) }
+        let .Some(many) = k.small(n) else { return .None }
+        if many < 0 || many > 1000 { return .None }
+        let terms = [k.make(TIMES, [k.make(POWER, [x, k.whole(i)]), k.make(POWER, [k.whole(i), k.make(TIMES, [MINUS_ONE, r])])]) for i in 1..many + 1]
+        return .Some(k.make(PLUS, terms))
+    }
     if r == ONE && k.len(t) > 1 { return .Some(k.make(HARMONIC_NUMBER, [n])) }
     let power = k.small(r)
     if k.what(n) == DIRECTED_INFINITY {
@@ -172,7 +182,7 @@ fn Kernel.stirling_numbers(mut k: Kernel, n: u64, most: u64, second: bool) -> Ve
 fn Kernel.stirling(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (.Some(n), .Some(m)) = (k.small(k.arg(t, 0)), k.small(k.arg(t, 1))) else { return if k.arg(t, 0) == k.arg(t, 1) { .Some(ONE) } else { .None } }
     if n < 0 || m < 0 { return .None }
-    if m > n { return .Some(ZERO) }
+    if m >= n { return .Some(if m == n { ONE } else { ZERO }) }
     if n > 100_000 { return .None }
     .Some(k.big(k.stirling_numbers(n.to_u64(), m.to_u64(), k.what(t) == STIRLING_S2)?[m.to_u64()]))
 }

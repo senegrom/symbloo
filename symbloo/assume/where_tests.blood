@@ -1,0 +1,207 @@
+/// Ranges, functions in pieces and where functions are defined, against numbers.
+namespace symbloo
+
+/// A fraction from -6 to 6.
+fn some_fraction(mut r: std.rand.Rng) -> Fraction { Fraction.small(r.below(37).to_i64() - 18, r.below(3).to_i64() + 1) }
+/// Up to three ranges, and a number in them, often one of their ends.
+fn some_reach(mut r: std.rand.Rng) -> (Reach, Fraction) {
+    while true {
+        let all: Vec<KnownRange> = []
+        for _ in 0..1 + r.below(3) {
+            let (p, q) = (some_fraction(mut r), some_fraction(mut r))
+            let (low, high) = if p < q { (p, q) } else { (q, p) }
+            all.push(KnownRange { low: if r.below(5) == 0 { .None } else { .Some(low) }, high: if r.below(5) == 0 { .None } else { .Some(high) }, with_low: r.below(2) == 0, with_high: r.below(2) == 0 })
+        }
+        let place = Reach.of(all)
+        for _ in 0..20u64 {
+            let x = some_fraction(mut r)
+            if r.below(3) == 0 && !place.all.is_empty() { let end = if r.below(2) == 0 { place.all[0].low } else { place.all[place.all.len() - 1].high }; if end is .Some(e) { x = e.clone() } }
+            if place.has(x) { return (place, x) }
+        }
+    }
+    (Reach.real(), Fraction.small(0))
+}
+test "what is made of two numbers lies in what is made of their ranges" {
+    let r = std.rand.seeded(1)
+    for _ in 0..40_000u64 {
+        let ((a, x), (b, y), n) = (some_reach(mut r), some_reach(mut r), r.below(7).to_i64() - 3)
+        assert a.add(b).has(x.add(y)) && a.mul(b).has(x.mul(y)) && a.neg().has(x.neg()) && a.either(b).has(x) && a.either(b).has(y) && a.both(b).has(x) == b.has(x) && !a.without(x).has(x)
+        if a.inverse() is .Some(c) { assert !x.is_zero() && c.has(Fraction.small(1).div(x)) }
+        if a.pow(n) is .Some(c) { assert n >= 0 || !x.is_zero(); let z = Fraction.small(1); for _ in 0..n.abs() { z = z.mul(x) }; assert c.has(if n < 0 { Fraction.small(1).div(z) } else { z }) }
+        assert (!a.is_above(false) || x.sign() > 0) && (!a.is_above(true) || x.sign() >= 0) && (!a.is_below(false) || x.sign() < 0) && (!a.is_not_zero() || !x.is_zero()) && (!x.is_whole() || a.whole().has(x))
+    }
+}
+
+/// The value of `f` at a place, if that of every part of it is real. What is too large for a double, or too near to a jump, is no number, which is neither equal to anything nor larger.
+fn Kernel.real_value(mut k: Kernel, f: Term, x: Term, at: Term) -> Option<f64> fails { GivenUp } {
+    let clear = true
+    for a in k.args(f) { if k.has_part(a, x) && k.what(f) != PIECEWISE { let .Some(v) = k.real_value(a, x, at)? else { return .None }; clear = clear && !std.f64.is_nan(v) } }
+    if !clear { return .Some(std.f64.NAN) }
+    let v = k.evaluate(k.fill(f, [(x, at)]))?
+    if k.what(v) == DIRECTED_INFINITY || v == Term.of(INDETERMINATE) { return .None }
+    let .Some(z) = k.near(v)? else { return .Some(std.f64.NAN) }
+    if z.real || z.im.abs() <= z.off { .Some(z.re) } else { .None }
+}
+/// Some function of `x`, of which mostly not every number has a value.
+fn some_function(mut r: std.rand.Rng, depth: u64) -> str {
+    let c = r.below(7).to_i64() - 3
+    if depth == 0 { return ["x", "x", "2*x", "x+$c", "$c-x", "x^2", "x^2+$c", "x^2+1", "x/2"][r.below(9)].clone() }
+    let u = some_function(mut r, depth - 1)
+    match r.below(26) {
+        0 | 1 => "Sqrt($u)", 2 => "Log($u)", 3 | 4 => "1/($u)", 5 => "($u)^(1/3)", 6 => "($u)^(-2)", 7 => "ArcSin($u)", 8 => "ArcCos($u)", 9 => "ArcTan($u)", 10 => "ArcCosh($u)", 11 => "ArcTanh($u)", 12 => "E^($u)", 13 => "Abs($u)", 14 => "Sin($u)", 15 => "Tan($u)", 16 => "Floor($u)", 17 => "Sign($u)"
+        18 => "ArcSec($u)", 19 => "ArcCoth($u)", 20 => "ArcSech($u)", 21 => "Coth($u)", 22 => "x^($u)", 23 => "Piecewise({{$u,x<$c}},x)", 24 => "($u)+${some_function(mut r, depth - 1)}", _ => "($u)*${some_function(mut r, 0)}"
+    }
+}
+/// Places to look at: halves and thirds from -5 to 5. Farther out a double takes `Coth(x)` for 1.
+fn Kernel.some_places(mut k: Kernel) -> Vec<Term> { [k.fraction(Fraction.small(n, 6)) for n in -30i64..31] }
+/// For how many functions a question about them was answered, and what is wrong in the answers.
+fn wrong_places(seed: u64, many: u64) -> (str, u64) fails { GivenUp, Unreadable } {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(seed), "", 0u64)
+    let (x, places) = (k.name("x"), k.some_places())
+    for _ in 0..many {
+        k.set_limits(Limits {})
+        let text = some_function(mut r, 1 + r.below(2))
+        let f = k.evaluate(k.read(text)?)?
+        if !k.has_part(f, x) || k.has_part(f, Term.of(DIRECTED_INFINITY)) { continue }
+        let (domain, goes_on, jumps) = (k.evaluate(k.make(FUNCTION_DOMAIN, [f, x]))?, k.evaluate(k.make(FUNCTION_CONTINUOUS, [f, x]))?, k.evaluate(k.make(FUNCTION_DISCONTINUITIES, [f, x]))?)
+        for at in places {
+            let y = k.real_value(f, x, at)?
+            if y is .Some(v) && std.f64.is_nan(v) { continue }
+            if k.what(domain) != FUNCTION_DOMAIN {
+                let so = k.evaluate(k.fill(domain, [(x, at)]))?
+                if so != truth(y is .Some(_)) { wrong.push("${k.write(f)} is not defined for ${k.write(domain)}: ${k.write(at)}\n"); break }
+                seen += 1
+            }
+            if goes_on == Term.of(TRUE) && y is .None { wrong.push("${k.write(f)} is not continuous: ${k.write(at)}\n"); break }
+            // Where it is said to go on, a small step changes little.
+            if goes_on != Term.of(TRUE) && (k.what(jumps) == FUNCTION_DISCONTINUITIES || k.evaluate(k.fill(jumps, [(x, at)]))? != Term.of(FALSE)) { continue }
+            let beside = k.evaluate(k.make(PLUS, [at, k.fraction(Fraction.small(1, 1_000_000_000_000))]))?
+            let (.Some(u), .Some(v)) = (y, k.real_value(f, x, beside)?) else { wrong.push("${k.write(f)} ends at ${k.write(at)}\n"); break }
+            if (u - v).abs() > 1.0e-3 * (1.0 + u.abs()) { wrong.push("${k.write(f)} jumps at ${k.write(at)}\n"); break }
+            seen += 1
+        }
+    }
+    (wrong, seen)
+}
+test "where a function is defined and goes on is right for many numbers, 1" { let (wrong, seen) = wrong_places(1, 250)?; assert wrong == "" && seen > 5000 }
+test "where a function is defined and goes on is right for many numbers, 2" { let (wrong, seen) = wrong_places(2, 250)?; assert wrong == "" && seen > 5000 }
+
+/// Whether all values of `f` lie in what was said, and come near to each end of it.
+fn Kernel.wrong_range(mut k: Kernel, f: Term, x: Term, said: Term, y: Term) -> str fails { GivenUp } {
+    let (near, values): (Vec<f64>, Vec<(f64, f64)>) = ([], [])
+    for s in k.both_sides(said) { if s != y && k.near(s)? is .Some(z) { near.push(z.re) } }
+    for n in 0..420i64 {
+        // Halves and quarters, densely near 0, and farther and farther out
+        let t = if n < 60 { (n.to_f64() - 30.0) / 4.0 } else if n < 320 { (n.to_f64() - 190.0) / 26.0 + 0.001 } else { let s = 1.12f64.pow((n - 320).to_f64() / 2.0); if n % 2 == 0 { s } else { 0.0 - s } }
+        let at = k.fraction(Fraction.of_f64(t) ?? Fraction.small(0))
+        let .Some(v) = k.real_value(f, x, at)? else { continue }
+        if std.f64.is_nan(v) { continue }
+        values.push((t, v))
+        if near.any({ e => (v - e).abs() < 1.0e-7 * (1.0 + e.abs()) }) { continue }
+        if k.evaluate(k.fill(said, [(y, k.double(v))]))? != Term.of(TRUE) { return "${k.write(f)} is $v for ${k.write(at)}, which is not in ${k.write(said)}\n" }
+    }
+    for e in near {
+        // Nearer and nearer to the place where the value is nearest to the end
+        let (best, gap, step) = (0.0f64, std.f64.INFINITY, 0.06f64)
+        for (t, v) in values { if (v - e).abs() < gap { best = t; gap = (v - e).abs() } }
+        for _ in 0..6u64 {
+            let middle = best
+            if gap < 0.05 * (1.0 + e.abs()) { break }
+            for n in -10i64..11 { let t = middle + step * n.to_f64() / 10.0; if k.real_value(f, x, k.fraction(Fraction.of_f64(t) ?? Fraction.small(0)))? is .Some(v) && (v - e).abs() < gap { best = t; gap = (v - e).abs() } }
+            step /= 10.0
+        }
+        if gap > 0.05 * (1.0 + e.abs()) { return "${k.write(f)} does not come near to $e, which is an end of ${k.write(said)}\n" }
+    }
+    ""
+}
+test "the values of a function are all in its range and reach its ends" {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(3), "", 0u64)
+    let (x, y) = (k.name("x"), k.name("y"))
+    for i in 0..110u64 {
+        k.set_limits(Limits {})
+        let text = if i < 20 { ["Sin(x)", "Cos(2*x)+1", "Sin(x)^2", "E^Sin(x)", "Abs(Sin(x))", "x/(x^2+1)", "x^4-2*x^2", "Sqrt(4-x^2)", "1/(x^2+1)", "x+1/x", "Abs(x)-x^2", "Max(x,1-x)", "Sin(x)+Cos(x)", "Sign(x)*x^2", "Log(x^2+1)", "x*E^(-x)", "Tanh(x)", "x/Abs(x)", "UnitBox(x)*x", "Sin(E^x)"][i].clone() } else { some_function(mut r, 1 + r.below(2)) }
+        let f = k.evaluate(k.read(text)?)?
+        if !k.has_part(f, x) || k.has_part(f, Term.of(DIRECTED_INFINITY)) { continue }
+        let said = k.evaluate(k.make(FUNCTION_RANGE, [f, x, y]))?
+        if k.what(said) == FUNCTION_RANGE || k.what(said) == ELEMENT { assert i >= 20; continue }
+        seen += 1
+        wrong.push(k.wrong_range(f, x, said, y)?)
+    }
+    assert wrong == "" && seen > 60
+}
+test "a function that only rises or bends to one side does so for many numbers" {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(4), "", 0u64)
+    let (x, places) = (k.name("x"), [k.fraction(Fraction.small(n, 6)) for n in 1i64..40])
+    for _ in 0..200u64 {
+        k.set_limits(Limits {})
+        let f = k.evaluate(k.read(some_function(mut r, 1 + r.below(2)))?)?
+        if !k.has_part(f, x) || k.has_part(f, Term.of(DIRECTED_INFINITY)) { continue }
+        for name in [FUNCTION_MONOTONICITY, FUNCTION_CONVEXITY] {
+            let said = k.evaluate(k.make(name, [k.make(LIST, [f, k.make(GREATER, [x, ZERO])]), x]))?
+            let .Some(way) = k.small(said) else { continue }
+            seen += 1
+            for i in 0..places.len() {
+                let values: Vec<f64> = []
+                for h in 0..3i64 { if k.real_value(f, x, k.evaluate(k.make(PLUS, [places[i], k.fraction(Fraction.small(h, 16))]))?)? is .Some(v) { values.push(v) } }
+                if values.len() != 3 { wrong.push("${k.write(f)} has no value at ${k.write(places[i])}\n"); break }
+                let (size, step) = (1.0e-9 * (1.0 + values[0].abs() + values[2].abs()), if name == FUNCTION_MONOTONICITY { values[1] - values[0] } else { values[2] - 2.0 * values[1] + values[0] })
+                if way == 0 && step.abs() > size || way == 1 && step < 0.0 - size || way == -1 && step > size { wrong.push("${k.write(f)} at ${k.write(places[i])}: ${k.write(said)} for ${k.text_of(Term.of(name))}\n"); break }
+            }
+        }
+    }
+    assert wrong == "" && seen > 80
+}
+
+/// A function in pieces, between whole numbers.
+fn some_pieces(mut r: std.rand.Rng) -> str {
+    let value = ["x", "x^2", "1", "0", "2*x-1", "-x", "x^3", "3", "x^2+x", "1-x"]
+    let (c, v, w) = (r.below(5).to_i64() - 2, value[r.below(10)].clone(), value[r.below(10)].clone())
+    match r.below(12) {
+        0 | 1 | 2 => "Piecewise({{$v,x<$c}},$w)", 3 | 4 => "Piecewise({{$v,x<$c},{$w,x<${c + 2}}},${value[r.below(10)]})", 5 => "Piecewise({{$v,$c<=x<=${c + 1}}},$w)", 6 => "Piecewise({{$v,x!=$c}},$w)", 7 => "($v)*UnitStep(x+$c)", 8 => "Max($v,$w)", 9 => "Abs(x+$c)*($v)", 10 => "Ramp(x+$c)+($v)", _ => "UnitBox(x+$c)*($v)+($w)"
+    }
+}
+test "a function in pieces has the slope of its lines, and none where it jumps or has a corner" {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(5), "", 0u64)
+    let x = k.name("x")
+    for _ in 0..400u64 {
+        k.set_limits(Limits {})
+        let f = k.evaluate(k.make(PIECEWISE_EXPAND, [k.read(some_pieces(mut r))?, k.make(ELEMENT, [x, Term.of(REALS)])]))?
+        let d = k.evaluate(k.make(DERIVE, [f, x]))?
+        for n in -14i64..15 {
+            let (at, h) = (k.fraction(Fraction.small(n, 4)), Fraction.small(1, 1_000_000))
+            let .Some(v) = k.real_value(f, x, at)? else { continue }
+            let (.Some(above), .Some(below)) = (k.real_value(f, x, k.evaluate(k.make(PLUS, [at, k.fraction(h.clone())]))?)?, k.real_value(f, x, k.evaluate(k.make(PLUS, [at, k.fraction(h.neg())]))?)?) else { continue }
+            let (up, down, said) = ((above - v) * 1.0e6, (v - below) * 1.0e6, k.evaluate(k.fill(d, [(x, at)]))?)
+            let smooth = (up - down).abs() < 1.0e-2
+            seen += 1
+            let right = if k.near(said)? is .Some(z) { smooth && (z.re - up).abs() < 1.0e-2 } else { said == Term.of(INDETERMINATE) && !smooth }
+            if !right { wrong.push("the slope of ${k.write(f)} at ${k.write(at)} is not ${k.write(said)}\n"); break }
+        }
+    }
+    assert wrong == "" && seen > 8000
+}
+test "an integral of a function in pieces does not jump, has the right slope, and is the area" {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(6), "", 0u64)
+    let x = k.name("x")
+    for _ in 0..250u64 {
+        k.set_limits(Limits {})
+        let (f, a) = (k.evaluate(k.read(some_pieces(mut r))?)?, r.below(4).to_i64() - 3)
+        let (y, b) = (k.evaluate(k.make(INTEGRATE, [f, x]))?, a + 1 + r.below(4).to_i64())
+        let area = k.near(k.evaluate(k.make(INTEGRATE, [f, k.make(LIST, [x, k.whole(a), k.whole(b)])]))?)?
+        if k.has_part(y, Term.of(INTEGRATE)) { wrong.push("${k.write(f)} has no integral\n"); continue }
+        // The middle of many short steps, none of which has an end of a piece inside
+        let (sum, steps) = (0.0f64, (b - a) * 200)
+        for i in 0..steps {
+            let .Some(v) = k.real_value(f, x, k.fraction(Fraction.small(400 * a + 2 * i + 1, 400)))? else { continue }
+            sum += v / 200.0
+        }
+        if !(area is .Some(z) && (z.re - sum).abs() < 1.0e-3 * (1.0 + sum.abs())) { wrong.push("the area of ${k.write(f)} from $a to $b is not ${if area is .Some(z) { z.re } else { 0.0 }} but $sum\n") }
+        for n in -14i64..15 {
+            let (at, h) = (k.fraction(Fraction.small(n, 4)), k.fraction(Fraction.small(1, 1_000_000)))
+            let (.Some(u), .Some(w), .Some(v)) = (k.real_value(y, x, at)?, k.real_value(y, x, k.evaluate(k.make(PLUS, [at, h]))?)?, k.real_value(f, x, k.evaluate(k.make(PLUS, [at, k.make(TIMES, [HALF, h])]))?)?) else { wrong.push("${k.write(y)} has no value at ${k.write(at)}\n"); break }
+            seen += 1
+            if ((w - u) * 1.0e6 - v).abs() > 1.0e-3 * (1.0 + v.abs()) { wrong.push("${k.write(y)} is no integral of ${k.write(f)} at ${k.write(at)}\n"); break }
+        }
+    }
+    assert wrong == "" && seen > 5000
+}

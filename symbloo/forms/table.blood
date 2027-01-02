@@ -7,10 +7,11 @@ fn Kernel.of_forms(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Given
         // Forms: expand, together, factor and their relatives
         EXPAND | EXPAND_ALL | EXPAND_NUMERATOR | EXPAND_DENOMINATOR | NUMERATOR | DENOMINATOR | TOGETHER | CANCEL | FACTOR | FACTOR_SQUARE_FREE | FACTOR_TERMS if n > 0 => k.or_as_typed(t, try k.form(t))?
         FACTOR_LIST | FACTOR_SQUARE_FREE_LIST if n == 1 => k.or_as_typed(t, try k.factor_list(k.arg(t, 0), k.what(t) == FACTOR_SQUARE_FREE_LIST))?
-        POWER_EXPAND if n == 1 => .Some(k.power_expanded(k.arg(t, 0), .None)?)
+        POWER_EXPAND if n == 1 => .Some(k.power_expanded(k.arg(t, 0), Facts { carefree: true })?)
+        POWER_EXPAND if n == 2 && k.is_rule(k.arg(t, 1)) => { let f = k.facts_in(k.assumed_in(k.args(t)[1..], [])?)?; .Some(k.with_known(k.power_expanded(k.arg(t, 0), f)?, f)?) }
         DISTRIBUTE if n > 0 && n < 6 => .Some(k.distributed(k.arg(t, 0), k.args(t)[1..])?)
         INTERPOLATING_POLYNOMIAL if n == 2 && k.what(k.arg(t, 0)) == LIST && k.len(k.arg(t, 0)) > 0 => k.interpolated(k.args(k.arg(t, 0)), k.arg(t, 1))?
-        SIMPLIFY | FULL_SIMPLIFY if n == 1 || n == 2 => k.simplify(t)?
+        SIMPLIFY | FULL_SIMPLIFY if n > 0 => k.simplify(t)?
         VARIABLES | POLYNOMIAL_Q | COEFFICIENT | COEFFICIENT_LIST | EXPONENT | COLLECT | HORNER_FORM => k.or_as_typed(t, try k.by_powers(t))?
         POLYNOMIAL_GCD | POLYNOMIAL_LCM | POLYNOMIAL_QUOTIENT | POLYNOMIAL_REMAINDER | POLYNOMIAL_QUOTIENT_REMAINDER | RESULTANT | DISCRIMINANT | APART => k.or_as_typed(t, try k.by_division(t))?
         _ => .None

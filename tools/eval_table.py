@@ -190,12 +190,13 @@ def inputs():
             lines += [x] if isinstance(x, str) else x
     return lines
 
-def write_table(asked, path, jars):
-    """Writes these inputs and behind each of them what Symja makes of it. It breaks matrices into lines, which is undone here."""
+def write_table(asked, path, jars, leave_out=False):
+    """Writes these inputs and behind each of them what Symja makes of it. It breaks matrices into lines, which is undone here. With leave_out those at which it fails are left out."""
     symja = subprocess.run(['java', '-Xmx1200m', '-cp', jars + '/*', 'tools/AskSymja.java'], input=''.join('work\t' * (x != '') + x + '\n' for x in asked), stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8', errors='replace')
     if symja.returncode: sys.exit(f'Symja ends with {symja.returncode}: {symja.stderr[-1500:]}')
     said = symja.stdout.split('\n')
     assert len(said) == len(asked) + 1, 'Symja stopped early'
+    if leave_out: asked, said = zip(*[(x, y) for x, y in zip(asked, said, strict=False) if not y.startswith('!\t')], strict=True)
     table = '\n'.join(x and x + '\t' + y.split('\t')[0].replace('}, {', '},{') for x, y in zip(asked, said, strict=False)) + '\n'
     assert '\t!\n' not in table, 'Symja fails at one of them'
     pathlib.Path(path).write_text(table, encoding='utf-8', newline='\n')

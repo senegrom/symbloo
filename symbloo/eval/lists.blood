@@ -10,7 +10,7 @@ fn Kernel.part(mut k: Kernel, x: Term, where: [Term]) -> Option<Term> {
         for w in k.args(where[0]) { let one: Vec<Term> = [w]; for v in where[1..] { one.push(v) }; let .Some(y) = k.part(x, one) else { return .None }; parts.push(y) }
         return .Some(k.apply(k.head(x), parts))
     }
-    let .Some(places) = k.places_of(x, where[0]) else { k.say("Part: Part ${k.shown(where[0])} of ${k.shown(x)} does not exist."); return .None }
+    let .Some(places) = k.places_of(x, where[0]) else { k.say("${if k.what(where[0]) == SPAN { "Part::take" } else { "Part::partw" }}: Part ${k.shown(where[0])} of ${k.shown(x)} does not exist."); return .None }
     let parts: Vec<Term> = []
     for i in places { let .Some(y) = k.part(k.arg(x, i), where[1..]) else { return .None }; parts.push(y) }
     .Some(if k.is_number(where[0]) { parts[0] } else { k.apply(k.head(x), parts) })
@@ -20,7 +20,7 @@ fn Kernel.end_of(mut k: Kernel, t: Term) -> Option<Term> {
     let (x, many) = (k.arg(t, 0), k.len(k.arg(t, 0)))
     if many > 0 { return .Some(k.arg(x, if k.what(t) == FIRST { 0 } else { many - 1 })) }
     if k.len(t) == 2 { return .Some(k.arg(t, 1)) }
-    k.say("Part: ${k.shown(x)} has no first and no last part.")
+    k.say("${if k.what(t) == FIRST { "First::nofirst" } else { "Last::nolast" }}: ${k.shown(x)} has no first and no last part.")
     .None
 }
 /// The arguments that a whole number, a list of them, `All` or `Span(a, b, step)` stands for, counted from 0. Nothing if one of them is not there, or if `x` is a name, a number or a text.
@@ -55,7 +55,7 @@ fn Kernel.place(k: Kernel, many: i64, t: Term) -> Option<i64> { let .Some(i) = k
 fn Kernel.with_part(mut k: Kernel, x: Term, where: [Term], new: Term) -> Option<Term> {
     if where.is_empty() { return .Some(new) }
     if k.small(where[0]) is .Some(0) && k.is_applied(x) { return if k.with_part(k.head(x), where[1..], new) is .Some(head) { .Some(k.apply(head, k.args(x))) } else { .None } }
-    let .Some(places) = k.places_of(x, where[0]) else { k.say("Part: Part ${k.shown(where[0])} of ${k.shown(x)} does not exist."); return .None }
+    let .Some(places) = k.places_of(x, where[0]) else { k.say("Part::partw: Part ${k.shown(where[0])} of ${k.shown(x)} does not exist."); return .None }
     let args = k.args(x)
     let each = !k.is_number(where[0]) && k.what(new) == LIST && k.len(new) == places.len()
     for i in 0..places.len() { let .Some(y) = k.with_part(args[places[i]], where[1..], if each { k.arg(new, i) } else { new }) else { return .None }; args[places[i]] = y }

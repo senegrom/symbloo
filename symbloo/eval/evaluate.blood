@@ -6,13 +6,20 @@ namespace symbloo
 struct Work {
     /// Every definition begins a new round. What was its own value in an earlier one still is, unless a name in it has been defined since.
     round: u64 = 1
-    /// For each bit of `Note.names` the last round that began with a name of this bit.
+    /// For each bit of `Note.names` the last round that began with a name of this bit, and the last one that began with a name of the library, which has no bit.
     defined: [u64; 64] = [0; 64]
+    renewed: u64 = 0
     /// The bits of all names that were looked at lately.
     seen: u64 = 0
     /// How many evaluations are under way, one inside the other, and how many there were.
     depth: u32 = 0
     steps: u64 = 0
+    /// Between which numbers of digits decimals that know their right digits are kept, and how many more than wanted `N` may try, or -1 if nobody has said that: `$$MinPrecision`, `$$MaxPrecision` and `$$MaxExtraPrecision`.
+    least_digits: f64 = 0.0
+    most_digits: f64 = std.f64.INFINITY
+    extra_digits: f64 = -1.0
+    /// How many digits a decimal gets that is made of something exact, 0 for a double, see `decimals/changes.blood`.
+    many_digits: f64 = 0.0
     /// How many names `Module` has made.
     locals: i64 = 0
     /// How long all numbers are together, in the binary system.
@@ -21,21 +28,47 @@ struct Work {
     near: Map<Term, Option<Near>> = Map.new()
     /// The rules of `integers/special.blood` by the function that they are about, as soon as one is asked for.
     known: Map<u32, Vec<(Term, Term)>> = Map.new()
+    /// What was said, each with the name of the message before it, and what was printed; the names of those that nobody wants to hear, and how many there were when `$MessageList` got its value, see `talk/said.blood`.
+    /// What functions are in terms of others, see `assume/expansions.blood`.
+    expansions: Map<u32, Vec<FunctionRule>> = Map.new()
     messages: Vec<str> = []
+    printed: Vec<str> = []
+    silent: Set<str> = Set.new()
+    listed: u64 = 0
+    /// Whether `Assert` looks at what it says.
+    asserting: bool = false
+    /// How calls of `NumberForm` and its relatives look, see `decimals/number_forms.blood`.
+    dressed: Map<Term, Dressed> = Map.new()
     /// Numbers for letters that are taken to be above 0 at the moment, see `calculus/definite.blood`.
     given: Vec<(Term, Term)> = []
     /// `Break()` or one of its relatives, on the way to the loop that it ends, see `lists/loops.blood`.
     leaving: Option<Term> = .None
+    /// What `Sow` has put away for the `Reap` around it, by tags, for each of those that are under way; what `Once` has worked out; and the contexts to which `End` goes back. See the folder `talk`.
+    bags: Vec<Vec<(Term, Vec<Term>)>> = []
+    once: Map<Term, Term> = Map.new()
+    contexts: Vec<(Option<Term>, Option<Term>)> = []
+    /// The steps so far of everything that is under way inside of a `Trace`, see `talk/trace.blood`.
+    trace: Vec<Vec<Term>> = []
+    /// Whether any name has a meaning in calls of something else, see `Meaning.around`.
+    has_around: bool = false
+    /// The limits of time around the one that holds, see `talk/in_time.blood`.
+    deadlines: Vec<u64> = []
+    /// The texts that are read piece by piece, see `texts/streams.blood`.
+    streams: Vec<TextStream> = []
     /// Whether the last step was a definition: `Return` ends what that has become.
     defined_now: bool = false
 }
 
 /// Up to when, how far and how deep to work from now on.
 pub fn Kernel.set_limits(mut k: Kernel, limits: Limits) { k.limits = limits }
-/// What was said on the way, such as "Power: Infinite expression 1/0 encountered.", and forgets it.
+/// What was said on the way, such as "Power::infy: Infinite expression 1/0 encountered.", and forgets it.
 pub fn Kernel.take_messages(mut k: Kernel) -> Vec<str> { std.mem.take(mut k.work.messages) }
-/// More than a hundred would not help anybody.
-fn Kernel.say(mut k: Kernel, message: str) { if k.work.messages.len() < 100 { k.work.messages.push(message.clone()) } }
+/// Says something, with the name of the message before it: `k.say("Power::infy: Infinite expression ..")`. More than a hundred would not help anybody, but the first one of each name is always told, for somebody can wait for it.
+fn Kernel.say(mut k: Kernel, message: str) {
+    let name = name_of_message(message)
+    if k.work.silent.contains(name) || k.work.messages.len() >= 100 && k.work.messages.any({ m => name_of_message(m) == name }) { return }
+    k.work.messages.push(message.clone())
+}
 /// The text of an expression for a message, if it is not too long for one.
 fn Kernel.shown(k: Kernel, t: Term) -> str {
     let (todo, seen): (Vec<Term>, u64) = ([t], 0)
@@ -54,8 +87,11 @@ pub fn Kernel.evaluate(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     k.count_step()?
     k.check_size(t)?
     k.go_down()?
+    let traced = !k.work.trace.is_empty()
+    if traced { k.work.trace.push([]) }
     let value = try k.work_out(t)
     k.work.depth -= 1
+    if traced { k.end_trace(if value is .Ok(v) { Option.Some(v) } else { Option.None }) }
     if k.work.depth == 0 && value is .Err(_) && k.landed() is .Some(v) { return v }
     let u = value?
     // So nobody ever has to go through one that is larger.
@@ -63,12 +99,12 @@ pub fn Kernel.evaluate(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     u
 }
 /// One more is under way. Whoever says so takes 1 from `k.work.depth` when it is done, also if it failed.
-fn Kernel.go_down(mut k: Kernel) fails { GivenUp } { if k.work.depth >= k.limits.depth { fail GivenUp { why: "it needs itself too often" } }; k.work.depth += 1 }
+fn Kernel.go_down(mut k: Kernel) fails { GivenUp } { if k.work.depth.to_u64() >= k.chosen_limit(THE_RECURSION_LIMIT, k.limits.depth.to_u64()) { fail GivenUp { why: TOO_DEEP } }; k.work.depth += 1 }
 /// Whether it can be gone through: that takes a step for each part, however often it occurs, and some of the stack for each level.
 fn Kernel.check_size(k: Kernel, t: Term) fails { GivenUp } {
     let note = k.notes[t.at.to_u64()]
     if note.depth.to_u32() > k.limits.depth { fail GivenUp { why: "it is nested too deeply" } }
-    if note.size.to_u64() > k.limits.steps { fail GivenUp { why: "it gets too long" } }
+    if note.size.to_u64() > std.num.min(k.limits.steps, k.limits.size) { fail GivenUp { why: TOO_LONG } }
 }
 /// The limit of steps is one for each question from outside.
 fn Kernel.begin(mut k: Kernel) { if k.work.depth == 0 { k.work.steps = 0 } }
@@ -84,7 +120,7 @@ fn Kernel.count_step(mut k: Kernel) fails { GivenUp } {
 }
 fn Kernel.work_out(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     let (now, in_definition) = (t, false)
-    for _ in 0..LONGEST_CHAIN {
+    for _ in 0..k.chosen_limit(THE_ITERATION_LIMIT, LONGEST_CHAIN) {
         let result = try k.step(now)
         if in_definition && result is .Err(_) && k.arrived(RETURN) is .Some(u) { return k.returned(u) }
         let (next, done) = result?
@@ -93,15 +129,18 @@ fn Kernel.work_out(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
         if done && next == now || k.is_settled(next) { return next }
         now = next
     }
-    fail GivenUp { why: "it changes without an end" }
+    fail GivenUp { why: WITHOUT_END }
 }
+/// What is said if something needs itself, or changes, again and again.
+const TOO_DEEP: str = "it needs itself too often"
+const WITHOUT_END: str = "it changes without an end"
 /// How often an expression can become another one before that is taken for a circle.
 const LONGEST_CHAIN: u64 = 5000
 
 /// Whether it is known to be its own value.
 fn Kernel.is_settled(mut k: Kernel, t: Term) -> bool {
     let note = k.notes[t.at.to_u64()]
-    if note.settled == 0 { return false }
+    if note.settled == 0 || note.settled < k.work.renewed { return false }
     if note.settled == k.work.round { return true }
     if note.loose { return false }
     let names = note.names
@@ -117,10 +156,11 @@ fn Kernel.settle(mut k: Kernel, t: Term, round: u64, seen: u64) {
     k.notes[i].loose = loose
 }
 fn Kernel.look_at(mut k: Kernel, t: Term) { let note = k.notes[t.at.to_u64()]; k.work.seen |= if note.loose { std.u64.MAX } else { note.names } }
-/// To be called whenever a name gets another meaning, with its place among the names. The names that the library knows have no bit, so for one of these everything counts as changed.
+/// To be called whenever a name gets another meaning, with its place among the names. For one that the library knows everything counts as changed.
 fn Kernel.begin_round(mut k: Kernel, name: u64) {
+    if is_precision_setting(name.to_u32()) { k.note_settings() }
     k.work.round += 1
-    if name >= KNOWN.to_u64() { k.work.defined[name % 64] = k.work.round } else { for i in 0..64u64 { k.work.defined[i] = k.work.round } }
+    if name >= KNOWN.to_u64() { k.work.defined[name % 64] = k.work.round } else { k.work.renewed = k.work.round }
 }
 
 /// What it becomes next, and whether that is its value.
@@ -136,15 +176,17 @@ fn Kernel.step(mut k: Kernel, t: Term) -> (Term, bool) fails { GivenUp } {
     let next = k.next_value(bare)?
     let seen = std.mem.replace(mut k.work.seen, 0)
     k.work.seen = before | seen
-    if next is .Some(v) && v != bare { return (v, false) }
+    if next is .Some(v) && v != bare { k.note_step(u); return (v, false) }
     k.settle(u, round, seen)
     (u, true)
 }
 /// What was defined for it, or else what the function makes of it that is built in. Nothing, or the same, if it stays as it is.
 fn Kernel.next_value(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     // `x = x` says nothing.
+    if k.marks(k.head(t)) & IS_HOLD_ALL_COMPLETE == 0 && k.around(t)? is .Some(v) && v != t { k.work.defined_now = true; return .Some(v) }
     if k.definition(t)? is .Some(v) && v != t { k.work.defined_now = true; return .Some(v) }
-    let value = if k.marks(k.head(t)) & (IS_HOLD_FIRST | IS_HOLD_REST) == 0 { k.built_in(t)? } else { k.built_in_held(t)? }
+    if k.notes[t.at.to_u64()].long && is_asked_again(k.what(t)) && k.work.many_digits == 0.0 && k.by_changes(t)? is .Some(v) { k.work.defined_now = false; return .Some(v) }
+    let value = if k.is_name(t) { k.value_of_system_name(t) } else if k.marks(k.head(t)) & (IS_HOLD_FIRST | IS_HOLD_REST) == 0 { k.built_in(t)? } else { k.built_in_held(t)? }
     k.work.defined_now = false
     value
 }
@@ -166,6 +208,7 @@ fn Kernel.prepare(mut k: Kernel, t: Term, threaded: bool) -> (Term, Term, bool) 
         if what == EVALUATE || marks & IS_LISTABLE != 0 && marks & IS_NUMERIC_FUNCTION != 0 || marks & (if i == 0 { IS_HOLD_FIRST } else { IS_HOLD_REST }) == 0 { args[i] = k.evaluate(args[i])? }
     }
     if apart { args = k.without_sequences(args) }
+    if args.any({ a => k.what(a) == SPLICE }) { args = k.spliced(head, args)? }
     let u = k.arrange(head, marks, args)?
     if !kept { return (u, u, k.head(u) != head) }
     let bare = k.arrange(head, marks, [if k.what(a) == UNEVALUATED && k.len(a) == 1 { k.arg(a, 0) } else { a } for a in args])?
@@ -178,12 +221,13 @@ fn Kernel.arrange(mut k: Kernel, head: Term, marks: u32, given: [Term]) -> Term 
     if marks & IS_LISTABLE != 0 && k.thread(head, args) is .Some(u) { return u }
     if marks & IS_NUMERIC_FUNCTION != 0 {
         if args.contains(Term.of(INDETERMINATE)) { return Term.of(INDETERMINATE) }
+        if k.with_conditions_outside(head, args) is .Some(u) { return u }
         // An exact number beside a decimal becomes one, but `x^2` keeps its 2, and `E^2.5` its `E`, of which a double has too few digits.
         if args.any({ a => k.is_decimal(a) }) {
-            // Beside decimals that know their right digits with as many as the best of them has.
-            let p = if args.any({ a => k.is_decimal(a) && !k.is_long(a) }) { -1.0 } else { k.best_digits(args) }
+            // Beside decimals that know their right digits with as many as the best of them has, or with one if none of them has any.
+            let p = if args.any({ a => k.is_double(a) }) { -1.0 } else { std.f64.max(k.best_digits(args), 1.0) }
             for i in 0..args.len() {
-                if k.is_number(args[i]) || !k.notes[args[i].at.to_u64()].numeric || p <= 0.0 && head.at == POWER && args[i] == Term.of(EULER) { continue }
+                if k.is_number(args[i]) || !k.notes[args[i].at.to_u64()].numeric || head.at == POWER && args[i] == Term.of(EULER) { continue }
                 if (if p > 0.0 { k.with_digits(args[i], p + 12.0)? } else { k.decimal(args[i])? }) is .Some(x) { args[i] = x }
             }
         }
@@ -209,7 +253,7 @@ fn Kernel.thread(mut k: Kernel, head: Term, args: [Term]) -> Option<Term> {
     let lists = [a for a in args if k.what(a) == LIST]
     if lists.is_empty() { return .None }
     let many = k.len(lists[0])
-    if !lists.all({ l => k.len(l) == many }) { k.say("Thread: Objects of unequal length cannot be combined."); return .None }
+    if !lists.all({ l => k.len(l) == many }) { k.say("Thread::tdlen: Objects of unequal length cannot be combined."); return .None }
     let rows: Vec<Term> = []
     for i in 0..many { let row = [if k.what(a) == LIST { k.arg(a, i) } else { a } for a in args]; rows.push(k.apply(head, row)) }
     .Some(k.make(LIST, rows))

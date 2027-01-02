@@ -95,6 +95,8 @@ fn Kernel.with_fractions(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     let number: Option<Number> = match k.number_of(t) {
         .Some(.Double { x }) => .Some(.Fraction { x: shown_fraction(x) })
         .Some(.DoubleComplex { re, im }) => .Some(.Complex { re: shown_fraction(re), im: shown_fraction(im) })
+        .Some(.Long { x }) => .Some(.Fraction { x: x.simplest(false) })
+        .Some(.LongComplex { re, im }) => .Some(.Complex { re: re.simplest(false), im: im.simplest(false) })
         _ => .None
     }
     if move number is .Some(n) { return k.number(move n) }
@@ -153,6 +155,8 @@ fn Kernel.size_of_terms(mut k: Kernel, t: Term, point: [(Term, Term)]) -> i64 fa
     let size = -EXACT_BITS
     if k.what(t) == PLUS { for a in k.args(t) { size = std.num.max(size, k.size_of_terms(a, point)?) }; return size }
     if k.what(t) == TIMES { size = 0; for a in k.args(t) { size += k.size_of_terms(a, point)? }; return size }
+    // The power of a sum that cancels is small because of that, too: `(x-1/3)^2` near 1/3.
+    if k.is_whole_power(t) && k.small(k.arg(t, 1)) is .Some(n) && n > 0 && n < 1 << 16 { return std.num.max(k.size_of_terms(k.arg(t, 0), point)?, -SIZE_LIMIT) * n }
     if k.value_with(t, 1, point, DIGITS_ELSEWHERE)? is .Some(z) { z.middle().size() } else { 0 }
 }
 

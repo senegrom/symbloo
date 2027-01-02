@@ -1,0 +1,123 @@
+/// The alphabets of languages, and the order of texts in them.
+// After StringFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md; the table of the alphabets is from there.
+namespace symbloo
+
+/// The small letters of a language, some of which are two or three characters, such as `ij` in Dutch.
+fn letters_of_language(name: str) -> Option<Vec<str>> { for (names, letters) in ALPHABETS { if std.text.split_views(names, " ").contains(name) { return .Some(std.text.split(letters, " ")) } }; .None }
+/// The same as characters, if each letter is one, but for the accent of two Cyrillic ones.
+fn Kernel.alphabet_of(k: Kernel, language: Term) -> Option<Vec<u32>> {
+    let (.Some(letters), all) = (letters_of_language(k.text_of(language)), Vec.new<u32>()) else { return .None }
+    for l in letters { let cs = characters_in(l); if cs.len() > 1 && !is_mark(cs[1]) { return .None }; all.push(cs[0]) }
+    .Some(all)
+}
+/// `Alphabet()` and `Alphabet("Greek")`.
+fn Kernel.alphabet(mut k: Kernel, t: Term) -> Option<Term> {
+    let .Some(letters) = letters_of_language(if k.len(t) == 0 { "English" } else { k.text_of(k.arg(t, 0)).to_owned() }) else { k.say("Alphabet::nalph: The alphabet ${k.shown(k.arg(t, 0))} is not known."); return .None }
+    let all = [k.text(l) for l in letters]
+    .Some(k.make(LIST, all))
+}
+/// `LetterNumber("c")` is 3, and 0 for what is no letter of the alphabet. Of a text with several characters there is a list, unless the alphabet has letters of several characters.
+fn Kernel.letter_number(mut k: Kernel, t: Term) -> Option<Term> {
+    if k.for_each_text(t, false) is .Some(all) { return .Some(all) }
+    let x = k.arg(t, 0)
+    if !k.is_text(x) { k.say("LetterNumber::nas: The argument ${k.shown(x)} is no text."); return .None }
+    let .Some(letters) = letters_of_language(if k.len(t) == 1 { "English" } else { k.text_of(k.arg(t, 1)).to_owned() }) else { k.say("LetterNumber::nalph: The alphabet ${k.shown(k.arg(t, 1))} is not known."); return .Some(ZERO) }
+    let small = std.text.lower(k.text_of(x))
+    let pairs = letters.any({ l => characters_in(l).len() > 1 && !is_mark(characters_in(l)[1]) })
+    if pairs || small.char_count() == 1 { return .Some(k.whole(if letters.find_index({ l => l == small }) is .Some(i) { i.to_i64() + 1 } else { 0 })) }
+    let all = [k.whole(if letters.find_index({ l => l == std.text.from_scalar(c) }) is .Some(i) { i.to_i64() + 1 } else { 0 }) for c in characters_in(small)]
+    .Some(k.make(LIST, all))
+}
+/// `FromLetterNumber(3)` is `"c"`, and `-1` the last letter.
+fn Kernel.from_letter_number(mut k: Kernel, t: Term) -> Option<Term> {
+    for i in 0..k.len(t) { if k.what(k.arg(t, i)) == LIST { let (args, all) = (k.args(t), Vec.new<Term>()); for a in k.args(k.arg(t, i)) { args[i] = a; all.push(k.make(FROM_LETTER_NUMBER, args)) }; return .Some(k.make(LIST, all)) } }
+    if k.whole_number(k.arg(t, 0)) is .None { k.say("FromLetterNumber::nlst: The argument ${k.shown(k.arg(t, 0))} is no whole number and no list of some."); return .None }
+    if k.len(t) == 2 && !k.is_text(k.arg(t, 1)) { return .None }
+    let .Some(letters) = letters_of_language(if k.len(t) == 1 { "English" } else { k.text_of(k.arg(t, 1)).to_owned() }) else { k.say("FromLetterNumber::nalph: The alphabet ${k.shown(k.arg(t, 1))} is not known."); return .Some(k.make(MISSING, [Term.of(NOT_AVAILABLE)])) }
+    let many = letters.len().to_i64()
+    let n = k.small(k.arg(t, 0)) ?? 0
+    if n == 0 || n > many || n < -many { return .Some(k.make(MISSING, [Term.of(NOT_APPLICABLE)])) }
+    .Some(k.text(letters[(if n > 0 { n - 1 } else { many + n }).to_u64()]))
+}
+
+/// The place of a character in the alphabet, that of the letter without its marks if it is not in there. What is no letter comes before all letters.
+fn place_in_alphabet(c: u32, letters: [u32]) -> i64 {
+    for i in 0..letters.len { if letters[i] == c { return i.to_i64() } }
+    let bare = without_mark(c)
+    for i in 0..letters.len { if letters[i] == bare { return i.to_i64() } }
+    c.to_i64() - 0x200000
+}
+/// A text with the places of its letters, and in small letters.
+struct Spelled { text: str, small: str, places: Vec<i64> }
+fn spelled(text: str, letters: [u32]) -> Spelled { let small = std.text.lower(text); Spelled { places: [place_in_alphabet(c, letters) for c in characters_in(small)], small, text: text.clone() } }
+/// The order of two texts in an alphabet: the case counts only if they are the same otherwise, and then small letters come first.
+fn Spelled.order(a: Spelled, b: Spelled) -> Ordering {
+    for i in 0..std.num.min(a.places.len(), b.places.len()) { if a.places[i] != b.places[i] { return a.places[i].cmp(b.places[i]) } }
+    a.places.len().cmp(b.places.len()).then(a.small.cmp(b.small)).then(b.text.cmp(a.text))
+}
+/// `AlphabeticOrder(a, b, language)`: 1 if they are in order, 0 if they are the same, -1 otherwise. `AlphabeticOrder(language)(a, b)` is the same.
+fn Kernel.alphabetic_order(mut k: Kernel, t: Term) -> Option<Term> {
+    let args = k.args(t)
+    if k.what(k.head(t)) == ALPHABETIC_ORDER { if args.len() != 2 || k.len(k.head(t)) > 1 { return .None }; for a in k.args(k.head(t)) { args.push(a) } }
+    if args.len() < 2 || args.len() > 3 || !args.all({ a => k.is_text(a) }) { return .None }
+    let .Some(letters) = k.alphabet_of(if args.len() == 3 { args[2] } else { k.text("English") }) else { return .None }
+    .Some(k.whole(match spelled(k.text_of(args[0]).to_owned(), letters).order(spelled(k.text_of(args[1]).to_owned(), letters)) { .Less => 1, .Equal => 0, .Greater => -1 }))
+}
+fn Kernel.alphabetic_sort(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let texts = k.args(k.arg(t, 0))
+    if k.what(k.arg(t, 0)) != LIST || !texts.all({ a => k.is_text(a) }) { return .None }
+    let .Some(letters) = k.alphabet_of(if k.len(t) == 2 { k.arg(t, 1) } else { k.text("English") }) else { return .None }
+    k.limits.check_terms(texts.len())?
+    let words = [spelled(k.text_of(a).to_owned(), letters) for a in texts]
+    words.sort_by({ a, b => a.order(b) })
+    let sorted = [k.text(w.text) for w in words]
+    .Some(k.make(LIST, sorted))
+}
+/// `RemoveDiacritics(text, Language->"Spanish")`: without accents, but for the letters of the language.
+fn Kernel.without_accents(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.for_each_text(t, false) is .Some(all) { return .Some(all) }
+    let (args, options) = k.text_options(t, [LANGUAGE], 1)
+    if args.len() != 1 || !k.is_text(args[0]) { return .None }
+    let letters = if options[0] is .Some(l) { k.alphabet_of(l) } else { Option.Some(Vec.new<u32>()) }
+    let .Some(kept) = letters else { return .None }
+    .Some(k.made_text(text_of_letters(without_marks(characters_in(k.text_of(args[0])), kept)))?)
+}
+
+/// The languages with the same alphabet, and its letters.
+const ALPHABETS: [(str, str); 35] = [
+    ("Albanian", "a b c ç d dh e ë f g gj h i j k l ll m n nj o p q r rr s sh t th u v x xh y z zh")
+    ("Arabic", "ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي")
+    ("Belarusian", "а б в г д е ё ж з і й к л м н о п р с т у ў ф х ц ч ш ы ь э ю я '")
+    ("Bulgarian", "а б в г д е ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ь ю я")
+    ("Catalan", "a b c ç d e f g h i j k l m n o p q r s t u v w x y z")
+    ("Croatian", "a b c č ć d dž đ e f g h i j k l lj m n nj o p r s š t u v z ž")
+    ("Cyrillic", "а б в г ґ д ђ ѓ е ё є ж з з́ ѕ и і ї й ј к л љ м н њ о п р с с́ т ћ ќ у ў ф х ц ч џ ш щ ъ ы ь э ю я")
+    ("Czech", "a á b c č d ď e é ě f g h ch i í j k l m n ň o ó p q r ř s š t ť u ú ů v w x y ý z ž")
+    ("Danish Norwegian", "a b c d e f g h i j k l m n o p q r s t u v w x y z æ ø å")
+    ("Dutch", "a b c d e f g h i j k l m n o p q r s t u v w x y ij z")
+    ("English French German Indonesian Latin Malay Portuguese", "a b c d e f g h i j k l m n o p q r s t u v w x y z")
+    ("Esperanto", "a b c ĉ d e f g ĝ h ĥ i j ĵ k l m n o p r s ŝ t u ŭ v z")
+    ("Estonian", "a b d e f g h i j k l m n o p r s š z ž t u v õ ä ö ü")
+    ("Finnish Swedish", "a b c d e f g h i j k l m n o p q r s t u v w x y z å ä ö")
+    ("Greek", "α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ τ υ φ χ ψ ω")
+    ("Hebrew", "א ב ג ד ה ו ז ח ט י כ ל מ נ ס ע פ צ ק ר ש ת")
+    ("Hindi", "अ आ इ ई उ ऊ ऋ ए ऐ ओ औ क ख ग घ ङ च छ ज झ ञ ट ठ ड ढ ण त थ द ध न प फ ब भ म य र ल व श ष स ह")
+    ("Hungarian", "a á b c cs d dz dzs e é f g gy h i í j k l ly m n ny o ó ö ő p q r s sz t ty u ú ü ű v w x y z zs")
+    ("Icelandic", "a á b d ð e é f g h i í j k l m n o ó p r s t u ú v x y ý þ æ ö")
+    ("Irish", "a b c d e f g h i l m n o p r s t u")
+    ("Italian", "a b c d e f g h i l m n o p q r s t u v z")
+    ("Korean", "ㄱ ㄲ ㄴ ㄷ ㄸ ㄹ ㅁ ㅂ ㅃ ㅅ ㅆ ㅇ ㅈ ㅉ ㅊ ㅋ ㅌ ㅍ ㅎ ㅏ ㅐ ㅑ ㅒ ㅓ ㅔ ㅕ ㅖ ㅗ ㅘ ㅙ ㅚ ㅛ ㅜ ㅝ ㅞ ㅟ ㅠ ㅡ ㅢ ㅣ")
+    ("Latvian", "a ā b c č d e ē f g ģ h i ī j k ķ l ļ m n ņ o p r s š t u ū v z ž")
+    ("Lithuanian", "a ą b c č d e ę ė f g h i į y j k l m n o p r s š t u ų ū v z ž")
+    ("Macedonian", "а б в г д ѓ е ж з ѕ и ј к л љ м н њ о п р с т ќ у ф х ц ч џ ш")
+    ("Maltese", "a b ċ d e f ġ g għ h ħ i ie j k l m n o p q r s t u v w x ż z")
+    ("Polish", "a ą b c ć d e ę f g h i j k l ł m n ń o ó p r s ś t u w y z ź ż")
+    ("Romanian", "a ă â b c d e f g h i î j k l m n o p q r s ș t ț u v w x y z")
+    ("Russian", "а б в г д е ё ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ы ь э ю я")
+    ("Slovak", "a á ä b c č d ď dz dž e é f g h ch i í j k l ĺ ľ m n ň o ó ô p q r ŕ s š t ť u ú v w x y ý z ž")
+    ("Slovenian", "a b c č d e f g h i j k l m n o p r s š t u v z ž")
+    ("Spanish", "a b c d e f g h i j k l m n ñ o p q r s t u v w x y z")
+    ("Turkish", "a b c ç d e f g ğ h ı i j k l m n o ö p r s ş t u ü v y z")
+    ("Ukrainian", "а б в г ґ д е є ж з и і ї й к л м н о п р с т у ф х ц ч ш щ ь ю я")
+    ("Vietnamese", "a ă â b c d đ e ê f g h i k l m n o ô ơ p q r s t u ư v x y")
+]

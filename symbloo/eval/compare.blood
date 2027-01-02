@@ -14,7 +14,7 @@ fn Kernel.is_equal(mut k: Kernel, a: Term, b: Term) -> Option<bool> fails { Give
         for i in 0..k.len(a) { match k.is_equal(k.arg(a, i), k.arg(b, i))? { .Some(true) => {}, .Some(false) => return .Some(false), .None => clear = false } }
         return if clear { .Some(true) } else { .None }
     }
-    if k.what(a) == DIRECTED_INFINITY || k.what(b) == DIRECTED_INFINITY { return if k.is_finite_or_infinite(a) && k.is_finite_or_infinite(b) { .Some(false) } else { .None } }
+    if k.what(a) == DIRECTED_INFINITY || k.what(b) == DIRECTED_INFINITY || k.is_out_of_range(a) || k.is_out_of_range(b) { return if k.is_finite_or_infinite(a) && k.is_finite_or_infinite(b) { .Some(false) } else { .None } }
     if k.is_decimal(a) || k.is_decimal(b) { if k.decimal(a)? is .Some(x) && k.decimal(b)? is .Some(y) { return if k.number_of(x) is .Some(m) && k.number_of(y) is .Some(n) { .Some(m.is_close(n)) } else { .None } } }
     let rest = k.difference(a, b)?
     if rest == ZERO { return .Some(true) }
@@ -22,7 +22,7 @@ fn Kernel.is_equal(mut k: Kernel, a: Term, b: Term) -> Option<bool> fails { Give
 }
 fn is_truth(t: Term) -> bool { t == Term.of(TRUE) || t == Term.of(FALSE) }
 /// Whether it is infinite, or has no letters, so that it is clear that it is not.
-fn Kernel.is_finite_or_infinite(k: Kernel, t: Term) -> bool { k.what(t) == DIRECTED_INFINITY || k.notes[t.at.to_u64()].numeric }
+fn Kernel.is_finite_or_infinite(k: Kernel, t: Term) -> bool { k.what(t) == DIRECTED_INFINITY || k.is_out_of_range(t) || k.notes[t.at.to_u64()].numeric }
 fn Kernel.difference(mut k: Kernel, a: Term, b: Term) -> Term fails { GivenUp } { k.evaluate(k.make(PLUS, [a, k.make(TIMES, [MINUS_ONE, b])]))? }
 
 /// Whether two numbers are the same, or for decimals all but the last two of their digits. Nothing is close to 0, however small it is.
@@ -59,6 +59,7 @@ fn Kernel.are_unlike(mut k: Kernel, all: [Term]) -> bool fails { GivenUp } {
 /// How two real values stand to each other. Nothing if that is not known.
 pub fn Kernel.order_of(mut k: Kernel, a: Term, b: Term) -> Option<Ordering> fails { GivenUp } {
     k.begin()
+    if k.is_out_of_range(a) || k.is_out_of_range(b) { return if a != b && k.rank_of(a)? is .Some(p) && k.rank_of(b)? is .Some(q) { .Some(p.cmp(q)) } else { .None } }
     if k.number_of(a) is .Some(x) && k.number_of(b) is .Some(y) {
         let (.Some(_), .Some(_)) = (x.sign(), y.sign()) else { return .None }
         return .Some(if x.is_close(y) { .Equal } else { k.compare(a, b) })
@@ -78,7 +79,7 @@ fn Kernel.is_real_constant(mut k: Kernel, t: Term) -> bool fails { GivenUp } {
 /// -1 for minus infinity, 1 for infinity, 0 for a real value.
 fn Kernel.side(mut k: Kernel, t: Term) -> Option<i64> fails { GivenUp } {
     if k.what(t) == DIRECTED_INFINITY { return if k.len(t) == 1 { k.sign(k.arg(t, 0))? } else { .None } }
-    if k.is_real_constant(t)? { .Some(0) } else { .None }
+    if k.is_out_of_range(t) || k.is_real_constant(t)? { .Some(0) } else { .None }
 }
 
 /// Whether `a` stands in this relation to `b`.
@@ -93,6 +94,7 @@ fn mirrored(name: u32) -> u32 { match name { LESS => GREATER, LESS_EQUAL => GREA
 
 /// `a == b == c`, `a < b < c`, and `Inequality(a, Less, b, LessEqual, c)`: a chain of values with a relation between each two neighbours. With anything else between them it stays.
 fn Kernel.chain(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    if k.with_conditions_outside(k.head(t), k.args(t)) is .Some(u) { return u }
     let (values, relations): (Vec<Term>, Vec<u32>) = ([], [])
     if k.what(t) == INEQUALITY {
         for i in 0..k.len(t) { if i % 2 == 0 { values.push(k.arg(t, i)) } else { relations.push(k.arg(t, i).at) } }

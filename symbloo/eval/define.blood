@@ -3,19 +3,56 @@
 namespace symbloo
 
 /// What a name stands for: by itself, in calls without a pattern such as `f(0)`, which are looked up, and in all others, by rules of a left and a right side that are tried in this order.
-struct Meaning { value: Option<Term> = .None, calls: Map<Term, Term> = Map.new(), rules: Vec<(Term, Term)> = [] }
+struct Meaning {
+    value: Option<Term> = .None
+    calls: Map<Term, Term> = Map.new()
+    rules: Vec<(Term, Term)> = []
+    /// The same for calls of something else in which it stands, as `g(f(x_)) ^= 1`, `f::usage = "..."`, `N(f) = 2.5` and `Options(f) = {a -> 1}`.
+    around: Vec<(Term, Term)> = []
+    /// The left sides of all that was defined with `:=`.
+    delayed: Set<Term> = Set.new()
+}
+/// A name that the library knows, but that `Unprotect` has opened for definitions, and one that has got some.
+const IS_OPEN: u32 = 1 << 16
+const IS_EXTENDED: u32 = 1 << 17
+/// The names of the library that stand for what somebody can choose.
+fn is_setting(name: u32) -> bool { match name { THE_ASSUMPTIONS | THE_CONTEXT | THE_CONTEXT_PATH | THE_ITERATION_LIMIT | THE_MESSAGE_LIST | THE_RECURSION_LIMIT => true, _ => is_precision_setting(name) } }
 
-/// The name that a definition for this is kept with, by its place in `Kernel.names`: `f` for `f`, `f(x)` and `f(x)(y)`. A name that the library knows cannot get another meaning, but `Default` can learn about others.
-fn Kernel.owner(k: Kernel, t: Term) -> Option<u64> {
+/// What one of these names stands for, as long as nobody has chosen something else.
+fn Kernel.setting(mut k: Kernel, name: u32) -> Term {
+    if name == THE_MESSAGE_LIST { return k.message_list() }
+    if k.names[name.to_u64()].meaning.value is .Some(v) { return v }
+    match name {
+        THE_ASSUMPTIONS => Term.of(TRUE)
+        THE_CONTEXT => k.text(k.context())
+        THE_CONTEXT_PATH => { let all = [k.text(c) for c in k.context_path()]; k.make(LIST, all) }
+        THE_ITERATION_LIMIT => k.whole(LONGEST_CHAIN.to_i64())
+        THE_RECURSION_LIMIT => k.whole(k.limits.depth.to_i64())
+        _ => k.value_of_system_name(Term.of(name)) ?? Term.of(NULL)
+    }
+}
+/// The smaller one of a limit and the whole number that somebody has chosen for it.
+fn Kernel.chosen_limit(k: Kernel, name: u32, most: u64) -> u64 { if k.names[name.to_u64()].meaning.value is .Some(v) && k.small(v) is .Some(n) && n >= 0 { std.num.min(most, n.to_u64()) } else { most } }
+
+/// The name before all arguments: `f` for `f`, `f(x)` and `f(x)(y)`, by its place in `Kernel.names`.
+fn Kernel.first_name(k: Kernel, t: Term) -> Option<u64> {
     let u = t
     while k.is_applied(u) { u = k.head(u) }
-    if k.nodes[u.at.to_u64()] is .Name { name } && (u.at >= KNOWN || u.at == DEFAULT && u != t) { .Some(name.to_u64()) } else { .None }
+    if k.nodes[u.at.to_u64()] is .Name { name } { .Some(name.to_u64()) } else { .None }
 }
+/// The name that a definition for this is kept with. One that the library knows has no other meaning, unless it was opened, but `Default` can learn about others.
+fn Kernel.owner(k: Kernel, t: Term) -> Option<u64> {
+    let .Some(i) = k.first_name(t) else { return .None }
+    if i >= KNOWN.to_u64() || k.names[i].marks & IS_EXTENDED != 0 || i == DEFAULT.to_u64() && k.is_applied(t) || is_setting(t.at) { .Some(i) } else { .None }
+}
+/// Whether the name at this place cannot get another meaning.
+fn Kernel.is_protected(k: Kernel, i: u64) -> bool { k.names[i].marks & IS_PROTECTED != 0 || k.names[i].text.starts_with("\\[") || i < KNOWN.to_u64() && k.names[i].marks & IS_OPEN == 0 && i != DEFAULT.to_u64() && !is_setting(i.to_u32()) }
 /// What it was defined as.
 fn Kernel.definition(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let .Some(i) = k.owner(t) else { return .None }
     // What a name stands for without a condition comes last.
     let bare = k.is_name(t)
+    if bare && is_setting(t.at) { return .Some(k.setting(t.at)) }
     let known = if bare { k.names[i].meaning.value } else { k.names[i].meaning.calls.get_cloned(t) }
     if k.names[i].meaning.rules.is_empty() || known is .Some(_) && !bare { return known }
     // A copy, for a rule can change the rules while it is tried. Those for calls are none for the name itself.
@@ -23,45 +60,99 @@ fn Kernel.definition(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.first_that_fits(rules, t, .Definition)? is .Some(x) { .Some(x) } else { known }
 }
 
-/// Defines `t` as `value`. False, and a message, if that cannot be.
-fn Kernel.define(mut k: Kernel, t: Term, value: Term) -> bool {
-    // `f(x_) := y /; c` is `f(x_) /; c := y`.
-    let (left, right) = (t, value)
-    while k.what(right) == CONDITION && k.len(right) == 2 { left = k.make(CONDITION, [left, k.arg(right, 1)]); right = k.arg(right, 0) }
+/// Defines `left` as `right`. False, and a message, if that cannot be.
+fn Kernel.define(mut k: Kernel, left: Term, right: Term, delayed: bool = false) -> bool {
     let core = k.inside(left)
-    let .Some(i) = k.owner(core) else { k.say("Set: ${k.shown(core)} is protected and cannot be defined."); return false }
-    if left == core && k.is_name(left) { k.names[i].meaning.value = .Some(right) }
-    else if !k.notes[left.at.to_u64()].pattern && k.marks(k.head(left)) & IS_FLAT == 0 { k.names[i].meaning.calls.insert(left, right) }
+    // `x = (1 /; False)` is no condition for `x`.
+    let guard = k.has_guard(right) && (delayed || !k.is_name(left))
+    let .Some(i) = k.first_name(core) else { k.say("Set::write: ${k.shown(core)} cannot be defined."); return false }
+    if k.is_protected(i) { k.say("Set::write: ${k.shown(core)} is protected and cannot be defined."); return false }
+    if is_precision_setting(core.at) && !k.can_be_setting(right) { k.say("${k.shown(core)}::precset: The value has to be a number that is not below 0, or Infinity."); return false }
+    if i < KNOWN.to_u64() { k.names[i].marks |= IS_EXTENDED }
+    if left == core && k.is_name(left) && !guard { k.names[i].meaning.value = .Some(right); if i == THE_MESSAGE_LIST.to_u64() { k.work.listed = k.work.messages.len() } }
+    else if !k.is_name(left) && !guard && !k.notes[left.at.to_u64()].pattern && k.marks(k.head(left)) & IS_FLAT == 0 { k.names[i].meaning.calls.insert(left, right) }
     else {
-        // What fits the same is defined anew. Anything else goes before the first one that is more general.
-        let (rules, mine) = (k.names[i].meaning.rules.clone(), k.form_of_rule(left, right))
-        for at in 0..rules.len() { if k.form_of_rule(rules[at].0, rules[at].1) == mine { k.names[i].meaning.rules[at] = (left, right); k.begin_round(i); return true } }
-        let at = 0u64
-        while at < rules.len() && (k.has_guard(rules[at].1) || !k.is_more_general(rules[at].0, left)) { at += 1 }
-        k.names[i].meaning.rules.insert(at, (left, right)) ?? ()
+        let rules = k.with_rule(k.names[i].meaning.rules.clone(), left, right)
+        // What a name stands for under a condition ends what it has stood for without one.
+        if k.is_name(core) { k.names[i].meaning.value = .None }
+        k.names[i].meaning.rules = move rules
     }
+    k.note_delayed(i, left, delayed)
     k.begin_round(i)
     true
 }
+fn Kernel.note_delayed(mut k: Kernel, i: u64, left: Term, delayed: bool) { if delayed { let _ = k.names[i].meaning.delayed.insert(left) } else { let _ = k.names[i].meaning.delayed.remove(left) } }
+/// The rules with one more. What fits the same is defined anew, anything else goes before the first one that is more general.
+fn Kernel.with_rule(mut k: Kernel, move rules: Vec<(Term, Term)>, left: Term, right: Term) -> Vec<(Term, Term)> {
+    let mine = k.form_of_rule(left, right)
+    for at in 0..rules.len() { if k.form_of_rule(rules[at].0, rules[at].1) == mine { rules[at] = (left, right); return rules } }
+    let at = 0u64
+    while at < rules.len() && (k.has_guard(rules[at].1) && k.what(rules[at].1) != CONDITION || !k.is_more_general(k.with_condition(rules[at]), k.with_condition((left, right)))) { at += 1 }
+    rules.insert(at, (left, right)) ?? ()
+    rules
+}
+/// The left side of a rule with the condition that stands behind its right side: `f(x_) := y /; c` fits what `f(x_) /; c` fits.
+fn Kernel.with_condition(mut k: Kernel, rule: (Term, Term)) -> Term {
+    let (left, right) = rule
+    while k.what(right) == CONDITION && k.len(right) == 2 { left = k.make(CONDITION, [left, k.arg(right, 1)]); right = k.arg(right, 0) }
+    left
+}
+/// The rules without the one that has this left side, whatever the names in it are. Nothing if there is none.
+fn Kernel.without_rule(mut k: Kernel, move rules: Vec<(Term, Term)>, left: Term) -> Option<Vec<(Term, Term)>> {
+    let mine = k.with_numbered_names(left)
+    for at in 0..rules.len() { if k.with_numbered_names(rules[at].0) == mine { let _ = rules.try_remove(at); return .Some(rules) } }
+    .None
+}
 /// Takes the definition with this left side away. False, and a message, if there is none for a call.
 fn Kernel.undefine(mut k: Kernel, left: Term) -> bool {
+    if k.place_around(left) is .Some(i) { return k.undefine_around(i, left) }
     let .Some(i) = k.owner(k.inside(left)) else { return false }
+    if k.is_name(left) { k.names[i].meaning.value = .None; k.begin_round(i); return true }
     k.begin_round(i)
-    if k.is_name(left) { k.names[i].meaning.value = .None; return true }
     if k.names[i].meaning.calls.remove(left) is .Some(_) { return true }
-    let (rules, mine) = (k.names[i].meaning.rules.clone(), k.with_numbered_names(left))
-    for at in 0..rules.len() { if k.with_numbered_names(rules[at].0) == mine { let _ = k.names[i].meaning.rules.try_remove(at); return true } }
-    k.say("Unset: ${k.shown(left)} has not been defined.")
+    if k.without_rule(k.names[i].meaning.rules.clone(), left) is .Some(rules) { k.names[i].meaning.rules = rules; return true }
+    k.say("Unset::norep: ${k.shown(left)} has not been defined.")
     false
 }
 
+/// The place of the name that `f::usage`, `Options(f)`, `N(f(x_))`, `Format(f(x_))` and `Subscript(f, 1)` say something about.
+fn Kernel.place_around(k: Kernel, t: Term) -> Option<u64> {
+    match k.what(t) { MESSAGE_NAME | OPTIONS | NUMERIC | FORMAT | SUBSCRIPT | SUPERSCRIPT | SUBSUPERSCRIPT if k.len(t) > 0 => k.first_name(k.inside(k.arg(t, 0))), _ => .None }
+}
+/// Defines what a call is in which the name at the place `i` stands.
+fn Kernel.define_around(mut k: Kernel, i: u64, left: Term, right: Term, delayed: bool) {
+    k.names[i].meaning.around = k.with_rule(k.names[i].meaning.around.clone(), left, right)
+    k.note_delayed(i, left, delayed)
+    k.work.has_around = true
+    k.begin_round(i)
+}
+fn Kernel.undefine_around(mut k: Kernel, i: u64, left: Term) -> bool {
+    let .Some(rules) = k.without_rule(k.names[i].meaning.around.clone(), left) else { k.say("TagUnset::norep: ${k.shown(left)} has not been defined for ${k.names[i].text}."); return false }
+    k.names[i].meaning.around = rules
+    k.begin_round(i)
+    true
+}
+/// What was defined for it with one of the names that begin its arguments.
+fn Kernel.around(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if !k.work.has_around { return .None }
+    let asked: Vec<u64> = []
+    for a in k.args(t) {
+        let .Some(i) = k.first_name(a) else { continue }
+        if k.names[i].meaning.around.is_empty() || asked.contains(i) { continue }
+        asked.push(i)
+        if k.first_that_fits(k.names[i].meaning.around.clone(), t, .Definition)? is .Some(x) { return .Some(x) }
+    }
+    .None
+}
+
 /// `left = right` or `left := right`: the value of that is the right side, or `Null`, or `$Failed` if that cannot be defined.
-fn Kernel.set(mut k: Kernel, left: Term, right: Term, delayed: bool) -> Term fails { GivenUp } {
+fn Kernel.set(mut k: Kernel, t: Term, right: Term, delayed: bool) -> Term fails { GivenUp } {
+    let left = t
     let done = match k.what(left) {
         // `{a, b} = {1, 2}`
         LIST => {
             let clear = k.what(right) == LIST && k.len(right) == k.len(left)
-            if clear { for i in 0..k.len(left) { let _ = k.set(k.arg(left, i), k.arg(right, i), delayed)? } } else { k.say("Set: ${k.shown(left)} and ${k.shown(right)} are not lists of the same length.") }
+            if clear { for i in 0..k.len(left) { let _ = k.set(k.arg(left, i), k.arg(right, i), delayed)? } } else { k.say("Set::shape: ${k.shown(left)} and ${k.shown(right)} are not lists of the same length.") }
             clear
         }
         // `x[[2]] = 5`
@@ -70,52 +161,57 @@ fn Kernel.set(mut k: Kernel, left: Term, right: Term, delayed: bool) -> Term fai
             let whole = k.evaluate(x)?
             k.is_name(x) && k.with_part(whole, where, right) is .Some(y) && k.define(x, y)
         }
-        ATTRIBUTES if k.len(left) == 1 => k.change_marks(k.arg(left, 0), right, ATTRIBUTES)
+        ATTRIBUTES if k.len(left) == 1 => k.change_marks(k.arg(left, 0), right, ATTRIBUTES) ?? false
+        MESSAGE_NAME | OPTIONS | NUMERIC | FORMAT | SUBSCRIPT | SUPERSCRIPT | SUBSUPERSCRIPT if k.place_around(left) is .Some(_) => {
+            let (i, new) = (k.place_around(left) ?? 0, if k.what(left) == SUBSCRIPT || k.what(left) == SUPERSCRIPT { k.left_side(left)? } else { left })
+            // `Options(Plus) = {..}` is allowed.
+            let open = !k.is_protected(i) || !delayed && k.what(left) == OPTIONS
+            if open { k.define_around(i, new, right, delayed) } else { k.say("Set::write: ${k.names[i].text} is protected.") }
+            open
+        }
+        DOWN_VALUES | UP_VALUES | OWN_VALUES | SUB_VALUES | N_VALUES | DEFAULT_VALUES if k.len(left) == 1 => k.define_values(left, right)?
         _ => {
             let u = k.left_side(left)?
             // `x = 5` also ends what was said about `x` under conditions.
             if !delayed && k.is_name(u) && k.owner(u) is .Some(i) { k.names[i].meaning.rules = [r for r in k.names[i].meaning.rules.clone() if k.inside(r.0) != u] }
-            k.define(u, right)
+            k.define(u, right, delayed)
         }
     }
-    if !delayed { right } else if done { Term.of(NULL) } else { k.name(FAILED) }
+    if !delayed { right } else if done { Term.of(NULL) } else { Term.of(THE_FAILED) }
 }
 /// `x += 2` and its relatives. `x++` gives the old value, all others the new one. Nothing if `x`, or for a part of `x` the whole, has no value yet: `x=x+2` would need itself without an end.
 fn Kernel.change_value(mut k: Kernel, t: Term, by: Term) -> Option<Term> fails { GivenUp } {
     let x = k.arg(t, 0)
-    if k.definition(k.left_side(if k.what(x) == PART && k.len(x) > 0 { k.arg(x, 0) } else { x })?)? is .None { k.say("${k.text_of(k.head(t))}: ${k.shown(x)} has no value that could be changed."); return .None }
-    let old = k.evaluate(x)?
+    // `{x, y}++` is about each of them.
+    if k.what(x) == LIST && k.len(t) == 1 {
+        let all: Vec<Term> = []
+        for a in k.args(x) { let .Some(y) = k.change_value(k.apply(k.head(t), [a]), by)? else { return .None }; all.push(y) }
+        return .Some(k.make(LIST, all))
+    }
+    let target = k.left_side(if k.what(x) == PART && k.len(x) > 0 { k.arg(x, 0) } else { x })?
+    // `x^2 += 1` cannot be kept, but if `x^2` is worth something else it has a value.
+    let lost = k.is_applied(x) && k.what(x) != PART && k.what(x) != LIST && k.head(x).at < KNOWN && k.place_around(x) is .None || k.number_of(x) is .Some(.Fraction { .. })
+    let old = k.evaluate(if lost { target } else { x })?
+    if (if lost { old == target && k.is_applied(x) && !k.is_rule(x) } else { k.definition(target)? is .None && k.around(target)? is .None }) { k.say("${k.text_of(k.head(t))}::rvalue: ${k.shown(x)} has no value that could be changed."); return .None }
     if (k.what(t) == APPEND_TO || k.what(t) == PREPEND_TO) && !k.is_applied(old) { return .None }
     let new = k.evaluate(match k.what(t) {
         APPEND_TO => k.make(APPEND, [old, by])
+        APPLY_TO => k.apply(by, [old])
         PREPEND_TO => k.make(PREPEND, [old, by])
         ADD_TO | INCREMENT | PRE_INCREMENT => k.make(PLUS, [old, by])
         TIMES_BY => k.make(TIMES, [old, by])
         DIVIDE_BY => k.make(DIVIDE, [old, by])
         _ => k.make(SUBTRACT, [old, by])
     })?
-    let _ = k.set(x, new, false)?
+    if lost { k.say("Set::write: ${k.shown(x)} is protected and cannot be defined.") } else { let _ = k.set(x, new, false)? }
     .Some(if k.what(t) == INCREMENT || k.what(t) == DECREMENT { old } else { new })
 }
-const FAILED: str = "$$Failed"
 /// The left side of a definition: only its arguments are worked out, and `f({x_})` is about a list, though `f` may be `Listable`.
 fn Kernel.left_side(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     if k.what(t) == CONDITION && k.len(t) == 2 { return k.make(CONDITION, [k.left_side(k.arg(t, 0))?, k.arg(t, 1)]) }
     if k.what(t) == HOLD_PATTERN && k.len(t) == 1 { return k.arg(t, 0) }
     if k.is_applied(t) { k.prepare(t, false)?.0 } else { t }
 }
-/// `Clear(x, y)` takes the definitions away, `ClearAll` the marks, too.
-fn Kernel.clear(mut k: Kernel, t: Term) -> Term {
-    for a in k.args(t) {
-        if !k.is_name(a) || k.owner(a) is .None { k.say("Clear: ${k.shown(a)} is protected."); continue }
-        let i = k.owner(a) ?? 0
-        k.names[i].meaning = Meaning {}
-        if k.what(t) == CLEAR_ALL { k.names[i].marks = 0 }
-        k.begin_round(i)
-    }
-    Term.of(NULL)
-}
-
 /// When a rule fits: its left side and the condition in its right side, whatever the names in it are.
 fn Kernel.form_of_rule(mut k: Kernel, left: Term, right: Term) -> Term { let both = k.make(LIST, [left, k.condition_in(right)]); k.with_numbered_names(both) }
 /// The pattern with 1, 2 and so on for its names, in the order in which they occur.
@@ -200,23 +296,24 @@ fn Kernel.one_of(mut k: Kernel, p: Term) -> Term {
     match k.what(p) {
         PATTERN if k.len(p) == 2 => k.one_of(k.arg(p, 1))
         BLANK_SEQUENCE | BLANK_NULL_SEQUENCE => k.make(BLANK, k.args(p))
-        OPTIONAL | REPEATED | REPEATED_NULL if k.len(p) > 0 => k.one_of(k.arg(p, 0))
+        OPTIONAL | REPEATED | REPEATED_NULL | LONGEST | SHORTEST if k.len(p) > 0 => k.one_of(k.arg(p, 0))
         _ => p
     }
 }
 
 /// The names of the marks, in the order of the alphabet.
 /// How they are typed does not matter.
-const MARK_NAMES: [(str, u32); 14] = [
+const MARK_NAMES: [(str, u32); 18] = [
     ("Constant", IS_CONSTANT), ("Flat", IS_FLAT), ("HoldAll", IS_HOLD_FIRST | IS_HOLD_REST), ("HoldAllComplete", IS_HOLD_ALL_COMPLETE), ("HoldFirst", IS_HOLD_FIRST), ("HoldRest", IS_HOLD_REST), ("Listable", IS_LISTABLE)
     ("NHoldAll", IS_N_HOLD_FIRST | IS_N_HOLD_REST), ("NHoldFirst", IS_N_HOLD_FIRST), ("NHoldRest", IS_N_HOLD_REST), ("NumericFunction", IS_NUMERIC_FUNCTION), ("OneIdentity", IS_ONE_IDENTITY), ("Orderless", IS_ORDERLESS), ("SequenceHold", IS_SEQUENCE_HOLD)
+    ("Protected", IS_PROTECTED), ("ReadProtected", IS_READ_PROTECTED), ("Locked", IS_LOCKED), ("Temporary", IS_TEMPORARY)
 ]
 /// `{Flat, Listable}`: all marks of a name, where one that is a part of another one there is left out.
 fn Kernel.attributes(mut k: Kernel, name: Term) -> Term {
     let (marks, all): (u32, Vec<Term>) = (k.marks(name), [])
     let whole = [m.1 for m in MARK_NAMES if marks & m.1 == m.1 && m.1 & m.1 - 1 != 0]
     for (text, mark) in MARK_NAMES { if marks & mark == mark && !whole.any({ w => w != mark && w & mark != 0 }) { all.push(k.name(text)) } }
-    if name.at < KNOWN { all.push(k.name("Protected")) }
+    if name.at < KNOWN && marks & IS_OPEN == 0 || k.text_of(name).starts_with("\\[") { all.push(k.name("Protected")) }
     all.sort_by({ a, b => k.compare(a, b) })
     k.make(LIST, all)
 }
@@ -226,15 +323,16 @@ fn Kernel.marks_in(k: Kernel, t: Term) -> Option<u32> {
     for a in k.args_of(t, LIST) { let .Some(i) = MARK_NAMES.find_index({ m => std.text.lower(m.0) == std.text.lower(k.text_of(a)) }) else { return .None }; marks |= MARK_NAMES[i].1 }
     .Some(marks)
 }
-/// `SetAttributes(names, marks)`, `ClearAttributes(names, marks)` or `Attributes(name) = marks`. False if it is not known what is meant.
-fn Kernel.change_marks(mut k: Kernel, names: Term, marks: Term, how: u32) -> bool {
-    let .Some(change) = k.marks_in(marks) else { return false }
+/// `SetAttributes(names, marks)`, `ClearAttributes(names, marks)` or `Attributes(name) = marks`. False if one of the names is protected. What is no mark is said, and nothing comes of it if it stands alone.
+fn Kernel.change_marks(mut k: Kernel, names: Term, marks: Term, how: u32) -> Option<bool> {
+    let change = 0u32
+    for m in k.args_of(marks, LIST) { if k.marks_in(m) is .Some(one) { change |= one } else { k.say("${k.text_of(Term.of(how))}::attnf: ${k.shown(m)} is no mark of a name."); if k.what(marks) != LIST { return .None } } }
     for name in k.args_of(names, LIST) {
-        if !k.is_name(name) { return false }
-        let .Some(i) = k.owner(name) else { return false }
+        let .Some(i) = k.named(name) else { return .None }
+        if k.is_protected(i) && !(how == CLEAR_ATTRIBUTES && change & IS_PROTECTED != 0 && i >= KNOWN.to_u64()) { k.say("${k.text_of(Term.of(how))}::write: ${k.names[i].text} is protected."); return .Some(false) }
         let old = k.names[i].marks
         k.names[i].marks = match how { SET_ATTRIBUTES => old | change, CLEAR_ATTRIBUTES => old & (change ^ std.u32.MAX), _ => change }
         k.begin_round(i)
     }
-    true
+    .Some(true)
 }

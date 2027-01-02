@@ -8,7 +8,7 @@ fn Kernel.without_nothing(mut k: Kernel, t: Term) -> Option<Term> { let left = [
 /// `Rest(x)` and `Most(x)`: without the first or the last part.
 fn Kernel.without_end(mut k: Kernel, t: Term) -> Option<Term> {
     let (x, many) = (k.arg(t, 0), k.len(k.arg(t, 0)))
-    if many == 0 { k.say("${k.text_of(k.head(t))}: ${k.shown(x)} has no first and no last part."); return .None }
+    if many == 0 { k.say("${if k.what(t) == REST { "Rest::norest" } else { "Most::nomost" }}: ${k.shown(x)} has no first and no last part."); return .None }
     let args = k.args(x)
     .Some(k.apply(k.head(x), if k.what(t) == REST { args[1..] } else { args[0..many - 1] }))
 }
@@ -27,7 +27,7 @@ fn Kernel.taken(mut k: Kernel, x: Term, which: [Term], drop: bool) -> Option<Ter
     if which.is_empty() { return .Some(x) }
     k.count_step()?
     let there: Option<Vec<u64>> = if k.is_applied(x) { k.places_to_take(k.len(x).to_i64(), which[0]) } else { .None }
-    let .Some(places) = there else { k.say("${if drop { "Drop" } else { "Take" }}: ${k.shown(x)} has no parts ${k.shown(which[0])}."); return .None }
+    let .Some(places) = there else { k.say("${if drop { "Drop::drop" } else { "Take::take" }}: ${k.shown(x)} has no parts ${k.shown(which[0])}."); return .None }
     if drop { let gone = Vec.filled(k.len(x), false); for i in places { gone[i] = true }; places = [i for i in 0..k.len(x) if !gone[i]] }
     let parts: Vec<Term> = []
     for i in places { let .Some(y) = k.taken(k.arg(x, i), which[1..], drop)? else { return .None }; parts.push(y) }
@@ -54,7 +54,7 @@ fn Kernel.rotated(mut k: Kernel, x: Term, by: [i64], back: bool) -> Term fails {
 /// `Reverse`, `RotateLeft` and `RotateRight`, with a level or a number, or several of them.
 fn Kernel.turned_round(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let x = k.arg(t, 0)
-    if !k.is_applied(x) { k.say("${k.text_of(k.head(t))}: ${k.shown(x)} has no parts."); return .None }
+    if !k.is_applied(x) { k.say("${k.text_of(k.head(t))}::normal: ${k.shown(x)} has no parts."); return .None }
     let .Some(numbers) = k.whole_numbers_in(if k.len(t) == 1 { ONE } else { k.arg(t, 1) }) else { return .None }
     if k.what(t) != REVERSE { return .Some(k.rotated(x, numbers, k.what(t) == ROTATE_RIGHT)?) }
     if numbers.any({ n => n < 1 }) { return .None }
@@ -182,6 +182,6 @@ fn Kernel.change_places(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
     let where = k.arg(t, k.len(t) - 1)
     if k.what(where) == LIST && k.len(where) == 0 { return .Some(x) }
     let y = k.changed_at(x, k.ways_in(where), change)?
-    if y is .None && k.is_applied(x) { k.say("${k.text_of(k.head(t))}: Part ${k.shown(where)} of ${k.shown(x)} does not exist.") }
+    if y is .None && k.is_applied(x) { k.say("${k.text_of(k.head(t))}::partw: Part ${k.shown(where)} of ${k.shown(x)} does not exist.") }
     y
 }

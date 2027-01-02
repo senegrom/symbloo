@@ -101,7 +101,7 @@ fn Kernel.replaced(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         _ => {
             let now = x
             for _ in 0..LONGEST_CHAIN { let next = k.evaluate(k.replace_all(now, rules, mut Map.new())?)?; if next == now { return .Some(now) }; now = next }
-            fail GivenUp { why: "it changes without an end" }
+            fail GivenUp { why: WITHOUT_END }
         }
     }
 }
@@ -111,4 +111,18 @@ fn Kernel.replace_at(mut k: Kernel, x: Term, rules: [(Term, Term)], l: Levels, l
     let y = x
     if k.is_applied(x) && (l.to < 0 || level < l.to) { let args = [k.replace_at(a, rules, l, level + 1)? for a in k.args(x)]; y = k.apply(k.head(x), args) }
     if k.is_at(x, l, level) { k.first_that_fits(rules, y, .Whole)? ?? y } else { y }
+}
+/// `ReplaceList(x, rules, most)`: what the rules make of `x` as a whole, in all ways.
+fn Kernel.all_replacements(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.for_each_rules(t) is .Some(all) { return .Some(all) }
+    let (x, .Some(rules), .Some(most)) = (k.arg(t, 0), k.rules_in(k.arg(t, 1)), if k.len(t) == 3 { k.count_in(k.arg(t, 2)) } else { Option.Some(ENDLESS) }) else { return .None }
+    let all: Vec<Term> = []
+    for (left, right) in rules { if most.to_u64() > all.len() { all.append_move(k.made_in_all_ways(left, right, x, most.to_u64() - all.len())?) } }
+    .Some(k.make(LIST, all))
+}
+/// `ReplaceAt(x, rules, places)`: the rules only for the parts there.
+fn Kernel.replaced_at(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.rules_in(k.arg(t, 1)) is .None { return .None }
+    let f = k.make(REPLACE, [k.arg(t, 1)])
+    k.changed_at(k.arg(t, 0), k.ways_in(k.arg(t, 2)), .Wrap { f })?
 }

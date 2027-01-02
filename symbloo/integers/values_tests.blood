@@ -1,0 +1,160 @@
+/// What is said about the error of special functions: none is farther off than it says, for numbers in difficult places and for numbers that are not quite known.
+namespace symbloo
+
+/// All functions with digits, and with how many arguments.
+const WITH_DIGITS: Vec<(u32, u64)> = [(GAMMA, 1), (GAMMA, 2), (GAMMA, 3), (LOG_GAMMA, 1), (FACTORIAL, 1), (FACTORIAL2, 1), (BINOMIAL, 2), (MULTINOMIAL, 3), (POCHHAMMER, 2), (BETA, 2), (BETA, 3), (BETA, 4), (CATALAN_NUMBER, 1), (SUBFACTORIAL, 1), (ERF, 1), (ERF, 2), (ERFC, 1), (ERFI, 1), (INVERSE_ERF, 1), (INVERSE_ERFC, 1), (INVERSE_ERF, 2)
+    (ZETA, 1), (ZETA, 2), (HURWITZ_ZETA, 2), (POLY_GAMMA, 1), (POLY_GAMMA, 2), (HARMONIC_NUMBER, 1), (HARMONIC_NUMBER, 2), (EXP_INTEGRAL_EI, 1), (EXP_INTEGRAL_E, 2), (LOG_INTEGRAL, 1), (SIN_INTEGRAL, 1), (COS_INTEGRAL, 1), (SINH_INTEGRAL, 1), (COSH_INTEGRAL, 1), (FRESNEL_C, 1), (FRESNEL_S, 1), (PRODUCT_LOG, 1), (PRODUCT_LOG, 2)
+    (BESSEL_J, 2), (BESSEL_I, 2), (BESSEL_Y, 2), (BESSEL_K, 2), (ELLIPTIC_K, 1), (ELLIPTIC_E, 1), (ELLIPTIC_E, 2), (ELLIPTIC_F, 2), (ELLIPTIC_PI, 2), (ELLIPTIC_PI, 3)
+    (LEGENDRE_P, 2), (LEGENDRE_P, 3), (GEGENBAUER_C, 3), (GEGENBAUER_C, 2), (CHEBYSHEV_T, 2), (CHEBYSHEV_U, 2), (HERMITE_H, 2), (LAGUERRE_L, 2), (LAGUERRE_L, 3), (FIBONACCI, 1), (FIBONACCI, 2), (LUCAS_L, 1), (LUCAS_L, 2)]
+/// From 1/2 to 1, with all digits of a double.
+fn some_part(mut r: std.rand.Rng) -> Real { Real.of_f64(0.5 + r.unit() / 2.0) ?? Real.small(1) }
+/// A number where functions are difficult: whole or half, or right beside that, tiny or large, -1/e, or some quarters of a turn.
+fn difficult(mut r: std.rand.Rng) -> Real {
+    let whole = Real.small(r.below(20).to_i64(), -(r.below(2).to_i64()))
+    let y = match r.below(10) {
+        0 | 1 => whole
+        2 | 3 | 4 => some_part(mut r).shift(r.below(5).to_i64())
+        5 | 6 => { let by = -(r.below(if r.below(3) > 0 { 90 } else { 320 }).to_i64()); whole.add(some_part(mut r).shift(by), EXACT_BITS) }
+        7 => { let by = -(r.below(400).to_i64()); some_part(mut r).shift(by) }
+        8 => { let by = r.below(40).to_i64(); some_part(mut r).shift(by) }
+        _ => if r.below(2) == 0 { Real.small(1).div(Real.e(300), if r.below(2) == 0 { 300 } else { 53 }) } else { Real.pi(300).mul(Real.small(r.below(20).to_i64(), -1), if r.below(2) == 0 { 300 } else { 53 }) }
+    }
+    if r.below(2) == 0 { y } else { y.neg() }
+}
+/// Real, imaginary, or both parts, of which one can be much smaller than the other.
+fn difficult_number(mut r: std.rand.Rng) -> Complex {
+    let (x, y, by, way) = (difficult(mut r), difficult(mut r), -(r.below(200).to_i64()), r.below(12))
+    if way < 7 { Complex.real(move x) } else if way == 7 { Complex { re: Real.small(0), im: move y } } else { Complex { re: if way == 8 { x.shift(by) } else { move x }, im: if way == 9 { y.shift(by) } else { move y } } }
+}
+fn difficult_arguments(mut r: std.rand.Rng, name: u32, n: u64) -> Vec<Complex> {
+    let args = [difficult_number(mut r) for _ in 0..n]
+    if name == PRODUCT_LOG && n == 2 { args[0] = Complex.small(r.below(7).to_i64() - 3) } else if name == POLY_GAMMA && n == 2 { args[0] = Complex.small(r.below(7).to_i64()) } else if n > 1 && r.below(3) == 0 { args[0] = Complex.small(r.below(16).to_i64() - 6) }
+    if name == INVERSE_ERF || name == INVERSE_ERFC { for i in 0..n { args[i] = Complex.real(args[i].re.clone()) } }
+    args
+}
+/// A few functions take seconds in such places. These are left out, for nobody would wait for the tests on a slow machine.
+fn soon() -> u64 { std.perf.now_ns() + 200_000_000 }
+fn exact_text(z: Complex) -> str { "${z.re.man.to_str()}*2^${z.re.exp}+${z.im.man.to_str()}*2^${z.im.exp}*I" }
+
+test "where much cancels, or a power is high, more digits never contradict fewer" {
+    let k = Kernel.new()
+    for t in ["Factorial2(11/2-11*I)", "Factorial2(1/3+20/3*I)", "Fibonacci(5/2,-10^20*I)", "LucasL(5/2,-10^9*I)", "EllipticE(-47/8+24*I,-10^(-40))", "EllipticF(-47/8+24*I,10^(-40)*I)", "EllipticF(Pi+3/2+7*I,1/10^9)", "BesselY(-3/2*I,-9/4)", "BesselY(15/2*I,-7)", "BesselK(17/2-6*I,-27/4)"
+        "Zeta(-8003-7/10)", "HarmonicNumber(-15-10^(-19))", "HarmonicNumber(I/10^31,5/2)", "LegendreP(-239/10,8)", "ProductLog(-1,-36787944117144232159552377016146086/10^35-I/10^60)", "ProductLog(1,-36787944117144232159552377016146086/10^35-I/10^60)", "BesselI(1/3,300-40*I)", "BesselI(2/3,70*I+1/10^9)", "HurwitzZeta(40,1/3+2*I)"] {
+        let (x, y) = (k.value_or_zero(t, 60)?, k.value_or_zero(t, 400)?)
+        assert "$t ${x.digits() > 59 && y.digits() > 399 && !x.can_be_zero() && x.re.meets(y.re) && x.im.meets(y.im)}" == "$t true"
+    }
+}
+test "these functions have the value that mpmath has, where they had another one, or none" {
+    let k = Kernel.new()
+    for (t, value) in [("Factorial2(0.5-12*I)", "0.000544929+I*0.000618959"), ("Fibonacci(2.5,-100000.0*I)", "2.23607*10^-18+I*2.23607*10^-18"), ("Fibonacci(2.5,-1.0*10^20*I)", "7.07107*10^-71+I*7.07107*10^-71"), ("LucasL(2.5,-1.0*10^20*I)", "-7.07107*10^-51+I*7.07107*10^-51")
+        ("N(ProductLog(-1,-1/E-I/10^92))", "-3.08884-I*7.46149"), ("N(ProductLog(1,-1/E-I/10^92))", "-1.0+I*1.64872*10^-46"), ("HarmonicNumber(1.0*10^-31*I,3)", "6.22157*10^-62+I*3.24697*10^-31"), ("N(BesselI(0,1000+I),20)", "1.344067502914566932*10^432+I*2.0909602638432719393*10^432")
+        ("EllipticPi(0.25,2.0)", "1.40964-I*1.60769"), ("EllipticPi(2.0,3.0)", "-0.439554-I*0.564853"), ("N(Zeta(40+10^5*I)-1,20)", "0.0000000000001704652359736853387+I*0.00000000000089337689784216794531")] { assert "$t ${k.value_of(t)}" == "$t $value" }
+}
+test "where a function jumps and nobody knows on which side an argument lies there is no value" {
+    let k = Kernel.new()
+    // The angle is pi/2 + I, and beyond 0.88 I above pi/2 they have another value on either side.
+    for t in ["EllipticF(Pi/2+I,1/2)", "EllipticE(Pi/2+I,1/2)", "EllipticF(-3*Pi/2+2*I,1/2)", "Fibonacci(1/3,3*I+(Sqrt(2)+Sqrt(3)-Sqrt(5+2*Sqrt(6))))"] { let z = k.value_of_text(t, 60, [], 300)?; assert "$t ${z is .None || z is .Some(y) && y.digits() < 3}" == "$t true" }
+    // And where it does not jump yet nothing is lost.
+    for t in ["EllipticF(Pi/2+I/2,1/2)", "EllipticE(Pi/2+I/2,1/2)"] { let x = k.value_or_zero(t, 60)?; assert "$t ${x.digits() > 59 && x.middle().size() > 0}" == "$t true" }
+}
+test "a complete integral of the third kind beside a jump does not ask for itself" {
+    let k = Kernel.new()
+    for (t, same) in [("EllipticPi(1/3,2-I/10^40)", "EllipticPi(1/3,2)"), ("EllipticPi(1/3,2-I/10^110)", "EllipticPi(1/3,2)")] {
+        let (x, y) = (k.value_or_zero(t, 60)?, k.value_or_zero(same, 60)?)
+        // Above the real numbers it has the other sign, and with them it goes the one below.
+        assert "$t ${x.digits() > 59 && x.middle().size() > 0 && x.middle().sub(y.middle(), 60).size() < -100}" == "$t true"
+    }
+    for t in ["EllipticPi(1/3,2+I/10^110)", "EllipticPi(3,9/2-I/10^110)", "EllipticPi(3,9/2+I/10^110)"] { let x = k.value_or_zero(t, 60)?; assert "$t ${x.digits() > 59 && x.middle().size() > 0}" == "$t true" }
+}
+test "an angle so near to a jump that few digits do not show its side leaves everything open" {
+    // These two have different values, and with few digits they are the same number.
+    for side in [1i64, -1] { for name in [ELLIPTIC_E, ELLIPTIC_F] {
+        let args = [Complex { re: Real.pi(300).shift(-1).add(Real.small(side, -290), EXACT_BITS), im: Real.small(2) }, Complex.small(1, -1)]
+        let (.Some((y, off)), .Some((z, last))) = (special_about(name, args, 60), special_about(name, args, 500)) else { assert false; return }
+        assert last < -400 && y.sub(z, 400).least() <= Real.small(1, off)
+    } }
+    // For a small parameter there is no jump, but with few digits it is not known either how many half turns to take away.
+    for k in 0..10i64 { for name in [ELLIPTIC_E, ELLIPTIC_F] {
+        let args = [Complex { re: Real.pi(300).mul(Real.small(2 * k + 1, -1), 300), im: Real.small(7) }, Complex.small(1, -36)]
+        let (.Some((y, off)), .Some((z, last))) = (special_about(name, args, 60), special_about(name, args, 500)) else { assert false; return }
+        assert "$k ${last < -400 && y.sub(z, 400).least() <= Real.small(1, off)}" == "$k true"
+    } }
+}
+test "a part of which nothing is certain is 0, give or take all that it can be" {
+    let d = Digits { w: 84 }
+    for (x, off) in [(Real.small(7, -14), Real.small(1, -10)), (Real.small(-7, -14), Real.small(9, -13)), (Real.small(5), Real.small(3))] {
+        let s = d.part_of_value(x, off, false)
+        for side in [1i64, -1] { assert x.add(off.mul(Real.small(side), ROUGH), 60).sub(s.x, 60).abs() <= s.off }
+    }
+}
+test "a series ends when the time is over" {
+    let k = Kernel.new()
+    for t in ["N(LegendreP(3162+7/10+67/10*I,-37/10,5+3*I/10^9),30)", "N(HurwitzZeta(5397/2+5000*I,-9/4-15/2*I),300)"] {
+        k.limits = Limits.of_ms(200)
+        let from = std.perf.now_ns()
+        let _ = k.value_of(t)
+        assert std.perf.now_ns() - from < 3_000_000_000
+    }
+}
+
+/// x + 1/4
+fn and_a_quarter(x: i64) -> Complex { Complex.small(4 * x + 1, -2) }
+test "what a function says about its error is true where something has a high power, or nearly cancels" {
+    // With an order v the place has the power v on the way, and what it is off by counts as often. For half orders that would not show, for these go another way. For a tiny parameter the squares of the sine and the cosine of an angle far from the real numbers do.
+    let places: Vec<(u32, Vec<Complex>)> = [(LEGENDRE_P, [and_a_quarter(-24), Complex.small(8)]), (LEGENDRE_P, [and_a_quarter(300), Complex.small(8)]), (LEGENDRE_P, [and_a_quarter(-1000), Complex.small(5)]), (LEGENDRE_P, [and_a_quarter(700), Complex { re: Real.small(-3), im: Real.small(1, -1) }]), (GEGENBAUER_C, [and_a_quarter(400), Complex.small(3, -2), Complex.small(6)])
+        (ZETA, [and_a_quarter(-8003)]), (ZETA, [Complex.small(4), Complex.real(Real.small(1, -60).sub(Real.small(1), EXACT_BITS))]), (FACTORIAL2, [Complex { re: Real.small(11, -1), im: Real.small(-9) }])
+        (ELLIPTIC_E, [Complex { re: Real.small(-47, -3), im: Real.small(24) }, Complex.small(-1, -37)]), (ELLIPTIC_F, [Complex { re: Real.small(7, -1), im: Real.small(-30) }, Complex.small(1, -60)])]
+    for (name, args) in places {
+        for w in [40i64, 60, 100] {
+            let (.Some((y, off)), .Some((z, last))) = (special_about(name, args, w), special_about(name, args, w + 500)) else { assert false; return }
+            assert "$name $w ${last < off - 100 && y.sub(z, 400).least() <= Real.small(1, off)}" == "$name $w true"
+        }
+    }
+}
+test "what a function says about its error is true in difficult places, too" {
+    let (r, wrong, seen) = (std.rand.seeded(21), "", 0u64)
+    for i in 0..8 * WITH_DIGITS.len() {
+        let (name, n) = WITH_DIGITS[i % WITH_DIGITS.len()]
+        let args = difficult_arguments(mut r, name, n)
+        let (.Some((y, off)), .Some((z, last))) = (special_about(name, args, 40, soon()), special_about(name, args, 330, soon())) else { continue }
+        if last > off - 4 { continue }
+        seen += 1
+        if y.sub(z, 400).least() > Real.small(1, off).add(Real.small(1, last), ROUGH) { wrong.push("${Kernel.new().write(Term.of(name))} of ${std.text.join([exact_text(a) for a in args], ", ")} is farther off than 2^$off\n") }
+    }
+    assert wrong == "" && seen > 350
+}
+test "of numbers that are not quite known the functions say enough about how far off they are" {
+    let (r, wrong, seen) = (std.rand.seeded(22), "", 0u64)
+    for i in 0..4 * WITH_DIGITS.len() {
+        let (name, n) = WITH_DIGITS[i % WITH_DIGITS.len()]
+        let (args, all, off): (Vec<Complex>, Vec<Close>, Vec<Real>) = (difficult_arguments(mut r, name, n), [], [])
+        for a in args {
+            off.push(some_part(mut r).shift(std.num.min(a.size(), 20) - 24 - r.below(60).to_i64()))
+            all.push(Close { re: Span { x: a.re.clone(), off: off[off.len() - 1].clone() }, im: if a.im.is_zero() { Span.exact(Real.small(0)) } else { Span { x: a.im.clone(), off: off[off.len() - 1].clone() } } })
+        }
+        let d = Digits { w: 84, until: soon() }
+        let .Some(said) = d.special(name, all) else { continue }
+        seen += 1
+        for side in [1i64, -1] {
+            let there = [Complex { re: args[j].re.add(off[j].mul(Real.small(side), ROUGH), EXACT_BITS), im: if args[j].im.is_zero() { Real.small(0) } else { args[j].im.add(off[j].mul(Real.small(side), ROUGH), EXACT_BITS) } } for j in 0..n]
+            let .Some((z, last_re, last_im)) = special_value(name, there, 200, false, soon()) else { continue }
+            if said.re.x.sub(z.re, 300).abs() > said.re.off.add(Real.small(1, last_re), ROUGH) || said.im.x.sub(z.im, 300).abs() > said.im.off.add(Real.small(1, last_im), ROUGH) { wrong.push("${Kernel.new().write(Term.of(name))} of ${std.text.join([exact_text(a) for a in args], ", ")} can be farther off than it says\n"); break }
+        }
+    }
+    assert wrong == "" && seen > 140
+}
+test "each part has as many good digits as were asked for, so that complex decimals have all of a double" {
+    let (r, wrong, seen) = (std.rand.seeded(23), "", 0u64)
+    for i in 0..7 * WITH_DIGITS.len() {
+        let (name, n) = WITH_DIGITS[i % WITH_DIGITS.len()]
+        // Mostly of a middle size, for there the parts of a sum cancel by some dozen digits and not by hundreds.
+        let args = [if r.below(3) == 0 { difficult_number(mut r).round(53) } else { Complex { re: Real.of_f64(r.unit() * 24.0 - 12.0) ?? Real.small(1), im: Real.of_f64(r.unit() * 6.0 - 3.0) ?? Real.small(1) } } for _ in 0..n]
+        let (.Some((y, _, _)), .Some((z, off_re, off_im))) = (special_value(name, args, 80, true, soon()), special_value(name, args, 200, true, soon())) else { continue }
+        for (a, b, off) in [(y.re.clone(), z.re.clone(), off_re), (y.im.clone(), z.im.clone(), off_im)] {
+            if off > b.size() - 100 || b.size() < -1000 { continue }
+            seen += 1
+            if a.sub(b, 200).size() > b.size() - 78 { wrong.push("${Kernel.new().write(Term.of(name))} of ${std.text.join([exact_text(a) for a in args], ", ")} has ${b.size() - a.sub(b, 200).size()} digits\n") }
+        }
+    }
+    assert wrong == "" && seen > 400
+}

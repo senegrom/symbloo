@@ -1,0 +1,45 @@
+/// `Trace`: the steps on the way to a value. While one is under way the kernel keeps a list for everything that is worked out, with each form that it has had, and before these the lists of its parts.
+// After EvaluationControlFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `t` is about to become something else.
+fn Kernel.note_step(mut k: Kernel, t: Term) { if !k.work.trace.is_empty() { let last = k.work.trace.len() - 1; let held = k.make(HOLD_FORM, [t]); k.work.trace[last].push(held) } }
+/// What was worked out has its value. If it had others before, its list goes to the one around it.
+fn Kernel.end_trace(mut k: Kernel, value: Option<Term>) {
+    let steps = k.work.trace.try_pop() ?? []
+    if steps.is_empty() || k.work.trace.is_empty() { return }
+    if value is .Some(v) { steps.push(k.make(HOLD_FORM, [v])) }
+    let (last, list) = (k.work.trace.len() - 1, k.make(LIST, steps))
+    k.work.trace[last].push(list)
+}
+/// The steps that fit a pattern, and no list inside of more than `depth` others.
+fn Kernel.picked_steps(mut k: Kernel, steps: Term, form: Option<Term>, depth: i64) -> Term fails { GivenUp } {
+    let all: Vec<Term> = []
+    for s in k.args(steps) {
+        if k.what(s) != LIST { if form is .None || form is .Some(p) && k.matches(p, k.arg(s, 0))? { all.push(s) }; continue }
+        if depth > 1 { let inner = k.picked_steps(s, form, depth - 1)?; if k.len(inner) > 0 { all.push(inner) } }
+    }
+    k.make(LIST, all)
+}
+/// `f` for every step, with what it is for the inner ones before.
+fn Kernel.for_each_step(mut k: Kernel, steps: Term, f: Option<Term>, level: u64) fails { GivenUp } {
+    for s in k.args(steps) {
+        k.count_step()?
+        if k.what(s) == LIST { k.for_each_step(s, f, level + 1)? } else if f is .Some(g) { let _ = k.evaluate(k.apply(g, [s]))? } else { k.print_line("${" ".repeat(level)}${k.write(s)}") }
+    }
+}
+/// `Trace(x, form)` is the list of the steps, `TracePrint(x, form)` prints them and `TraceScan(f, x, form)` gives each of them to `f`; these two are the value of `x`. `TraceDepth -> n` leaves out what lies deeper.
+fn Kernel.traced(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, option) = k.without_option(k.args(t), TRACE_DEPTH)
+    let (at, name) = (if k.what(t) == TRACE_SCAN { 1u64 } else { 0 }, k.what(t))
+    if args.len() <= at || args.len() > at + 2 { return .None }
+    let depth = if option is .Some(d) && k.small(d) is .Some(n) { n } else { ENDLESS }
+    k.work.trace.push([])
+    let value = k.attempt(args[at])
+    let steps = k.work.trace.try_pop() ?? []
+    let (x, whole) = (value?, if steps.is_empty() { k.make(LIST, []) } else { steps[0] })
+    let picked = k.picked_steps(whole, if args.len() == at + 2 { Option.Some(k.evaluate(args[at + 1])?) } else { Option.None }, depth)?
+    if name == TRACE { return .Some(picked) }
+    k.for_each_step(picked, if name == TRACE_SCAN { Option.Some(k.evaluate(args[0])?) } else { Option.None }, 1)?
+    .Some(x)
+}

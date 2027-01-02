@@ -1,0 +1,226 @@
+/// Functions that do not know what becomes of an error, such as `Together`, `Det` and `Solve`, for decimals that know how many of their digits are right. They are asked for the simplest numbers that these can be, with many more digits, and then again with each of the numbers
+/// moved by as much as it can be off. So much as the numbers in the result change they can be off themselves. Where the result gets another form then, for something cancels only for the simplest numbers, it has as many right digits as the worst of them.
+namespace symbloo
+
+/// Which functions these are. All others put numbers together one after the other, or are asked at places beside their arguments, see `functions/precise.blood`.
+fn is_asked_again(name: u32) -> bool {
+    match name {
+        TOGETHER | CANCEL | APART | FACTOR | FACTOR_LIST | FACTOR_SQUARE_FREE | FACTOR_SQUARE_FREE_LIST | FACTOR_TERMS | SIMPLIFY | FULL_SIMPLIFY | COLLECT | POLYNOMIAL_QUOTIENT | POLYNOMIAL_REMAINDER | POLYNOMIAL_QUOTIENT_REMAINDER
+        | POLYNOMIAL_GCD | POLYNOMIAL_LCM | RESULTANT | DISCRIMINANT | INTERPOLATING_POLYNOMIAL | BELL_B | CYCLOTOMIC | GEGENBAUER_C | LAGUERRE_L | LEGENDRE_P | HERMITE_H | CHEBYSHEV_T | CHEBYSHEV_U | BERNOULLI_B | EULER_E
+        | DET | INVERSE | LINEAR_SOLVE | ROW_REDUCE | NULL_SPACE | MINORS | CROSS | CHARACTERISTIC_POLYNOMIAL | EIGENVALUES | EIGENVECTORS | MATRIX_POWER | NORM | NORMALIZE | VECTOR_ANGLE
+        | SOLVE | N_SOLVE | ROOTS | N_ROOTS | REDUCE | ELIMINATE | LIMIT | SERIES => true
+        _ => false
+    }
+}
+/// So many digits more than the best of the numbers has are reckoned with.
+const MORE_THAN_BEST: f64 = 25.0
+/// Up to so many numbers are moved one after the other. Of more all are moved at once, some times in different ways.
+const MOVED_ALONE: u64 = 24
+
+/// One of the two parts of a number in a call: where it is, its value, the simplest one that it can be, and how far it can be off.
+struct MovedPart { number: u64, upright: bool, middle: Fraction, simplest: Fraction, off: Fraction }
+
+/// What such a function makes of a call with numbers in it that know their right digits; the call itself if it stays. Nothing if there is a double as well, for then only the digits of that count.
+fn Kernel.by_changes(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (numbers, parts): (Vec<Term>, Vec<MovedPart>) = ([], [])
+    if !k.gather_long(t, mut numbers) || numbers.is_empty() { return .None }
+    if k.args(t).all({ a => k.is_number(a) }) { return k.by_right_digits(t)? }
+    for i in 0..numbers.len() {
+        let .Some(n) = k.number_of(numbers[i]) else { continue }
+        let sides: Vec<Sure> = match n { .Long { x } => [x.clone()], .LongComplex { re, im } => [re.clone(), im.clone()], _ => [] }
+        for j in 0..sides.len() {
+            if sides[j].x.is_far_out() || sides[j].off().is_far_out() { return .None }
+            parts.push(MovedPart { number: i, upright: j == 1, middle: sides[j].x.to_fraction(), simplest: if sides[j].p == std.f64.INFINITY { sides[j].x.to_fraction() } else { sides[j].simplest(false) }, off: sides[j].off().to_fraction() })
+        }
+    }
+    k.work.many_digits = k.best_digits(numbers) + MORE_THAN_BEST
+    let answer = try k.changes_of(t, numbers, mut parts)
+    k.work.many_digits = 0.0
+    answer?
+}
+/// `NSolve(.., WorkingPrecision->p)`: with more digits than that on the way, and `p` in the end.
+fn Kernel.solved_with_digits(mut k: Kernel, t: Term, p: f64) -> Option<Term> fails { GivenUp } {
+    if k.work.many_digits > 0.0 { return .None }
+    k.work.many_digits = p + MORE_THAN_BEST
+    let found = try k.evaluate(k.exactly_within(t))
+    k.work.many_digits = 0.0
+    let y = found?
+    if k.what(y) == k.what(t) { return .None }
+    .Some(k.with_least(y, p)?)
+}
+/// The same for a call whose arguments are held, such as an integral: as soon as its value `y` has a double in it that none of them has.
+fn Kernel.by_changes_if_held(mut k: Kernel, t: Term, y: Term) -> Option<Term> fails { GivenUp } {
+    let none: Vec<Term> = []
+    if k.work.many_digits > 0.0 || k.gather_long(y, mut none) { return .None }
+    let args = [k.evaluate(a)? for a in k.args(t)]
+    let u = k.apply(k.head(t), args)
+    if k.notes[u.at.to_u64()].long { k.by_changes(u)? } else { .None }
+}
+/// Collects the numbers that know their right digits. False if there is a double in it.
+fn Kernel.gather_long(k: Kernel, t: Term, mut all: Vec<Term>) -> bool {
+    if k.is_double(t) { return false }
+    if k.is_long(t) { if !all.contains(t) { all.push(t) }; return true }
+    for a in k.parts_of(t) { if !k.gather_long(a, mut all) { return false } }
+    true
+}
+fn Kernel.changes_of(mut k: Kernel, t: Term, numbers: Vec<Term>, mut parts: Vec<MovedPart>) -> Option<Term> fails { GivenUp } {
+    let (still, call) = ([Fraction.small(0) for _ in parts], t)
+    let y = k.evaluate(k.with_moved(t, numbers, parts, still))?
+    // A matrix that is singular with the simplest numbers need not be so with those in the middle.
+    if k.what(y) == k.what(t) { for i in 0..parts.len() { parts[i].simplest = parts[i].middle.clone() }; y = k.evaluate(k.with_moved(t, numbers, parts, still))? }
+    if k.what(y) == k.what(t) { return .Some(call) }
+    if (k.what(t) == INVERSE || k.what(t) == LINEAR_SOLVE && k.square_in(k.arg(t, 0)) is .Some(_)) && k.can_be_singular(k.arg(t, 0))? { k.say("${k.text_of(k.head(t))}: The matrix can be singular, as far as the digits of its entries say."); return .Some(call) }
+    let (ways, alone): (Vec<Vec<Fraction>>, bool) = ([], parts.len() <= MOVED_ALONE)
+    if alone {
+        for i in 0..parts.len() { if !parts[i].off.is_zero() { for s in [1i64, -1] { ways.push([if j == i { parts[j].off.mul(Fraction.small(s)) } else { Fraction.small(0) } for j in 0..parts.len()]) } } }
+    } else {
+        // Signs as they come, always the same ones.
+        let r = std.rand.seeded(7)
+        for _ in 0..8u64 { ways.push([if r.below(2) == 0 { p.off.clone() } else { p.off.neg() } for p in parts]) }
+    }
+    let moved: Vec<Term> = []
+    for w in ways { moved.push(k.evaluate(k.with_moved(t, numbers, parts, w))?) }
+    // Where the middle of the numbers lies between the simplest ones and the moved ones.
+    let shares: Vec<f64> = []
+    if alone { for p in parts { if !p.off.is_zero() { let s = p.middle.sub(p.simplest).div(p.off).to_f64(); shares.append_move([std.num.max(s, 0.0), std.num.max(-s, 0.0)]) } } }
+    let spread = if alone { 1.0 } else { 1.5 * parts.len().to_f64().sqrt() }
+    if k.with_changes(y, moved, shares, spread)? is .Some(u) { return .Some(u) }
+    let least = numbers.fold(std.f64.INFINITY, { m, a => std.f64.min(m, if k.number_of(a) is .Some(.Long { x }) { if x.x.is_zero() { 1.0 } else { x.p } } else { k.best_digits([a]) }) })
+    .Some(k.with_least(y, std.f64.max(least, 1.0))?)
+}
+/// The call with other numbers in the places of these: the simplest ones, moved by so much.
+fn Kernel.with_moved(mut k: Kernel, t: Term, numbers: [Term], parts: [MovedPart], by: [Fraction]) -> Term {
+    let (values, w): (Vec<(Term, Term)>, i64) = ([], bits_for_right(k.work.many_digits))
+    for i in 0..numbers.len {
+        let (re, im) = (Sure { x: Real.small(0), p: std.f64.INFINITY }, Sure { x: Real.small(0), p: std.f64.INFINITY })
+        for j in 0..parts.len { if parts[j].number == i { let x = Sure.of(Real.of_fraction(parts[j].simplest.add(by[j]), w), k.work.many_digits); if parts[j].upright { im = x } else { re = x } } }
+        if re.x.is_zero() { re.p = std.f64.INFINITY }
+        if im.x.is_zero() { im.p = std.f64.INFINITY }
+        values.push((numbers[i], k.number(.LongComplex { re, im })))
+    }
+    k.with_numbers(t, values)
+}
+fn Kernel.with_numbers(mut k: Kernel, t: Term, values: [(Term, Term)]) -> Term {
+    if !k.notes[t.at.to_u64()].long { return t }
+    for (a, b) in values { if a == t { return b } }
+    let args = [k.with_numbers(a, values) for a in k.args(t)]
+    k.apply(k.with_numbers(k.head(t), values), args)
+}
+/// The result with its numbers as far off as they change: each of them may be off by what comes of all the ways together. Nothing if one of the others has another form.
+fn Kernel.with_changes(mut k: Kernel, y: Term, moved: Vec<Term>, shares: Vec<f64>, spread: f64) -> Option<Term> fails { GivenUp } {
+    if moved.all({ m => m == y }) { return .Some(k.as_exact_as_it_is(y)) }
+    if k.is_number(y) {
+        if !moved.all({ m => k.is_number(m) }) { return .None }
+        let .Some(n) = k.number_of(y) else { return .None }
+        let w = bits_for_right(k.work.many_digits)
+        let x = n.close(w).middle()
+        let (re, im, off_re, off_im) = (x.re.clone(), x.im.clone(), Real.small(0), Real.small(0))
+        for i in 0..moved.len() {
+            let .Some(m) = k.number_of(moved[i]) else { return .None }
+            let d = m.close(w).middle().sub(x, w)
+            if shares.is_empty() { off_re = off_re.add(d.re.mul(d.re, 60), 60); off_im = off_im.add(d.im.mul(d.im, 60), 60); continue }
+            if Real.of_f64(shares[i]) is .Some(s) && !s.is_zero() { re = re.add(d.re.mul(s, w), w); im = im.add(d.im.mul(s, w), w) }
+            // Of both directions the larger change counts.
+            if i % 2 == 0 { let .Some(o) = k.number_of(moved[i + 1]) else { return .None }; let e = o.close(w).middle().sub(x, w); off_re = off_re.add(larger_of(d.re.abs(), e.re.abs()), 60); off_im = off_im.add(larger_of(d.im.abs(), e.im.abs()), 60) }
+        }
+        if shares.is_empty() {
+            let (many, by) = (Real.small(moved.len().to_i64()), Real.of_f64(spread) ?? Real.small(1))
+            off_re = (off_re.div(many, 60).sqrt(60) ?? Real.small(0)).mul(by, 60)
+            off_im = (off_im.div(many, 60).sqrt(60) ?? Real.small(0)).mul(by, 60)
+        }
+        // Of a real one all of the change counts, as where a double zero of a polynomial falls apart into two that are not real.
+        if x.im.is_zero() { off_re = off_re.add(off_im, 60); im = Real.small(0); off_im = Real.small(0) }
+        return .Some(k.number(.LongComplex { re: known_to(re, off_re, k.work.many_digits), im: known_to(im, off_im, k.work.many_digits) }))
+    }
+    if !k.is_applied(y) || !moved.all({ m => k.is_applied(m) && k.len(m) == k.len(y) && k.head(m) == k.head(y) }) { return .None }
+    let args: Vec<Term> = []
+    for i in 0..k.len(y) { let .Some(a) = k.with_changes(k.arg(y, i), [k.arg(m, i) for m in moved], shares, spread)? else { return .None }; args.push(a) }
+    .Some(k.apply(k.head(y), args))
+}
+/// `x`, which is off by so much, or as good as exact if it has not changed at all.
+fn known_to(x: Real, off: Real, digits: f64) -> Sure { if off.is_zero() { if x.is_zero() || x.is_whole() { Sure { x: x.clone(), p: std.f64.INFINITY } } else { Sure.of(x, digits - MORE_THAN_BEST) } } else { Sure.with_accuracy(x, -off.log10()) } }
+/// What does not change with the numbers: a fraction that is as short as somebody would type it is one again, and anything else has as many digits as the best of the numbers.
+fn Kernel.as_exact_as_it_is(mut k: Kernel, y: Term) -> Term {
+    if k.number_of(y) is .Some(seen) {
+        let n = seen.to_owned()
+        if !n.is_long() { return y }
+        let q = k.rationalized(y)
+        if k.number_of(q) is .Some(m) && m.bits().to_f64() < 1.7 * k.work.many_digits { return q }
+        let p = k.work.many_digits - MORE_THAN_BEST
+        let z: Number = match n { .Long { x } => .Long { x: Sure.of(x.x, p) }, .LongComplex { re, im } => .LongComplex { re: known_to(re.x, Real.small(0), k.work.many_digits), im: known_to(im.x, Real.small(0), k.work.many_digits) }, _ => return y }
+        return k.number(move z)
+    }
+    if !k.notes[y.at.to_u64()].long { return y }
+    let args = [k.as_exact_as_it_is(a) for a in k.args(y)]
+    k.apply(k.head(y), args)
+}
+/// With no more right digits than that in any number, but 1 and -1 stay what they are.
+fn Kernel.with_least(mut k: Kernel, y: Term, p: f64) -> Term fails { GivenUp } {
+    if k.is_long(y) { let q = k.rationalized(y); return if q == ONE || q == MINUS_ONE { q } else { k.with_digits(y, p)? ?? y } }
+    if !k.notes[y.at.to_u64()].long { return y }
+    let args: Vec<Term> = []
+    for a in k.args(y) { args.push(k.with_least(a, p)?) }
+    k.apply(k.head(y), args)
+}
+
+/// The 1 from which the numbers of a polynomial are seen to be decimals, and the 0 that is left where decimals cancel.
+fn Kernel.decimal_one(mut k: Kernel) -> Term { if k.work.many_digits > 0.0 { k.number(.Long { x: Sure.of(Real.small(1), k.work.many_digits) }) } else { k.double(1.0) } }
+fn Kernel.decimal_zero(mut k: Kernel) -> Term { if k.work.many_digits > 0.0 { ZERO } else { k.double(0.0) } }
+/// How many binary digits the zeros of a polynomial are found with.
+fn Kernel.bits_of_zeros(k: Kernel) -> i64 { if k.work.many_digits > 0.0 { std.num.max(DIGITS_OF_ZEROS, bits_for_right(k.work.many_digits) + 60) } else { DIGITS_OF_ZEROS } }
+/// A zero of a polynomial as a decimal, without a part that is only there because of rounding.
+fn Kernel.number_of_zero(mut k: Kernel, z: Complex) -> Term {
+    if k.work.many_digits == 0.0 { return k.number(z.to_number()) }
+    let (last, p, none) = (z.size() - bits_for_right(k.work.many_digits), k.work.many_digits, Sure { x: Real.small(0), p: std.f64.INFINITY })
+    k.number(.LongComplex { re: if z.re.size() < last { none.clone() } else { Sure.of(z.re, p) }, im: if z.im.size() < last { none } else { Sure.of(z.im, p) } })
+}
+
+/// Whether the errors of its entries are so large beside the smallest singular value of a square matrix that it can be singular, or nearly.
+fn Kernel.can_be_singular(mut k: Kernel, m: Term) -> bool fails { GivenUp } { k.rank_by_digits(m, 3)? is .Some(r) && k.small(r) is .Some(n) && n < k.len(m).to_i64() }
+/// `MatrixRank(m)` of numbers that know their right digits: how many of the singular values are larger than what the errors of all entries together can have made of a 0, or `times` that. Nothing for other matrices.
+fn Kernel.rank_by_digits(mut k: Kernel, m: Term, times: i64 = 1) -> Option<Term> fails { GivenUp } {
+    let (.Some(rows), all, off) = (k.rows_in(m), Vec.new<Term>(), Real.small(0)) else { return .None }
+    if !k.gather_long(m, mut all) || !rows.all({ r => r.all({ a => k.notes[a.at.to_u64()].numeric }) }) { return .None }
+    for r in rows { for a in r { if k.number_of(a) is .Some(n) && n.off_and_size() is .Some((e, _)) { off = off.add(e.mul(e, 60), 60) } } }
+    off = off.mul(Real.small(times * times), 60)
+    let before = std.mem.replace(mut k.work.many_digits, 2.0 * k.best_digits(all) + MORE_THAN_BEST)
+    let values = try k.squares_of_sizes(rows)
+    k.work.many_digits = before
+    let .Some(squares) = values? else { return .None }
+    let many = 0i64
+    for v in squares { let .Some(z) = k.value_with(v, 60)? else { return .None }; if z.re.x > off { many += 1 } }
+    .Some(k.whole(many))
+}
+/// The eigenvalues of a matrix times what it is when it is turned over.
+fn Kernel.squares_of_sizes(mut k: Kernel, rows: Vec<Vec<Term>>) -> Option<Vec<Term>> fails { GivenUp } {
+    let exact = [[k.exactly(a) ?? a for a in r] for r in rows]
+    let turned = k.matrix([[k.make(CONJUGATE, [r[j]]) for r in exact] for j in 0..rows[0].len()])
+    let plain = k.matrix(exact)
+    let square = k.evaluate(if rows.len() < rows[0].len() { k.make(DOT, [plain, turned]) } else { k.make(DOT, [turned, plain]) })?
+    let one = k.decimal_one()
+    // A decimal in it asks for numbers instead of formulas.
+    k.eigenvalues(k.evaluate(k.make(TIMES, [one, square]))?)?
+}
+
+/// Rows of numbers with as many digits as are wanted after elimination, where something is 0 if it is smaller than half of these can tell.
+fn Kernel.reduced_with_digits(mut k: Kernel, given: Vec<Vec<Term>>, columns: u64) -> Option<Reduced> fails { GivenUp } {
+    let (w, rows, pivots): (i64, Vec<Vec<Complex>>, Vec<u64>) = (bits_for_right(k.work.many_digits), [], [])
+    for r in given { let row: Vec<Complex> = []; for a in r { let .Some(z) = k.value_with(a, w)? else { return .None }; row.push(z.middle()) }; rows.push(row) }
+    let least = rows.fold(-EXACT_BITS, { m, r => r.fold(m, { n, x => std.num.max(n, x.size()) }) }) - w / 2
+    for c in 0..columns {
+        let (at, best) = (pivots.len(), pivots.len())
+        if at == rows.len() { break }
+        for i in at..rows.len() { if rows[i][c].least() > rows[best][c].least() { best = i } }
+        if rows[best][c].size() < least { for i in at..rows.len() { rows[i][c] = Complex.real(Real.small(0)) }; continue }
+        rows.swap(at, best)
+        let p = Complex.real(Real.small(1)).div(rows[at][c], w)
+        for j in 0..rows[at].len() { rows[at][j] = if j == c { Complex.real(Real.small(1)) } else { rows[at][j].mul(p, w) } }
+        for i in 0..rows.len() {
+            if i == at || rows[i][c].is_zero() { continue }
+            let by = rows[i][c].clone()
+            for j in 0..rows[i].len() { k.count_step()?; rows[i][j] = if j == c { Complex.real(Real.small(0)) } else { rows[i][j].sub(by.mul(rows[at][j], w), w) } }
+        }
+        pivots.push(c)
+    }
+    .Some(Reduced { rows: [[if x.size() < least { ZERO } else { k.number_of_zero(x) } for x in r] for r in rows], pivots })
+}

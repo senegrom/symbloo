@@ -1,0 +1,57 @@
+Xor(a,b,c,True)	the opposite of the rest, as in the newest Symja	!(a⊻b⊻c)
+Between(a,{{x1,y1},{x2,y2}})	as one chain, as in the newest Symja	x1<=a<=y1||x2<=a<=y2
+DivideSides(a==b,c)	the sides as they are after that, and what has to hold for it, as in the newest Symja	Piecewise({{a/c==b/c,c!=0}},a==b)
+BooleanConvert(Xor(p,q,r),"CNF")	the demands in another order, without what follows from others, as in the newest Symja	(!p||!q||r)&&(!p||q||!r)&&(p||!q||!r)&&(p||q||r)
+BooleanConvert(Equivalent(x, y, z), "CNF")	the demands in another order, without what follows from others, as in the newest Symja	(!x||y)&&(!x||z)&&(x||!y)&&(y||!z)
+BooleanMinimize(Equivalent(x, y, z), "CNF")	shorter: these are the fewest demands	(x||!z)&&(!x||y)&&(!y||z)
+LogicalExpand(Xor(p, q, r, s))	in the order of expressions, without what is a case of another one, as in the newest Symja	(p&&q&&r&&!s)||(p&&q&&s&&!r)||(p&&r&&s&&!q)||(p&&!q&&!r&&!s)||(q&&r&&s&&!p)||(q&&!p&&!r&&!s)||(r&&!p&&!q&&!s)||(s&&!p&&!q&&!r)
+LogicalExpand(r && s && q || r || s)	in the order of expressions, without what is a case of another one, as in the newest Symja	r||s
+Exists(y, y > 4-1, y < 2+3)	the letter as it was typed, as in the newest Symja	Exists(y,y>3,y<5)
+Resolve(ForAll({a, b}, a^2+b^2>=2*a*b), Reals)	Symja 3.2.0 does not say it	True
+BooleanMinimize((Equivalent((s||s),p)&&Xor(Nand(q,q),Equivalent(!q,q))),"CNF")	shorter: these are the fewest demands	!q&&(p||!s)&&(!p||s)
+BooleanMinimize((!((p&&!p&&q))&&Equivalent(Nand(q,!s),(q&&r&&p))),"CNF")	shorter: these are the fewest demands	q&&(p||!s)&&(!p||!r||s)&&(r||!s)
+BooleanMinimize(((!q||s)||(q&&p&&!r)),"CNF")	shorter: these are the fewest demands	(p||!q||s)&&(!q||!r||s)
+BooleanMinimize(Xor(Nand(p,q),Nor(r,q)),"CNF")	shorter: these are the fewest demands	(!p||!q)&&(q||r)
+BooleanMinimize(Xor((q||q||q),Nand(!s,!r)),"CNF")	shorter: these are the fewest demands	(q||r||s)&&(!q||!r)&&(!q||!s)
+Xor(True,!a,b)	the opposite of the rest, as in the newest Symja	!(b⊻!a)
+Xor(True,!a,c,a&&b,c)	the opposite of the rest, as in the newest Symja	!(a&&b⊻!a)
+Equivalent(!a,True,1<2,x>1)	in the order in which the arguments stand	x>1&&!a
+Equivalent(x>1,1<2,!a,x>1,x>1)	in the order in which the arguments stand	x>1&&!a
+BooleanTable(BooleanFunction(3,1))	Symja 3.2.0 forgets how many arguments a function has that is always true or never	{True,True}
+BooleanTable(BooleanFunction(0,1))	Symja 3.2.0 forgets how many arguments a function has that is always true or never	{False,False}
+BooleanFunction(44150,{p,q,r,s})	another one of the forms that are as short	(p&&q&&s)||(p&&!q&&r)||(!p&&q&&!r)||(!p&&r&&!s)||(!p&&!r&&s)
+BooleanTable(BooleanFunction(0,2))	Symja 3.2.0 forgets how many arguments a function has that is always true or never	{False,False,False,False}
+BooleanFunction(18358,{p,q,r,s})	another one of the forms that are as short	(p&&!q&&!r)||(p&&r&&!s)||(!p&&q&&!r)||(!p&&q&&s)||(!p&&!r&&s)||(!q&&r&&!s)
+BooleanFunction(62525,{p,q,r,s})	another one of the forms that are as short	(p&&q)||(p&&r&&!s)||(!p&&!q&&r)||(!p&&!q&&!s)||(q&&!r)
+BooleanTable(BooleanFunction(0,3))	Symja 3.2.0 forgets how many arguments a function has that is always true or never	{False,False,False,False,False,False,False,False}
+b=BooleanFunction("BDD" -> {-3, 0, 1, -2, 1, 3, -1, 2, 1, -1})	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{-3,0,1,-2,1,3,-1,2,1,-1})
+BooleanFunction(127,{"", x, y})	another one of the forms that are as short	!""||!x||!y
+f=BooleanFunction(42,3)	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{-3,0,2,-3,1,1,-3,2,1,-1})
+f(True,False)	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{-3,0,2,-3,1,1,-3,2,1,-1})[True,False]
+f=BooleanConvert(!#1&&!#2 &, "BFF")	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{-2,0,1,2,1,1,-1})
+f=BooleanConvert(Xor(x,y,z), "BFF")	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{3,0,2,-2,1,3,-3,2,1,-1})[x,y,z]
+BooleanFunction({True,False,False,True})	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{2,0,2,-2,1,1,-1})
+BooleanConvert(!#2&&#1&, "BFF")	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{-2,0,2,1,1,1,-1})
+BooleanConvert(!#1&&#2&, "BFF")	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{-2,0,1,-2,1,1,-1})
+f=BooleanConvert(#3||#1&, "BFF")	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{3,0,1,2,2,1,-1})
+f = BooleanFunction(30, 3)	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{-3,0,2,-2,1,1,3,2,1,-1})
+f=BooleanFunction(11,2)	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{2,0,2,1,1,1,-1})
+BooleanMinimize((a&&b&&!c)||(a&&!b&&c)||(a&&!c&&d)||(!a&&b&&c)||(b&&c&&!d)||(b&&!c&&d)||(!b&&c&&d))	another one of the forms that are as short	(a&&b&&!c)||(a&&!b&&c)||(a&&!b&&d)||(!a&&b&&d)||(!a&&c&&d)||(b&&c&&!d)
+BooleanMinimize(a4 && a2 && a0 || a5 && a2 && a0 || a4 && a3 && a0 || a5 && a3 && a0 || a4 && a2 && a1 || a5 && a2 && a1 || a4 && a3 && a1 || a5 && a3 && a1 || a8 && a6 || a9 && a6 || a8 && a7 || a9 && a7 || a10 || a11 || a12, "CNF")	shorter: these are the fewest demands	(a0||a1||a10||a11||a12||a6||a7)&&(a0||a1||a10||a11||a12||a8||a9)&&(a10||a11||a12||a2||a3||a6||a7)&&(a10||a11||a12||a2||a3||a8||a9)&&(a10||a11||a12||a4||a5||a6||a7)&&(a10||a11||a12||a4||a5||a8||a9)
+BooleanMinimize((a0 || a1) && (a2 || a3) && (a4 || a5) || (a6 || a7) && (a8 || a9) || a10 || a11 || a12, "CNF")	shorter: these are the fewest demands	(a0||a1||a10||a11||a12||a6||a7)&&(a0||a1||a10||a11||a12||a8||a9)&&(a10||a11||a12||a2||a3||a6||a7)&&(a10||a11||a12||a2||a3||a8||a9)&&(a10||a11||a12||a4||a5||a6||a7)&&(a10||a11||a12||a4||a5||a8||a9)
+f = BooleanFunction(11,2)	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{2,0,2,1,1,1,-1})
+SatisfiabilityInstances(BooleanFunction(30, 3), 3)	the first ones of the possibilities, in the order of a table	{{True,False,False},{False,True,True},{False,True,False}}
+SatisfiabilityInstances((a || b || c) && (! a || ! b || ! c), {a, b, c},2)	the first ones of the possibilities, in the order of a table	{{True,True,False},{True,False,True}}
+SatisfiabilityInstances((a || b) && (! a || ! b) )	the first ones of the possibilities, in the order of a table	{{True,False}}
+BooleanFunction(6,2)[u&&v,w]	a function object is told by its diagram, which can be read again	BooleanFunction("BDD"->{-2,0,2,-2,1,1,-1})[u&&v,w]
+DivideSides(ConditionalExpression(a/c==b/d, c!=0))	the sides as they are after that, and what has to hold for it, as in the newest Symja	ConditionalExpression(Piecewise({{Piecewise({{(a*d)/(b*c)==1,b/d!=0}},a/c==b/d),b/d!=0}},a/c==b/d),c!=0)
+MultiplySides(ConditionalExpression(a/c == b/d, c != 0),w)	the sides as they are after that, and what has to hold for it, as in the newest Symja	ConditionalExpression(Piecewise({{(a*w)/c==(b*w)/d,w!=0}},a/c==b/d),c!=0)
+Resolve(ForAll(y, y>0, x*y+m>0), Reals)	the same condition in another form	m>=0&&x>=0&&(m!=0||x!=0)
+Resolve(Exists(y, y>a && y<b), Reals)	the same condition in another form	a<b
+Resolve(Exists(x, x^2+b*x+c==0), Reals)	the same condition in another form	4*c<=b^2
+Resolve(Exists(x, x^3+a*x+1==0 && x>b), Reals)	the same condition in another form	(a<-3/2^(2/3)&&b<Root(1+a*#1+#1^3&,3,0))||(a==-3/2^(2/3)&&b<1/2^(1/3))||(a>-3/2^(2/3)&&b<Root(1+a*#1+#1^3&,1,0))
+CylindricalDecomposition(v^5 + u*v + 1 < 0, {u, v})	the same condition in another form	(u<-5/2*1/2^(3/5)&&(v<Root(1+u*#1+#1^5&,1,0)||Root(1+u*#1+#1^5&,2,0)<v<Root(1+u*#1+#1^5&,3,0)))||(u==-5/2*1/2^(3/5)&&v<Root(1-5/2*#1/2^(3/5)+#1^5&,1,0))||(u>-5/2*1/2^(3/5)&&v<Root(1+u*#1+#1^5&,1,0))
+Reduce(Exists(y, y^2 == -1 && x > 0), x)	it stays as it was typed	Reduce(Exists(y,y^2==-1&&x>0),x)
+Reduce(0<x<=2&&x*y<=6,{x,y},Reals)	the same condition in another form	0<x<=2&&y<=6/x
+Reduce(0<x<=2&&y>x^2,{x,y},Reals)	the same condition in another form	0<x<=2&&y>x^2
+Reduce(0<x<=2&&x*y==6,{x,y},Reals)	the same condition in another form	0<x<=2&&y==6/x

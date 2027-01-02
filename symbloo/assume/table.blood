@@ -1,0 +1,49 @@
+/// The functions of what is assumed, and of functions in pieces, that are built in, see `eval/built_in.blood`.
+namespace symbloo
+
+/// Domains, and functions in pieces.
+fn Kernel.of_assumptions(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        ELEMENT | NOT_ELEMENT if n == 2 => k.element_of(t)?
+        FUNCTION_EXPAND if n >= 1 && n <= 3 => if k.over_parts(t) is .Some(u) { .Some(u) } else { .Some(k.expand_functions(t)?) }
+        FUNCTION_DOMAIN | FUNCTION_DISCONTINUITIES | FUNCTION_SINGULARITIES | FUNCTION_CONTINUOUS | FUNCTION_RANGE | FUNCTION_PERIOD | FUNCTION_MONOTONICITY | FUNCTION_CONVEXITY if n > 1 => {
+            // What is tried on the way, as `1/0`, is not worth a message if there is an answer.
+            let before = k.take_messages()
+            let found = try k.about_function(t, n)
+            let said = k.take_messages()
+            k.work.messages = before
+            if !(found is .Ok(.Some(_))) { for m in said { k.say(m) } }
+            found?
+        }
+        PIECEWISE_EXPAND if n >= 1 && n <= 4 => k.expand_in_cases(t)?
+        UNIT_BOX | UNIT_TRIANGLE | HEAVISIDE_PI | HEAVISIDE_LAMBDA if n > 0 => k.around_zero(t)?
+        RAMP | REAL_ABS | REAL_SIGN if n == 1 => k.by_real_sign(t)?
+        UNITIZE if n == 1 || n == 2 => k.unitized(t)?
+        SQUARE_WAVE | TRIANGLE_WAVE | SAWTOOTH_WAVE if n == 1 || n == 2 => k.wave(t)?
+        DIRAC_COMB if n > 0 => k.comb(t)?
+        _ => .None
+    }
+}
+
+/// Where functions are defined, jump and repeat themselves, and which values they have.
+fn Kernel.about_function(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        FUNCTION_DOMAIN if n < 4 => k.function_domain(t)?
+        FUNCTION_DISCONTINUITIES | FUNCTION_SINGULARITIES if n < 4 => k.function_places(t)?
+        FUNCTION_CONTINUOUS if n < 4 => k.function_continuous(t)?
+        FUNCTION_RANGE if n == 3 => k.function_range(t)?
+        FUNCTION_PERIOD if n == 2 => k.function_period(t)?
+        FUNCTION_MONOTONICITY | FUNCTION_CONVEXITY if n < 5 => k.only_one_way(t)?
+        _ => .None
+    }
+}
+
+/// What is assumed.
+fn Kernel.held_assumptions(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        ASSUMING if n == 2 => .Some(k.assuming(t)?)
+        PIECEWISE if n == 1 || n == 2 => k.piecewise(t)?
+        REFINE if n >= 1 && n <= 3 => .Some(k.refine(t)?)
+        _ => .None
+    }
+}

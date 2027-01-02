@@ -1,0 +1,244 @@
+/// What an assumption says, as `x>0 && y>=2*x && Element(n, Integers)`: which numbers each expression can be, in which domain it lies, and which sums are above 0.
+// Which letters count as real, and what several alternatives have in common, follows Assumptions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// Everything that is assumed, taken apart.
+struct Facts {
+    known: Vec<Known> = []
+    /// Sums that are above 0: `a-b` for `a>b`.
+    sums: Vec<KnownSum> = []
+    /// Those that are whole: `n/2-1/2` for an odd `n`.
+    whole: Vec<LinearForm> = []
+    /// What is not 0, be it real or not.
+    not_zero: Vec<Term> = []
+    /// Names that stand for one number.
+    values: Vec<(Term, Term)> = []
+    /// Statements that are true or false by themselves, as `z` and `f(x)`.
+    truths: Vec<(Term, bool)> = []
+    /// Nothing can fulfil it.
+    impossible: bool = false
+    /// Whatever is not known counts as a number above 0, as for `PowerExpand`.
+    carefree: bool = false
+}
+/// What is known about one expression: which real numbers it can be, if it is surely real, and in which domains it lies.
+struct Known { of: Term, reach: Option<Reach> = .None, kind: u32 = 0 }
+/// A sum of multiples of expressions, and a number: `2*a*b-3*Pi+1/2`.
+struct LinearForm { of: Vec<(Term, Fraction)> = [], plus: Fraction }
+/// One that is above 0, or `also` 0.
+struct KnownSum { form: LinearForm, also: bool }
+
+/// The domains, each with a bit, and with the bits of all domains that it lies in.
+const IN_COMPLEXES: u32 = 1
+const IN_ALGEBRAICS: u32 = 3
+const IN_REALS: u32 = 5
+const IN_RATIONALS: u32 = 15
+const IN_INTEGERS: u32 = 31
+const IN_PRIMES: u32 = 63
+const IN_BOOLEANS: u32 = 64
+/// The bits of a domain, and what the sign of something in it is: 1 and -1 above and below 0, 2 and -2 if it can be 0 as well. Nothing for what is no domain.
+fn domain_of(name: Term) -> Option<(u32, i64)> {
+    match name.at {
+        COMPLEXES => .Some((IN_COMPLEXES, 0)), ALGEBRAICS => .Some((IN_ALGEBRAICS, 0)), REALS => .Some((IN_REALS, 0)), RATIONALS => .Some((IN_RATIONALS, 0)), INTEGERS => .Some((IN_INTEGERS, 0)), PRIMES => .Some((IN_PRIMES, 1)), BOOLEANS => .Some((IN_BOOLEANS, 0))
+        POSITIVE_REALS => .Some((IN_REALS, 1)), NEGATIVE_REALS => .Some((IN_REALS, -1)), NON_NEGATIVE_REALS => .Some((IN_REALS, 2)), NON_POSITIVE_REALS => .Some((IN_REALS, -2))
+        POSITIVE_RATIONALS => .Some((IN_RATIONALS, 1)), NEGATIVE_RATIONALS => .Some((IN_RATIONALS, -1)), NON_NEGATIVE_RATIONALS => .Some((IN_RATIONALS, 2)), NON_POSITIVE_RATIONALS => .Some((IN_RATIONALS, -2))
+        POSITIVE_INTEGERS => .Some((IN_INTEGERS, 1)), NEGATIVE_INTEGERS => .Some((IN_INTEGERS, -1)), NON_NEGATIVE_INTEGERS => .Some((IN_INTEGERS, 2)), NON_POSITIVE_INTEGERS => .Some((IN_INTEGERS, -2))
+        _ => .None
+    }
+}
+/// The numbers with this sign.
+fn Reach.with_sign(sign: i64) -> Reach { match sign { 1 | 2 => Reach.above_zero(sign == 2), -1 | -2 => Reach.above_zero(sign == -2).neg(), _ => Reach.real() } }
+
+fn Facts.is_empty(f: Facts) -> bool { f.known.is_empty() && f.sums.is_empty() && f.not_zero.is_empty() && f.values.is_empty() && f.truths.is_empty() && !f.carefree }
+fn Facts.find(f: Facts, t: Term) -> Option<u64> { f.known.find_index({ w => w.of == t }) }
+/// Notes that `t` lies in all of these domains, and in `reach` if it is real.
+fn Facts.note(mut f: Facts, t: Term, reach: Option<Reach>, kind: u32) {
+    let i = f.find(t) ?? f.known.len()
+    if i == f.known.len() { f.known.push(Known { of: t }) }
+    f.known[i].kind |= kind
+    let more: Option<Reach> = if reach is .Some(r) { .Some(r.clone()) } else if kind & IN_REALS == IN_REALS { .Some(Reach.real()) } else { .None }
+    if more is .Some(r) { let both = if f.known[i].reach is .Some(s) { s.both(r) } else { r.clone() }; f.known[i].kind |= IN_REALS; f.impossible = f.impossible || both.all.is_empty(); f.known[i].reach = .Some(both) }
+}
+
+/// What follows from an assumption. A decimal in it is the fraction that somebody means by it.
+fn Kernel.facts_in(mut k: Kernel, assumed: Term) -> Facts fails { GivenUp } {
+    let f = Facts {}
+    if assumed == Term.of(TRUE) { return f }
+    k.add_fact(if k.has_decimal(assumed) { k.rationalized(assumed) } else { assumed }, mut f)?
+    k.combine_facts(mut f)?
+    // From what nobody can fulfil everything would follow.
+    if f.impossible { k.say("Assumptions: Nothing fulfils ${k.shown(assumed)}."); return Facts {} }
+    f
+}
+/// What is known, and this as well, unless both cannot hold together.
+fn Kernel.with_fact(mut k: Kernel, f: Facts, also: Term) -> Facts fails { GivenUp } {
+    let all = f.clone()
+    k.add_fact(also, mut all)?
+    k.combine_facts(mut all)?
+    if all.impossible { f.clone() } else { all }
+}
+fn Kernel.add_fact(mut k: Kernel, t: Term, mut f: Facts) fails { GivenUp } {
+    k.count_step()?
+    let args = k.args(t)
+    match k.what(t) {
+        AND | LIST => for a in args { k.add_fact(a, mut f)? }
+        OR => k.add_alternatives(args, mut f)?
+        ELEMENT if args.len() == 2 => {
+            let all = if k.what(args[0]) == ALTERNATIVES { k.args(args[0]) } else { k.args_of(args[0], LIST) }
+            if domain_of(args[1]) is .Some((kind, sign)) { for x in all { if !k.is_number(x) { f.note(x, if kind & IN_REALS == IN_REALS { Option.Some(if kind == IN_PRIMES { Reach.above(Fraction.small(2), true) } else { Reach.with_sign(sign) }) } else { Option.None }, kind) } } }
+        }
+        POSITIVE | NEGATIVE | NON_NEGATIVE | NON_POSITIVE if args.len() == 1 => k.add_relation(args[0], match k.what(t) { POSITIVE => GREATER, NEGATIVE => LESS, NON_NEGATIVE => GREATER_EQUAL, _ => LESS_EQUAL }, ZERO, mut f)?
+        LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | EQUAL => for i in 1..args.len() { k.add_relation(args[i - 1], k.what(t), args[i], mut f)? }
+        UNEQUAL => for i in 0..args.len() { for j in 0..i { k.add_relation(args[j], UNEQUAL, args[i], mut f)? } }
+        INEQUALITY => for i in 0..args.len() / 2 { k.add_relation(args[2 * i], args[2 * i + 1].at, args[2 * i + 2], mut f)? }
+        NOT if args.len() == 1 => f.truths.push((args[0], false))
+        _ => if t == Term.of(FALSE) { f.impossible = true } else if !is_truth(t) && !k.is_number(t) && !k.is_text(t) { f.truths.push((t, true)) }
+    }
+}
+/// What `a<b` or one of its relatives says.
+fn Kernel.add_relation(mut k: Kernel, a: Term, name: u32, b: Term, mut f: Facts) fails { GivenUp } {
+    if name == LESS || name == LESS_EQUAL { return k.add_relation(b, mirrored(name), a, mut f)? }
+    if name != GREATER && name != GREATER_EQUAL && name != EQUAL && name != UNEQUAL { return }
+    // What can be compared is real, but not what is only equal.
+    if name != EQUAL && name != UNEQUAL { for x in [a, b] { k.add_real_letters(x, mut f)? } }
+    if k.what(a) == DIRECTED_INFINITY || k.what(b) == DIRECTED_INFINITY { return }
+    if name == EQUAL { for (x, v) in [(a, b), (b, a)] {
+        if k.is_name(x) && !k.notes[x.at.to_u64()].numeric && k.notes[v.at.to_u64()].numeric { f.values.push((x, v)) }
+        // `Mod(n, 2) == 1` says that `(n-1)/2` is whole.
+        if k.what(x) == MOD && k.len(x) == 2 && k.rational(k.arg(x, 1)) is .Some(m) && !m.is_zero() && k.rational(v) is .Some(_) { let d = k.difference(k.arg(x, 0), v)?; f.note(k.evaluate(k.multiple(d, m.inverse()))?, .None, IN_INTEGERS) }
+    } }
+    let d = k.linear_form(k.difference(a, b)?)?
+    // Something that is equal to a number that is not real.
+    if name == EQUAL && !d.of.all({ c => !k.notes[c.0.at.to_u64()].numeric }) && !k.is_surely_real(if k.notes[a.at.to_u64()].numeric { a } else { b })? { return }
+    if name == UNEQUAL { f.not_zero.push(k.from_linear_form(d)?); return }
+    k.add_sum(d, name != GREATER, mut f)
+    if name == EQUAL { k.add_sum(d.times(Fraction.small(-1)), true, mut f) }
+}
+/// The letters that stand in sums, products and whole powers of something that is compared are real, if nobody says that they are complex. Those in `Abs(z)<1` need not be.
+fn Kernel.add_real_letters(mut k: Kernel, t: Term, mut f: Facts) fails { GivenUp } {
+    k.count_step()?
+    match k.what(t) {
+        PLUS | TIMES => for a in k.args(t) { k.add_real_letters(a, mut f)? }
+        POWER if k.whole_number(k.arg(t, 1)) is .Some(_) => k.add_real_letters(k.arg(t, 0), mut f)?
+        _ => if !k.notes[t.at.to_u64()].numeric && !k.is_number(t) && k.what(t) != DIRECTED_INFINITY { f.note(t, .None, IN_REALS) }
+    }
+}
+/// `d` is above 0, or `also` 0. With one expression in it that is a bound for that.
+fn Kernel.add_sum(mut k: Kernel, d: LinearForm, also: bool, mut f: Facts) {
+    if d.of.is_empty() { if d.plus.sign() < 0 || d.plus.is_zero() && !also { f.impossible = true }; return }
+    if d.of.len() > 1 { f.sums.push(KnownSum { form: d.clone(), also }); return }
+    let (x, c) = (d.of[0].0, d.of[0].1.clone())
+    if k.notes[x.at.to_u64()].numeric { return }
+    let end = d.plus.div(c).neg()
+    f.note(x, .Some(if c.sign() > 0 { Reach.above(end, also) } else { Reach.below(end, also) }), 0)
+}
+/// What holds in every case of `a || b`, where one that nothing fulfils is none.
+fn Kernel.add_alternatives(mut k: Kernel, cases: [Term], mut f: Facts) fails { GivenUp } {
+    let all: Vec<Facts> = []
+    for c in cases { let g = Facts {}; k.add_fact(c, mut g)?; k.combine_facts(mut g)?; if !g.impossible { all.push(g) } }
+    if all.is_empty() { f.impossible = true; return }
+    for w in all[0].known {
+        let (kind, reach) = (w.kind, w.reach.clone())
+        for g in all[1..] {
+            kind &= k.kind_of(w.of, g)?
+            reach = if reach is .Some(r) && k.reach_of(w.of, g)? is .Some(s) { .Some(r.either(s)) } else { .None }
+        }
+        if kind != 0 || reach is .Some(_) { f.note(w.of, reach, kind) }
+    }
+    for s in all[0].sums {
+        let everywhere = true
+        for g in all[1..] { let t = k.from_linear_form(s.form)?; everywhere = everywhere && k.reach_of(t, g)? is .Some(r) && r.is_above(s.also) }
+        if everywhere { f.sums.push(s.clone()) }
+    }
+    for x in all[0].not_zero { let everywhere = true; for g in all[1..] { everywhere = everywhere && k.is_not_zero_by(x, g)? }; if everywhere { f.not_zero.push(x) } }
+    for v in all[0].values { if all.all({ g => g.values.contains(v) }) { f.values.push(v) } }
+    for w in all[0].truths { if all.all({ g => g.truths.contains(w) }) { f.truths.push(w) } }
+}
+
+/// Brings the facts together: bounds of whole numbers are whole, a number that something is not leaves its range, `x^2<4` bounds `x`, and in a sum each part is bounded by the others.
+fn Kernel.combine_facts(mut k: Kernel, mut f: Facts) fails { GivenUp } {
+    for _ in 0..2u64 {
+        if f.impossible { return }
+        for i in 0..f.known.len() {
+            let (x, .Some(r)) = (f.known[i].of, f.known[i].reach.clone()) else { continue }
+            k.add_bound_inside(x, r, mut f)?
+            // No factor of a product that is not 0 is 0.
+            if k.what(x) == TIMES && r.is_not_zero() { for a in k.args(x) { let b = k.base_and_exponent(a).0; if !k.is_number(b) && !f.not_zero.contains(b) { f.not_zero.push(b) } } }
+        }
+        for t in f.not_zero.clone() {
+            let d = k.linear_form(t)?
+            if d.of.len() == 1 && f.find(d.of[0].0) is .Some(i) && f.known[i].reach is .Some(r) { let q = d.plus.div(d.of[0].1).neg(); f.known[i].reach = .Some(r.without(q)) }
+        }
+        for i in 0..f.known.len() { if f.known[i].kind & IN_INTEGERS == IN_INTEGERS && f.known[i].reach is .Some(r) { f.known[i].reach = .Some(r.whole()) } }
+        // What is not below 0 and not 0 is above it, and whole numbers that differ do so by 1 at least.
+        for i in 0..f.sums.len() {
+            if f.sums[i].also && !f.not_zero.is_empty() && k.is_not_zero_by(k.from_linear_form(f.sums[i].form)?, f)? { f.sums[i].also = false }
+            let s = f.sums[i].clone()
+            if s.also || !(s.form.plus.is_whole() && s.form.of.all({ c => c.1.is_whole() })) { continue }
+            let whole = true
+            for c in s.form.of { whole = whole && k.kind_of(c.0, f)? & IN_INTEGERS == IN_INTEGERS }
+            if whole { f.sums[i] = KnownSum { form: LinearForm { of: s.form.of.clone(), plus: s.form.plus.sub(Fraction.small(1)) }, also: true } }
+        }
+        let letters: Vec<Term> = []
+        for s in f.sums { for c in s.form.of { if !letters.contains(c.0) && !k.notes[c.0.at.to_u64()].numeric { letters.push(c.0) } } }
+        for x in letters { if k.bounds_by_sums(LinearForm { of: [(x, Fraction.small(1))], plus: Fraction.small(0) }, f)? is .Some(r) { f.note(x, .Some(r), 0) } }
+        // What is known of a product, or that a sum is above 0, has to fit to what is known of the parts.
+        for i in 0..f.known.len() {
+            let (x, .Some(r)) = (f.known[i].of, f.known[i].reach.clone()) else { continue }
+            if k.what(x) != TIMES { continue }
+            let all: Option<Reach> = .Some(Reach.at(Fraction.small(1)))
+            for a in k.args(x) { all = if all is .Some(s) && k.reach_of(a, f)? is .Some(o) { .Some(s.mul(o)) } else { .None } }
+            if all is .Some(s) { f.known[i].reach = .Some(r.both(s)) }
+        }
+        for s in f.sums { if k.reach_by_parts(k.from_linear_form(s.form)?, f)? is .Some(r) && r.both(Reach.above_zero(s.also)).all.is_empty() { f.impossible = true } }
+        for w in f.known { if w.reach is .Some(r) && r.all.is_empty() { f.impossible = true } }
+    }
+    for w in f.known { if w.kind & IN_INTEGERS == IN_INTEGERS { let d = k.linear_form(w.of)?; f.whole.push(d) } }
+    // If `(n-1)/2` is whole, so is `n`.
+    for d in f.whole.clone() { for (x, _) in d.of { if k.is_name(x) && !(f.find(x) is .Some(i) && f.known[i].kind & IN_INTEGERS == IN_INTEGERS) && k.is_whole_by(x, f)? == .Some(true) { f.note(x, .None, IN_INTEGERS) } } }
+}
+/// From what is known of `x^2`, `Abs(x)` or `2^x` what follows for a real `x`.
+fn Kernel.add_bound_inside(mut k: Kernel, t: Term, r: Reach, mut f: Facts) fails { GivenUp } {
+    if k.len(t) == 0 || r.all.is_empty() { return }
+    let x = k.arg(t, 0)
+    if k.what(t) == IM && r.point() is .Some(q) && q.is_zero() { f.note(x, .None, IN_REALS) }
+    let .Some(own) = k.reach_of(x, f)? else { return }
+    let high = r.all[r.all.len() - 1].high.clone()
+    match k.what(t) {
+        ABS => if high is .Some(q) { let end = r.all[r.all.len() - 1].with_high; f.note(x, .Some(Reach.below(q, end).both(Reach.above(q.neg(), end))), 0) }
+        POWER => {
+            let n = k.small(k.arg(t, 1)) ?? 0
+            if n < 2 || n > 63 { return }
+            let end: Option<(Fraction, bool)> = if high is .Some(q) && q.sign() >= 0 { root_above(q, n) } else { .None }
+            if end is .Some((p, exact)) { let with = r.all[r.all.len() - 1].with_high || !exact; f.note(x, .Some(if n % 2 == 0 { Reach.below(p, with).both(Reach.above(p.neg(), with)) } else { Reach.below(p, with) }), 0) }
+            if own.is_above(true) && r.all[0].low is .Some(q) && q.sign() > 0 && root_above(q.inverse(), n) is .Some((p, exact)) { f.note(x, .Some(Reach.above(p.inverse(), r.all[0].with_low || !exact)), 0) }
+        }
+        _ => {}
+    }
+}
+/// The `n`-th root of `q`, or a little more than that, and whether it is exact.
+fn root_above(q: Fraction, n: i64) -> Option<(Fraction, bool)> {
+    let (a, b, by) = (q.numerator().root(n.to_u32()), q.denominator().root(n.to_u32()), n.to_u32())
+    if a.pow(by) == q.numerator() && b.pow(by) == q.denominator() { return .Some((Fraction.of(a, b), true)) }
+    let .Some(x) = Fraction.of_f64(q.to_f64().pow(1.0 / n.to_f64()) * 1.000000000001) else { return .None }
+    if x.pow(n.to_i32()) >= q { .Some((x, false)) } else { .None }
+}
+
+/// An expression as such a sum, multiplied out, with fractions for decimals: what is rounded would be taken for more than it is as soon as it is multiplied by something large.
+fn Kernel.linear_form(mut k: Kernel, t: Term) -> LinearForm fails { GivenUp } {
+    let all = LinearForm { plus: Fraction.small(0) }
+    for a in k.args_of(k.expanded(if k.has_decimal(t) { k.rationalized(t) } else { t })?, PLUS) {
+        if k.rational(a) is .Some(q) { all.plus = all.plus.add(q); continue }
+        // `2*I*x` is twice nothing that is known.
+        let c: Option<Fraction> = if k.behind_number(a) is .Some(_) { k.rational(k.arg(a, 0)) } else { .None }
+        if c is .Some(q) { all.of.push((k.with_coefficient(ONE, a), q)) } else { all.of.push((a, Fraction.small(1))) }
+    }
+    all
+}
+fn Kernel.from_linear_form(mut k: Kernel, d: LinearForm) -> Term fails { GivenUp } {
+    let all: Vec<Term> = [k.fraction(d.plus.clone())]
+    for (x, c) in d.of { all.push(k.make(TIMES, [k.fraction(c.clone()), x])) }
+    k.evaluate(k.make(PLUS, all))?
+}
+fn LinearForm.times(d: LinearForm, q: Fraction) -> LinearForm { LinearForm { of: [(c.0, c.1.mul(q)) for c in d.of], plus: d.plus.mul(q) } }
+/// What stands before `x`.
+fn LinearForm.before(d: LinearForm, x: Term) -> Fraction { for c in d.of { if c.0 == x { return c.1.clone() } }; Fraction.small(0) }

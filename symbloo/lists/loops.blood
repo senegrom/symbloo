@@ -18,8 +18,9 @@ fn Kernel.returned(k: Kernel, t: Term) -> Term { if k.len(t) == 0 { Term.of(NULL
 /// What a whole input is worth in which nobody was there: the value of `Return`, and `Hold(Break())`.
 fn Kernel.landed(mut k: Kernel) -> Option<Term> {
     if k.arrived(RETURN) is .Some(t) { return .Some(k.returned(t)) }
+    if k.arrived(ABORT) is .Some(_) { return .Some(Term.of(THE_ABORTED)) }
     let .Some(t) = std.mem.take(mut k.work.leaving) else { return .None }
-    k.say("${k.text_of(k.head(t))}: There is nothing around it that it could leave.")
+    k.say("${k.text_of(k.head(t))}::nofunc: There is nothing around it that it could leave.")
     .Some(k.make(HOLD, [t]))
 }
 
@@ -49,6 +50,7 @@ fn Kernel.go_round(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let done: Result<Option<Term>, GivenUp> = try { match k.what(t) {
         DO => if args.len() == 2 && k.endless(args[0], args[1])? is .Some((x, first)) { .Some(k.evaluate(k.make(BLOCK, [k.make(LIST, first), k.make(WHILE, [Term.of(TRUE), x])]))?) } else if k.table(args[0], args[1..], false)? is .Some(_) { .Some(Term.of(NULL)) } else { .None }
         WHILE => .Some(k.while_true(args[0], args[1..], [])?)
+        UNTIL => .Some(k.while_true(k.make(NOT, [args[0]]), args[1..], [])?)
         _ => { let _ = k.evaluate(args[0])?; .Some(k.while_true(args[1], args[3..], [args[2]])?) }
     } }
     if done is .Err(_) { for name in [BREAK, RETURN] { if k.arrived(name) is .Some(u) { return .Some(k.returned(u)) } } }

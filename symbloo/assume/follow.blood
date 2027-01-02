@@ -1,0 +1,360 @@
+/// What becomes of an expression by what is assumed: sizes, signs and parts, rounding, roots, logarithms, angles, comparisons, and functions that are 0 or something simple then.
+// Some of the rules follow Refine.java in Symja, which follows sympy/assumptions/refine.py, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, and Copyright (c) 2006-2023 SymPy Development Team, BSD-3-Clause, see NOTICE.md.
+namespace symbloo
+
+/// What becomes of `t` and of all its parts by what is known.
+fn Kernel.with_known(mut k: Kernel, t: Term, f: Facts) -> Term fails { GivenUp } {
+    k.count_step()?
+    for w in f.values { if w.0 == t { return w.1 } }
+    for w in f.truths { if w.0 == t { return truth(w.1) } }
+    if k.is_name(t) && k.reach_by_parts(t, f)? is .Some(r) && r.point() is .Some(q) { return k.fraction(q) }
+    if !k.is_applied(t) || k.notes[t.at.to_u64()].numeric || !k.can_look_inside(t, f) { return t }
+    k.go_down()?
+    let result = try k.with_parts_known(t, f)
+    k.work.depth -= 1
+    result?
+}
+fn Kernel.with_parts_known(mut k: Kernel, t: Term, f: Facts) -> Term fails { GivenUp } {
+    let args = [k.with_known(a, f)? for a in k.args(t)]
+    // There is a value only where the condition holds, so that is known for it.
+    if k.what(t) == CONDITIONAL_EXPRESSION && args.len() == 2 { args[0] = k.with_known(args[0], k.with_fact(f, args[1])?)? }
+    let u = k.evaluate(k.apply(k.head(t), args))?
+    // `Im(b*x)` can have become `5/2*Im(x)`.
+    if k.head(u) != k.head(t) { return k.with_known(u, f)? }
+    let .Some(v) = k.follow(u, f)? else { return u }
+    let w = k.evaluate(v)?
+    // It can have parts that are new.
+    if w == u { u } else { k.with_known(w, f)? }
+}
+/// Whether what is assumed holds for the parts of `t` as well. What is held is no value yet, but for the cases of something, and a letter that runs in a sum or an integral is another one than that outside.
+fn Kernel.can_look_inside(k: Kernel, t: Term, f: Facts) -> bool {
+    match k.what(t) {
+        AND | OR | PIECEWISE | IF | WHICH => true
+        INTEGRATE | SUM | PRODUCT | LIMIT | SERIES | N_INTEGRATE | N_SUM | DERIVE | TABLE => {
+            let own = [if (k.what(a) == LIST || k.what(a) == RULE) && k.len(a) > 0 { k.arg(a, 0) } else { a } for a in k.args(t)[1..]]
+            !own.any({ x => f.known.any({ w => k.has_part(w.of, x) }) || f.sums.any({ s => s.form.of.any({ c => k.has_part(c.0, x) }) }) || f.not_zero.any({ y => k.has_part(y, x) }) || f.values.any({ v => v.0 == x }) || f.truths.any({ y => k.has_part(y.0, x) }) })
+        }
+        _ => k.marks(k.head(t)) & (IS_HOLD_FIRST | IS_HOLD_REST | IS_HOLD_ALL_COMPLETE) == 0
+    }
+}
+/// What one call becomes, and nothing if it stays. Its parts have been looked at.
+fn Kernel.follow(mut k: Kernel, t: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    if k.len(t) == 0 { return .None }
+    let (x, one) = (k.arg(t, 0), k.len(t) == 1)
+    // The slope of the size of a real number is its sign.
+    if one && k.head(t) == k.apply(k.make(DERIVATIVE, [ONE]), [Term.of(ABS)]) && k.reach_of(x, f)? is .Some(_) { return .Some(k.over(x, k.make(ABS, [x]))) }
+    match k.what(t) {
+        ABS | SIGN | CONJUGATE | ARG | RE | IM | REAL_ABS | REAL_SIGN | RAMP if one => k.follow_sides(t, x, f)?
+        FLOOR | CEILING | ROUND | INTEGER_PART | FRACTIONAL_PART if one => k.follow_rounding(t, x, f)?
+        UNIT_STEP | HEAVISIDE_THETA => {
+            // At 0 the second one has no value.
+            let (left, step): (Vec<Term>, bool) = ([], k.what(t) == UNIT_STEP)
+            for a in k.args(t) { if k.reach_of(a, f)? is .Some(r) { if r.is_below(false) { return .Some(ZERO) }; if r.is_above(step) { continue } }; left.push(a) }
+            if left.len() == k.len(t) { .None } else { .Some(if left.is_empty() { ONE } else { k.make(k.what(t), left) }) }
+        }
+        DIRAC_DELTA | DISCRETE_DELTA | UNITIZE => {
+            for a in k.args(t) { if k.is_not_zero_by(a, f)? && (k.what(t) != DIRAC_DELTA || k.reach_of(a, f)? is .Some(_)) { return .Some(if k.what(t) == UNITIZE && one { ONE } else { ZERO }) } }
+            .None
+        }
+        KRONECKER_DELTA => {
+            let args = k.args(t)
+            for i in 0..args.len() { for j in 0..i { if k.is_not_zero_by(k.difference(args[i], args[j])?, f)? { return .Some(ZERO) } } }
+            if one { return if k.is_not_zero_by(x, f)? { .Some(ZERO) } else { .None } }
+            for i in 1..args.len() { if !(k.reach_of(k.difference(args[i], args[0])?, f)? is .Some(r) && r.point() is .Some(q) && q.is_zero()) { return .None } }
+            .Some(ONE)
+        }
+        POSITIVE | NEGATIVE | NON_NEGATIVE | NON_POSITIVE if one => {
+            let .Some(r) = k.reach_of(x, f)? else { return .None }
+            let (yes, no) = match k.what(t) { POSITIVE => (r.is_above(false), r.is_below(true)), NON_NEGATIVE => (r.is_above(true), r.is_below(false)), NEGATIVE => (r.is_below(false), r.is_above(true)), _ => (r.is_below(true), r.is_above(false)) }
+            if yes || no { .Some(truth(yes)) } else { .None }
+        }
+        MOEBIUS_MU if one => if k.kind_of(x, f)? == IN_PRIMES { .Some(MINUS_ONE) } else { .None }
+        EULER_PHI if one => {
+            // `p^n-p^(n-1)` for a prime number, if `n` is above 0
+            let (p, n) = k.base_and_exponent(x)
+            if k.kind_of(p, f)? != IN_PRIMES || k.is_whole_by(n, f)? != .Some(true) || !(k.reach_of(n, f)? is .Some(r) && r.is_above(false)) { return .None }
+            .Some(k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, k.make(POWER, [p, k.make(PLUS, [n, MINUS_ONE])])])]))
+        }
+        SURD if k.len(t) == 2 => {
+            let (n, .Some(r)) = (k.arg(t, 1), k.reach_of(x, f)?) else { return .None }
+            if r.is_above(true) { return .Some(k.make(POWER, [x, k.make(POWER, [n, MINUS_ONE])])) }
+            if r.is_below(true) && k.small(n) is .Some(m) && m % 2 != 0 { .Some(k.make(TIMES, [MINUS_ONE, k.make(POWER, [k.negated(x)?, k.make(POWER, [n, MINUS_ONE])])])) } else { .None }
+        }
+        PLUS => k.follow_sum(t, f)?
+        TIMES => k.follow_product(t, f)?
+        MAX | MIN => {
+            let args = k.args(t)
+            for i in 0..args.len() { for j in 0..args.len() {
+                // The one that is surely not the largest, or for `Min` not the least, goes.
+                let (up, down) = if k.what(t) == MAX { (i, j) } else { (j, i) }
+                if i == j || k.decided_by(GREATER_EQUAL, args[up], args[down], f)? != .Some(true) { continue }
+                let _ = args.try_remove(j)
+                return .Some(k.make(k.what(t), args))
+            } }
+            .None
+        }
+        SIN | COS | TAN | COT | SEC | CSC | SINH | COSH | TANH | COTH | SECH | CSCH if one => {
+            let unit = match k.what(t) { SIN | COS | TAN | COT | SEC | CSC => Term.of(PI), _ => k.make(TIMES, [I, Term.of(PI)]) }
+            let .Some((turns, rest)) = k.whole_multiples(x, unit, f)? else { return .None }
+            // `Cos(m*Pi-n*Pi/2)` is that of `n*Pi/2-m*Pi`, from which less goes.
+            let even = match k.what(t) { COS | SEC | COSH | SECH => true, _ => false }
+            if even && k.whole_multiples(k.negated(x)?, unit, f)? is .Some((others, left)) && k.notes[others.at.to_u64()].size + k.notes[left.at.to_u64()].size < k.notes[turns.at.to_u64()].size + k.notes[rest.at.to_u64()].size { turns = others; rest = left }
+            let y = k.make(k.what(t), [rest])
+            .Some(match k.what(t) { TAN | COT | TANH | COTH => y, _ => k.make(TIMES, [k.make(POWER, [MINUS_ONE, turns]), y]) })
+        }
+        ARC_SIN | ARC_COS | ARC_TAN | ARC_COT | ARC_SEC | ARC_CSC | ARC_SINH | ARC_COSH | ARC_TANH | ARC_COTH | ARC_SECH | ARC_CSCH if one => k.follow_way_back(t, x, f)?
+        ARC_TAN if k.len(t) == 2 => k.follow_point(x, k.arg(t, 1), f)?
+        POWER if k.len(t) == 2 => k.follow_power(x, k.arg(t, 1), f)?
+        LOG if one => {
+            if x == ZERO || !k.is_power(x) { return .None }
+            let u = k.power_expanded(t, f)?
+            if u != t { return .Some(u) }
+            if k.exponent_goes_out(k.arg(x, 0), k.arg(x, 1), f)? { return .Some(k.make(TIMES, [k.arg(x, 1), k.make(LOG, [k.arg(x, 0)])])) }
+            // `Log(x^2)` of a real `x` is `2*Log(Abs(x))`, which is only shorter if its sign is known.
+            if k.small(k.arg(x, 1)) is .Some(n) && n % 2 == 0 && k.reach_of(k.arg(x, 0), f)? is .Some(r) && r.is_below(true) { .Some(k.make(TIMES, [k.arg(x, 1), k.make(LOG, [k.negated(k.arg(x, 0))?])])) } else { .None }
+        }
+        EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL if k.len(t) == 2 => if k.decided_by(k.what(t), x, k.arg(t, 1), f)? is .Some(yes) { .Some(truth(yes)) } else { .None }
+        EQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY => k.follow_chain(t, f)?
+        ELEMENT | NOT_ELEMENT if k.len(t) == 2 => if k.lies_in(x, k.arg(t, 1), f)? is .Some(yes) { .Some(truth(yes == (k.what(t) == ELEMENT))) } else { .None }
+        MOD if k.len(t) == 2 => {
+            let m = k.arg(t, 1)
+            let quotient = k.evaluate(k.make(TIMES, [x, k.make(POWER, [m, MINUS_ONE])]))?
+            if !(k.rational(m) is .Some(q) && !q.is_zero()) { return if k.is_whole_by(quotient, f)? == .Some(true) { .Some(ZERO) } else { .None } }
+            let (whole, rest) = k.split_whole(quotient, f)?
+            // What is left is below 1, or it is rounded.
+            if k.rational(rest) is .Some(_) || k.reach_of(rest, f)? is .Some(r) && r.is_above(true) && r.is_within(Reach.below(Fraction.small(1), false)) { .Some(k.make(TIMES, [m, rest])) } else if whole == ZERO { .None } else { .Some(k.make(MOD, [k.expanded(k.make(TIMES, [m, rest]))?, m])) }
+        }
+        BINOMIAL if k.len(t) == 2 => {
+            // 1/Gamma(1+n-m) is 0 there, and the gamma function of `n+1` is finite.
+            let gap = k.difference(x, k.arg(t, 1))?
+            if k.is_whole_by(gap, f)? == .Some(true) && k.reach_of(gap, f)? is .Some(r) && r.is_below(false) && k.reach_of(x, f)? is .Some(s) && s.is_within(Reach.above(Fraction.small(-1), false)) { .Some(ZERO) } else { .None }
+        }
+        _ => .None
+    }
+}
+/// The size, the sign, the angle and the parts of `x`.
+fn Kernel.follow_sides(mut k: Kernel, t: Term, x: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    let name = k.what(t)
+    if (name == ABS || name == SIGN) && k.what(x) == TIMES { return k.by_factors_known(t, f)? }
+    let .Some(r) = k.reach_of(x, f)? else { return match name {
+        RE | IM => k.follow_parts(t, x, f)?
+        ABS if k.is_power(x) => if k.reach_of(k.arg(x, 1), f)? is .Some(_) { .Some(k.make(POWER, [k.make(ABS, [k.arg(x, 0)]), k.arg(x, 1)])) } else { .None }
+        // A factor above 0 turns nothing.
+        ARG => {
+            let (all, left): (Vec<Term>, Vec<Term>) = (k.args_of(if k.what(x) == PLUS { k.factored(x)? } else { x }, TIMES), [])
+            for a in all { if !(k.reach_of(a, f)? is .Some(s) && s.is_above(false)) { left.push(a) } }
+            if left.len() == all.len() { .None } else { .Some(k.make(ARG, [k.make(TIMES, left)])) }
+        }
+        // Functions that are real for real numbers, and have no cuts.
+        CONJUGATE => match k.what(x) { SIN | COS | TAN | COT | SEC | CSC | SINH | COSH | TANH | COTH | SECH | CSCH | ERF | GAMMA if k.len(x) == 1 => .Some(k.make(k.what(x), [k.make(CONJUGATE, [k.arg(x, 0)])])), _ => .None }
+        _ => .None
+    } }
+    let (above, below, minus) = (r.is_above(false), r.is_below(false), k.make(TIMES, [MINUS_ONE, x]))
+    match name {
+        CONJUGATE | RE => .Some(x)
+        IM => .Some(ZERO)
+        ABS | REAL_ABS => if r.is_above(true) { .Some(x) } else if r.is_below(true) { .Some(minus) } else { .None }
+        SIGN | REAL_SIGN => if above { .Some(ONE) } else if below { .Some(MINUS_ONE) } else { .None }
+        RAMP => if r.is_above(true) { .Some(x) } else if r.is_below(true) { .Some(ZERO) } else { .None }
+        _ => if r.is_above(true) { .Some(ZERO) } else if below { .Some(Term.of(PI)) } else { .None }
+    }
+}
+/// The parts of a quotient or a power whose letters are real, or some of them, if these can be told without an angle.
+fn Kernel.follow_parts(mut k: Kernel, t: Term, x: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    let (letters, others): (Vec<(Term, Term)>, Vec<Term>) = ([], [])
+    k.collect_letters(x, mut letters)
+    for (a, _) in letters { if k.reach_of(a, f)? is .None { others.push(a) } }
+    if others.len() == letters.len() { return .None }
+    let u = k.put_together(k.complex_expanded(t, others)?)?
+    for name in [ARG, ABS, ARC_TAN, SIN, COS] { if k.has_part(u, Term.of(name)) && !k.has_part(x, Term.of(name)) { return .None } }
+    if u == t || [RE, IM].any({ name => k.has_part(u, Term.of(name)) && !others.any({ a => k.has_part(u, k.make(name, [a])) }) }) { .None } else { .Some(u) }
+}
+/// `Floor(x+n)` as `n+Floor(x)`, and the only whole number that it can be.
+fn Kernel.follow_rounding(mut k: Kernel, t: Term, x: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    let (name, reach) = (k.what(t), k.reach_of(x, f)?)
+    let (whole, rest) = k.split_whole(x, f)?
+    if rest == ZERO { return .Some(if name == FRACTIONAL_PART { ZERO } else { x }) }
+    if name == INTEGER_PART || name == FRACTIONAL_PART {
+        // Towards 0: for a number above 0 it is `Floor`.
+        let .Some(r) = reach else { return .None }
+        let whole = if r.is_above(true) { k.make(FLOOR, [x]) } else if r.is_below(true) { k.make(CEILING, [x]) } else { return .None }
+        return .Some(if name == INTEGER_PART { whole } else { k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, whole])]) })
+    }
+    if reach is .Some(r) && r.rounded(name).point() is .Some(q) { return .Some(k.fraction(q)) }
+    // Halves are rounded to the even one.
+    if whole == ZERO || k.number_of(whole) is .Some(_) || name == ROUND && k.is_whole_by(k.evaluate(k.make(TIMES, [HALF, whole]))?, f)? != .Some(true) { return .None }
+    .Some(k.make(PLUS, [whole, k.make(name, [rest])]))
+}
+/// `ArcTan(x)+ArcTan(1/x)` is a quarter of a turn, to the side of `x`.
+fn Kernel.follow_sum(mut k: Kernel, t: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    let args = k.args(t)
+    if args.any({ a => k.what(a) == DIRECTED_INFINITY }) {
+        // Beside something infinite nothing real counts.
+        let left: Vec<Term> = []
+        for a in args { if k.what(a) == DIRECTED_INFINITY || k.reach_of(a, f)? is .None { left.push(a) } }
+        return if left.len() == args.len() { .None } else { .Some(k.make(PLUS, left)) }
+    }
+    let inner = [if k.what(a) == ARC_TAN && k.len(a) == 1 { k.arg(a, 0) } else if k.what(a) == ARC_COT && k.len(a) == 1 { k.make(POWER, [k.arg(a, 0), MINUS_ONE]) } else { ZERO } for a in args]
+    for i in 0..args.len() { for j in 0..i {
+        if inner[i] == ZERO || inner[j] == ZERO || k.evaluate(k.make(TIMES, [inner[i], inner[j]]))? != ONE { continue }
+        let .Some(r) = k.reach_of(k.evaluate(inner[i])?, f)? else { continue }
+        if !r.is_above(false) && !r.is_below(false) { continue }
+        args[i] = k.make(TIMES, [if r.is_above(false) { HALF } else { k.fraction(Fraction.small(-1, 2)) }, Term.of(PI)])
+        let _ = args.try_remove(j)
+        return .Some(k.make(PLUS, args))
+    } }
+    .None
+}
+/// What is infinite takes in every factor whose sign is known, and the roots of two numbers below 0 are that of their product with a minus.
+fn Kernel.follow_product(mut k: Kernel, t: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    let args = k.args(t)
+    for i in 0..args.len() {
+        if k.what(args[i]) == DIRECTED_INFINITY && k.len(args[i]) == 1 {
+            let (left, minus): (Vec<Term>, bool) = ([], false)
+            for j in 0..args.len() {
+                if j == i { continue }
+                match k.reach_of(args[j], f)? { .Some(r) if r.is_above(false) => {}, .Some(r) if r.is_below(false) => minus = !minus, _ => left.push(args[j]) }
+            }
+            if left.len() == args.len() - 1 { return .None }
+            left.push(if minus { k.make(DIRECTED_INFINITY, [k.negated(k.arg(args[i], 0))?]) } else { args[i] })
+            return .Some(k.make(TIMES, left))
+        }
+        let (x, e) = k.base_and_exponent(args[i])
+        if !(k.rational(e) is .Some(q) && !q.is_whole()) || k.notes[x.at.to_u64()].numeric || !(k.reach_of(x, f)? is .Some(r) && r.is_below(false)) { continue }
+        for j in 0..i {
+            let (y, d) = k.base_and_exponent(args[j])
+            if d != e || k.notes[y.at.to_u64()].numeric || !(k.reach_of(y, f)? is .Some(r) && r.is_below(false)) { continue }
+            args[i] = k.make(TIMES, [k.make(POWER, [MINUS_ONE, k.make(TIMES, [TWO, e])]), k.make(POWER, [k.make(TIMES, [x, y]), e])])
+            let _ = args.try_remove(j)
+            return .Some(k.make(TIMES, args))
+        }
+    }
+    .None
+}
+/// `ArcSin(Sin(x))` is `x` between -Pi/2 and Pi/2, and so on.
+fn Kernel.follow_way_back(mut k: Kernel, t: Term, x: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    if k.len(x) != 1 || inverse_of(k.what(t)) != k.what(x) { return .None }
+    let (y, name) = (k.arg(x, 0), k.what(t))
+    let real = k.reach_of(y, f)?
+    // On the circle only the real part matters, if that is not at an end.
+    let side = if real is .None { k.make(RE, [y]) } else { y }
+    let .Some(r) = k.reach_of(side, f)? else { return .None }
+    if real is .None && !(match k.what(x) { SIN | COS | TAN | COT | SEC | CSC => true, _ => false }) { return .None }
+    if name == ARC_COSH || name == ARC_SECH { return .Some(if r.is_above(true) { y } else if r.is_below(true) { k.negated(y)? } else { k.make(ABS, [y]) }) }
+    if name == ARC_SINH || name == ARC_TANH || name == ARC_COTH || name == ARC_CSCH { return .Some(y) }
+    let (quarter, half) = (k.multiple(Term.of(PI), Fraction.small(1, 2)), name == ARC_COS || name == ARC_SEC)
+    let after: Option<Reach> = if half { .Some(r) } else { k.reach_of(k.evaluate(k.make(PLUS, [side, quarter]))?, f)? }
+    let before = k.reach_of(k.difference(if half { Term.of(PI) } else { quarter }, side)?, f)?
+    let (.Some(a), .Some(b)) = (after, before) else { return .None }
+    // At the ends the tangent is infinite, and the angle of a cotangent is Pi/2 there and not -Pi/2.
+    let ends = real is .Some(_) && name != ARC_TAN
+    if a.is_above(ends && name != ARC_COT) && b.is_above(ends) { .Some(y) } else { .None }
+}
+/// `ArcTan(x, y)`, the angle of a point whose sides are known.
+fn Kernel.follow_point(mut k: Kernel, x: Term, y: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    let (.Some(a), .Some(b)) = (k.reach_of(x, f)?, k.reach_of(y, f)?) else { return .None }
+    let (angle, pi) = (k.make(ARC_TAN, [k.make(TIMES, [y, k.make(POWER, [x, MINUS_ONE])])]), Term.of(PI))
+    if a.is_above(false) { return .Some(angle) }
+    if a.is_below(false) { return if b.is_above(true) { .Some(k.make(PLUS, [pi, angle])) } else if b.is_below(false) { .Some(k.make(PLUS, [k.negated(pi)?, angle])) } else { .None } }
+    if !(a.point() is .Some(q) && q.is_zero()) { return .None }
+    if b.is_above(false) { .Some(k.make(TIMES, [HALF, pi])) } else if b.is_below(false) { .Some(k.make(TIMES, [k.fraction(Fraction.small(-1, 2)), pi])) } else { .None }
+}
+/// `x^e`
+fn Kernel.follow_power(mut k: Kernel, x: Term, e: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    if x == Term.of(EULER) {
+        let .Some((turns, rest)) = k.whole_multiples(e, k.make(TIMES, [I, Term.of(PI)]), f)? else { return .None }
+        return .Some(k.make(TIMES, [k.make(POWER, [MINUS_ONE, turns]), k.make(POWER, [x, rest])]))
+    }
+    if x == MINUS_ONE { return k.follow_minus_one(e, f)? }
+    if k.rational(x) is .Some(q) && q.sign() < 0 && !k.is_number(e) {
+        // `(-2)^n` for an even or an odd `n`
+        let (whole, rest) = k.split_whole(k.evaluate(k.make(TIMES, [HALF, e]))?, f)?
+        return if whole != ZERO && (rest == ZERO || rest == HALF) { .Some(k.make(TIMES, [if rest == ZERO { ONE } else { MINUS_ONE }, k.make(POWER, [k.fraction(q.neg()), e])])) } else { .None }
+    }
+    if x == ZERO && k.reach_of(e, f)? is .Some(r) { return if r.is_above(false) { .Some(ZERO) } else if r.is_below(false) { .Some(Term.of(COMPLEX_INFINITY)) } else { .None } }
+    // `Abs(x)^2` is `x^2`, and `Sqrt(x^2)` is `Abs(x)`.
+    if k.what(x) == ABS && k.is_even_by(e, f)? && k.reach_of(k.arg(x, 0), f)? is .Some(_) { return .Some(k.make(POWER, [k.arg(x, 0), e])) }
+    // `Sqrt(1+Cos(u))` is `Sqrt(2)*Abs(Cos(u/2))`.
+    if k.what(x) == PLUS && k.rational(e) is .Some(q) && !q.is_whole() && k.as_square(x) is .Some((c, g)) && k.reach_of(g, f)? is .Some(_) { return .Some(k.make(TIMES, [k.make(POWER, [c, e]), k.make(POWER, [k.make(ABS, [g]), k.make(TIMES, [TWO, e])])])) }
+    if !k.is_power(x) { return .None }
+    let (base, inner) = (k.arg(x, 0), k.arg(x, 1))
+    if k.exponent_goes_out(base, inner, f)? { return .Some(k.make(POWER, [base, k.expanded(k.make(TIMES, [inner, e]))?])) }
+    // `Sqrt(x^2)` is `x` or `-x` on one side of the imaginary numbers.
+    if inner == TWO && k.reach_of(base, f)? is .None && k.reach_of(k.make(RE, [base]), f)? is .Some(r) && (r.is_above(false) || r.is_below(false)) { return .Some(k.make(POWER, [if r.is_above(false) { base } else { k.negated(base)? }, k.make(TIMES, [TWO, e])])) }
+    if k.is_even_by(inner, f)? && k.reach_of(base, f)? is .Some(_) { return .Some(k.make(POWER, [k.make(ABS, [base]), k.make(TIMES, [inner, e])])) }
+    // That a product can be taken apart is no reason to do it, for it gets longer.
+    let t = k.make(POWER, [x, e])
+    let u = k.power_expanded(t, f)?
+    if u == t { .None } else { .Some(u) }
+}
+/// Whether the angle of `x^e` is `e` times that of `x`, without a turn: for a real `e` from -1, without it, to 1, and for `E^(I*u)` with a `u` from -Pi, without it, to Pi.
+fn Kernel.exponent_goes_out(mut k: Kernel, x: Term, e: Term, f: Facts) -> bool fails { GivenUp } {
+    if x != Term.of(EULER) { return k.small(e) is .None && k.reach_of(e, f)? is .Some(r) && r.is_within(Reach.above(Fraction.small(-1), false).both(Reach.below(Fraction.small(1), true))) }
+    let angle = k.evaluate(k.make(TIMES, [e, k.power_of_i(3)]))?
+    let (.Some(after), .Some(before)) = (k.reach_of(k.evaluate(k.make(PLUS, [angle, Term.of(PI)]))?, f)?, k.reach_of(k.difference(Term.of(PI), angle)?, f)?) else { return false }
+    after.is_above(false) && before.is_above(true)
+}
+fn Kernel.is_even_by(mut k: Kernel, e: Term, f: Facts) -> bool fails { GivenUp } {
+    if k.small(e) is .Some(n) { return n % 2 == 0 }
+    if k.is_number(e) { false } else { k.is_whole_by(k.evaluate(k.make(TIMES, [HALF, e]))?, f)? == .Some(true) }
+}
+/// `(-1)^e` without the even numbers in the exponent. `(-1)^((-1)^n/2-1/2)` is `(-1)^n`, for that is 0 or -1.
+fn Kernel.follow_minus_one(mut k: Kernel, e: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    if k.is_number(e) { return .None }
+    let (whole, rest) = k.split_whole(k.evaluate(k.make(TIMES, [HALF, e]))?, f)?
+    let d = k.linear_form(rest)?
+    if d.of.len() == 1 && k.is_power(d.of[0].0) && k.arg(d.of[0].0, 0) == MINUS_ONE && k.is_whole_by(k.arg(d.of[0].0, 1), f)? == .Some(true) {
+        // e is s/2+c for an s of 1 or -1, so s-1 is 0 or -2, and the power is s^(..)*(-1)^(c+1/2).
+        let (c, half) = (d.plus.mul(Fraction.small(2)).add(Fraction.small(1, 2)), d.of[0].1.abs() == Fraction.small(1, 4))
+        if half && c.is_whole() { return .Some(k.make(TIMES, [d.of[0].0, k.make(POWER, [MINUS_ONE, k.fraction(c)])])) }
+    }
+    if whole == ZERO || k.is_number(whole) && !(k.linear_form(e)?.plus.abs() >= Fraction.small(2)) { .None } else { .Some(k.make(POWER, [MINUS_ONE, k.expanded(k.make(TIMES, [TWO, rest]))?])) }
+}
+/// `Abs(x*y)` as `x*Abs(y)` for an `x` above 0, and so on.
+fn Kernel.by_factors_known(mut k: Kernel, t: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    let (out, left): (Vec<Term>, Vec<Term>) = ([], [])
+    for a in k.args(k.arg(t, 0)) { let u = k.make(k.what(t), [a]); if k.follow(u, f)? is .Some(v) { out.push(v) } else { left.push(a) } }
+    // The sign of all together can be known without those of the factors.
+    if !left.is_empty() && k.reach_of(k.make(TIMES, left), f)? is .Some(r) && (r.is_above(k.what(t) == ABS) || r.is_below(k.what(t) == ABS)) {
+        let minus = r.is_below(k.what(t) == ABS)
+        out.push(if k.what(t) == ABS { k.make(TIMES, left) } else { ONE })
+        if minus { out.push(MINUS_ONE) }
+        left = []
+    }
+    if out.is_empty() { return .None }
+    if !left.is_empty() { out.push(k.make(k.what(t), [k.make(TIMES, left)])) }
+    .Some(k.make(TIMES, out))
+}
+/// How often `unit` surely is in a sum, as a whole number, and the rest. Nothing if it is not in it.
+fn Kernel.whole_multiples(mut k: Kernel, sum: Term, unit: Term, f: Facts) -> Option<(Term, Term)> fails { GivenUp } {
+    let n = k.expanded(k.evaluate(k.make(TIMES, [sum, k.make(POWER, [unit, MINUS_ONE])]))?)?
+    let (whole, rest) = k.split_whole(n, f)?
+    if whole == ZERO || k.is_number(whole) { .None } else { .Some((whole, k.expanded(k.make(TIMES, [rest, unit]))?)) }
+}
+/// Whether `a` stands in this relation to `b` for all that is possible, or for nothing.
+fn Kernel.decided_by(mut k: Kernel, name: u32, a: Term, b: Term, f: Facts) -> Option<bool> fails { GivenUp } {
+    for (x, y, way) in [(a, b, name), (b, a, mirrored(name))] {
+        if k.what(x) != DIRECTED_INFINITY || k.len(x) != 1 { continue }
+        // Everything real lies between what is infinite on both sides.
+        let (.Some(s), .Some(_)) = (k.sign(k.arg(x, 0))?, k.reach_of(y, f)?) else { return .None }
+        return .Some(match way { LESS | LESS_EQUAL => s < 0, GREATER | GREATER_EQUAL => s > 0, _ => way == UNEQUAL })
+    }
+    let d = k.difference(a, b)?
+    if name == EQUAL || name == UNEQUAL {
+        if k.is_not_zero_by(d, f)? || k.is_whole_by(d, f)? == .Some(false) { return .Some(name == UNEQUAL) }
+        return if k.reach_of(d, f)? is .Some(r) && r.point() is .Some(q) && q.is_zero() { .Some(name == EQUAL) } else { .None }
+    }
+    let .Some(r) = k.reach_of(d, f)? else { return .None }
+    let (up, down) = match name { GREATER => (r.is_above(false), r.is_below(true)), GREATER_EQUAL => (r.is_above(true), r.is_below(false)), LESS => (r.is_below(false), r.is_above(true)), _ => (r.is_below(true), r.is_above(false)) }
+    if up { .Some(true) } else if down { .Some(false) } else { .None }
+}
+/// `a<b<c`, of which some parts are known.
+fn Kernel.follow_chain(mut k: Kernel, t: Term, f: Facts) -> Option<Term> fails { GivenUp } {
+    let (mixed, args, open) = (k.what(t) == INEQUALITY, k.args(t), Vec.new<Term>())
+    let step = if mixed { 2u64 } else { 1 }
+    for i in 0..(args.len() - 1) / step {
+        let (a, name, b) = (args[i * step], if mixed { args[2 * i + 1].at } else { k.what(t) }, args[(i + 1) * step])
+        match k.decided_by(name, a, b, f)? { .Some(true) => {}, .Some(false) => return .Some(Term.of(FALSE)), .None => open.push(k.make(name, [a, b])) }
+    }
+    if open.len() == (args.len() - 1) / step { .None } else { .Some(k.make(AND, open)) }
+}

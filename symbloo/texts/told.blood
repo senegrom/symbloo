@@ -1,0 +1,116 @@
+/// Expressions as texts that somebody reads: without quotation marks, as `TextString` has them, and in the gaps of `StringForm`.
+// After StringFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// An expression as it is written, but for the quotation marks around the texts in it. Writing does not look at the time, so it must not be too long.
+fn Kernel.bare_text(mut k: Kernel, t: Term) -> str fails { GivenUp } {
+    if k.is_text(t) { return k.text_of(t).to_owned() }
+    if k.notes[t.at.to_u64()].size > 1_000_000 { fail GivenUp { why: TOO_LONG } }
+    k.write(k.texts_as_names(t, mut Map.new()))
+}
+fn Kernel.texts_as_names(mut k: Kernel, t: Term, mut seen: Map<Term, Term>) -> Term {
+    if k.is_text(t) { return k.name(k.text_of(t).to_owned()) }
+    if !k.is_applied(t) { return t }
+    if seen.get_cloned(t) is .Some(u) { return u }
+    let (head, args) = (k.texts_as_names(k.head(t), mut seen), k.args(t))
+    for i in 0..args.len() { args[i] = k.texts_as_names(args[i], mut seen) }
+    let u = k.apply(head, args)
+    seen.insert(t, u)
+    u
+}
+
+/// How `TextString` writes lists, `True` and `False`, what is missing, and which calls it only hints at.
+struct Telling { list: Vec<str>, truth: Vec<str>, missing: Option<str>, hinted: Vec<Term>, all_hinted: bool = false, out: str = "" }
+/// `TextString(x, options)`.
+fn Kernel.text_string(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, options) = k.text_options(t, [BOOLEAN_STRINGS, LIST_FORMAT, ELIDED_FORMS, MISSING_STRING], 1)
+    if args.len() != 1 { return .None }
+    let w = Telling { list: ["{", ", ", "}"], truth: ["True", "False"], missing: .Some(""), hinted: [Term.of(GRAPHICS), Term.of(GRAPHICS3_D)] }
+    if options[0] is .Some(o) && k.texts_in(o, 2) is .Some(both) { w.truth = both }
+    if options[1] is .Some(o) && k.texts_in(o, 3) is .Some(three) { w.list = three }
+    if options[2] is .Some(o) { w.all_hinted = o == Term.of(ALL); w.hinted = if o == Term.of(ALL) || o == Term.of(NONE) { [] } else { k.args_of(o, LIST) } }
+    if options[3] is .Some(o) { w.missing = if k.is_text(o) { .Some(k.text_of(o).to_owned()) } else { .None } }
+    k.tell(mut w, args[0])?
+    .Some(k.made_text(w.out)?)
+}
+/// A list of so many texts.
+fn Kernel.texts_in(k: Kernel, t: Term, many: u64) -> Option<Vec<str>> { if k.what(t) == LIST && k.len(t) == many && k.args(t).all({ a => k.is_text(a) }) { .Some([k.text_of(a).to_owned() for a in k.args(t)]) } else { .None } }
+fn Kernel.tell(mut k: Kernel, mut w: Telling, t: Term) fails { GivenUp } {
+    k.count_step()?
+    k.check_bytes(w.out.len())?
+    if k.is_text(t) { w.out.push(k.text_of(t)); return }
+    if k.number_of(t) is .Some(n) { w.out.push(told_number(n)); return }
+    if t == Term.of(TRUE) { w.out.push(w.truth[0].clone()); return }
+    if t == Term.of(FALSE) { w.out.push(w.truth[1].clone()); return }
+    if !k.is_applied(t) { w.out.push(k.text_of(t)); return }
+    let (name, args) = (k.what(t), k.args(t))
+    match name {
+        LIST => { w.out.push(w.list[0].clone()); for i in 0..args.len() { if i > 0 { w.out.push(w.list[1].clone()) }; k.tell(mut w, args[i])? }; w.out.push(w.list[2].clone()); return }
+        MISSING => { if w.missing is .Some(text) { w.out.push(text) } else if args.len() > 0 && k.is_text(args[0]) { w.out.push(k.text_of(args[0])) }; return }
+        HOLD_FORM if args.len() == 1 => { k.tell(mut w, args[0])?; return }
+        DIRECTED_INFINITY if args.is_empty() || args == [ONE] => { w.out.push("∞"); return }
+        BYTE_ARRAY => { w.out.push("…"); return }
+        _ => if k.is_name(k.head(t)) && (w.all_hinted || w.hinted.contains(k.head(t))) { w.out.push("${k.text_of(k.head(t))}[…]"); return }
+    }
+    if (name == RULE || name == RULE_DELAYED) && args.len() == 2 { k.tell(mut w, args[0])?; w.out.push(if name == RULE { " -> " } else { " :> " }); k.tell(mut w, args[1])?; return }
+    // Anything else is a call.
+    k.go_down()?
+    let told = try k.tell_call(mut w, t, args)
+    k.work.depth -= 1
+    told?
+}
+fn Kernel.tell_call(mut k: Kernel, mut w: Telling, t: Term, args: [Term]) fails { GivenUp } {
+    let round = !k.is_applied(k.head(t))
+    k.tell(mut w, k.head(t))?
+    w.out.push(if round { "(" } else { "[" })
+    for i in 0..args.len { if i > 0 { w.out.push(", ") }; k.tell(mut w, args[i])? }
+    w.out.push(if round { ")" } else { "]" })
+}
+/// Fractions as decimals, decimals without a power of ten, and `2 + 1.0i`.
+fn told_number(n: Number) -> str {
+    match n {
+        .Whole { n: m } => "$m"
+        .Fraction { x } => told_decimal(x.to_f64())
+        .Double { x } => told_decimal(x)
+        .Long { x } => x.to_text()
+        .Complex { re, im } => told_complex(told_number(if re.is_whole() { .Whole { n: re.numerator().to_owned() } } else { .Double { x: re.to_f64() } }), im.to_f64())
+        .DoubleComplex { re, im } => told_complex(told_decimal(re), im)
+        .LongComplex { re, im } => told_complex(re.to_text(), im.x.to_f64())
+    }
+}
+fn told_complex(re: str, im: f64) -> str { "$re ${if im < 0.0 { "-" } else { "+" }} ${told_decimal(im.abs())}i" }
+fn told_decimal(x: f64) -> str {
+    if x == 0.0 || x.abs() >= 1.0e-5 && x.abs() < 1.0e5 || !x.is_finite() { return double_text(x) }
+    // Six digits, and below 10^16 all that stand before the point.
+    let (digits, power) = decimal_of(x)
+    let many = if power >= 0 && power < 16 { std.num.max(6, power + 1) } else { 6 }
+    let (short, p) = if digits.len().to_i64() > many { rounded(x, power, many) } else { (digits, power) }
+    let text = plain_decimal(short, p)
+    "${if x < 0.0 { "-" } else { "" }}${if text.ends_with(".0") { text[0..text.len() - 1].clone() } else { text }}"
+}
+
+/// `StringForm("x is `1`, y is ``", a, b)`: the second of two marks with nothing between them that are next in the row is meant by ``, and `n` is the one with that number.
+fn Kernel.string_form(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if !k.is_text(k.arg(t, 0)) { return .None }
+    let typed = k.text_of(k.arg(t, 0)).to_owned()
+    let text = typed.replace("`.`", "'")
+    let (parts, out, next) = (std.text.split(text, "`"), "", 0u64)
+    let args = k.args(t)[1..].to_vec()
+    for i in 0..parts.len() {
+        if i % 2 == 0 { out.push(parts[i]); continue }
+        // A mark that is not closed stands for itself.
+        if i + 1 == parts.len() { out.push("`${parts[i]}"); continue }
+        let at = if parts[i].is_empty() { next } else { (std.num.parse_u64(parts[i]) ?? 0).wrapping_sub(1) }
+        if parts[i].is_empty() { next += 1 }
+        if at < args.len() { out.push(k.bare_text(args[at])?) }
+        k.check_bytes(out.len())?
+    }
+    .Some(k.made_text(out)?)
+}
+/// What separates the parts of a text: `"CSV"`, `"TSV"`, `"Table"` for lines with blanks, and `"Text"`.
+fn Kernel.kind_of_text(mut k: Kernel, t: Term) -> Option<Term> {
+    if !k.is_text(k.arg(t, 0)) { return .None }
+    let text = k.text_of(k.arg(t, 0))
+    let kind = if text.contains("\t") { "TSV" } else if text.contains(",") { "CSV" } else if text.trim().contains("\n") { "Table" } else { "Text" }
+    .Some(k.text(kind))
+}

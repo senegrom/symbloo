@@ -1,10 +1,12 @@
 /// Integrals and sums by numbers, for those that nobody finds in another way: `NIntegrate`, `NSum`, and `N` of an `Integrate` or a `Sum` that stays.
 namespace symbloo
 
-/// `NIntegrate` and `NSum` as they are typed: by numbers, and if that does not go, or if there is more than one range, as a decimal what `Integrate` or `Sum` finds. Options only say how to do it, but `WorkingPrecision` asks for digits that nobody has here.
+/// `NIntegrate` and `NSum` as they are typed: by numbers, and if that does not go, or if there is more than one range, as a decimal what `Integrate` or `Sum` finds. Options only say how to do it, but for the digits that `WorkingPrecision` asks for.
 fn Kernel.decimal_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let args = k.args(t)
-    while args.len() > 2 && k.is_rule(args[args.len() - 1]) { if k.text_of(k.arg(args[args.len() - 1], 0)) == "WorkingPrecision" { return .None }; args.truncate(args.len() - 1) }
+    let (bare, digits) = k.working_precision(t)?
+    if digits > 0.0 { return k.by_many_digits(bare, digits)? }
+    let args = k.args(bare)
+    while args.len() > 2 && k.is_rule(args[args.len() - 1]) { args.truncate(args.len() - 1) }
     let y = k.evaluate(args[0])?
     if k.what(y) == LIST { let all: Vec<Term> = []; for a in k.args(y) { args[0] = a; let .Some(v) = k.decimal_of(k.make(k.what(t), args))? else { return .None }; all.push(v) }; return .Some(k.make(LIST, all)) }
     if args.len() == 2 && k.by_numbers(k.make(k.what(t), args))? is .Some(v) { return .Some(v) }

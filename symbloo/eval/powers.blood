@@ -14,7 +14,7 @@ fn Kernel.raise(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
 /// `x^e`, which is `t`.
 fn Kernel.power_with(mut k: Kernel, t: Term, x: Term, e: Term) -> Term fails { GivenUp } {
     if k.what(x) == DIRECTED_INFINITY || k.what(e) == DIRECTED_INFINITY { return k.power_with_infinity(t, x, e)? }
-    if x == Term.of(EULER) && k.is_decimal(e) { return k.power_by_digits(x, e) ?? t }
+    if x == Term.of(EULER) && k.is_decimal(e) { if !k.is_long(e) && k.power_by_digits(x, e) is .Some(u) { return u }; return k.by_doubles(k.make(EXP, [e]))? ?? t }
     if k.number_of(x) is .Some(n) && n.is_zero() { return k.power_of_zero(t, e)? }
     if k.is_number(x) && k.is_number(e) { return k.power_of_numbers(t, x, e)? }
     if k.number_of(e) is .Some(n) && n.is_zero() { return ONE }
@@ -81,7 +81,7 @@ fn Kernel.power_of_numbers(mut k: Kernel, t: Term, x: Term, e: Term) -> Term fai
 }
 /// By doubles, for one of them is a decimal. It stays as it is if that is too large.
 fn Kernel.decimal_power(mut k: Kernel, t: Term, x: Term, e: Term) -> Term fails { GivenUp } {
-    if (k.is_long(x) || k.is_long(e)) && !(k.is_decimal(x) && !k.is_long(x)) && !(k.is_decimal(e) && !k.is_long(e)) {
+    if (k.is_long(x) || k.is_long(e)) && !k.is_double(x) && !k.is_double(e) {
         if k.small(e) is .Some(n) && n.abs() < 1 << 30 && k.number_of(x) is .Some(a) && !(n < 0 && a.is_zero()) {
             let y = a.pow(n.to_i32())
             // What can be 0 has no power below 0 that anybody knows.
@@ -94,14 +94,22 @@ fn Kernel.decimal_power(mut k: Kernel, t: Term, x: Term, e: Term) -> Term fails 
     if a.real && b.real && twice == twice.trunc() && twice.abs() < 1024.0 && twice.to_i64() % 2 != 0 {
         // By the root, which for a number below 0 has no real part.
         let y = a.re.abs().sqrt().pow(twice)
-        return if !y.is_finite() { t } else if a.re > 0.0 { k.double(y) } else { k.number(.DoubleComplex { re: 0.0, im: if (twice.to_i64() - 1) % 4 == 0 { y } else { -y } }) }
+        return if !y.is_finite() { k.power_beyond_doubles(t, x, e)? } else if a.re > 0.0 { k.double(y) } else { k.number(.DoubleComplex { re: 0.0, im: if (twice.to_i64() - 1) % 4 == 0 { y } else { -y } }) }
     }
     // What has two parts needs more digits than a double has, for one of them can be much smaller than the other.
-    if !(a.real && b.real && (a.re > 0.0 || whole)) { return k.power_by_digits(x, e) ?? t }
+    if !(a.real && b.real && (a.re > 0.0 || whole)) { return if k.power_by_digits(x, e) is .Some(u) { u } else { k.power_beyond_doubles(t, x, e)? } }
     // An exponent such as 2.0 counts as a whole number.
-    let .Some(y) = k.near_power(a, b, if whole && b.re.abs() < 1.0e15 { k.whole(b.re.to_i64()) } else { e }) else { return t }
-    if y.re.is_finite() { k.double(y.re) } else { t }
+    let .Some(y) = k.near_power(a, b, if whole && b.re.abs() < 1.0e15 { k.whole(b.re.to_i64()) } else { e }) else { return k.power_beyond_doubles(t, x, e)? }
+    if y.re.is_finite() { k.double(y.re) } else { k.power_beyond_doubles(t, x, e)? }
 }
+/// A power that is too large for a double: with its sixteen digits, for `x` is taken for exactly the number that it is if the exponent is whole. What nobody can write down is `Overflow()`, or 0.0.
+fn Kernel.power_beyond_doubles(mut k: Kernel, t: Term, x: Term, e: Term) -> Term fails { GivenUp } {
+    let .Some(exponent) = k.exactly(e) else { return t }
+    if k.whole_number(exponent) is .Some(_) && k.exactly(x) is .Some(base) && k.value_of_call(k.make(POWER, [base, exponent]), [k.close_to(base), k.close_to(exponent)], 90)? is .Some(z) { let n = z.with_right(DIGITS_OF_A_DOUBLE); return k.number(move n) }
+    k.by_right_digits(k.with_known_digits(k.make(POWER, [x, e])))? ?? t
+}
+/// A number with the digits that it has.
+fn Kernel.close_to(k: Kernel, t: Term) -> Close { if k.number_of(t) is .Some(n) { n.close(200) } else { Close.whole(0) } }
 
 /// `(x^a)^b` as `x^(a*b)`
 fn Kernel.power_of_power(mut k: Kernel, x: Term, b: Term) -> Term fails { GivenUp } {
@@ -156,12 +164,12 @@ fn Kernel.take_out(mut k: Kernel, x: Term, e: Term) -> Option<Term> fails { Give
 /// `0^e` is 0 if the real part of `e` is above 0.
 fn Kernel.power_of_zero(mut k: Kernel, t: Term, e: Term) -> Term fails { GivenUp } {
     let decimal = k.is_decimal(k.arg(t, 0)) || k.is_decimal(e)
-    if k.number_of(e) is .Some(n) && n.is_zero() { k.say("Power: Indeterminate expression 0^0 encountered."); return Term.of(INDETERMINATE) }
+    if k.number_of(e) is .Some(n) && n.is_zero() { k.say("Power::indet: Indeterminate expression 0^0 encountered."); return Term.of(INDETERMINATE) }
     let .Some(x) = k.near(e)? else { return t }
     if x.re > x.off { return if decimal { k.double(0.0) } else { ZERO } }
-    if x.re < -x.off { k.say("Power: Infinite expression ${k.shown(t)} encountered."); return k.make(DIRECTED_INFINITY, []) }
+    if x.re < -x.off { k.say("Power::infy: Infinite expression ${k.shown(t)} encountered."); return k.make(DIRECTED_INFINITY, []) }
     if x.real { return t }
-    k.say("Power: Indeterminate expression ${k.shown(t)} encountered.")
+    k.say("Power::indet: Indeterminate expression ${k.shown(t)} encountered.")
     Term.of(INDETERMINATE)
 }
 /// Where the base or the exponent is infinite.

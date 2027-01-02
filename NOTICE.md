@@ -34,7 +34,7 @@ Public License, version 3, as they are here.
   `IntegerPartitions.java` and `Combinatoric.java`. `gaussian.blood` is not among them: Symja's `GaussianInteger.java` has terms of its own, which do not fit the GPL, and nothing here comes from it.
 - `symbloo/integers/special.blood`, `values.blood` and `polynomials.blood`: which values are known, and which formula makes which function, after `SpecialFunctions.java`, `HypergeometricFunctions.java`, `EllipticIntegrals.java`, `PolynomialFunctions.java`, `Arithmetic.java` and
   the tables `GammaRules.m`, `PolyGammaRules.m`, `ProductLogRules.m` and `BesselJRules.m` to `BesselYRules.m`.
-- `tools/integers_inputs.txt`, `symbloo/integers/reference.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
+- `tools/integers_inputs.txt`, `symbloo/integers/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
 - `tools/steps_questions.txt` and `symbloo/steps/reference.txt`: questions whether something is zero, some of them from Symja's own tests, and the answers are Symja's.
 - `symbloo/lists/pieces.blood`, `find.blood`, `sets.blood`, `apply.blood` and `statistics.blood`: what the functions of lists make of their arguments, after `ListFunctions.java`, `StructureFunctions.java`, `Programming.java`, `SequenceFunctions.java` and
   `StatisticsFunctions.java`.
@@ -46,6 +46,32 @@ Public License, version 3, as they are here.
 - `symbloo/calculus/limit.blood`: what functions are for something infinite, after `LimitRules.m`.
 - `symbloo/calculus/series.blood`: how a series is kept and written, after `ASTSeriesData.java`.
 - `tools/calculus_inputs.txt`, `symbloo/calculus/reference.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
+- `symbloo/talk/said.blood`: what messages are called and say, and who hears them, after `Errors.java`, `IOFunctions.java` and `Programming.java`.
+- `symbloo/talk/in_time.blood`, `operate.blood` and `trace.blood`: after `Programming.java`, `EvaluationControlFunctions.java`, `MemoryLimits.java`, `ListFunctions.java`, `ListOperatorFunctions.java`, `StructureFunctions.java`, `Inactivate.java` and `Activate.java`.
+- `symbloo/talk/meanings.blood`, `options.blood` and `contexts.blood`: after `PatternMatching.java`, `AttributeFunctions.java`, `PredicateQ.java`, `FileFunctions.java` and `ContextPath.java`.
+- `symbloo/talk/texts_of.blood`: after `StringFunctions.java` and `OutputFormFactory.java`.
+- `tools/talk_inputs.txt`, `symbloo/talk/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's; those in `newest.txt` are what these tests expect.
+- `symbloo/texts/letters.blood`, `pieces.blood`, `find.blood`, `told.blood` and `roman.blood`: what the functions of texts make of their arguments, after `StringFunctions.java`, `StringUtilityFunctions.java`, `StringPatternMatcher.java` and `OutputFunctions.java`.
+- `symbloo/texts/pattern.blood`: which patterns of texts there are, after `IStringX.java` and `StringPatternMatcher.java`. How they are looked for, and what regular expressions are, is not from there.
+- `symbloo/texts/alphabets.blood`: the letters of each language are those of `StringFunctions.java`.
+- `symbloo/texts/alike.blood`: after `StringFunctions.java`, `StringUtilityFunctions.java`, `AlignmentFunctions.java` and `ClusteringFunctions.java`.
+- `symbloo/texts/templates.blood`: after `StringTemplates.java`.
+- `symbloo/texts/bytes.blood`, `wire.blood` and `packed.blood`: bytes and the forms of expressions that are made of them, after `WXFFunctions.java`, `TextEncoding.java`, `WL.java`, `WXFVarint.java` and `WMACompress.java`.
+- `symbloo/texts/exchange.blood`: after `ExportString.java`, `ImportString.java`, `JSONConvert.java`, `ExpressionJSONConvert.java` and `Convert.java`.
+- `symbloo/texts/streams.blood` and `addresses.blood`: after `FileFunctions.java`, and the names of files after `StringFunctions.java`.
+- `tools/texts_inputs.txt`, `symbloo/texts/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
+- `symbloo/logic/connectives.blood`, `boolean.blood`, `logical_expand.blood`, `sides.blood` and `normal.blood`: what the functions of logic make of their arguments, how functions of truth values are given, and which clauses the normal forms have, after `BooleanFunctions.java`, `AlgebraLogicFunctions.java`, `ContainsFunctions.java`,
+  `SidesFunctions.java` and `LogicalExpand.java`.
+- `symbloo/logic/virtual.blood`, `whole.blood`, `quantifiers.blood` and `bounds.blood`: conditions without quantifiers by virtual substitution and for whole numbers by the method of Cooper, and the form in which they and the cells are written, after `QuadraticQE.java`, `Presburger.java`, `Resolve.java`,
+  `CylindricalDecomposition.java` and `CylindricalAlgebraicDecomposition.java`.
+- `tools/logic_inputs.txt`, `symbloo/logic/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
+- `symbloo/assume/facts.blood`, `assuming.blood` and `domains.blood`: what is taken from an assumption, and how several are put together, after `Assumptions.java`, `OptionArgs.java` and `AssumptionFunctions.java`.
+- `symbloo/assume/follow.blood`: some of what becomes of an expression by an assumption, after `Refine.java`, which follows SymPy, see below.
+- `symbloo/assume/pieces.blood` and `borders.blood`: which cases a function has, in which order they are told, and how their slopes are, after `PiecewiseFunctions.java`, `PiecewiseUtil.java`, `PiecewiseFold.java` and `D.java`.
+- `symbloo/assume/expansions.blood`: which formula makes which function, after the table `FunctionExpandRules.m`, `FunctionExpand.java`, `Hypergeometric2F1GammaProducts.java`, and the methods `functionExpand` of `SpecialFunctions.java`, `HypergeometricFunctions.java`,
+  `BesselFunctions.java` and `NumberTheory.java`.
+- `symbloo/assume/where.blood` and `image.blood`: where functions are defined, jump and are singular, and how that is told, after `MinMaxFunctions.java`, `FunctionRange.java` and `FunctionMonotonicity.java`.
+- `symbloo/assume/reference.txt`, `newest.txt` and `differs.txt`: the inputs of `newest.txt` are from Symja's own tests, and the answers are Symja's.
 
 Changed in 2026: written anew in Blood, and much shorter. This is not Symja, and its authors have neither made nor approved it.
 
@@ -98,6 +124,7 @@ are made by W. Kahan's formulas, their powers from the nearest eighth of a circl
 - `symbloo/calculus/integrate.blood`, `with_powers.blood` and `with_roots.blood`: which method is tried for which integral, after `sympy/integrals/manualintegrate.py`.
 - `symbloo/calculus/gosper.blood`: Gosper's algorithm, after `sympy/concrete/gosper.py`.
 - `symbloo/lists/rows.blood`: determinants without a division, after `sympy/matrices/determinant.py`.
+- `symbloo/assume/follow.blood`: some of the rules, after `sympy/assumptions/refine.py`.
 - `symbloo/poly/factor.blood`: how what stands before the highest powers of a polynomial is given out to its factors follows `sympy/polys/factortools.py`, which follows Paul Wang.
 
 SymPy has some patches from the Diofant project in it, Copyright (c) 2013-2023 Sergey B Kirpichev, under the same terms.
@@ -132,3 +159,49 @@ Changed in 2026: written anew in Blood. The tables `symbloo/poly/reference.txt` 
     LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
     OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
     DAMAGE.
+
+## Unicode
+
+<https://www.unicode.org/ucd/>, Copyright © 1991-2026 Unicode, Inc., under the Unicode License V3 below.
+
+- `symbloo/texts/kinds.blood`: which characters are digits, signs, or letters without another case, and which are others with marks, from the tables of Unicode 16.0.0 that come with Python, put into another form by `tools/texts_letters.py`.
+
+    UNICODE LICENSE V3
+
+    COPYRIGHT AND PERMISSION NOTICE
+
+    Copyright © 1991-2026 Unicode, Inc.
+
+    NOTICE TO USER: Carefully read the following legal agreement. BY
+    DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+    SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+    TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+    DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of data files and any associated documentation (the "Data Files") or
+    software and any associated documentation (the "Software") to deal in the
+    Data Files or Software without restriction, including without limitation
+    the rights to use, copy, modify, merge, publish, distribute, and/or sell
+    copies of the Data Files or Software, and to permit persons to whom the
+    Data Files or Software are furnished to do so, provided that either (a)
+    this copyright and permission notice appear with all copies of the Data
+    Files or Software, or (b) this copyright and permission notice appear in
+    associated Documentation.
+
+    THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+    KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+    THIRD PARTY RIGHTS.
+
+    IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+    BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+    OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+    WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+    ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+    FILES OR SOFTWARE.
+
+    Except as contained in this notice, the name of a copyright holder shall
+    not be used in advertising or otherwise to promote the sale, use or other
+    dealings in these Data Files or Software without prior written
+    authorization of the copyright holder.

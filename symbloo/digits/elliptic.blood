@@ -33,7 +33,7 @@ fn parts_of_mean(all: [Complex], w: i64) -> (Complex, Vec<Complex>, i64) {
 }
 /// The symmetric integrals of B. C. Carlson: R_F, half the integral of 1 / sqrt ((t + x) (t + y) (t + z)) from 0 on, and R_J, 3/2 times that of the same divided by t + r, or 0 if there is no `r`.
 /// With each step the numbers come 4 times as near to each other, and when they are near enough the first terms of a series say what is left.
-fn symmetric_integrals(x: Complex, y: Complex, z: Complex, r: Option<Complex>, w: i64) -> Option<(Complex, Complex)> {
+fn symmetric_integrals(x: Complex, y: Complex, z: Complex, r: Option<Complex>, w: i64, until: u64) -> Option<(Complex, Complex)> {
     let (all, sum, p, steps): (Vec<Complex>, Complex, i64, i64) = ([x.clone(), y.clone(), z.clone()], Complex.small(0), w + 16, 0)
     if [i for i in 0..3u64 if all[i].is_zero()].len() > 1 || r is .Some(d) && d.is_zero() { return .None }
     // That number counts twice in the mean.
@@ -41,7 +41,7 @@ fn symmetric_integrals(x: Complex, y: Complex, z: Complex, r: Option<Complex>, w
     // One that is much larger or smaller than the others comes near to them by 2 digits with each step.
     let most = 2 * w
     for a in all { if !a.is_zero() { most = std.num.max(most, 2 * w + a.size().abs()) } }
-    while steps < most {
+    while steps < most && !is_late(until) {
         let (mean, parts, far) = parts_of_mean(all, p)
         if 6 * far < -w - 8 {
             if r is .None { return .Some((last_terms(mean, parts, p), sum)) }
@@ -84,11 +84,37 @@ fn Complex.arc_by_root(e: Complex, w: i64) -> Option<Complex> {
     .Some(sum)
 }
 
+/// 1 - k s^2 for the squares of a sine and its cosine. Far from the real numbers both are large, and nearly cancel in c^2 + (1 - k) s^2. Near pi/2 it is 1 and s^2 that do.
+fn Complex.less_from_1(k: Complex, sine: Complex, cosine: Complex, w: i64) -> Complex {
+    let one = Complex.small(1)
+    if sine.size() > 1 { one.sub(k.mul(sine, w), w) } else { cosine.add(one.sub(k, EXACT_BITS).mul(sine, w), w) }
+}
+/// Whether these numbers and 1 lie on one side of a line through 0. Then the steps of `symmetric_integrals` never go around 0, and R_J is what it is defined as. The numbers below 0 belong to the upper side.
+fn are_on_one_side(all: [Complex]) -> bool {
+    let (low, high) = (0.0f64, 0.0f64)
+    for z in all { if !z.is_zero() { let angle = z.arg(53).to_f64(); low = std.f64.min(low, angle); high = std.f64.max(high, angle) } }
+    low == 0.0 || high == 0.0 || high - low < 3.14159265
+}
+/// pi/2 / (sqrt (1 - n) sqrt (1 - m / n)): by so much the complete integral of the third kind jumps to either side for an `n` above 1.
+fn Complex.half_turn_of_pi(n: Complex, m: Complex, w: i64) -> (Complex, i64) {
+    let (one, quarter) = (Complex.small(1), Complex.real(Real.pi(w).shift(-1)))
+    let rest = one.sub(m.div(n, w), w)
+    let y = quarter.div(one.sub(n, EXACT_BITS).sqrt(w).mul(rest.sqrt(w), w), w)
+    (y.clone(), y.size() - std.num.min(rest.size(), 0) + 4 - w)
+}
+/// The complete one by that for m / n, where the steps are good: K (m) less that, and half a jump.
+fn pi_by_other(n: Complex, m: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (p, one) = (w + 24, Complex.small(1))
+    let other = m.div(n, p)
+    if !are_on_one_side([one.sub(m, p), one.sub(other, p)]) { return .None }
+    let (rest, (jump, off)) = (difference_of(m.elliptic(true, p)?, elliptic_to(.None, .Some(other), m, p, until)?, p)?, n.half_turn_of_pi(m, p))
+    difference_of(rest, (jump.neg(), off), p)
+}
 /// The integral of the third kind for `n` and `m`: with s = sin z, x = cos^2 z and y = 1 - m s^2 it is s R_F (x, y, 1) + n/3 s^3 R_J (x, y, 1, 1 - n s^2), and that up to pi/2 if there is no `z`.
 /// That of the first kind is it for an `n` of 0,
 /// and that of the second kind, for `.None`, has -m/3 s^3 R_J (x, y, 1, 1) behind the plus. Each half turn of the angle adds twice the complete one.
-fn elliptic_to(z: Option<Complex>, n: Option<Complex>, m: Complex, w: i64) -> Option<(Complex, i64)> {
-    let (one, p, turns, sine, x) = (Complex.small(1), w + 24, Whole.of(0), Complex.small(1), Complex.small(0))
+fn elliptic_to(z: Option<Complex>, n: Option<Complex>, m: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, p, turns, sine, x, clear) = (Complex.small(1), w + 24, Whole.of(0), Complex.small(1), Complex.small(0), true)
     if z is .Some(angle) {
         if angle.is_zero() { return angle.clone().with_all(w) }
         p += std.num.max(angle.re.size(), 0)
@@ -97,22 +123,30 @@ fn elliptic_to(z: Option<Complex>, n: Option<Complex>, m: Complex, w: i64) -> Op
         let cosine = rest.cos(p)?
         sine = rest.sin(p)?
         x = cosine.mul(cosine, p)
+        // Above and below the real numbers they jump at every odd quarter of a turn.
+        clear = angle.im.is_zero() || Real.pi(p).shift(-1).sub(rest.re.abs(), p).size() > -w
     } else if n is .None || n is .Some(k) && k.is_zero() { return m.elliptic(n is .Some(_), w) }
-    else if n is .Some(k) && k.im.is_zero() && m.im.is_zero() && k.re > Real.small(1) && m.re < Real.small(1) && !m.is_zero() {
-        // Beyond 1 it is K (m) less that for m / n, the value between both sides, and pi/2 sqrt (n / ((n - 1) (n - m))) I less for the side that counts.
-        let root = k.div(k.sub(one, EXACT_BITS).mul(k.sub(m, EXACT_BITS), EXACT_BITS), p).sqrt(p)
-        let (y, off) = difference_of(m.elliptic(true, p)?, elliptic_to(.None, .Some(m.div(k, p)), m, p)?, p)?
-        return .Some((Complex { re: y.re.clone(), im: root.re.mul(Real.pi(p), p).shift(-1).neg() }, std.num.max(off, root.size() + 2 - w)))
-    }
     let square = sine.mul(sine, p)
-    let y = x.add(one.sub(m, EXACT_BITS).mul(square, p), p)
-    let (c, r) = if n is .Some(k) { (k.clone(), x.add(one.sub(k, EXACT_BITS).mul(square, p), p)) } else { (m.neg(), one.clone()) }
-    // Where it is not clear that R_J goes around what it has to there is no value.
-    if n is .Some(k) && !k.is_zero() && (r.re.sign() <= 0 || y.re.sign() < 0 || x.re.sign() < 0) { return .None }
-    let (f, j) = symmetric_integrals(x, y, one, if c.is_zero() { Option.None } else { Option.Some(r.clone()) }, p)?
+    let y = m.less_from_1(square, x, p)
+    let (c, r) = if n is .Some(k) { (k.clone(), k.less_from_1(square, x, p)) } else { (m.neg(), one.clone()) }
+    // With the real numbers, for which 1 - n t^2 is 0 on the way for an `n` above 1, goes the value between both sides of that. The side that the steps of R_J have to take goes with `y`. Only for an `m` of 0 the complete one is pi / (2 sqrt (1 - n)) there, too.
+    let between = n is .Some(k) && k.im.is_zero() && r.im.is_zero() && r.re.sign() < 0 && !(m.im.is_zero() && y.re.sign() < 0) && !(z is .None && m.is_zero())
+    if between && y.im.sign() < 0 { let (v, off) = elliptic_to(z, n, m.conjugate(), w, until)?; return .Some((v.conjugate(), off)) }
+    if n is .Some(k) && !k.is_zero() && !are_on_one_side([x.clone(), y.clone(), r.clone()]) { return if z is .None { pi_by_other(k, m, w, until) } else { .None } }
+    let (f, j) = symmetric_integrals(x, y, one, if c.is_zero() { Option.None } else { Option.Some(r.clone()) }, p, until)?
     let (first, more) = (sine.mul(f, p), c.mul(square, p).mul(sine, p).mul(j, p).over(Complex.small(3), p))
     let (sum, off) = (first.add(more, p), std.num.max(first.size(), more.size()) - std.num.min(std.num.min(y.size(), r.size()), 0) + 8 - p)
-    if turns.is_zero() { return .Some((sum, off)) }
-    let ((whole, off_b), times) = (elliptic_to(.None, n, m, w)?, Real.of(turns).shift(1))
+    if between {
+        let (jump, off_j) = c.half_turn_of_pi(m, p)
+        let (rest, off_r) = difference_of((sum, off), (if sine.re.sign() < 0 { jump.neg() } else { jump.clone() }, off_j), p)?
+        sum = if m.im.is_zero() { Complex.real(rest.re.clone()) } else { rest.clone() }
+        off = off_r
+    }
+    // They also jump where y is below 0. If nobody knows on which side of such a place it lies nothing is certain.
+    clear = clear && (y.im.is_zero() || y.re.sign() > 0 || y.im.size() > y.size() - w)
+    if z is .None { return .Some((sum.clone(), if clear { off } else { std.num.max(sum.size(), 1) + 4 })) }
+    if clear && turns.is_zero() { return .Some((sum, off)) }
+    let ((whole, off_b), times) = (elliptic_to(.None, n, m, w, until)?, Real.of(turns).shift(1))
+    if !clear { off = std.num.max(sum.size(), whole.size()) + 3 }
     .Some((sum.add(whole.mul(Complex.real(times.clone()), p), p), std.num.max(off, off_b + times.size()) + 1))
 }

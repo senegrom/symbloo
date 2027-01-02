@@ -1,0 +1,48 @@
+/// Whole numbers as texts: digits in any base, and Roman numerals.
+// After StringFunctions.java and OutputFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `IntegerString(n, base, many)`: the digits without the sign, filled up with 0 or cut to the last ones.
+fn Kernel.integer_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(n) = k.whole_number(k.arg(t, 0)) else { if k.is_number(k.arg(t, 0)) { k.say("IntegerString::int: A whole number is expected instead of ${k.shown(k.arg(t, 0))}.") }; return .None }
+    if k.len(t) == 2 && k.text_of(k.arg(t, 1)) == "Roman" {
+        // Above that a line over the numerals says that they count a thousand times.
+        let small = n.abs().to_i64() ?? 5000
+        return if small < 5000 { .Some(k.text(roman_text(small))) } else { .None }
+    }
+    let base = if k.len(t) > 1 { k.small(k.arg(t, 1)) ?? 0 } else { 10 }
+    if base < 2 || base > 36 { return .None }
+    let digits = n.abs().to_big().to_str_radix(base.to_u32())
+    if k.len(t) == 3 {
+        let many = k.small(k.arg(t, 2)) ?? -1
+        if many < 0 { return .None }
+        k.check_bytes(many.to_u64())?
+        digits = if digits.len() > many.to_u64() { digits[digits.len() - many.to_u64()..].clone() } else { "${"0".repeat(many.to_u64() - digits.len())}$digits" }
+    }
+    .Some(k.made_text(digits)?)
+}
+
+const ROMAN: [(i64, str); 13] = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+/// 0 is `N`, for nulla.
+fn roman_text(n: i64) -> str { if n == 0 { return "N" }; let (rest, s) = (n % 1000, "M".repeat((n / 1000).to_u64())); for (value, sign) in ROMAN { while rest >= value { s.push(sign); rest -= value } }; s }
+/// `RomanNumeral(n)`, without the sign.
+fn Kernel.roman_numeral(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(n) = k.whole_number(k.arg(t, 0)) else { return .None }
+    let small = n.abs().to_i64() ?? std.i64.MAX
+    k.check_bytes((small / 1000).to_u64())?
+    .Some(k.made_text(roman_text(small))?)
+}
+/// `FromRomanNumeral("MIM")` is 1999: what stands before something larger is taken away from it.
+fn Kernel.from_roman_numeral(mut k: Kernel, t: Term) -> Option<Term> {
+    if k.for_each_text(t, false) is .Some(all) { return .Some(all) }
+    let x = k.arg(t, 0)
+    if !k.is_text(x) { return .None }
+    if k.text_of(x) == "N" { return .Some(ZERO) }
+    let (sum, before) = (0i64, 0i64)
+    for c in characters_in(std.text.upper(k.text_of(x))) {
+        let value = match c { 'I' => 1i64, 'V' => 5, 'X' => 10, 'L' => 50, 'C' => 100, 'D' => 500, 'M' => 1000, _ => { k.say("FromRomanNumeral::nrom: ${k.shown(x)} is no Roman numeral."); return .Some(Term.of(THE_FAILED)) } }
+        sum += if before < value { value - 2 * before } else { value }
+        before = value
+    }
+    .Some(k.whole(sum))
+}

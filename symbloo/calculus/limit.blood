@@ -24,6 +24,8 @@ fn Kernel.limit(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     }
     if k.what(y) == LIST { let each: Vec<Term> = []; for a in k.args(y) { let args = k.args(t); args[0] = a; each.push(k.make(LIMIT, args)) }; return .Some(k.make(LIST, each)) }
     let (x, a) = (k.arg(rule, 0), k.arg(rule, 1))
+    // Near the place `x` is real, which can decide conditions in `y`.
+    if k.has_part(y, Term.of(PIECEWISE)) { y = k.with_known(y, k.facts_in(k.make(ELEMENT, [x, Term.of(REALS)]))?)? }
     if k.is_beyond(assumed, x, a)? is .Some(above) { return if side == 0 { k.limit_to(y, x, a, if above { -1 } else { 1 })? } else { .None } }
     if k.has_part(assumed, x) { return .None }
     if k.for_all_signs(t, assumed)? is .Some(z) { return if z == t { .None } else { .Some(z) } }
@@ -31,8 +33,11 @@ fn Kernel.limit(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     // What is assumed is that some letters are above 0, or nobody can do anything with it here. It has to be the same for several numbers.
     let (letters, all): (Vec<(Term, Term)>, Vec<Term>) = ([], [])
     k.add_unknowns(y, mut letters, mut Map.new())?
-    for i in [0u64, 1, 3, 4] {
-        let values = k.numbers_above(letters, [], i)?
+    let sets: Vec<Vec<(Term, Term)>> = []
+    for i in [0u64, 1, 3, 4] { sets.push(k.numbers_above(letters, [], i)?) }
+    // A letter about which nothing is said may as well be below 0.
+    for (c, _) in letters { if c != x && !k.has_part(assumed, c) { let turned = [if v.0 == c { (c, k.negated(v.1)?) } else { v } for v in sets[0]]; sets.push(turned) } }
+    for values in move sets {
         if !k.fits(assumed, values)? { continue }
         let before = std.mem.replace(mut k.work.given, move values)
         let found = try k.limit_to(y, x, a, side)

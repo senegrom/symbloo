@@ -4,14 +4,18 @@ namespace symbloo
 
 /// Whether all arguments are numbers, and one of them a decimal.
 fn Kernel.is_of_decimals(k: Kernel, t: Term) -> bool { k.args(t).any({ a => k.is_decimal(a) }) && k.args(t).all({ a => k.is_number(a) }) }
-/// One of these functions for numbers of which one is a decimal. As far as the same is known for exact ones it is that rounded.
+/// One of these functions for numbers of which one is a decimal. As far as the same is known for exact ones it is that rounded. But large orders are worked
+/// out with digits at once, for `LegendreP(1000, 0.3)` has some ten thousand digits exactly.
 fn Kernel.special_of_decimals(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.args(t).any({ a => k.is_long(a) }) && !k.args(t).any({ a => k.is_double(a) }) { return k.by_right_digits(t)? }
     let exact: Vec<Term> = []
+    if k.number_of(k.arg(t, 0)) is .Some(n) && n.to_f64s().0.abs() > 100.0 && k.by_doubles(t)? is .Some(y) { return .Some(y) }
     for a in k.args(t) { let .Some(n) = k.exactly(a) else { return .None }; exact.push(n) }
     let u = k.evaluate(k.apply(k.head(t), exact))?
-    if k.number_of(u) is .Some(n) { let y = n.to_decimal(); return .Some(k.number(move y)) }
+    // A value that is too large for a double has as many digits as come from those of the arguments.
+    if k.number_of(u) is .Some(n) { let (re, im) = n.to_f64s(); if !re.is_finite() || !im.is_finite() { return k.by_right_digits(k.with_known_digits(t))? }; let y = n.to_decimal(); return .Some(k.number(move y)) }
     if k.what(u) == DIRECTED_INFINITY || u == Term.of(INDETERMINATE) { return .Some(u) }
-    let y: Option<Term> = if k.what(u) != k.what(t) && k.value_with(u, 64)? is .Some(z) { let n = z.doubles(); .Some(k.number(move n)) } else { k.by_doubles(t)? }
+    let y: Option<Term> = if k.what(u) != k.what(t) && k.value_with(u, 64)? is .Some(z) && z.re.x.size() < 1024 && z.im.x.size() < 1024 { let n = z.doubles(); .Some(k.number(move n)) } else { k.by_doubles(t)? }
     // A complex value that is too large for doubles stays as it is.
     if y is .Some(z) && k.what(z) == DIRECTED_INFINITY && k.args(z).is_empty() { .None } else { y }
 }
@@ -22,47 +26,82 @@ fn Digits.special(mut d: Digits, name: u32, args: Vec<Close>) -> Option<Close> {
     let w = if sure { d.w } else { d.w + 48 }
     let on_axes = args.all({ a => !(a.axis() is .Neither) })
     // Each part has its own digits only if the arguments are exactly known. And rounding can have moved something to a place where there is no value.
-    let .Some((y, last_re, last_im)) = special_value(name, middles, w, sure) else { return if sure { .None } else { d.leave_open() } }
+    let .Some((y, last_re, last_im)) = special_value(name, middles, w, sure, d.until) else { return if sure { .None } else { d.leave_open() } }
     // For numbers on the axes a part that is exactly 0 in the middle and beside it is that everywhere. Where nothing is certain at all it is a 0 that has not been found, for real numbers most likely a real one.
     let (off, no_re, no_im) = (Real.small(0), on_axes && y.re.is_zero(), on_axes && y.im.is_zero())
     if no_re && no_im && last_re > -EXACT_BITS { no_re = false; no_im = args.all({ a => a.is_real() }) }
-    if sure && (!no_re && is_open(y.re, last_re) || !no_im && is_open(y.im, last_im)) { return d.leave_open() }
+    // Of exact numbers both parts are to be known, and of others at least one.
+    let (open_re, open_im) = (!no_re && is_open(y.re, last_re), !no_im && is_open(y.im, last_im))
+    if (open_re || open_im) && (sure || (open_re || no_re) && (open_im || no_im)) { return d.leave_open() }
+    // One after the other they are moved and stay there, for where two of them make a 0, as poles of gammas below the line, moving one alone would change nothing.
+    let (place, before) = ([z.clone() for z in middles], y.clone())
     for i in 0..args.len() {
         let by = args[i].off()
         if by.is_zero() { continue }
         if by.size() > -20 { return d.leave_open() }
-        // Along its axis, for beside that each part of the result would have to have its own digits. But something that can lie on either side of the real numbers can be on either side of a jump along them.
-        let step = Complex.real(by.shift(8))
-        let steps: Vec<Complex> = if args[i].axis() is .Imaginary { [step.turned()] } else if args[i].im.is_split() { [step.clone(), step.turned(), step.turned_back()] } else { [step.clone()] }
-        for to in steps {
-            let moved = [z.clone() for z in middles]
-            moved[i] = moved[i].add(to, EXACT_BITS)
-            let .Some((there, off_re, off_im)) = special_value(name, moved, w, false) else { return d.leave_open() }
+        if is_error_function(name) {
+            if by.size() + middles[i].size() > -4 { return d.leave_open() }
+            off = off.add(by.mul(middles[i].slope_of_error(name)?, ROUGH).shift(2), ROUGH)
+            continue
+        }
+        let (steps, j, next) = (args[i].ways_off(name, by.shift(8)), 0u64, before.clone())
+        while j < steps.len() {
+            let moved = [z.clone() for z in place]
+            moved[i] = moved[i].add(steps[j], EXACT_BITS)
+            let .Some((there, off_re, off_im)) = special_value(name, moved, w, false, d.until) else { return d.leave_open() }
             // So near to a place where it is infinite nothing can be said.
             if there.size() < y.size() - 1 { return d.leave_open() }
-            off = off.add(there.sub(y, w).most().add(Real.small(1, std.num.max(off_re, off_im)), ROUGH), ROUGH)
+            let change = there.sub(before, w).most().add(Real.small(1, std.num.max(off_re, off_im)), ROUGH)
+            if j == 0 { next = there.clone() }
+            // Where it changes so much it can go up and down on the way, and a single place does not say how far.
+            if j == 0 && change.size() > y.size() - 20 { for n in [-256i64, 97, -181] { steps.push(steps[0].mul(Complex.small(n, -8), ROUGH)) } }
+            off = off.add(change, ROUGH)
             no_re = no_re && there.re.is_zero()
             no_im = no_im && there.im.is_zero()
+            j += 1
         }
+        place[i] = place[i].add(steps[0], EXACT_BITS)
+        before = move next
     }
+    // That is so beside a jump, for example, where one side is as good as the other.
+    if off.size() >= y.size() && off.size() > -60 { return d.leave_open() }
     .Some(Close { re: d.part_of_value(y.re, off.add(Real.small(1, last_re), ROUGH), no_re), im: d.part_of_value(y.im, off.add(Real.small(1, last_im), ROUGH), no_im) })
+}
+/// To where such a number can be moved to see what becomes of a function. Along its axis, for beside that each part of the result would have to have its own digits. But something that can lie on either side of the real numbers can be on either side of a jump along them.
+fn Close.ways_off(z: Close, name: u32, by: Real) -> Vec<Complex> {
+    let (step, upright) = (Complex.real(by.clone()), z.axis() is .Imaginary)
+    let way = if upright { step.turned() } else { step.clone() }
+    let x = if upright { z.im.x.clone() } else { z.re.x.clone() }
+    // At whole numbers many of them jump or begin to be complex, and some do elsewhere, too. There both sides count.
+    let elsewhere = match name { PRODUCT_LOG | ELLIPTIC_K | ELLIPTIC_E | ELLIPTIC_F | ELLIPTIC_PI | FIBONACCI | LUCAS_L => true, _ => x.sub(Real.of(x.nearest()), ROUGH).size() <= by.size() + 1 }
+    let all = if elsewhere { [way.clone(), way.neg()].to_vec() } else { [way.clone()].to_vec() }
+    if !upright && z.im.is_split() { all.append_move([step.turned(), step.turned_back()]) }
+    all
+}
+/// Far from 0 these change so quickly that a step would lead to any place of a wave, but how quickly that is is known: for `Erf(z)` 2 / sqrt pi e^(-z^2), and for `FresnelC(z)` cos (pi z^2 / 2).
+fn is_error_function(name: u32) -> bool { match name { ERF | ERFC | ERFI | FRESNEL_C | FRESNEL_S => true, _ => false } }
+fn Complex.slope_of_error(z: Complex, name: u32) -> Option<Real> {
+    // Nothing that is of use has more than 40 digits before the point there, and those behind it count as well.
+    let w = ROUGH + 40
+    let (x, y) = (z.re.mul(z.re, w), z.im.mul(z.im, w))
+    (match name { ERF | ERFC => y.sub(x, w), ERFI => x.sub(y, w), _ => z.re.mul(z.im, w).abs().mul(Real.pi(w), w) }).exp(ROUGH)
 }
 /// Whether nothing is known of a part that can be off by 2^last, though it need not be smaller than any double.
 fn is_open(x: Real, last: i64) -> bool { x.size() < last && last > -1080 }
 /// One of the two parts, which is exactly 0 if there is none. A part of which nothing is certain is about 0.
-fn Digits.part_of_value(d: Digits, x: Real, off: Real, none: bool) -> Span { if none { Span.exact(Real.small(0)) } else { Span.of(if x.size() < off.size() { Real.small(0) } else { x.clone() }, off, d.w) } }
+fn Digits.part_of_value(d: Digits, x: Real, off: Real, none: bool) -> Span { if none { Span.exact(Real.small(0)) } else if x.size() < off.size() { Span.of(Real.small(0), off.add(x.abs(), ROUGH), d.w) } else { Span.of(x.clone(), off, d.w) } }
 /// So many binary digits more are tried: it is not so far from the largest double to the smallest one.
 const BEYOND_DOUBLES: i64 = 2200
 /// The function with `bits` good digits, and the powers of 2 by which its parts may be off. The digits count from the first one of the larger part,
 /// or with `each` for each part by itself, but for one that is exactly 0. After very many more it is what
 /// it is: something of which nothing is certain then is most likely 0, as `ChebyshevT(1.5, 0.5)`.
-fn special_value(name: u32, args: [Complex], bits: i64, each: bool) -> Option<(Complex, i64, i64)> {
+fn special_value(name: u32, args: [Complex], bits: i64, each: bool, until: u64 = std.u64.MAX) -> Option<(Complex, i64, i64)> {
     // The terms of these series are up to e^|z| before they cancel, but far from 0 there is another one.
     let more = match name { BESSEL_J | BESSEL_Y | BESSEL_I | BESSEL_K if args.len == 2 && !args[0].is_wave(args[1], bits + SPARE_BITS + 100) => (args[1].to_size().min(5000.0) * 1.45).to_i64(), _ => 0 }
     let (start, on_axes) = (bits + SPARE_BITS + more, args.all({ z => z.re.is_zero() || z.im.is_zero() }))
     let w = start
     while true {
-        let (y, off) = special_about(name, args, w)?
+        let (y, off) = special_about(name, args, w, until)?
         let (re, im) = (y.re.size(), y.im.size())
         let good = (if each && !(on_axes && (y.re.is_zero() || y.im.is_zero())) { std.num.min(re, im) } else { std.num.max(re, im) }) - off
         // Rounded each part is off by as much as its last digit counts.
@@ -73,7 +112,7 @@ fn special_value(name: u32, args: [Complex], bits: i64, each: bool) -> Option<(C
 }
 
 /// The function with some `w` digits, and the power of 2 by which it may be off.
-fn special_about(name: u32, args: [Complex], w: i64) -> Option<(Complex, i64)> {
+fn special_about(name: u32, args: [Complex], w: i64, until: u64 = std.u64.MAX) -> Option<(Complex, i64)> {
     // Whatever is so large or so small has no exact sum with 1, for nobody has room for its digits.
     if args.to_vec().any({ z => [z.re.clone(), z.im.clone()].any({ x => !x.is_zero() && x.size().abs() > 1 << 22 }) }) { return .None }
     let v = args[0]
@@ -82,15 +121,18 @@ fn special_about(name: u32, args: [Complex], w: i64) -> Option<(Complex, i64)> {
     let next = z.add(one, EXACT_BITS)
     match name {
         GAMMA if n == 1 => z.gamma(w)?.with_all(w)
-        GAMMA if n == 2 => v.gamma_from(z, w)
-        GAMMA if n == 3 => difference_of(v.gamma_from(args[1], w)?, v.gamma_from(z, w)?, w)
+        GAMMA if n == 2 => v.gamma_from(z, w, until)
+        GAMMA if n == 3 => difference_of(v.gamma_from(args[1], w, until)?, v.gamma_from(z, w, until)?, w)
         LOG_GAMMA if n == 1 => z.ln_gamma(w)?.with_all(w)
         FACTORIAL if n == 1 => next.gamma(w)?.with_all(w)
         // 2^(z/2) (2/pi)^((1 - cos (pi z)) / 4) gamma (1 + z/2)
         FACTORIAL2 if n == 1 => {
-            let half = z.shift(-1)
-            let turn = one.sub(z.add(Complex.small(1, -1), EXACT_BITS).sin_pi(p)?, p).shift(-2)
-            let power = Complex.small(2).pow(half, p)?.mul(Complex.real(Real.small(2).div(Real.pi(p), p)).pow(turn, p)?, p)
+            let (half, beside) = (z.shift(-1), z.add(Complex.small(1, -1), EXACT_BITS))
+            // Beside the real numbers the cosine is large, and what it and 2 / pi are off by counts in the power as often as that.
+            let more = std.num.max(beside.sin_pi(ROUGH)?.size(), 0)
+            if more > LONGEST_SERIES { return .None }
+            let turn = one.sub(beside.sin_pi(p + more)?, p + more).shift(-2)
+            let power = Complex.small(2).pow(half, p)?.mul(Complex.real(Real.small(2).div(Real.pi(p + more), p + more)).pow(turn, p)?, p)
             power.mul(half.add(one, EXACT_BITS).gamma(p)?, p).with_all(w)
         }
         BINOMIAL if n == 2 => quotient_of_gammas([v.add(one, EXACT_BITS)], [next, v.sub(z, EXACT_BITS).add(one, EXACT_BITS)], w)?.with_all(w)
@@ -101,8 +143,8 @@ fn special_about(name: u32, args: [Complex], w: i64) -> Option<(Complex, i64)> {
         }
         POCHHAMMER if n == 2 => quotient_of_gammas([v.add(z, EXACT_BITS)], [v.clone()], w)?.with_all(w)
         BETA if n == 2 => quotient_of_gammas([v.clone(), z.clone()], [v.add(z, EXACT_BITS)], w)?.with_all(w)
-        BETA if n == 3 => beta_from_0(v, args[1], z, w)
-        BETA if n == 4 => beta_between(v, args[1], args[2], z, w)
+        BETA if n == 3 => beta_from_0(v, args[1], z, w, until)
+        BETA if n == 4 => beta_between(v, args[1], args[2], z, w, until)
         // At this place alone it is not what it is beside it, -1/2.
         CATALAN_NUMBER if n == 1 && next.is_zero() => z.clone().with_all(w)
         CATALAN_NUMBER if n == 1 => {
@@ -110,7 +152,7 @@ fn special_about(name: u32, args: [Complex], w: i64) -> Option<(Complex, i64)> {
             Complex.small(4).pow(z, p)?.mul(gammas, p).over(Complex.real(Real.pi(p).sqrt(p)?), p).with_all(w)
         }
         // gamma (z + 1, -1) / e
-        SUBFACTORIAL if n == 1 => Complex.small(-1).exp(p)?.times(next.gamma_from(Complex.small(-1), w)?, p)
+        SUBFACTORIAL if n == 1 => Complex.small(-1).exp(p)?.times(next.gamma_from(Complex.small(-1), w, until)?, p)
 
         ERF if n == 1 => z.erf(w)?.with_all(w)
         ERF if n == 2 => difference_of(z.erf(w)?.with_all(w)?, v.erf(w)?.with_all(w)?, w)
@@ -121,71 +163,77 @@ fn special_about(name: u32, args: [Complex], w: i64) -> Option<(Complex, i64)> {
         // How far it is from `v` to the place where erf is `z` more. Its slope there is sqrt pi / 2 e^(y^2).
         INVERSE_ERF if n == 2 && v.im.is_zero() && z.im.is_zero() => { let y = v.re.erf(p).add(z.re, p).inverse_erf(false, w)?; let size = y.to_f64(); .Some((Complex.real(y), (size * size * 1.45).to_i64() + 2 - w)) }
 
-        ZETA if n == 1 => if z == one { .None } else if z.re > Real.small(w) { .Some((one, -w)) } else { z.zeta(one, w) }
+        ZETA if n == 1 => if z == one { .None } else if z.re > Real.small(w) { .Some((one, -w)) } else { z.zeta(one, w, until) }
         // Here the numbers below 0 count by their size.
         ZETA if n == 2 && z.im.is_zero() && z.re.sign() < 0 && z.re > Real.small(-LONGEST_SERIES) && !z.re.is_whole() => {
             let many = -(z.re.floor().to_i64()?)
-            let (sum, off) = v.zeta(z.add(Complex.small(many), EXACT_BITS), w)?
-            for i in 0..many { let y = Complex.real(z.re.add(Real.small(i), EXACT_BITS).abs()).pow(v.neg(), p)?; sum = sum.add(y, p); off = std.num.max(off, y.last_place(w)) }
+            let (sum, off) = v.zeta(z.add(Complex.small(many), EXACT_BITS), w, until)?
+            for i in 0..many { let y = Complex.real(z.re.add(Real.small(i), EXACT_BITS).abs()).pow(v.neg(), p)?; sum = sum.add(y, p); off = std.num.max(off, std.num.max(y.last_place(w), sum.last_place(w))) }
             .Some((sum, off + binary_length(many)))
         }
-        ZETA | HURWITZ_ZETA if n == 2 => if v == one { .None } else { v.zeta(z, w) }
-        POLY_GAMMA if n == 1 => z.polygamma(0, w)
-        POLY_GAMMA if n == 2 && v.is_order(1000) => z.polygamma(v.to_order(), w)
-        // The digamma function and Euler's gamma, and zeta (r) - zeta (r, v + 1). Beside 0, where these cancel, it is r zeta (r + 1) v.
-        HARMONIC_NUMBER if v.size() < -w && (n == 1 || !z.is_zero()) => { let r = if n == 1 { one.clone() } else { z.clone() }; v.mul(r, p).times(r.add(one, EXACT_BITS).zeta(one, w)?, p) }
-        HARMONIC_NUMBER if n == 1 || n == 2 && z == one => { let (y, off) = v.add(one, EXACT_BITS).polygamma(0, w)?; .Some((y.add(Complex.real(Real.euler_gamma(w)), w), std.num.max(off, 2 - w) + 1)) }
-        HARMONIC_NUMBER if n == 2 => difference_of(z.zeta(one, w)?, z.zeta(v.add(one, EXACT_BITS), w)?, w)
+        ZETA | HURWITZ_ZETA if n == 2 => if v == one { .None } else { v.zeta(z, w, until) }
+        POLY_GAMMA if n == 1 => z.polygamma(0, w, until)
+        POLY_GAMMA if n == 2 && v.is_order(1000) => z.polygamma(v.to_order(), w, until)
+        // The digamma function and Euler's gamma, and zeta (r) - zeta (r, v + 1). Beside 0, where these cancel, it is r zeta (r + 1) v - r (r + 1) / 2 zeta (r + 2) v^2, and only one of these two has a real part for an imaginary `v`.
+        HARMONIC_NUMBER if v.size() < -w => {
+            let r = if n == 1 { one.clone() } else { z.clone() }
+            let (next, half) = (r.add(one, EXACT_BITS), v.mul(v, p).mul(r, p).shift(-1).neg())
+            let ((x, off), (y, off_y)) = (v.times(r.times_zeta(w, until)?, w)?, half.times(next.times_zeta(w, until)?, w)?)
+            .Some((x.add(y, w), std.num.max(off, off_y) + 1))
+        }
+        HARMONIC_NUMBER if n == 1 || n == 2 && z == one => difference_of(v.add(one, EXACT_BITS).polygamma(0, w, until)?, Complex.real(Real.euler_gamma(p).neg()).with_all(p)?, p)
+        HARMONIC_NUMBER if n == 2 => difference_of(z.zeta(one, w, until)?, z.zeta(v.add(one, EXACT_BITS), w, until)?, w)
 
-        EXP_INTEGRAL_EI if n == 1 => z.exp_integral(w)
+        EXP_INTEGRAL_EI if n == 1 => z.exp_integral(w, until)
         EXP_INTEGRAL_E if n == 2 => {
             if z.is_zero() { return if v.re > Real.small(1) { one.over(v.sub(one, EXACT_BITS), w).with_all(w) } else { .None } }
-            let (y, off) = z.pow(v.sub(one, EXACT_BITS), p)?.times(one.sub(v, EXACT_BITS).gamma_from(z, w)?, p)?
+            if v.is_far_order(z, w) { return v.integral_by_parts(z, w) }
+            let (y, off) = z.pow(v.sub(one, EXACT_BITS), p)?.times(one.sub(v, EXACT_BITS).gamma_from(z, w, until)?, p)?
             if !v.im.is_zero() || !z.im.is_zero() || z.re.sign() > 0 { return .Some((y, off)) }
             // Left of 0 the imaginary part is -pi |z|^(v - 1) / gamma v. In that product it can be lost behind the last digit of the other one, and then look like an exact 0.
             let im = quotient_of_gammas([], [v.clone()], p)?.mul(z.neg().pow(v.sub(one, EXACT_BITS), p)?, p).mul(Complex.real(Real.pi(p)), p)
             .Some((Complex { re: y.re.clone(), im: im.re.neg() }, off))
         }
         LOG_INTEGRAL if n == 1 && z.is_zero() => z.clone().with_all(w)
-        LOG_INTEGRAL if n == 1 => { let ln = z.ln(w + 40)?; let (y, off) = ln.exp_integral(w)?; .Some((y, std.num.max(off, -w - 30 - ln.size()))) }
-        SIN_INTEGRAL if n == 1 => z.sine_integral(w)
-        COS_INTEGRAL if n == 1 => z.cos_integral(w)
-        SINH_INTEGRAL if n == 1 => z.sinh_integral(w)
-        COSH_INTEGRAL if n == 1 => z.cosh_integral(w)
+        LOG_INTEGRAL if n == 1 => { let ln = z.ln(w + 40)?; let (y, off) = ln.exp_integral(w, until)?; .Some((y, std.num.max(off, -w - 30 - ln.size()))) }
+        SIN_INTEGRAL if n == 1 => z.sine_integral(w, until)
+        COS_INTEGRAL if n == 1 => z.cos_integral(w, until)
+        SINH_INTEGRAL if n == 1 => z.sinh_integral(w, until)
+        COSH_INTEGRAL if n == 1 => z.cosh_integral(w, until)
         FRESNEL_C | FRESNEL_S if n == 1 => z.fresnel(name == FRESNEL_S, w)
         PRODUCT_LOG if n == 1 => z.product_log(0, w)
         PRODUCT_LOG if n == 2 && (v.is_order(1_000_000) || v.neg().is_order(1_000_000)) => z.product_log(v.to_order(), w)
-        BESSEL_J | BESSEL_I if n == 2 => v.bessel(z, name == BESSEL_I, w)
-        BESSEL_Y | BESSEL_K if n == 2 && !z.is_zero() => v.bessel_second(z, name == BESSEL_K, w)
+        BESSEL_J | BESSEL_I if n == 2 => v.bessel(z, name == BESSEL_I, w, until)
+        BESSEL_Y | BESSEL_K if n == 2 && !z.is_zero() => v.bessel_second(z, name == BESSEL_K, w, until)
         ELLIPTIC_K | ELLIPTIC_E if n == 1 => z.elliptic(name == ELLIPTIC_K, w)
-        ELLIPTIC_E if n == 2 => elliptic_to(.Some(v.clone()), .None, z, w)
-        ELLIPTIC_F if n == 2 => elliptic_to(.Some(v.clone()), .Some(Complex.small(0)), z, w)
-        ELLIPTIC_PI if n == 2 => elliptic_to(.None, .Some(v.clone()), z, w)
-        ELLIPTIC_PI if n == 3 => elliptic_to(.Some(args[1].clone()), .Some(v.clone()), z, w)
-        _ => polynomial_about(name, args, w)
+        ELLIPTIC_E if n == 2 => elliptic_to(.Some(v.clone()), .None, z, w, until)
+        ELLIPTIC_F if n == 2 => elliptic_to(.Some(v.clone()), .Some(Complex.small(0)), z, w, until)
+        ELLIPTIC_PI if n == 2 => elliptic_to(.None, .Some(v.clone()), z, w, until)
+        ELLIPTIC_PI if n == 3 => elliptic_to(.Some(args[1].clone()), .Some(v.clone()), z, w, until)
+        _ => polynomial_about(name, args, w, until)
     }
 }
 fn Complex.to_order(z: Complex) -> i64 { z.re.floor().to_i64() ?? 0 }
 
 /// The polynomials with names where the place is no whole number, and then they are no polynomials.
-fn polynomial_about(name: u32, args: [Complex], w: i64) -> Option<(Complex, i64)> {
+fn polynomial_about(name: u32, args: [Complex], w: i64, until: u64) -> Option<(Complex, i64)> {
     let v = args[0]
     let z = args[args.len - 1]
     let (one, p) = (Complex.small(1), w + 24)
     let next = v.add(one, EXACT_BITS)
     match name {
-        LEGENDRE_P if args.len == 2 => one.sub(z, EXACT_BITS).shift(-1).gauss(v.neg(), next, one, w)
-        LEGENDRE_P if args.len == 3 => associated_about(v, args[1], z, w)
+        LEGENDRE_P if args.len == 2 => one.sub(z, EXACT_BITS).shift(-1).gauss(v.neg(), next, one, w, until)
+        LEGENDRE_P if args.len == 3 => associated_about(v, args[1], z, w, until)
         // gamma (v + 2 s) / (gamma (v + 1) gamma (2 s)) 2F1 (-v, v + 2 s; s + 1/2; (1 - z) / 2)
         GEGENBAUER_C if args.len == 3 => {
             let s = args[1]
             let twice = s.shift(1)
             let up = v.add(twice, EXACT_BITS)
-            quotient_of_gammas([up.clone()], [next, twice], p)?.times(one.sub(z, EXACT_BITS).shift(-1).gauss(v.neg(), up, s.add(Complex.small(1, -1), EXACT_BITS), p)?, p)
+            quotient_of_gammas([up.clone()], [next, twice], p)?.times(one.sub(z, EXACT_BITS).shift(-1).gauss(v.neg(), up, s.add(Complex.small(1, -1), EXACT_BITS), p, until)?, p)
         }
         // cos (v a), 2 / v times that, and sin ((v + 1) a) / sin a with a = acos z. What the angle is off by counts as often in the result as that is large.
         CHEBYSHEV_T if args.len == 2 => { let y = v.mul(z.acos(p), p).cos(p)?; let off = std.num.max(y.size(), 1) + std.num.max(v.size(), 0) + 4 - w; .Some((y, off)) }
-        GEGENBAUER_C if args.len == 2 && !v.is_zero() => Complex.small(2).over(v, p).times(polynomial_about(CHEBYSHEV_T, args, w)?, p)
+        GEGENBAUER_C if args.len == 2 && !v.is_zero() => Complex.small(2).over(v, p).times(polynomial_about(CHEBYSHEV_T, args, w, until)?, p)
         CHEBYSHEV_U if args.len == 2 => {
             let angle = z.acos(p)
             let (above, below) = (next.mul(angle, p).sin(p)?, angle.sin(p)?)
@@ -198,24 +246,25 @@ fn polynomial_about(name: u32, args: [Complex], w: i64) -> Option<(Complex, i64)
             let (a, b, square) = (v.shift(-1).neg(), one.sub(v, EXACT_BITS).shift(-1), z.mul(z, EXACT_BITS))
             // Far to the right both would be very large: there it is (2 z)^v 2F0 (-v/2, (1 - v) / 2; ; -1 / z^2).
             let far = z.re.sign() > 0 && square.is_far(w) && square.to_size() > 4.0 * v.to_size() * v.to_size()
-            if far && one.over(square, p).neg().series([a.clone(), b.clone()], [], p) is .Some((y, off)) { return z.shift(1).pow(v, p)?.times((y.clone(), off), p) }
+            if far && one.over(square, p).neg().series([a.clone(), b.clone()], [], p, until) is .Some((y, off)) { return z.shift(1).pow(v, p)?.times((y.clone(), off), p) }
             let (g, h) = (quotient_of_gammas([], [b.clone()], p)?, z.shift(1).mul(quotient_of_gammas([], [a.clone()], p)?, p))
             if g.is_zero() && h.is_zero() { return g.with_all(w) }
-            let sum = difference_of(g.times(square.kummer(a, Complex.small(1, -1), p)?, p)?, h.times(square.kummer(b, Complex.small(3, -1), p)?, p)?, p)?
+            let sum = difference_of(g.times(square.kummer(a, Complex.small(1, -1), p, until)?, p)?, h.times(square.kummer(b, Complex.small(3, -1), p, until)?, p)?, p)?
             Complex.small(2).pow(v, p)?.mul(Complex.real(Real.pi(p).sqrt(p)?), p).times(sum, p)
         }
-        LAGUERRE_L if args.len == 2 => z.kummer(v.neg(), one, w)
+        LAGUERRE_L if args.len == 2 => z.kummer(v.neg(), one, w, until)
         LAGUERRE_L if args.len == 3 => {
             let a = args[1].add(one, EXACT_BITS)
-            quotient_of_gammas([v.add(a, EXACT_BITS)], [next, a.clone()], p)?.times(z.kummer(v.neg(), a, p)?, p)
+            quotient_of_gammas([v.add(a, EXACT_BITS)], [next, a.clone()], p)?.times(z.kummer(v.neg(), a, p, until)?, p)
         }
         // (r^v - cos (pi v) / r^v) / (r + 1/r) with r = (x + sqrt (x^2 + 4)) / 2, where `x` is 1 if there is none, and for Lucas the sum of both
         FIBONACCI | LUCAS_L => {
             let x = if args.len == 2 { z.clone() } else { one.clone() }
             let root = x.mul(x, EXACT_BITS).add(Complex.small(4), p).sqrt(p)
             if root.is_zero() { return .None }
-            // Left of 0 the two nearly cancel, and (root + x) (root - x) is 4.
-            let up = (if x.re.sign() < 0 { Complex.small(2).div(root.sub(x, p), p) } else { x.add(root, p).shift(-1) }).pow(v, p)?
+            // The product of these two is 4, so if one of them is small its parts nearly cancel.
+            let (sum, less) = (x.add(root, p), root.sub(x, p))
+            let up = (if sum.size() < less.size() { Complex.small(2).div(less, p) } else { sum.shift(-1) }).pow(v, p)?
             let down = v.add(Complex.small(1, -1), EXACT_BITS).sin_pi(p)?.div(up, p)
             let size = std.num.max(up.size(), down.size()) + 6 + std.num.max(v.size(), 0) - p
             .Some(if name == LUCAS_L { (up.add(down, p), size) } else { (up.sub(down, p).div(root, p), size - root.size() + 2) })
@@ -226,33 +275,33 @@ fn polynomial_about(name: u32, args: [Complex], w: i64) -> Option<(Complex, i64)
 
 /// The function of Legendre with a second number `m`: for a whole one above 0 (-1)^m (1 + z)^(m/2) (1 - z)^(m/2) gamma (v + m + 1) / (2^m m! gamma (v - m + 1)) 2F1 (m - v, m + v + 1; m + 1; (1 - z) / 2), and for all others
 /// ((1 + z) / (1 - z))^(m/2) / gamma (1 - m) 2F1 (-v, v + 1; 1 - m; (1 - z) / 2).
-fn associated_about(v: Complex, m: Complex, z: Complex, w: i64) -> Option<(Complex, i64)> {
+fn associated_about(v: Complex, m: Complex, z: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     // It is the same for -v - 1.
-    if v.re < Real.small(-1, -1) { return associated_about(v.neg().sub(Complex.small(1), EXACT_BITS), m, z, w) }
+    if v.re < Real.small(-1, -1) { return associated_about(v.neg().sub(Complex.small(1), EXACT_BITS), m, z, w, until) }
     let (one, p, half) = (Complex.small(1), w + 24, m.shift(-1))
     let (next, rest) = (v.add(one, EXACT_BITS), one.sub(z, EXACT_BITS))
     let side = one.add(z, EXACT_BITS).pow(half, p)?
     if !m.is_order(LONGEST_SERIES) || m.is_zero() {
         let c = one.sub(m, EXACT_BITS)
-        return quotient_of_gammas([], [c.clone()], p)?.mul(side, p).mul(rest.pow(half.neg(), p)?, p).times(rest.shift(-1).gauss(v.neg(), next, c, p)?, p)
+        return quotient_of_gammas([], [c.clone()], p)?.mul(side, p).mul(rest.pow(half.neg(), p)?, p).times(rest.shift(-1).gauss(v.neg(), next, c, p, until)?, p)
     }
     let c = one.add(m, EXACT_BITS)
     let front = quotient_of_gammas([next.add(m, EXACT_BITS)], [c.clone(), next.sub(m, EXACT_BITS)], p)?.shift(-m.to_order()).mul(side, p).mul(rest.pow(half, p)?, p)
-    (if half.is_whole() { front } else { front.neg() }).times(rest.shift(-1).gauss(m.sub(v, EXACT_BITS), m.add(next, EXACT_BITS), c, p)?, p)
+    (if half.is_whole() { front } else { front.neg() }).times(rest.shift(-1).gauss(m.sub(v, EXACT_BITS), m.add(next, EXACT_BITS), c, p, until)?, p)
 }
 /// The integral of t^(a - 1) (1 - t)^(b - 1) from `y` to `z`.
-fn beta_between(y: Complex, z: Complex, a: Complex, b: Complex, w: i64) -> Option<(Complex, i64)> {
-    if !a.is_pole_of_gamma() { return difference_of(beta_from_0(z, a, b, w)?, beta_from_0(y, a, b, w)?, w) }
+fn beta_between(y: Complex, z: Complex, a: Complex, b: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if !a.is_pole_of_gamma() { return difference_of(beta_from_0(z, a, b, w, until)?, beta_from_0(y, a, b, w, until)?, w) }
     // Both are infinite then, but not their difference, and it is nearly that for an `a` beside. How nearly is seen from another one, twice as far away.
     let (step, p) = (Complex.small(1, -w), 2 * w + 32)
-    let ((x, off), (other, _)) = (beta_between(y, z, a.add(step, EXACT_BITS), b, p)?, beta_between(y, z, a.add(step.shift(1), EXACT_BITS), b, p)?)
+    let ((x, off), (other, _)) = (beta_between(y, z, a.add(step, EXACT_BITS), b, p, until)?, beta_between(y, z, a.add(step.shift(1), EXACT_BITS), b, p, until)?)
     .Some((x, std.num.max(off, other.sub(x, w).size() + 2)))
 }
 /// The incomplete beta function, z^a / a 2F1 (a, 1 - b; a + 1; z).
-fn beta_from_0(z: Complex, a: Complex, b: Complex, w: i64) -> Option<(Complex, i64)> {
+fn beta_from_0(z: Complex, a: Complex, b: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     let (one, p) = (Complex.small(1), w + 8)
     if a.is_zero() { return .None }
     let front = z.pow(a, p)?.over(a, p)
     if z.is_zero() { return front.with_all(w) }
-    front.times(z.gauss(a, one.sub(b, EXACT_BITS), a.add(one, EXACT_BITS), p)?, p)
+    front.times(z.gauss(a, one.sub(b, EXACT_BITS), a.add(one, EXACT_BITS), p, until)?, p)
 }
