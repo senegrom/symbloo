@@ -137,24 +137,36 @@ fn Kernel.inverse(mut k: Kernel, m: Term) -> Option<Term> fails { GivenUp } {
 }
 /// `RowReduce(m)`, `MatrixRank(m)` and `NullSpace(m)`
 fn Kernel.by_rows(mut k: Kernel, t: Term, m: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(t) == MATRIX_RANK && k.what(m) == LIST && k.len(m) > 0 && k.args(m).all({ r => r == k.make(LIST, []) }) { return .Some(ZERO) }
     let .Some(rows) = k.rows_in(m) else { return .None }
     let columns = rows[0].len()
     if k.what(t) == MATRIX_RANK && k.notes[m.at.to_u64()].long && k.rank_by_digits(m, 1, true)? is .Some(rank) { return .Some(rank) }
     let .Some(r) = k.reduced_rows(rows, columns, k.what(t) != ROW_REDUCE)? else { return .None }
-    .Some(match k.what(t) { ROW_REDUCE => k.matrix(r.rows), MATRIX_RANK => k.whole(r.pivots.len().to_i64()), _ => { let all = k.null_space(r, columns); k.make(LIST, all) } })
+    .Some(match k.what(t) { ROW_REDUCE => k.matrix(r.rows), MATRIX_RANK => k.whole(r.pivots.len().to_i64()), _ => {
+        // A matrix with fractions keeps them in the vectors.
+        let keep = rows.any({ row => row.any({ a => k.denominator_in(a) is .Some(d) && !d.is_one() }) })
+        let all = k.null_space(r, columns, keep)
+        if !keep { all = [k.make(LIST, k.without_denominators(k.args(v))) for v in all] }
+        k.singular_null_space(rows, all)? ?? k.make(LIST, all)
+    } })
 }
-/// The vectors that a matrix makes 0, by its reduced rows: one for each column without a pivot, in which that column has a 1, and the last one first. Fractions are multiplied away.
-fn Kernel.null_space(mut k: Kernel, r: Reduced, columns: u64) -> Vec<Term> {
+/// Exact numbers, multiplied by their common denominator; anything else stays.
+fn Kernel.without_denominators(mut k: Kernel, v: Vec<Term>) -> Vec<Term> {
+    let below = Whole.of(1)
+    for a in v { let .Some(d) = k.denominator_in(a) else { return v.clone() }; below = below.mul(d).div(below.gcd(d)) }
+    [k.multiple(a, Fraction.whole(below.clone())) for a in v]
+}
+/// The common denominator of the two parts of an exact number.
+fn Kernel.denominator_in(k: Kernel, a: Term) -> Option<Whole> { match k.number_of(a)? { .Whole { .. } => .Some(Whole.of(1)), .Fraction { x } => .Some(x.denominator().to_owned()), .Complex { re, im } => { let (b, d) = (re.denominator(), im.denominator()); .Some(b.mul(d).div(b.gcd(d))) }, _ => .None } }
+/// The vectors that a matrix makes 0, by its reduced rows: one for each column without a pivot, in which that column has a 1, and the last one first. Fractions are multiplied away, if they are not to be kept.
+fn Kernel.null_space(mut k: Kernel, r: Reduced, columns: u64, keep: bool = false) -> Vec<Term> {
     let all: Vec<Term> = []
     for j in 0..columns {
         let free = columns - 1 - j
         if r.pivots.contains(free) { continue }
         let v = [if i == free { ONE } else { ZERO } for i in 0..columns]
         for i in 0..r.pivots.len() { if k.number_of(r.rows[i][free]) is .Some(n) { v[r.pivots[i]] = k.number(n.neg()) } else { v[r.pivots[i]] = k.make(TIMES, [MINUS_ONE, r.rows[i][free]]) } }
-        let below = Whole.of(1)
-        for a in v { if k.rational(a) is .Some(q) { below = below.mul(q.denominator()).div(below.gcd(q.denominator())) } }
-        if v.all({ a => k.rational(a) is .Some(_) }) { v = [k.multiple(a, Fraction.whole(below.clone())) for a in v] }
-        all.push(k.make(LIST, v))
+        all.push(k.make(LIST, if !keep && v.all({ a => k.rational(a) is .Some(_) }) { k.without_denominators(v) } else { v }))
     }
     all
 }
@@ -166,7 +178,10 @@ fn Kernel.linear_solve(mut k: Kernel, m: Term, b: Term) -> Option<Term> fails { 
     for i in 0..rows.len() { if vector { rows[i].push(k.arg(b, i)) } else { rows[i].append_move(k.args(k.arg(b, i))) } }
     let .Some(r) = k.reduced_rows(rows, columns)? else { return .None }
     for row in r.rows[r.pivots.len()..] { for a in row[columns..] { if k.is_zero(a)? == .No { k.say("LinearSolve::nosol: The equations contradict each other."); return .None } } }
-    let free = if r.rows.any({ row => row.any({ a => k.is_decimal(a) }) }) { k.decimal_zero() } else { ZERO }
+    let decimal = r.rows.any({ row => row.any({ a => k.is_decimal(a) }) })
+    // Of several solutions with decimals the shortest one
+    if decimal && r.pivots.len() < columns && k.least_squares(k.make(LEAST_SQUARES, [m, b]))? is .Some(y) { return .Some(y) }
+    let free = if decimal { k.decimal_zero() } else { ZERO }
     let x = [[free for _ in columns..r.rows[0].len()] for _ in 0..columns]
     for i in 0..r.pivots.len() { x[r.pivots[i]] = r.rows[i][columns..].to_vec() }
     .Some(if vector { k.make(LIST, [row[0] for row in x]) } else { k.matrix(x) })

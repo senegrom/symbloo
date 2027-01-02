@@ -1,0 +1,98 @@
+/// How many digits of a function of a matrix are right, where the entries are decimals that know this of themselves. The function takes each of them for the number in its middle, and is asked again for entries moved by as much as they can be off: what changes then is not known.
+namespace symbloo
+
+/// Those whose result follows from the matrix without a choice. In others, such as the vectors of a decomposition, one of several that are as good is given, and it fits to the numbers in the middle.
+fn is_without_choice(name: u32) -> bool { match name { ADJUGATE | DRAZIN_INVERSE | LEAST_SQUARES | MATRIX_EXP | MATRIX_FUNCTION | MATRIX_LOG | MATRIX_POWER | PSEUDO_INVERSE | SINGULAR_VALUE_LIST | LYAPUNOV_SOLVE | DISCRETE_LYAPUNOV_SOLVE | RICCATI_SOLVE => true, _ => false } }
+/// The functions of this part, with the right digits.
+fn Kernel.of_tensors_surely(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let found = k.of_tensors(t, n)?
+    if !k.notes[t.at.to_u64()].long || !is_without_choice(k.what(t)) { return found }
+    let .Some(y) = found else { return .None }
+    let (value, gaps, many) = (k.evaluate(y)?, Vec.new<Real>(), k.count_moved(t))
+    if !k.notes[value.at.to_u64()].long { return .Some(value) }
+    let long: Vec<Term> = []
+    let _ = k.gather_long(t, mut long)
+    let half = (k.best_digits(long) * 1.66).to_i64()
+    // What each of a few entries changes adds up. Of many all are moved at once, some times in different ways.
+    let alone = many <= MOVED_ALONE
+    for turn in 0..(if alone { many } else { 4u64 }) {
+        let (at, now) = (0u64, Vec.new<Real>())
+        let .Some(other) = k.of_tensors(k.moved_decimals(t, if alone { .Some(turn) } else { .None }, mut at, turn), n)? else { continue }
+        let changed = k.evaluate(other)?
+        // If it is larger by half of all digits, it was decided that a small number is none, and that holds.
+        if k.size_of_largest(changed) > k.size_of_largest(value) + half || !k.gather_gaps(value, changed, mut now) { return .Some(value) }
+        if gaps.is_empty() { gaps = now } else { for i in 0..gaps.len() { gaps[i] = if alone { gaps[i].add(now[i], 64) } else if now[i] > gaps[i] { now[i].clone() } else { gaps[i].clone() } } }
+    }
+    if gaps.is_empty() { return .Some(value) }
+    let at = 0u64
+    .Some(k.less_by_gaps(value, [if alone { g.clone() } else { g.shift(1) } for g in gaps], mut at))
+}
+/// How many numbers in it, or parts of complex ones, are decimals.
+fn Kernel.count_moved(k: Kernel, t: Term) -> u64 { match k.number_of(t) { .Some(.Long { .. }) => 1, .Some(.LongComplex { re, im }) => (if re.p == std.f64.INFINITY { 0u64 } else { 1 }) + (if im.p == std.f64.INFINITY { 0u64 } else { 1 }), _ => if k.notes[t.at.to_u64()].long { k.parts_of(t).to_vec().fold(0u64, { n, a => n + k.count_moved(a) }) } else { 0 } } }
+/// The decimal at the place `only` moved by as much as it can be off, or all of them by any part of that: if all were moved by as much, rows and columns would only become longer together, which changes little. `at` counts them.
+fn Kernel.moved_decimals(mut k: Kernel, t: Term, only: Option<u64>, mut at: u64, turn: u64) -> Term {
+    if k.number_of(t) is .Some(n) {
+        let (re, im) = match n { .Long { x } => (x.clone(), Sure { x: Real.small(0), p: std.f64.INFINITY }), .LongComplex { re, im } => (re.clone(), im.clone()), _ => return t }
+        let all: Vec<Sure> = []
+        for x in [re, im] {
+            if x.p == std.f64.INFINITY { all.push(x.clone()); continue }
+            let by = if only is .Some(i) { if i == at { Real.small(1) } else { Real.small(0) } } else { Real.small((stir_for_slots((turn << 32) + at + 1) % 257).to_i64() - 128, -7) }
+            all.push(Sure { x: x.x.add(x.off().mul(by, 64), bits_for_right(x.p + 10.0)), p: x.p })
+            at += 1
+        }
+        return k.number(.LongComplex { re: all[0].clone(), im: all[1].clone() })
+    }
+    if !k.notes[t.at.to_u64()].long { return t }
+    let args = k.args(t)
+    for i in 0..args.len() { args[i] = k.moved_decimals(args[i], only, mut at, turn) }
+    k.apply(k.head(t), args)
+}
+/// The power of 2 above the largest number in it.
+fn Kernel.size_of_largest(k: Kernel, t: Term) -> i64 {
+    if k.number_of(t) is .Some(n) { let a = parts_as_sure(n); return std.num.max(a[0].x.size(), a[1].x.size()) }
+    k.parts_of(t).to_vec().fold(-EXACT_BITS, { m, a => std.num.max(m, k.size_of_largest(a)) })
+}
+/// How far each number of one value is from that of the other. False if they are not built alike.
+fn Kernel.gather_gaps(k: Kernel, value: Term, other: Term, mut all: Vec<Real>) -> bool {
+    if k.number_of(value) is .Some(n) {
+        let .Some(m) = k.number_of(other) else { return false }
+        let (a, b) = (parts_as_sure(n), parts_as_sure(m))
+        // Both parts of a complex number are as good as the worse one.
+        all.push(a[0].x.sub(b[0].x, 64).abs().add(a[1].x.sub(b[1].x, 64).abs(), 64))
+        return true
+    }
+    if !k.is_applied(value) { return value == other }
+    if k.what(value) != k.what(other) || k.len(value) != k.len(other) { return false }
+    for i in 0..k.len(value) { if !k.gather_gaps(k.arg(value, i), k.arg(other, i), mut all) { return false } }
+    true
+}
+/// The value with numbers that are off by as much as their gaps, if they were said to be better than that.
+fn Kernel.less_by_gaps(mut k: Kernel, value: Term, gaps: Vec<Real>, mut at: u64) -> Term {
+    if k.number_of(value) is .Some(n) {
+        let (own, gap) = (parts_as_sure(n), gaps[at].clone())
+        at += 1
+        if gap.is_zero() { return value }
+        let right = -gap.log10()
+        let parts = [if x.is_exactly_0() && own[1].is_exactly_0() || x.p != std.f64.INFINITY && x.accuracy() <= right + 0.01 { x.clone() } else { Sure.with_accuracy(x.x, right) } for x in own]
+        // An exact 0 beside a real number stays one.
+        if own[1].is_exactly_0() { parts[1] = own[1].clone() }
+        if own[0].is_exactly_0() && own[1].is_exactly_0() { parts[0] = Sure { x: Real.small(0), p: right } }
+        return k.number(.LongComplex { re: parts[0].clone(), im: parts[1].clone() })
+    }
+    if !k.is_applied(value) { return value }
+    let args = k.args(value)
+    for i in 0..args.len() { args[i] = k.less_by_gaps(args[i], gaps, mut at) }
+    k.apply(k.head(value), args)
+}
+/// The real and the imaginary part, and how many digits of them are right.
+fn parts_as_sure(n: Number) -> [Sure; 2] {
+    let none = Sure { x: Real.small(0), p: std.f64.INFINITY }
+    match n {
+        .Long { x } => [x.clone(), none]
+        .LongComplex { re, im } => [re.clone(), im.clone()]
+        .Whole { n: w } => [Sure { x: Real.of_fraction(Fraction.whole(w.clone()), 200), p: std.f64.INFINITY }, none]
+        .Fraction { x } => [Sure { x: Real.of_fraction(x, 200), p: std.f64.INFINITY }, none]
+        .Complex { re, im } => [Sure { x: Real.of_fraction(re, 200), p: std.f64.INFINITY }, Sure { x: Real.of_fraction(im, 200), p: std.f64.INFINITY }]
+        _ => { let (re, im) = n.to_f64s(); [Sure.of(Real.of_f64(re) ?? Real.small(0), DIGITS_OF_A_DOUBLE), Sure.of(Real.of_f64(im) ?? Real.small(0), DIGITS_OF_A_DOUBLE)] }
+    }
+}

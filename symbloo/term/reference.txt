@@ -857,8 +857,8 @@ read	Abs(PrimeZetaP''(3.0)-(PrimeZetaP'(3.0001)-PrimeZetaP'(2.9999))/0.0002)<10^
 read	Abs(SinIntegral(1.0*^10)-Pi/2+8.73119622628*^-11)<1.0*^-15	Less(Abs(Plus(Plus(Times(Rational(-1,2), Pi), SinIntegral(1.0`*^10)), 8.73119622628`*^-11)), 1.0`*^-15)
 read	Abs(v("FirstFailureTime")-Log(2))<10^-6	Less(Abs(Plus(Times(-1, Log(2)), v("FirstFailureTime"))), Power(10, -6))
 read	Abs({f'(0.),f'(1.),f'(3.)}-l) < 10^(-12) // Thread	Thread(Less(Abs(Plus(Times(-1, l), List(Derivative(1)[f][0.0`], Derivative(1)[f][1.0`], Derivative(1)[f][3.0`]))), Power(10, -12)))
-read	AffineTransform({{1, 2}, {3, 4}}) @ ({{1, 0}, {0, 1}})	affinetransform(List(List(1, 2), List(3, 4)))[List(List(1, 0), List(0, 1))]
-read	AffineTransform({{2, 0}, {0, 2}})	affinetransform(List(List(2, 0), List(0, 2)))
+read	AffineTransform({{1, 2}, {3, 4}}) @ ({{1, 0}, {0, 1}})	AffineTransform(List(List(1, 2), List(3, 4)))[List(List(1, 0), List(0, 1))]
+read	AffineTransform({{2, 0}, {0, 2}})	AffineTransform(List(List(2, 0), List(0, 2)))
 read	AlgebraicIntegerQ(Root(#^3+#+1&,1))	algebraicintegerq(Root(Function(Plus(Power(Slot(1), 3), Slot(1), 1)), 1))
 read	AlgebraicNumberDenominator(Root(5-6*#1+3*#1^3&,1))	algebraicnumberdenominator(Root(Function(Plus(Plus(5, Times(-6, Slot(1))), Times(3, Power(Slot(1), 3)))), 1))
 read	AlgebraicNumberQ(2)	algebraicnumberq(2)
@@ -905,11 +905,11 @@ read	AroundReplace(s*r, {s -> Around(2,0.1), r -> Around(3,0.2)}, 2)	aroundrepla
 read	Array(Cos(#/4)&, 12, 4)	Array(Function(Cos(Times(Rational(1,4), Slot(1)))), 12, 4)
 read	Array(Cos(#1/4)&,12)	Array(Function(Cos(Times(Rational(1,4), Slot(1)))), 12)
 read	Array(If(#1 == #2, x, #1*#2) &, {5, 5}) // MatrixForm	MatrixForm(Array(Function(If(Equal(Slot(1), Slot(2)), x, Times(Slot(1), Slot(2)))), List(5, 5)))
-read	ArrayExpand(s.(t+u))	arrayexpand(Dot(s, Plus(t, u)))
+read	ArrayExpand(s.(t+u))	ArrayExpand(Dot(s, Plus(t, u)))
 read	ArrayQ({ })	ArrayQ(List())
-read	ArraySimplify(a.b+2*a.c)	arraysimplify(Plus(Dot(a, b), Times(2, Dot(a, c))))
-read	ArraySimplify(s.(2*t))	arraysimplify(Dot(s, Times(2, t)))
-read	ArraySimplify(s.Inverse(s))	arraysimplify(Dot(s, Inverse(s)))
+read	ArraySimplify(a.b+2*a.c)	ArraySimplify(Plus(Dot(a, b), Times(2, Dot(a, c))))
+read	ArraySimplify(s.(2*t))	ArraySimplify(Dot(s, Times(2, t)))
+read	ArraySimplify(s.Inverse(s))	ArraySimplify(Dot(s, Inverse(s)))
 read	Assert(1 > 2)	Assert(Greater(1, 2))
 read	AsymptoticSolve(Cosh(y) == 1 + 2*x, {y, 0}, {x, 0, 2})	asymptoticsolve(Equal(Cosh(y), Plus(1, Times(2, x))), List(y, 0), List(x, 0, 2))
 read	AtomList(Molecule("O"))	atomlist(molecule("O"))
@@ -1012,7 +1012,7 @@ read	Catch[Sort[{5, 7, 6}, If[#1 == 7 || #2 == 7, Throw[s1], #1 < #2] &]]	Catch(
 read	CellularAutomaton(30, {0, 0, 0, 1, 0, 0, 0}, 2)	cellularautomaton(30, List(0, 0, 0, 1, 0, 0, 0), 2)
 read	CellularAutomaton(30, {{1}, 0}, 3)	cellularautomaton(30, List(List(1), 0), 3)
 read	CellularAutomaton({150, 2, {{-1}, {1}}}, {0, 0, 1, 0, 0}, 2)	cellularautomaton(List(150, 2, List(List(-1), List(1))), List(0, 0, 1, 0, 0), 2)
-read	Check(CoordinateTransformData("Cartesian" -> "Cartesian", "Mapping"), failed)	Check(coordinatetransformdata(Rule("Cartesian", "Cartesian"), "Mapping"), failed)
+read	Check(CoordinateTransformData("Cartesian" -> "Cartesian", "Mapping"), failed)	Check(CoordinateTransformData(Rule("Cartesian", "Cartesian"), "Mapping"), failed)
 read	Check(DatePlus({2021,5,5},{1,"Fortnight"}), failed)	Check(dateplus(List(2021, 5, 5), List(1, "Fortnight")), failed)
 read	Check(Eigenvectors({{1, {2}}, {0, 0}}), "nomatrix")	Check(Eigenvectors(List(List(1, List(2)), List(0, 0))), "nomatrix")
 read	Check(Fold(g,x,y),failed,Fold::normal)	Check(Fold(g, x, y), failed, MessageName(Fold, "normal"))
@@ -1207,7 +1207,7 @@ read	Derivative({2, 1})[Function(u, u[[1]]^3*u[[2]]^2)][{a, b}]	Derivative(List(
 read	Det({{42}})	Det(List(List(42)))
 read	Det({{x}})	Det(List(List(x)))
 read	DiagonalMatrix({1,2,3,4},2)	DiagonalMatrix(List(1, 2, 3, 4), 2)
-read	DiagonalizableMatrixQ({{2, 1, 0}, {0, 2, 0}, {0, 0, 2}})	diagonalizablematrixq(List(List(2, 1, 0), List(0, 2, 0), List(0, 0, 2)))
+read	DiagonalizableMatrixQ({{2, 1, 0}, {0, 2, 0}, {0, 0, 2}})	DiagonalizableMatrixQ(List(List(2, 1, 0), List(0, 2, 0), List(0, 0, 2)))
 read	Dimensions(Partition(Array(b,{4,2,2}),{2,2,2}))	Dimensions(Partition(Array(b, List(4, 2, 2)), List(2, 2, 2)))
 read	Dimensions(f(f(x, y), f(a, b), f(s, t)))	Dimensions(f(f(x, y), f(a, b), f(s, t)))
 read	Dimensions(s[[;; ;; 4]])	Dimensions(Part(s, Span(1, All, 4)))
@@ -1430,7 +1430,7 @@ read	Grid({{a,bc},{d,e}}, ColumnAlignments:>Symbol("Rig"<>"ht"))	grid(List(List(
 read	GroebnerBasis({Cos(x)*y - 2, y^2 - x}, {x, y}, Modulus -> 7)	GroebnerBasis(List(Plus(-2, Times(Cos(x), y)), Plus(Times(-1, x), Power(y, 2))), List(x, y), Rule(Modulus, 7))
 read	GroebnerBasis({x^2 + a*z, z - y}, {x, y}, {z}, Modulus -> 5)	GroebnerBasis(List(Plus(Power(x, 2), Times(a, z)), Plus(Times(-1, y), z)), List(x, y), List(z), Rule(Modulus, 5))
 read	GroupMultiplicationTable(CyclicGroup(3))	groupmultiplicationtable(cyclicgroup(3))
-read	HadamardMatrix(8).HadamardMatrix(8)==IdentityMatrix(8)	Equal(Dot(hadamardmatrix(8), hadamardmatrix(8)), IdentityMatrix(8))
+read	HadamardMatrix(8).HadamardMatrix(8)==IdentityMatrix(8)	Equal(Dot(HadamardMatrix(8), HadamardMatrix(8)), IdentityMatrix(8))
 read	Head /@ {_, _Integer, x_, x_Symbol}	Map(Head, List(Blank(), Blank(Integer), Pattern(x, Blank()), Pattern(x, Blank(Symbol))))
 read	Head /@ {_., x_.}	Map(Head, List(Optional(Blank()), Optional(Pattern(x, Blank()))))
 read	Head /@ {__, ___, x__, x___}	Map(Head, List(BlankSequence(), BlankNullSequence(), Pattern(x, BlankSequence()), Pattern(x, BlankNullSequence())))
@@ -2131,7 +2131,7 @@ read	MannWhitneyTest({{1, 2}, {3, 4}}, 0, "Foo")	mannwhitneytest(List(List(1, 2)
 read	Map(#(0) &, trigs, {2})	Map(Function(Slot(1)[0]), trigs, List(2))
 read	Map((#+2)&, s(x, y))	Map(Function(Plus(Slot(1), 2)), s(x, y))
 read	Map(Cos', {0, Pi/2})	Map(Derivative(1)[Cos], List(0, Times(Rational(1,2), Pi)))
-read	Map(Count(Most(#)*Rest(#),_?Negative)&, HadamardMatrix(8))	Map(Function(Count(Times(Most(Slot(1)), Rest(Slot(1))), PatternTest(Blank(), Negative))), hadamardmatrix(8))
+read	Map(Count(Most(#)*Rest(#),_?Negative)&, HadamardMatrix(8))	Map(Function(Count(Times(Most(Slot(1)), Rest(Slot(1))), PatternTest(Blank(), Negative))), HadamardMatrix(8))
 read	Map(Function(-#),-z+w)	Map(Function(Times(-1, Slot(1))), Plus(Times(-1, z), w))
 read	Map(If(#>5,Return(-#,Map),#)&,{2,4,6,8})	Map(Function(If(Greater(Slot(1), 5), Return(Times(-1, Slot(1)), Map), Slot(1))), List(2, 4, 6, 8))
 read	Map(f, s(g(u,v), y))	Map(f, s(g(u, v), y))
@@ -2216,7 +2216,7 @@ read	MatrixPower({{x+1,1},{x,2}},2)	MatrixPower(List(List(Plus(x, 1), 1), List(x
 read	MatrixRank({{1, I}, {I, -1}})	MatrixRank(List(List(1, Complex(0,1)), List(Complex(0,1), -1)))
 read	MatrixRank({{2.0,6.0},{1.0,3.0+3.0*^-15}})	MatrixRank(List(List(2.0`, 6.0`), List(1.0`, Plus(3.0`, 3.0`*^-15))))
 read	Max(Abs(Eigenvalues(N({{10^40,1},{1,1}},30))/{10^40,1}-1))<10^-29	Less(Max(Abs(Plus(-1, Times(Eigenvalues(N(List(List(Power(10, 40), 1), List(1, 1)), 30)), Power(List(Power(10, 40), 1), -1))))), Power(10, -29))
-read	Max(Abs(LaplacianGaussianFilter(ConstantArray(5, {4, 4}), 2))) < 10^-10	Less(Max(Abs(laplaciangaussianfilter(ConstantArray(5, List(4, 4)), 2))), Power(10, -10))
+read	Max(Abs(LaplacianGaussianFilter(ConstantArray(5, {4, 4}), 2))) < 10^-10	Less(Max(Abs(LaplacianGaussianFilter(ConstantArray(5, List(4, 4)), 2))), Power(10, -10))
 read	Max(x, y)	Max(x, y)
 read	Max[10^400,Pi^1000]	Max(Power(10, 400), Power(Pi, 1000))
 read	Mean(WakebyDistribution(2, 3, 1, 2, 0))	Mean(wakebydistribution(2, 3, 1, 2, 0))
@@ -2441,7 +2441,7 @@ read	Part(x_?NumberQ, 1)	Part(PatternTest(Pattern(x, Blank()), NumberQ), 1)
 read	Part[{1, 2}, 5]	Part(List(1, 2), 5)
 read	PartitionsQ(15)	PartitionsQ(15)
 read	PeriodicTablePlot()[[2]]	Part(periodictableplot(), 2)
-read	Permanent(N(HilbertMatrix(5)))	permanent(N(HilbertMatrix(5)))
+read	Permanent(N(HilbertMatrix(5)))	Permanent(N(HilbertMatrix(5)))
 read	Permutations({"A","B","C","A"})	Permutations(List("A", "B", "C", "A"))
 read	PerpendicularBisector({{1,1},{5,3}})	perpendicularbisector(List(List(1, 1), List(5, 3)))
 read	Pi == 3.14	Equal(Pi, 3.14`)
@@ -2514,7 +2514,7 @@ read	RDFBlankNode()===RDFBlankNode()	SameQ(rdfblanknode(), rdfblanknode())
 read	Range(0.,1.,1.*^-320)	Range(0.0`, 1.0`, 1.0`*^-320)
 read	Range(11)[[7 ;; -7;; -2]]	Part(Range(11), Span(7, -7, -2))
 read	Range(a,b,(-a+b)/Pi)	Range(a, b, Times(Plus(Times(-1, a), b), Power(Pi, -1)))
-read	RangeFilter({1, 2}, x)	rangefilter(List(1, 2), x)
+read	RangeFilter({1, 2}, x)	RangeFilter(List(1, 2), x)
 read	Raster3D({{{0.5}}})	raster3d(List(List(List(0.5`))))
 read	Rationalize(1.1/2147483647 *2.5,0)	Rationalize(Times(Times(Rational(1,2147483647), 1.1`), 2.5`), 0)
 read	Rationalize(2.5*^30+1.0*^23*I)	Rationalize(Plus(2.5`*^30, Times(1.0`*^23, Complex(0,1))))
@@ -2669,7 +2669,7 @@ read	Refine(x^(1/2)>=0, x>=0)	Refine(GreaterEqual(Power(x, Rational(1,2)), 0), G
 read	Refine(x^2,x==I)	Refine(Power(x, 2), Equal(x, Complex(0,1)))
 read	Refine(x^4>0,x^2==-1)	Refine(Greater(Power(x, 4), 0), Equal(Power(x, 2), -1))
 read	Refine({z, !z}, z)	Refine(List(z, Not(z)), z)
-read	ReflectionTransform({1, 0})[{-1, 1}]	reflectiontransform(List(1, 0))[List(-1, 1)]
+read	ReflectionTransform({1, 0})[{-1, 1}]	ReflectionTransform(List(1, 0))[List(-1, 1)]
 read	Refresh(1 + 2, UpdateInterval -> 1)	refresh(Plus(1, 2), Rule(updateinterval, 1))
 read	RegionBounds(ImplicitRegion(x>=y^2+1,{x,y}))	regionbounds(implicitregion(GreaterEqual(x, Plus(Power(y, 2), 1)), List(x, y)))
 read	RegionBounds(ImplicitRegion(x^2+y^2<=-1,{x,y}))	regionbounds(implicitregion(LessEqual(Plus(Power(x, 2), Power(y, 2)), -1), List(x, y)))
@@ -3036,7 +3036,7 @@ read	T = {a, b, c, d}	Set(T, List(a, b, c, d))
 read	T[[2]]=3	Set(Part(T, 2), 3)
 read	Table(0,{4-1})	Table(0, List(Plus(-1, 4)))
 read	Table(Boole({1.<1.+j*2^-52, 1.==1.+j*2^-52, 1.>=1.+j*2^-52}), {j,{1,64,65,200}})	Table(Boole(List(Less(1.0`, Plus(1.0`, Times(j, Power(2, -52)))), Equal(1.0`, Plus(1.0`, Times(j, Power(2, -52)))), GreaterEqual(1.0`, Plus(1.0`, Times(j, Power(2, -52)))))), List(j, List(1, 64, 65, 200)))
-read	Table(IndefiniteMatrixQ({{1.0,0.0},{0.0,-10.0^-k}}),{k,12,15})	Table(indefinitematrixq(List(List(1.0`, 0.0`), List(0.0`, Times(-1, Power(10.0`, Times(-1, k)))))), List(k, 12, 15))
+read	Table(IndefiniteMatrixQ({{1.0,0.0},{0.0,-10.0^-k}}),{k,12,15})	Table(IndefiniteMatrixQ(List(List(1.0`, 0.0`), List(0.0`, Times(-1, Power(10.0`, Times(-1, k)))))), List(k, 12, 15))
 read	Table(LaguerreL(10, x), {x, 1, 5})	Table(LaguerreL(10, x), List(x, 1, 5))
 read	Table(MatchQ(5, 2 + 3 | _String), {2})	Table(MatchQ(5, Alternatives(Plus(2, 3), Blank(String))), List(2))
 read	Table(MatrixRank(N({{1,2,3},{4,5,6},{7,8,9}}/11,p)),{p,18,42,6})	Table(MatrixRank(N(Times(Rational(1,11), List(List(1, 2, 3), List(4, 5, 6), List(7, 8, 9))), p)), List(p, 18, 42, 6))
@@ -6445,7 +6445,7 @@ read	i = 0; Until(i > 3, i++); i	CompoundExpression(Set(i, 0), Until(Greater(i, 
 read	i = 1; While(True, If(i^2 > 100, Return(i + 1), i++))	CompoundExpression(Set(i, 1), While(True, If(Greater(Power(i, 2), 100), Return(Plus(i, 1)), Increment(i))))
 read	i''<=x1(y_ ^"1",x1)/##2++	LessEqual(Derivative(2)[i], Times(Power(Increment(SlotSequence(2)), -1), x1(Power(Pattern(y, Blank()), "1"), x1)))
 read	i<=(f[[N->_ =#2 *x]])* x	LessEqual(i, Times(Part(f, Set(Rule(N, Blank()), Times(Slot(2), x))), x))
-read	indefiniteMatrixQ({{b,0},{0,1}})	indefinitematrixq(List(List(b, 0), List(0, 1)))
+read	indefiniteMatrixQ({{b,0},{0,1}})	IndefiniteMatrixQ(List(List(b, 0), List(0, 1)))
 read	index[[2]]++	Increment(Part(index, 2))
 read	index[[2]]--	Decrement(Part(index, 2))
 read	index[[3]]*=y	TimesBy(Part(index, 3), y)
@@ -7154,7 +7154,7 @@ write	Dot(List(List(1, 1, 1)), a)	{{1,1,1}}.a
 write	Dot(Plus(g(1), g(2)), g(3), g(4))	(g(1)+g(2)).g(3).g(4)
 write	Dot(a, a)	a.a
 write	Dot(m, m)	m.m
-write	Dot(savitzkygolaymatrix(List(3), 3, 1, Rule(WorkingPrecision, DirectedInfinity(1))), List(-85, -37, -15, -7, -1, 15, 53))	savitzkygolaymatrix({3},3,1,WorkingPrecision->Infinity).{-85,-37,-15,-7,-1,15,53}
+write	Dot(SavitzkyGolayMatrix(List(3), 3, 1, Rule(WorkingPrecision, DirectedInfinity(1))), List(-85, -37, -15, -7, -1, 15, 53))	SavitzkyGolayMatrix({3},3,1,WorkingPrecision->Infinity).{-85,-37,-15,-7,-1,15,53}
 write	Dot(u, s, ConjugateTranspose(v))	u.s.ConjugateTranspose(v)
 write	Drop	Drop
 write	Drop(td, 1)	Drop(td,1)
@@ -7691,14 +7691,14 @@ write	Insert(e, pos)	Insert(e,pos)
 write	Integer	Integer
 write	IntegerExponent(10, b)	IntegerExponent(10,b)
 write	IntegerPart(x)	IntegerPart(x)
-write	InverseFunction(affinetransform(List(List(2, 0), List(0, 2))))[List(2, 2)]	InverseFunction(affinetransform({{2,0},{0,2}}))[{2,2}]
+write	InverseFunction(AffineTransform(List(List(2, 0), List(0, 2))))[List(2, 2)]	InverseFunction(AffineTransform({{2,0},{0,2}}))[{2,2}]
 write	KroneckerProduct	KroneckerProduct
 write	KroneckerProduct(am, bm)	KroneckerProduct(am,bm)
 write	KroneckerProduct(av, bv)	KroneckerProduct(av,bv)
 write	Last(b0)	Last(b0)
 write	Last(ba)	Last(ba)
 write	Less(4, a, 5)	4<a<5
-write	Less(Abs(Plus(-2.0`, totalvariationfilter(List(List(2.0`, 2.0`), List(2.0`, 2.0`)), 0.5`))), Rational(1,1000000000000))	Abs(-2.0+totalvariationfilter({{2.0,2.0},{2.0,2.0}},0.5))<1/1000000000000
+write	Less(Abs(Plus(-2.0`, TotalVariationFilter(List(List(2.0`, 2.0`), List(2.0`, 2.0`)), 0.5`))), Rational(1,1000000000000))	Abs(-2.0+TotalVariationFilter({{2.0,2.0},{2.0,2.0}},0.5))<1/1000000000000
 write	Less(Abs(Plus(Times(-2, Power(E, -2)), List(u, v)[1])), Rational(1,100000))	Abs(-2/E^2+{u,v}[1])<1/100000
 write	Less(Plus, Integer)	Plus<Integer
 write	Less(a, b)	a<b
@@ -8764,7 +8764,7 @@ write	Variance(multivariatetdistribution(List(List(1, 0), List(0, 1)), 4))	Varia
 write	Zeta(2.5`, -20.25`)	Zeta(2.5,-20.25)
 write	a(test)	a(test)
 write	abc	abc
-write	affinetransform(List(List(a, b), List(c, d)))[List(x, y)]	affinetransform({{a,b},{c,d}})[{x,y}]
+write	AffineTransform(List(List(a, b), List(c, d)))[List(x, y)]	AffineTransform({{a,b},{c,d}})[{x,y}]
 write	airyaizero(1)	airyaizero(1)
 write	airyaizero(2.0`)	airyaizero(2.0)
 write	algebraicnumberq(Pi)	algebraicnumberq(Pi)
@@ -8780,12 +8780,12 @@ write	appellf3(a1, a2, b1, b2, c, 0, y)	appellf3(a1,a2,b1,b2,c,0,y)
 write	arccosdegrees(Times(-1, x))	arccosdegrees(-x)
 write	around(2, Rational(1,10))	around(2,1/10)
 write	aroundreplace(Times(r, s), List(Rule(s, around(2, 0.1`)), Rule(r, around(3, 0.2`))))	aroundreplace(r*s,{s->around(2,0.1),r->around(3,0.2)})
-write	arrayexpand(Dot(Plus(s, t), w))	arrayexpand((s+t).w)
-write	arrayexpand(Dot(s, Plus(t, u)))	arrayexpand(s.(t+u))
-write	arrayfilter(Max, List(List(1, 7, 2), List(5, 3, 9)), 1)	arrayfilter(Max,{{1,7,2},{5,3,9}},1)
-write	arraysimplify(Dot(s, Inverse(s)))	arraysimplify(s.Inverse(s))
-write	arraysimplify(Plus(Dot(a, b), Times(2, Dot(a, c))))	arraysimplify(a.b+2*a.c)
-write	arraysimplify(Tr(Times(3, s)))	arraysimplify(Tr(3*s))
+write	ArrayExpand(Dot(Plus(s, t), w))	ArrayExpand((s+t).w)
+write	ArrayExpand(Dot(s, Plus(t, u)))	ArrayExpand(s.(t+u))
+write	ArrayFilter(Max, List(List(1, 7, 2), List(5, 3, 9)), 1)	ArrayFilter(Max,{{1,7,2},{5,3,9}},1)
+write	ArraySimplify(Dot(s, Inverse(s)))	ArraySimplify(s.Inverse(s))
+write	ArraySimplify(Plus(Dot(a, b), Times(2, Dot(a, c))))	ArraySimplify(a.b+2*a.c)
+write	ArraySimplify(Tr(Times(3, s)))	ArraySimplify(Tr(3*s))
 write	assoc2	assoc2
 write	astrographics	astrographics
 write	asymptotic(Erf(x), Rule(x, DirectedInfinity(1)))	asymptotic(Erf(x),x->Infinity)
@@ -9030,7 +9030,7 @@ write	marcumq(0.5`, 7.0`, 0.1`)	marcumq(0.5,7.0,0.1)
 write	marcumq(1, 2.0`, 3.0`, 3.0`)	marcumq(1,2.0,3.0,3.0)
 write	marcumq(m, a, b0, DirectedInfinity(1))	marcumq(m,a,b0,Infinity)
 write	mathieucharacteristica(mathieucharacteristicexponent(-5.0`, 3.0`), 3.0`)	mathieucharacteristica(mathieucharacteristicexponent(-5.0,3.0),3.0)
-write	maxdetect(List(1, 3, 2, 2, 5, 5, 4))	maxdetect({1,3,2,2,5,5,4})
+write	MaxDetect(List(1, 3, 2, 2, 5, 5, 4))	MaxDetect({1,3,2,2,5,5,4})
 write	MemoryConstrained(600, 6000, toobig)	MemoryConstrained(600,6000,toobig)
 write	minkowskiquestionmark(0.6`)	minkowskiquestionmark(0.6)
 write	minkowskiquestionmark(GoldenRatio)	minkowskiquestionmark(GoldenRatio)
@@ -9111,7 +9111,7 @@ write	riemannr(0.5`)	riemannr(0.5)
 write	rootsum(Function(Plus(-1, Times(-1, Slot(1)), Power(Slot(1), 3))), Function(Power(Slot(1), 2)))	rootsum(-1-#1+#1^3&,#1^2&)
 write	rootsum(Function(Plus(-2, Power(Slot(1), 2))), Function(Power(Slot(1), 2)))	rootsum(-2+#1^2&,#1^2&)
 write	rootsum(Function(Plus(Plus(Times(-5, Slot(1)), Power(Slot(1), 2)), 6)), Function(Power(Slot(1), 3)))	rootsum(-5*#1+#1^2+6&,#1^3&)
-write	savitzkygolaymatrix(List(2), 2, 1, Rule(WorkingPrecision, DirectedInfinity(1)))	savitzkygolaymatrix({2},2,1,WorkingPrecision->Infinity)
+write	SavitzkyGolayMatrix(List(2), 2, 1, Rule(WorkingPrecision, DirectedInfinity(1)))	SavitzkyGolayMatrix({2},2,1,WorkingPrecision->Infinity)
 write	scorerhi(-30)	scorerhi(-30)
 write	sd	sd
 write	sectorchart3d	sectorchart3d
@@ -10762,7 +10762,7 @@ order	Power(Plus(2.2111111111111112`, b), 3)	List(List(a, d1), List(a, d2), List
 order	Power(Plus(4, x, Times(3, y)), 2)	Log(Complex(Rational(1,6),Rational(1,4)))	1
 order	Power(Plus(5, a, GoldenRatio), -1)	Plus(Complex(-4,-1), Times(-1, c), y)	1
 order	Power(Plus(6, a, b, Sin(x)), -1)	Plus(6, a, b, Sin(x))	1
-order	Power(Plus(Complex(0,1), Times(2, a)), 3)	rescalingtransform(List(List(0, 4), List(2, 6)))[List(2, 3)]	1
+order	Power(Plus(Complex(0,1), Times(2, a)), 3)	RescalingTransform(List(List(0, 4), List(2, 6)))[List(2, 3)]	1
 order	Power(Plus(E, x), Plus(Complex(3,3), Times(2, x)))	Log(Times(Power(c, -1), y))	1
 order	Power(Plus(E, x), Plus(Complex(3,3), Times(2, x)))	Rational(16,45)	-1
 order	Power(Plus(Power(a, Rational(1,3)), Times(-1, a), Times(-1, x)), -2)	Power(4, Plus(b, n))	-1
@@ -10974,7 +10974,7 @@ order	Sin(Plus(Times(2, x), Times(-1, y)))	Abs(g(g(b)))	-1
 order	Sin(Plus(Times(Rational(1,2), n, Pi), x))	Power(Plus(3, Times(-1, y)), Rational(-1,3))	-1
 order	Sin(Plus(Times(Rational(1,3), Pi), x))	DirectedInfinity(Complex(0,-1))	-1
 order	Sin(Plus(Times(Rational(1,3), Pi), x))	Times(Rational(8,9), Pi, x)	-1
-order	Sin(Plus(Times(Rational(1,4), Pi), z))	permanent(List(List(1, 2, 3), List(4, 5, 6), List(7, 8, 9)), Rule(Modulus, -9))	-1
+order	Sin(Plus(Times(Rational(1,4), Pi), z))	Permanent(List(List(1, 2, 3), List(4, 5, 6), List(7, 8, 9)), Rule(Modulus, -9))	-1
 order	Sin(Plus(a, x))	x(c, a, b)	1
 order	Sin(Plus(e, Times(f, x)))	multicolumn(List(), 2)	-1
 order	Sin(Plus(n, Times(-1, y)))	Log(Plus(7, n, Times(Rational(1,180), Pi)))	-1
@@ -11148,7 +11148,7 @@ order	Times(3, k)	f(Times(3, k))	1
 order	Times(3.75`, Power(b, 2), Power(n, 2))	g(h, j)	1
 order	Times(4, Power(b, 2))	Abs(z)	1
 order	Times(42, x)	g(Power(a, GoldenRatio))	1
-order	Times(5, Power(5, Rational(1,2)))	lyapunovsolve(List(List(2, 1), List(0, 4)), List(List(3, 0), List(0, 2)))	1
+order	Times(5, Power(5, Rational(1,2)))	LyapunovSolve(List(List(2, 1), List(0, 4)), List(List(3, 0), List(0, 2)))	1
 order	Times(5, a, Power(x, Rational(1,2)), Power(y, -1))	List(List(-3, 0), List(0, -7))	1
 order	Times(5, a, b)	Sin(Times(a, x))	1
 order	Times(5, n, x)	Complex(0.5`,1.0`*^-9)	-1
@@ -11179,7 +11179,7 @@ order	Times(DirectedInfinity(1), n, Power(x, y))	Log(Plus(Rational(1,3), Times(-
 order	Times(E, Power(y, -1))	createsystemmodel	-1
 order	Times(E, Power(y, 2))	dsolvevalue(List(Equal(Derivative(1)[x][t], y(t)), Equal(Derivative(1)[y][t], Times(-1, x(t)))), List(x(t), y(t)), t)	1
 order	Times(GoldenRatio, Power(y, -1))	y(3)	1
-order	Times(Plus(1, Times(-1, b)), Csc(b))	maxdetect(List(a, 1))	1
+order	Times(Plus(1, Times(-1, b)), Csc(b))	MaxDetect(List(a, 1))	1
 order	Times(Plus(1, x), Plus(1, Power(x, 4)))	Rational(2417851639229258349412352,60755857577415)	-1
 order	Times(Plus(4, a), Plus(-11, Times(-1, GoldenRatio), n))	Sin(Power(c, Rational(1,2)))	1
 order	Times(Plus(6, Times(-1, b)), Sin(3))	Times(Power(b, -1), Plus(Rational(-1,2), Times(-1, E), x))	-1
@@ -11403,7 +11403,7 @@ order	cf(5)	Rule(timezone, 1)	1
 order	circulararcthrough(List(List(1, 1), List(2, 2), List(3, 1)))	180	-1
 order	clusteringcomponents(List(100, 3, 101, 4, 200), 3)	Condition(Times(-1, 1), Greater(1, 3))	1
 order	Comap(List(Sin, Cos, k), t)	Times(-1, Comap(List(Sin, Cos, k), t))	-1
-order	coordinatetransformdata()	Plus(3.75`, Times(-5.0`, x), Power(x, 2))	-1
+order	CoordinateTransformData()	Plus(3.75`, Times(-5.0`, x), Power(x, 2))	-1
 order	countroots(Plus(1, Power(x, 2)), x)	Times(2, countroots(Plus(1, Power(x, 2)), x))	1
 order	covariancefunction(wienerprocess(0, 2), -2, 3)	b	-1
 order	createsystemmodel(5, t)	g(8)	1
@@ -11411,7 +11411,7 @@ order	CylindricalDecomposition(Greater(Power(t, 2), 9), t)	Sin(Times(Rational(1,
 order	d	List(2, 3, 4, 1)	1
 order	dayround(List(2024, 6, 15), friday)	Times(Rational(1,2), dayround(List(2024, 6, 15), friday))	-1
 order	delaunaymesh(List(List(0, 0), List(1, a), List(2, 0)))	Times(Complex(1,Rational(3,5)), y)	-1
-order	diffusionpdeterm(List(v(s, t), List(s, t)), 7)	Times(2, diffusionpdeterm(List(v(s, t), List(s, t)), 7))	1
+order	DiffusionPDETerm(List(v(s, t), List(s, t)), 7)	Times(2, DiffusionPDETerm(List(v(s, t), List(s, t)), 7))	1
 order	digitsum(1295, 36)	Rational(5,18)	-1
 order	ellipticlog(List(1, 5), List(0, 0))	Times(-1, ellipticlog(List(1, 5), List(0, 0)))	-1
 order	f()	Complex(2,1)	-1
@@ -11675,10 +11675,10 @@ order	hyperharmonicnumber(2, n)	350	-1
 order	hyperplane(List(1, 1), 0)	Times(2, hyperplane(List(1, 1), 0))	1
 order	i0	Not(Slot(2))	1
 order	i0	Times(x, y)	1
-order	indefinitematrixq(List(List(0, 3), List(0, 0)))	Plus(1, y)	-1
+order	IndefiniteMatrixQ(List(List(0, 3), List(0, 0)))	Plus(1, y)	-1
 order	inverseshorttimefourier(shorttimefourier(List(2.0`, 7, 1, 8), 2, 1))	Power(a, -1)	-1
 order	juliandate(x)	Times(Rational(1,2), juliandate(x))	-1
-order	laplacianfilter(List(1, 2, 3, 4), List(2, Rational(1,2)))	1.1`	-1
+order	LaplacianFilter(List(1, 2, 3, 4), List(2, Rational(1,2)))	1.1`	-1
 order	logisticdistribution(0.0`, 1.0`)	Plus(Rational(173,15), a, Times(-1, b), c, Times(a, Power(GoldenRatio, Rational(-2,3)), n), Power(n, Rational(3,2)))	-1
 order	lr(1)	Times(2, lr(1))	1
 order	marcumq(1, 2.0`, 3.0`, 3.0`)	Power(Cos(n), b)	-1
@@ -11690,7 +11690,7 @@ order	movingaverage(List(1.0`, 2.0`, 3.0`, 4.0`, 5.0`), 3)	Power(E, Power(x, b))
 order	net	Plus(Power(Complex(0,1), y), Power(E, y), Power(n, Rational(3,2)))	-1
 order	nresidue(Power(Plus(1.7`, Times(-2.7`, z), Power(z, 2)), -1), List(z, 1.0`))	a(f(b(c, d, e), List(1)), f(l(f(g(h, j), List(2, 1)), k), List(2)))	-1
 order	ParallelTable(i, List(i, 3), List(j, 1, n))	Times(2, ParallelTable(i, List(i, 3), List(j, 1, n)))	1
-order	permanent(123)	Power(x, Rational(-1,2))	-1
+order	Permanent(123)	Power(x, Rational(-1,2))	-1
 order	permutationmatrix(List(3, 1, 2))	333	-1
 order	powermodlist(2, -1, 9)	f(powermodlist(2, -1, 9))	-1
 order	Precedence(UnsameQ)	Times(Rational(1,2), Precedence(UnsameQ))	-1

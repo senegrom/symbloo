@@ -151,6 +151,8 @@ fn Kernel.normal(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
         for p in z.terms { terms.push(k.make(TIMES, [k.normal(p.of)?, k.make(POWER, [base, p.power])])) }
         return k.sum_term(terms)?
     }
+    // An array that is known entry by entry, such as `SymbolicZerosArray({2,3})`, is written out.
+    if is_constant_array(k.what(t)) { return k.constant_array_of(t)? ?? t }
     if k.what(t) == CONDITIONAL_EXPRESSION && k.len(t) == 2 { return k.normal(k.arg(t, 0))? }
     if !k.has_part(t, Term.of(SERIES_DATA)) && !k.has_part(t, Term.of(CONDITIONAL_EXPRESSION)) { return t }
     let args = [k.normal(a)? for a in k.args(t)]

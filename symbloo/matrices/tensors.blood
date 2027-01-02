@@ -1,0 +1,385 @@
+/// Arrays and the exchange of their indices: which exchanges leave an array as it is, arrays made symmetric, products without symmetric parts, the dual of Hodge, and sums along indices.
+// After TensorFunctions.java, SlotSymmetryProjection.java, Symmetrize.java, TensorTranspose.java and TensorContract.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The index `i` goes to the place `to[i]`, and the entry there is the same, or its opposite, or its conjugate, or both.
+struct SlotMove { to: Vec<u64>, minus: bool, conjugate: bool }
+/// Adds what a symmetry says, such as `Symmetric({1, 2})`, `Antihermitian(All)`, `{Cycles({{1, 2}}), -1}` or a list of these. False if it is none for an array of these sizes. `zero` tells that nothing but 0 is left.
+fn Kernel.add_slot_moves(k: Kernel, s: Term, sizes: Vec<u64>, mut all: Vec<SlotMove>, mut zero: bool) -> bool {
+    let n = sizes.len()
+    if k.what(s) == LIST && k.len(s) == 2 && k.what(k.arg(s, 0)) == CYCLES {
+        let .Some(to) = k.slots_by_cycles(k.arg(s, 0), n) else { return false }
+        if k.arg(s, 1) != ONE && k.arg(s, 1) != MINUS_ONE || ![i for i in 0..n].all({ i => sizes[i] == sizes[to[i]] }) { return false }
+        all.push(SlotMove { to, minus: k.arg(s, 1) == MINUS_ONE, conjugate: false })
+        return true
+    }
+    if k.what(s) == LIST { for a in k.args(s) { if !k.add_slot_moves(a, sizes, mut all, mut zero) { return false } }; return true }
+    let (name, whole) = (if k.is_name(s) { s.at } else { k.what(s) }, k.is_name(s) || k.len(s) == 1 && k.arg(s, 0) == Term.of(ALL))
+    if name == ZERO_SYMMETRIC { zero = true; return true }
+    let (minus, conjugate) = (name == ANTISYMMETRIC || name == ANTIHERMITIAN, name == HERMITIAN || name == ANTIHERMITIAN)
+    if !minus && !conjugate && name != SYMMETRIC { return false }
+    let slots = [i for i in 0..n]
+    if !whole { let .Some(some) = (if k.len(s) == 1 && k.what(k.arg(s, 0)) == LIST { k.slots_in(k.arg(s, 0), n) } else { Option<Vec<u64>>.None }) else { return false }; slots = some; slots.sort() }
+    for i in 1..slots.len() {
+        let to = [j for j in 0..n]
+        to.swap(slots[i - 1], slots[i])
+        if sizes[slots[i - 1]] != sizes[slots[i]] { return false }
+        all.push(SlotMove { to, minus, conjugate })
+    }
+    true
+}
+/// Different numbers from 1 to `n`, counted from 0 then.
+fn Kernel.slots_in(k: Kernel, t: Term, n: u64) -> Option<Vec<u64>> {
+    let (given, all): (Vec<i64>, Vec<u64>) = (k.whole_numbers_in(t)?, [])
+    for i in given { if i < 1 || i.to_u64() > n || all.contains(i.to_u64() - 1) { return .None }; all.push(i.to_u64() - 1) }
+    .Some(all)
+}
+/// Where each index goes by `Cycles({{1, 2}, {3, 5, 4}})`.
+fn Kernel.slots_by_cycles(k: Kernel, t: Term, n: u64) -> Option<Vec<u64>> {
+    if k.len(t) != 1 || k.what(k.arg(t, 0)) != LIST { return .None }
+    let to = [i for i in 0..n]
+    for c in k.args(k.arg(t, 0)) { let .Some(some) = k.slots_in(c, n) else { return .None }; for i in 0..some.len() { to[some[i]] = some[(i + 1) % some.len()] } }
+    .Some(to)
+}
+/// The array with this symmetry that comes nearest: for all entries that depend on each other the mean of what is given for them, each list of `given` for one place. Nothing if there is no such symmetry.
+fn Kernel.with_symmetry(mut k: Kernel, sizes: Vec<u64>, given: Vec<Vec<Term>>, symmetry: Term) -> Option<CellArray> fails { GivenUp } {
+    let (moves, zero, steps): (Vec<SlotMove>, bool, Vec<u64>) = ([], false, steps_of_sizes(sizes))
+    if !k.add_slot_moves(symmetry, sizes, mut moves, mut zero) { return .None }
+    let (many, cells, done) = (given.len(), Vec.filled(given.len(), ZERO), Vec.filled(given.len(), false))
+    if zero { return .Some(CellArray { sizes: sizes.clone(), cells }) }
+    // How each move changes the number of a place.
+    let moved = [[steps[i] for i in m.to] for m in moves]
+    for first in 0..many {
+        k.count_step()?
+        if done[first] { continue }
+        // All places that depend on this one, and how: with the other sign, conjugated.
+        let (orbit, seen, opposite, real, upright): (Vec<(u64, bool, bool)>, Map<u64, (bool, bool)>, bool, bool, bool) = ([(first, false, false)], Map.new(), false, false, false)
+        seen.insert(first, (false, false))
+        let i = 0u64
+        while i < orbit.len() {
+            let (at, minus, conjugate) = orbit[i]
+            i += 1
+            for m in 0..moves.len() {
+                let to = 0u64
+                for s in 0..sizes.len() { to += at / steps[s] % sizes[s] * moved[m][s] }
+                let (a, b) = (minus != moves[m].minus, conjugate != moves[m].conjugate)
+                if seen.get_cloned(to) is .Some((c, d)) { if a != c && b == d { opposite = true } else if a == c && b != d { real = true } else if a != c { upright = true } } else { seen.insert(to, (a, b)); orbit.push((to, a, b)) }
+            }
+        }
+        // What has to be its own opposite is 0, and so is what has to be real and imaginary.
+        let (value, terms) = (ZERO, Vec.new<Term>())
+        if !opposite && !(real && upright) {
+            for (at, minus, conjugate) in orbit { for a in given[at] { let b = if conjugate { k.evaluate(k.make(CONJUGATE, [a]))? } else { a }; terms.push(if minus { k.negated(b)? } else { b }) } }
+            if real || upright { let more: Vec<Term> = []; for a in terms { let c = k.evaluate(k.make(CONJUGATE, [a]))?; more.push(if upright { k.negated(c)? } else { c }) }; terms.append_move(move more) }
+            if !terms.is_empty() { let sum = k.sum_of_cells(terms)?; value = k.evaluate(k.make(TIMES, [k.fraction(Fraction.small(1, terms.len().to_i64())), sum]))? }
+        }
+        for (at, minus, conjugate) in orbit { let a = if conjugate { k.evaluate(k.make(CONJUGATE, [value]))? } else { value }; cells[at] = if minus { k.negated(a)? } else { a }; done[at] = true }
+    }
+    .Some(CellArray { sizes: sizes.clone(), cells })
+}
+/// `Symmetrize(x, symmetry)`, for all indices if nothing is said.
+fn Kernel.symmetrize(mut k: Kernel, x: Term, symmetry: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(a) = k.cells_of(x)? else { return .None }
+    if a.sizes.len() < 2 { return if a.sizes.is_empty() && k.is_name(x) { .None } else { .Some(x) } }
+    let .Some(y) = k.with_symmetry(a.sizes, [[c] for c in a.cells], symmetry)? else { return .None }
+    .Some(k.array_from(y))
+}
+/// `SymmetrizedArray({place -> value, ..}, sizes, symmetry)`, where a place can be a pattern, or the same for an array of values.
+fn Kernel.symmetrized_array(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let (data, symmetry) = (if k.what(k.arg(t, 0)) == RULE { k.make(LIST, [k.arg(t, 0)]) } else { k.arg(t, 0) }, if n == 3 { k.arg(t, 2) } else { k.make(LIST, []) })
+    if k.what(data) != LIST { return if k.is_number(data) { .Some(data) } else { .None } }
+    let (sizes, named): (Vec<u64>, bool) = ([], n > 1 && k.arg(t, 1) != Term.of(AUTOMATIC))
+    if named { let .Some(all) = k.whole_numbers_in(k.arg(t, 1)) else { return .None }; if all.any({ i => i < 1 }) || all.is_empty() || k.what(k.arg(t, 1)) != LIST && all[0] > 20 { return .None }; sizes = if k.what(k.arg(t, 1)) == LIST { [i.to_u64() for i in all] } else { Vec.filled(all[0].to_u64(), all[0].to_u64()) } }
+    let .Some(rules) = k.rules_in(data) else {
+        let .Some(a) = k.cells_of(data)? else { return .None }
+        if named && sizes != a.sizes { return .None }
+        let .Some(y) = k.with_symmetry(a.sizes, [[c] for c in a.cells], symmetry)? else { return .None }
+        return .Some(k.array_from(y))
+    }
+    if !named { for (place, _) in rules { let .Some(at) = k.whole_numbers_in(place) else { return .None }; if sizes.is_empty() { sizes = [0u64 for _ in at] }; if at.len() != sizes.len() { return .None }; for i in 0..at.len() { sizes[i] = std.num.max(sizes[i], std.num.max(at[i], 0).to_u64()) } } }
+    let (many, steps) = (k.count_cells(sizes)?, steps_of_sizes(sizes))
+    let given = [Vec.new<Term>() for _ in 0..many]
+    for (place, value) in rules {
+        if k.whole_numbers_in(place) is .Some(at) && k.what(place) == LIST {
+            if at.len() != sizes.len() || ![i for i in 0..at.len()].all({ i => at[i] > 0 && at[i].to_u64() <= sizes[i] }) { return .None }
+            given[[i for i in 0..at.len()].fold(0u64, { s, i => s + (at[i].to_u64() - 1) * steps[i] })].push(value)
+            continue
+        }
+        for i in 0..many { let at = k.make(LIST, [k.whole((i / steps[s] % sizes[s]).to_i64() + 1) for s in 0..sizes.len()]); if k.apply_rule(place, value, at, .Whole)? is .Some(v) { given[i].push(k.evaluate(v)?) } }
+    }
+    let .Some(y) = k.with_symmetry(sizes, given, symmetry)? else { return .None }
+    .Some(k.array_from(y))
+}
+/// `TensorWedge(a, b, ..)`: the product without its symmetric part, as often as there are ways to share the indices among the factors.
+fn Kernel.tensor_wedge(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (now, ways) = (CellArray { sizes: [], cells: [ONE] }, Whole.of(1))
+    for x in k.args(t) {
+        if k.what(x) != LIST && !k.is_number(x) { return .None }
+        let .Some(a) = k.cells_of(x)? else { return .None }
+        now = k.tensor_of(now, a)?
+        ways = ways.mul(Whole.of_u64(how_many_choices(now.sizes.len(), a.sizes.len())))
+    }
+    if now.sizes.is_empty() || now.sizes.any({ n => n != now.sizes[0] }) { return .None }
+    let .Some(y) = k.with_symmetry(now.sizes, [[c] for c in now.cells], Term.of(ANTISYMMETRIC))? else { return .None }
+    let times = k.number(.Whole { n: ways })
+    for i in 0..y.cells.len() { y.cells[i] = k.expanded(k.make(TIMES, [times, y.cells[i]]))? }
+    .Some(k.array_from(y))
+}
+
+/// All orders of `n` things, and whether it takes an odd number of exchanges to get there.
+fn orders_with_signs(n: u64) -> Vec<(Vec<u64>, bool)> {
+    let all: Vec<(Vec<u64>, bool)> = [([], false)]
+    for i in 0..n {
+        let next: Vec<(Vec<u64>, bool)> = []
+        for (order, odd) in all { for at in 0..=i { let more = order.clone(); more.insert(at, i) ?? (); next.push((more, odd != ((i - at) % 2 == 1))) } }
+        all = next
+    }
+    all
+}
+/// `LeviCivitaTensor(n, List)`: 1 where the indices are an order of 1 to `n` that an even number of exchanges leads to, -1 for an odd one, and 0 elsewhere.
+fn Kernel.levi_civita(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(n) = k.small(k.arg(t, 0)) else { if k.is_number(k.arg(t, 0)) { k.say("LeviCivitaTensor::intpp: ${k.shown(k.arg(t, 0))} is no number of indices.") }; return .None }
+    if n < 1 { return .None }
+    if n > 20 { fail GivenUp { why: TOO_LONG } }
+    let (sizes, full) = (Vec.filled(n.to_u64(), n.to_u64()), k.len(t) == 2 && k.arg(t, 1) == Term.of(LIST))
+    k.limits.check_terms([i for i in 1..=n.to_u64()].fold(1u64, { p, i => if full { p.saturating_mul(n.to_u64()) } else { p * i } }))?
+    let orders = orders_with_signs(n.to_u64())
+    if full {
+        let (cells, steps) = (Vec.filled(k.count_cells(sizes)?, ZERO), steps_of_sizes(sizes))
+        for (order, odd) in orders { cells[[i for i in 0..order.len()].fold(0u64, { s, i => s + order[i] * steps[i] })] = if odd { MINUS_ONE } else { ONE } }
+        return .Some(k.array_from(CellArray { sizes, cells }))
+    }
+    let rules: Vec<Term> = []
+    for (order, odd) in orders { rules.push(k.make(RULE, [k.make(LIST, [k.whole(i.to_i64() + 1) for i in order]), if odd { MINUS_ONE } else { ONE }])) }
+    .Some(k.make(SPARSE_ARRAY, [k.make(LIST, rules), k.make(LIST, [k.whole(n) for _ in 0..n])]))
+}
+/// `HodgeDual(x, n, slots)`: the sum of `x` times the tensor of Levi and Civita along these indices, divided by the number of their orders. Without `slots` these are all that have `n` places, and without `n` all.
+fn Kernel.hodge_dual(mut k: Kernel, t: Term, count: u64) -> Option<Term> fails { GivenUp } {
+    let .Some(a) = k.cells_of(k.arg(t, 0))? else { return .None }
+    if a.sizes.is_empty() && !(k.is_number(k.arg(t, 0)) && count == 2) || a.sizes.contains(0) { return .None }
+    let n = if count == 1 { a.sizes[0].to_i64() } else { k.small(k.arg(t, 1)) ?? 0 }
+    if n < 1 || n > 9 || count == 1 && a.sizes.any({ s => s != n.to_u64() }) { return .None }
+    let slots = if count == 3 { k.slots_in(k.arg(t, 2), a.sizes.len()) ?? [99] } else { [i for i in 0..a.sizes.len() if a.sizes[i] == n.to_u64()] }
+    if slots.any({ i => i >= a.sizes.len() || a.sizes[i] != n.to_u64() }) || slots.len() > n.to_u64() { return .None }
+    let others = [i for i in 0..a.sizes.len() if !slots.contains(i)]
+    let (sizes, r, steps) = (Vec.filled(n.to_u64() - slots.len(), n.to_u64()), slots.len(), steps_of_sizes(a.sizes))
+    sizes.append_move([a.sizes[i] for i in others])
+    let (many, new, rest) = (k.count_cells(sizes)?, steps_of_sizes(sizes), [a.sizes[i] for i in others])
+    let sums = [Vec.new<Term>() for _ in 0..many]
+    let (from, to) = (sums_of_places(rest, [steps[i] for i in others]), sums_of_places(rest, new[n.to_u64() - r..].to_vec()))
+    for (order, odd) in orders_with_signs(n.to_u64()) {
+        let (x, y) = (0u64, 0u64)
+        for i in 0..order.len() { if i < r { x += order[i] * steps[slots[i]] } else { y += order[i] * new[i - r] } }
+        for j in 0..from.len() { k.count_step()?; let c = a.cells[x + from[j]]; if c != ZERO { sums[y + to[j]].push(if odd { k.negated(c)? } else { c }) } }
+    }
+    let (ways, cells) = (k.fraction(Fraction.whole(Whole.product_of_steps(Whole.of(1), Whole.of(1), r)).inverse()), Vec.new<Term>())
+    for s in sums { let sum = k.sum_of_cells(s)?; cells.push(k.evaluate(k.make(TIMES, [ways, sum]))?) }
+    .Some(k.array_from(CellArray { sizes, cells }))
+}
+
+/// Which exchanges of its indices leave an array as it is or change all its signs, by the numbers of its different entries.
+struct SlotSearch { sizes: Vec<u64>, steps: Vec<u64>, kinds: Vec<u64>, opposite: Vec<u64>, same: Vec<u64>, other: Vec<u64> }
+fn stir_for_slots(z: u64) -> u64 { let a = (z ^ z >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9); let b = (a ^ a >> 27).wrapping_mul(0x94d0_49bb_1331_11eb); b ^ b >> 31 }
+/// What the indices `to` can see of the array: for each choice of the others the entries there, and that without an order. It is the same for the first indices and for those to which they can go.
+fn SlotSearch.view_of_slots(s: SlotSearch, to: [u64], kinds: Vec<u64>) -> u64 {
+    let (seen, sum) = (Vec.filled(kinds.len(), 0u64), 0u64)
+    for i in 0..kinds.len() {
+        let (rest, at) = (i, 0u64)
+        for j in to { let x = i / s.steps[j] % s.sizes[j]; rest -= x * s.steps[j]; at = at * s.sizes[j] + x }
+        seen[rest] = seen[rest].wrapping_add(stir_for_slots((at << 32).wrapping_add(kinds[i]).wrapping_add(0x9e37_79b9_7f4a_7c15)))
+    }
+    for x in seen { sum = sum.wrapping_add(stir_for_slots(x)) }
+    sum
+}
+/// 1 if the array stays as it is, -1 if all signs change, and 0 otherwise.
+fn SlotSearch.sign_of(s: SlotSearch, to: Vec<u64>) -> i64 {
+    let (keeps, turns, times) = (true, true, [s.steps[i] for i in to])
+    for i in 0..s.kinds.len() {
+        let at = 0u64
+        for j in 0..s.sizes.len() { at += i / s.steps[j] % s.sizes[j] * times[j] }
+        keeps = keeps && s.kinds[at] == s.kinds[i]
+        turns = turns && s.kinds[at] == s.opposite[s.kinds[i]]
+        if !keeps && !turns { return 0 }
+    }
+    if keeps { 1 } else { -1 }
+}
+/// Goes on with an exchange whose first indices are chosen, up to the first one that fits.
+priv fn Kernel.complete_slots(mut k: Kernel, s: SlotSearch, mut to: Vec<u64>, keeps: bool, turns: bool) -> i64 fails { GivenUp } {
+    k.count_step()?
+    let (n, now, keep, turn) = (s.sizes.len(), to.len(), keeps, turns)
+    if now > 0 {
+        if s.sizes[now - 1] != s.sizes[to[now - 1]] { return 0 }
+        let view = s.view_of_slots(to, s.kinds)
+        keep = keep && view == s.same[now]
+        turn = turn && view == s.other[now]
+        if !keep && !turn { return 0 }
+    }
+    if now == n { return s.sign_of(to) }
+    for i in 0..n {
+        if to.contains(i) { continue }
+        to.push(i)
+        let sign = k.complete_slots(s, mut to, keep, turn)?
+        if sign != 0 { return sign }
+        to.truncate(now)
+    }
+    0
+}
+/// The place of an entry among those that are known, or the one behind the last of them.
+fn Kernel.number_of_entry(mut k: Kernel, c: Term, numbers: Map<Term, u64>, values: Vec<Term>, same: Option<Term>) -> u64 fails { GivenUp } {
+    if k.number_of(c) is .Some(m) && m.is_zero() { return 0 }
+    if numbers.get_cloned(c) is .Some(i) { return i }
+    if same is .Some(f) { for i in 0..values.len() { if k.evaluate(k.apply(f, [values[i], c]))? == Term.of(TRUE) { return i } } }
+    values.len()
+}
+/// `TensorSymmetry(x)`: `Symmetric(..)` or `Antisymmetric(..)` if all exchanges of some indices do the same, and otherwise some exchanges, each with its sign, from which all others follow.
+fn Kernel.tensor_symmetry(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [SAME_TEST, ASSUMPTIONS]) else { return .None }
+    let x = args[0]
+    if args.len() > 1 { return .None }
+    let none = k.make(LIST, [])
+    if k.is_number(x) { return .Some(none) }
+    if (if k.symbol_parts(x) is .Some(s) { Option.Some(s) } else { k.assumed_array(x) }) is .Some(s) { return .Some(if s.symmetry is .Some(y) { y } else { none }) }
+    if k.what(x) != LIST { return .None }
+    let .Some(a) = k.cells_of(x)? else { return .None }
+    let n = a.sizes.len()
+    if n < 2 || n == 2 && a.sizes[0] != a.sizes[1] { return .Some(none) }
+    if a.cells.all({ c => k.number_of(c) is .Some(m) && m.is_zero() }) { return .Some(k.make(ZERO_SYMMETRIC, [none])) }
+    let all = k.make(LIST, [k.whole(i.to_i64() + 1) for i in 0..n])
+    // Equal entries get the same number, and 0 the number 0.
+    let (numbers, kinds, values): (Map<Term, u64>, Vec<u64>, Vec<Term>) = (Map.new(), [], [ZERO])
+    for c in a.cells {
+        k.count_step()?
+        let i = k.number_of_entry(c, numbers, values, options[0])?
+        if i == values.len() { numbers.insert(c, i); values.push(c) }
+        kinds.push(i)
+    }
+    let opposite: Vec<u64> = [0]
+    for v in values[1..] { let i = k.number_of_entry(k.negated(v)?, numbers, values, options[0])?; opposite.push(if i == values.len() { std.u64.MAX } else { i }) }
+    let s = SlotSearch { sizes: a.sizes.clone(), steps: steps_of_sizes(a.sizes), kinds, opposite, same: [0], other: [0] }
+    let turned = [s.opposite[i] for i in s.kinds]
+    for i in 1..=n { let first = [j for j in 0..i]; let view = s.view_of_slots(first, s.kinds); s.same.push(view); s.other.push(if turned.contains(std.u64.MAX) { view ^ std.u64.MAX } else { s.view_of_slots(first, turned) }) }
+    let found: Vec<(Vec<u64>, i64)> = []
+    for back in 2..=n {
+        let fixed = n - back
+        for image in fixed + 1..n {
+            // Where the index goes by those that are there already needs no other one.
+            let reached: Vec<u64> = [fixed]
+            let i = 0u64
+            while i < reached.len() { for (to, _) in found { let next = to[reached[i]]; if !reached.contains(next) { reached.push(next) } }; i += 1 }
+            if reached.contains(image) { continue }
+            let to = [j for j in 0..fixed]
+            to.push(image)
+            let sign = k.complete_slots(s, mut to, true, true)?
+            if sign != 0 { found.push((to, sign)) }
+        }
+    }
+    if found.is_empty() { return .Some(none) }
+    let slots = [i for i in 0..n if found.any({ f => f.0[i] != i })]
+    let common = 0i64
+    for i in 0..slots.len() { for j in i + 1..slots.len() {
+        let to = [m for m in 0..n]
+        to.swap(slots[i], slots[j])
+        let sign = if s.sizes[slots[i]] == s.sizes[slots[j]] { s.sign_of(to) } else { 0 }
+        common = if sign == 0 || common != 0 && common != sign { 2 } else if common == 2 { 2 } else { sign }
+        if common == 2 { break }
+    }; if common == 2 { break } }
+    if common != 2 { let listed = if slots.len() == n { all } else { k.make(LIST, [k.whole(i.to_i64() + 1) for i in slots]) }; return .Some(k.make(if common > 0 { SYMMETRIC } else { ANTISYMMETRIC }, [listed])) }
+    let told: Vec<Term> = []
+    for (to, sign) in found { told.push(k.make(LIST, [k.cycles_of(to), k.whole(sign)])) }
+    .Some(k.make(LIST, told))
+}
+/// `Cycles({{1, 2}, {3, 5, 4}})` for the places where each index goes.
+fn Kernel.cycles_of(mut k: Kernel, to: Vec<u64>) -> Term {
+    let (all, seen) = (Vec.new<Term>(), Vec.filled(to.len(), false))
+    for i in 0..to.len() {
+        if seen[i] || to[i] == i { continue }
+        let (round, j) = (Vec.new<Term>(), i)
+        while !seen[j] { seen[j] = true; round.push(k.whole(j.to_i64() + 1)); j = to[j] }
+        all.push(k.make(LIST, round))
+    }
+    k.make(CYCLES, [k.make(LIST, all)])
+}
+
+/// `TensorContract(x, {{i, j}, ..})`: the sums along pairs of indices.
+fn Kernel.tensor_contract(mut k: Kernel, x: Term, pairs: Term) -> Option<Term> fails { GivenUp } {
+    let n = if k.symbolic_sizes(x)? is .Some(s) { s.len() } else { return .None }
+    let .Some(all) = k.pairs_of_slots(pairs, n) else { return .None }
+    if all.is_empty() { return .Some(x) }
+    if k.what(x) != LIST { return if n == 2 { .Some(k.make(TR, [x])) } else { .None } }
+    let .Some(a) = k.cells_of(x)? else { return .None }
+    if all.any({ p => a.sizes[p[0]] != a.sizes[p[1]] }) { k.say("TensorContract::dim: Indices of different length cannot be added along."); return .None }
+    .Some(k.array_from(k.contracted(a, all)?))
+}
+/// The pairs of different indices, counted from 0, among `n` that `TensorContract` is given: `{i, j}` or a list of such ones.
+fn Kernel.pairs_of_slots(mut k: Kernel, pairs: Term, n: u64) -> Option<Vec<Vec<u64>>> {
+    let all: Vec<Vec<u64>> = []
+    if k.what(pairs) != LIST { return .None }
+    let given: Vec<Term> = if k.len(pairs) == 2 && k.small(k.arg(pairs, 0)) is .Some(_) { [pairs] } else { k.args(pairs) }
+    for p in given {
+        let .Some(two) = (if k.what(p) == LIST { k.slots_in(p, n) } else { Option<Vec<u64>>.None }) else { k.say("TensorContract::contr: ${k.shown(pairs)} are no pairs of different indices of an array with $n."); return .None }
+        if two.len() != 2 || all.any({ q => q.contains(two[0]) || q.contains(two[1]) }) { k.say("TensorContract::contr: ${k.shown(pairs)} are no pairs of different indices of an array with $n."); return .None }
+        all.push(two)
+    }
+    .Some(all)
+}
+/// `TensorTranspose(x, {n1, n2, ..})`, where the indices can also be given as `Cycles(..)`: what was the index `i` becomes the index `ni`.
+fn Kernel.tensor_transpose(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    let sizes = k.symbolic_sizes(x)?
+    if k.len(t) == 1 { return if sizes is .Some(s) && s.len() < 2 { .None } else { .Some(k.make(TENSOR_TRANSPOSE, [x, k.make(LIST, [TWO, ONE])])) } }
+    let order = k.arg(t, 1)
+    let listed = k.what(order) == LIST && k.len(order) > 0 && [i for i in 0..k.len(order)].all({ i => k.small(k.arg(order, i)) == .Some(i.to_i64() + 1) })
+    let .Some(s) = sizes else { return if listed { .Some(x) } else { .None } }
+    let n = s.len()
+    let .Some(to) = (if k.what(order) == CYCLES { k.slots_by_cycles(order, n) } else if k.what(order) == LIST { k.slots_in(order, n) } else { Option<Vec<u64>>.None }) else { return .None }
+    if listed && k.len(order) <= n { return .Some(x) }
+    if to.len() != n { return .None }
+    let plain = k.make(LIST, [k.whole(i.to_i64() + 1) for i in to])
+    if [i for i in 0..n].all({ i => to[i] == i }) { return .Some(x) }
+    if k.what(x) == LIST { return .Some(k.make(TRANSPOSE, [x, plain])) }
+    if k.what(x) == TENSOR_TRANSPOSE && k.len(x) == 2 && k.slots_in(k.arg(x, 1), n) is .Some(first) && first.len() == n { return .Some(k.make(TENSOR_TRANSPOSE, [k.arg(x, 0), k.make(LIST, [k.whole(to[i].to_i64() + 1) for i in first])])) }
+    // The indices of a product can only change their places together with those of the same factor.
+    if k.what(x) == TENSOR_PRODUCT {
+        let (starts, lengths, at): (Vec<u64>, Vec<u64>, u64) = ([], [], 0)
+        for a in k.args(x) { let .Some(b) = k.symbolic_sizes(a)? else { return .None }; starts.push(at); lengths.push(b.len()); at += b.len() }
+        let parts: Vec<(u64, Term)> = []
+        for i in 0..starts.len() {
+            let goes = [to[starts[i] + j] for j in 0..lengths[i]]
+            let first = goes.fold(std.u64.MAX, { a, b => std.num.min(a, b) })
+            if goes.any({ g => g >= first + lengths[i] }) { return .None }
+            let (factor, inner) = (k.arg(x, i), [g - first for g in goes])
+            parts.push((first, if [j for j in 0..inner.len()].all({ j => inner[j] == j }) { factor } else { k.make(TENSOR_TRANSPOSE, [factor, k.make(LIST, [k.whole(j.to_i64() + 1) for j in inner])]) }))
+        }
+        parts.sort_by_key({ p => p.0 })
+        return .Some(k.make(TENSOR_PRODUCT, [p.1 for p in parts]))
+    }
+    // An array that is known to be symmetric stays, or changes its sign.
+    if k.symbol_parts(x) is .Some(y) && y.symmetry is .Some(known) {
+        let (moves, zero): (Vec<SlotMove>, bool) = ([], false)
+        if k.add_slot_moves(known, [1u64 for _ in 0..n], mut moves, mut zero) && (k.what(known) == SYMMETRIC || k.what(known) == ANTISYMMETRIC) {
+            let free = [i for i in 0..n if moves.any({ m => m.to[i] != i })]
+            if [i for i in 0..n].all({ i => to[i] == i || free.contains(i) }) {
+                let odd = false
+                for i in 0..n { for j in i + 1..n { if to[i] > to[j] { odd = !odd } } }
+                return .Some(if k.what(known) == ANTISYMMETRIC && odd { k.make(TIMES, [MINUS_ONE, x]) } else { x })
+            }
+        }
+    }
+    if k.what(order) == CYCLES { .Some(k.make(TENSOR_TRANSPOSE, [x, plain])) } else { .None }
+}
+/// `ArrayReduce(f, x, levels)`: `f` of the lists of all entries that differ only in the indices of these levels.
+fn Kernel.array_reduce(mut k: Kernel, f: Term, x: Term, levels: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(x) != LIST { return .None }
+    let (sizes, .Some(given)) = (k.dimensions(x), k.whole_numbers_in(levels)) else { return .None }
+    let chosen: Vec<u64> = []
+    for i in given { if i < 1 || i.to_u64() > sizes.len() { return .None }; if !chosen.contains(i.to_u64() - 1) { chosen.push(i.to_u64() - 1) } }
+    let a = CellArray { cells: k.entries_at(x, sizes.len())?, sizes }
+    if chosen.is_empty() { return .Some(k.array_from(CellArray { sizes: a.sizes.clone(), cells: [k.apply(f, [c]) for c in a.cells] })) }
+    let groups: Vec<Vec<u64>> = [[i] for i in 0..a.sizes.len() if !chosen.contains(i)]
+    if !groups.is_empty() && a.cells.is_empty() { return .None }
+    groups.push(chosen)
+    let b = k.with_joined_indices(a, groups)?
+    let (size, outer) = (b.sizes[b.sizes.len() - 1], b.sizes[..b.sizes.len() - 1].to_vec())
+    let cells = [k.apply(f, [k.make(LIST, b.cells[i * size..(i + 1) * size])]) for i in 0..(if size == 0 { 1 } else { b.cells.len() / size })]
+    .Some(k.array_from(CellArray { sizes: outer, cells }))
+}

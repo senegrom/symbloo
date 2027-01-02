@@ -52,6 +52,9 @@ fn Kernel.derive_by(mut k: Kernel, y: Term, what: Option<Term>, total: bool) -> 
     }
     let .Some(by) = what else { return k.derivative(y, By { x: .None, total }, mut Map.new())? }
     if k.what(by) != LIST {
+        // By a whole array, and of arrays that stay as they are
+        if !total && k.symbol_parts(by) is .Some(_) { return k.slope_by_array(y, by)? }
+        if !total && k.is_symbolic_array(y) && !k.has_part(y, by) && k.symbolic_sizes(y)? is .Some(s) && !s.is_empty() { return .Some(k.make(SYMBOLIC_ZEROS_ARRAY, [k.make(LIST, s)])) }
         if k.is_variable(by) { return k.derivative(y, By { x: .Some(by), total }, mut Map.new())? }
         k.say("D::dvar: ${k.shown(by)} is no variable.")
         return .None
@@ -160,6 +163,7 @@ fn Kernel.derivative_of_call(mut k: Kernel, t: Term, by: By, mut known: Map<Term
             let .Some(d) = k.derive_by(args[0], by.x, by.total)? else { return .None }
             return .Some(k.make(INDEXED, [d, args[1]]))
         }
+        DOT | TENSOR_PRODUCT | INVERSE | TRANSPOSE | CONJUGATE_TRANSPOSE | TR | DET | MATRIX_POWER | TOTAL | MEAN => if by.x is .Some(x) && !by.total && k.slope_of_arrays(t, x) is .Some(d) { return .Some(d) }
         IF | WHICH if args.len() > 1 => {
             // The conditions stay: the first one, and for `Which` every other one.
             for i in 1..args.len() { if k.what(t) == IF || i % 2 == 1 { let .Some(d) = k.derivative(args[i], by, mut known)? else { return .None }; args[i] = d } }

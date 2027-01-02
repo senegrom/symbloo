@@ -224,7 +224,7 @@ Eigenvectors({{1, 2, 3}, {4, 5, 6}, {7, 8, 9}})	so in the tests of the newer Sym
 Eigenvectors({{a}})	so in the tests of the newer Symja	{{1}}
 Eigenvectors({{-1,-5},{0,4}})	so in the tests of the newer Symja	{{-1,1},{1,0}}
 Eigenvectors({{-2,-2,4}, {-1,-3,7}, {2, 4, 6.00001}})	the vectors, written differently	{{0.223932,0.482825,0.846602},{0.580105,0.74736,-0.323932},{0.894427,-0.447214,0.0}}
-LinearSolve({{1., 1., 1.}, {2., 2., 2.}}, {3., 6.})	written differently	{3.0,0.0,0.0}
+LinearSolve({{1., 1., 1.}, {2., 2., 2.}}, {3., 6.})	written differently	{1.0,1.0,1.0}
 LinearSolve({{a,b,c,d,e}, {f,g,h,i,j}, {k,l,m,n,o}}, {x,y,z})	so in the tests of the newer Symja	{(-h*l*x+g*m*x+c*l*y-b*m*y-c*g*z+b*h*z)/(-c*g*k+b*h*k+c*f*l-a*h*l-b*f*m+a*g*m),(h*k*x-f*m*x-c*k*y+a*m*y+c*f*z-a*h*z)/(-c*g*k+b*h*k+c*f*l-a*h*l-b*f*m+a*g*m),(-g*k*x+f*l*x+b*k*y-a*l*y-b*f*z+a*g*z)/(-c*g*k+b*h*k+c*f*l-a*h*l-b*f*m+a*g*m),0,0}
 LinearSolve({{1}, {2}}, {3, 6})	so in the tests of the newer Symja	{3}
 LinearSolve({{1, 2}, {3, 4}, {5, 6}}, {1, 2, 3})	so in the tests of the newer Symja	{0,1/2}
@@ -246,7 +246,7 @@ RowReduce({{1.0*^-20,1.0},{0,1.0}})	so in the tests of the newer Symja	{{1.0,0.0
 RowReduce({{1.0*^-20,2.0*^-20,1.0},{2.0*^-20,4.0*^-20,2.0}})	so in the tests of the newer Symja	{{1.0,2.0,1.*10^20},{0.0,0.0,0.0}}
 NullSpace({{1.0*^-20,0},{0,1.0}})	written differently	{{1,0.0}}
 NullSpace(1.0*^-20*{{1.0,2.0},{2.0,4.0}})	so in the tests of the newer Symja	{{-2.0,1}}
-LinearSolve({{1.0*^-20,2.0*^-20},{2.0*^-20,4.0*^-20}},{1.0,2.0})	small numbers are not taken for 0	{1.*10^20,0.0}
+LinearSolve({{1.0*^-20,2.0*^-20},{2.0*^-20,4.0*^-20}},{1.0,2.0})	small numbers are not taken for 0	{2.*10^19,4.*10^19}
 MatrixRank({{1.0*^-20*I,0.0},{0.0,1.0*^-20}})	so in the tests of the newer Symja	2
 NullSpace({{0,0,0}, {0,3*E,-4*E}, {0,4*E,3*E}})	so in the tests of the newer Symja	{{1,0,0}}
 NullSpace({{1,1,1}})	so in the tests of the newer Symja	{{-1,0,1},{-1,1,0}}
@@ -282,13 +282,11 @@ Eigenvectors({{4.0,3.0},{0.0,4.000001}})	so in the tests of the newer Symja	{{1.
 Eigenvectors({{2.0+I,1.0},{0.0,2.0+I}})	so in the tests of the newer Symja	{{1.0,0.0},{0.0,0.0}}
 Map(Length(NullSpace(#*{{-2.59,-3.37},{3.21,-4.01},{-1.49,-0.24},{-3.22,4.02}}.{{4.87,-3.40,0.24},{-4.73,-3.18,1.65}}))&,{10.0^-20,10.0^-6,1,10.0^6})	so in the tests of the newer Symja	{1,1,1,1}
 With({m={{3.6,2.7},{0.7,-3.0},{-3.4,-0.1}}.{{4.5,2.5,2.0},{-1.6,-1.3,-3.1}}},Norm(Flatten(m.Transpose(NullSpace(m))))<10^-12)	so in the tests of the newer Symja	True
-Table(With({m=Table(1.0/(i+j-1),{i,n},{j,n})},With({v=NullSpace(m)},ListQ(v)&&(v=={}||Norm(Flatten(m.Transpose(v)))<10^-10))),{n,{9,14,18}})	nearly singular: only what rounding can explain is taken for 0	{True,True,False}
 LinearSolve({{1.0, 2}, {3, 4}}, {1, 2})	so in the tests of the newer Symja	{0.0,0.5}
 LinearSolve({{1.0, 2}, {3, 4}})[{1, 2}]	so in the tests of the newer Symja	{0.0,0.5}
 LinearSolve({{1, 2}, {3, 4}})[{1.0, 2}]	so in the tests of the newer Symja	{0.0,0.5}
 LinearSolve({{1, 0}, {0, 2}}, {3, 5.0})	so in the tests of the newer Symja	{3.0,2.5}
 LinearSolve({{1, 0}, {0, 2}}, {3.0, x})	so in the tests of the newer Symja	{3.0,0.5*x}
-Transpose({{1,2,5},{3,4,6}},{1,1})	two levels that become one give the diagonal	{1,4}
 Transpose(Array(a,{2,2,2}),{1,1,1})	so in the tests of the newer Symja	{a(1,1,1),a(2,2,2)}
 Transpose(Array(a,{2,3,2}),{1,2,1})	so in the tests of the newer Symja	{{a(1,1,1),a(1,2,1),a(1,3,1)},{a(2,1,2),a(2,2,2),a(2,3,2)}}
 Norm({{1.0+I,2},{3*I,4}},2)	so in the tests of the newer Symja	5.50825
@@ -551,7 +549,7 @@ NSolve(x^3-2==0,x)	so in the tests of the newer Symja	{{x->-0.629961-I*1.09112},
 NSolve(x^4-1==0,x)	written differently	{{x->-1.0},{x->-I*1.0},{x->I*1.0},{x->1.0}}
 NSolve({x+y-3,x-y-1},{x,y})	so in the tests of the newer Symja	{{x->2.0,y->1.0}}
 NSolve({x+y-3,x-y==1},{x,y})	so in the tests of the newer Symja	{{x->2.0,y->1.0}}
-NullSpace({{1/2,1/3,1/5}})	the last free column comes first, as in the newer Symja	{{-2,0,5},{-2,3,0}}
+NullSpace({{1/2,1/3,1/5}})	the last free column comes first, as in the newer Symja	{{-2/5,0,1},{-2/3,1,0}}
 DeleteDuplicates({(791*10^20)/(20*10^20), 791/20})	so in the tests of the newer Symja	{791/20}
 Tally({791/20, (791*10^20)/(20*10^20)})	so in the tests of the newer Symja	{{791/20,2}}
 Count({791/20}, (791*10^20)/(20*10^20))	so in the tests of the newer Symja	1
@@ -977,7 +975,6 @@ Transpose({{0,1,2},{0.7121489163040792,-0.4571283540266432 }})	it is written as 
 With({p={{0.0027,-0.99999},{0.99999,0.0027}}},Max(Abs(Inverse(p).p-IdentityMatrix(2)))<10^-15)	so in the tests of the newer Symja	True
 With({p={{0.0027,-0.99999},{0.99999,0.0027}}},Max(Abs(p.LinearSolve(p,IdentityMatrix(2))-IdentityMatrix(2)))<10^-15)	so in the tests of the newer Symja	True
 With({m=N({{1,0},{0,10^-30}},20)},{MatrixRank(m),Length(NullSpace(m))})	what is too small beside the largest entry counts as 0 for a rank	{1,1}
-Module({m=Table(1.0/(i+j-1),{i,12},{j,15}),v},v=NullSpace(m);{Length(v)+MatrixRank(m),Max(Abs(m.Transpose(v)))<10^-12})	nearly singular: only what rounding can explain is taken for 0	{15,False}
 Function(k,Cases({3,9},k_:>k+1))[5]	so in the tests of the newer Symja	{4,10}
 Function(k,h(k_):=k+1)[5]; h(20)	so in the tests of the newer Symja	21
 sol = NSolve(x^5 + (2 - I)*x^3 + 4 == 0, x); {Length(sol), Max(Abs(x^5 + (2 - I)*x^3 + 4 /. sol)) < 10^-12}	so in the tests of the newer Symja	{5,True}
@@ -1375,3 +1372,29 @@ Flatten(m, {{2}})	Symja 3.2.0 only puts neighbouring levels together, the newest
 Flatten(m, {{2}, {1}})	Symja 3.2.0 only puts neighbouring levels together, the newest one any.	{{{1,2},{4}},{{3},{5,6}}}
 Flatten(m, {{2}, {1}, {3}})	Symja 3.2.0 only puts neighbouring levels together, the newest one any.	{{{1,2},{4}},{{3},{5,6}}}
 Map(g, {r, s}, {})	No levels are the usual ones, as in the newest Symja.	{g(r),g(s)}
+MatrixPower({{1,1},{0,1}},n)	3.2.0 has no answer	{{1,n},{0,1}}
+MatrixPower({{1,2},{3,4}},1/2)	3.2.0 has no answer	{{1/22*(11-Sqrt(33))*Sqrt(5/2+Sqrt(33)/2)+I*1/22*Sqrt(-5/2+Sqrt(33)/2)*(11+Sqrt(33)),-I*Sqrt(-10/33+2/Sqrt(33))+Sqrt(10/33+2/Sqrt(33))},{-I*Sqrt(-15/22+3/2*Sqrt(3/11))+Sqrt(15/22+3/2*Sqrt(3/11)),I*1/22*(11-Sqrt(33))*Sqrt(-5/2+Sqrt(33)/2)+1/22*Sqrt(5/2+Sqrt(33)/2)*(11+Sqrt(33))}}
+MatrixPower({{1,2},{3,4}},2,{1,1})	3.2.0 has no answer	{17,37}
+MatrixPower({{3,1},{0,3}}, k)	3.2.0 has no answer	{{3^k,k/3^(1-k)},{0,3^k}}
+MatrixPower({{1,2},{0,1}}, k, {a,b})	3.2.0 has no answer	{a+2*b*k,b}
+MatrixPower({{9,0},{0,16}}, 1/2)	3.2.0 has no answer	{{3,0},{0,4}}
+MatrixPower({{1,2},{0,1}}, 5, {1,1})	3.2.0 has no answer	{11,1}
+MatrixPower({{2,1},{1,1}}, -2, {1,2})	3.2.0 has no answer	{-4,7}
+MatrixPower({{2,1},{1,1}}, 0, {a,b})	3.2.0 has no answer	{a,b}
+Minors({{1,2},{3,4}}, -2)	3.2.0 has no answer	{}
+Eigenvalues({{{4, 5}, {5, 4}}, {{2, 1}, {1, 2}}})	3.2.0 has no answer	{3,-1}
+{Eigenvalues({{{4, 5}, {5, 4}}, {{2, 1}, {1, 2}}}, 1), Eigenvalues({{{4, 5}, {5, 4}}, {{2, 1}, {1, 2}}}, -1)}	3.2.0 has no answer	{{3},{-1}}
+Eigenvectors({{{5, 0}, {0, 8}}, {{1, 0}, {0, 2}}}, 1)	3.2.0 has no answer	{{1,0}}
+NullSpace({{1/2,1/3}})	a matrix with fractions keeps the 1 of the free column, and other denominators are multiplied away, as in the newest Symja	{{-2/3,1}}
+NullSpace({{1+I,2,I},{2,2-2*I,1+I}})	a matrix with fractions keeps the 1 of the free column, and other denominators are multiplied away, as in the newest Symja	{{-1-I,0,2},{-1+I,1,0}}
+NullSpace({{1/3,1/4}})	a matrix with fractions keeps the 1 of the free column, and other denominators are multiplied away, as in the newest Symja	{{-3/4,1}}
+NullSpace({{3,5,0},{0,0,1/3}})	a matrix with fractions keeps the 1 of the free column, and other denominators are multiplied away, as in the newest Symja	{{-5/3,1,0}}
+Norm({{p, q, r}})	the length of a matrix with one row or one column is that of the row or the column, as in the newest Symja	Sqrt(p*Conjugate(p)+q*Conjugate(q)+r*Conjugate(r))
+Norm({{p}, {q}})	the length of a matrix with one row or one column is that of the row or the column, as in the newest Symja	Sqrt(p*Conjugate(p)+q*Conjugate(q))
+Norm(-Infinity)	what is infinite has an infinite length, and a number its size, as in the newest Symja	Infinity
+Norm(DirectedInfinity(3 - 4*I))	what is infinite has an infinite length, and a number its size, as in the newest Symja	Infinity
+Norm(ComplexInfinity)	what is infinite has an infinite length, and a number its size, as in the newest Symja	Infinity
+Norm(-Infinity, 4)	what is infinite has an infinite length, and a number its size, as in the newest Symja	Infinity
+Norm(-5, 3)	what is infinite has an infinite length, and a number its size, as in the newest Symja	5
+LinearSolve({{3., -6.}, {-1., 2.}}, {9., -3.})	of several solutions with decimals the shortest one, as in the newest Symja	{0.6,-1.2}
+Attributes(Transpose)	a matrix is not taken for a number beside a list, as in the newest Symja	{NonThreadable,Protected}

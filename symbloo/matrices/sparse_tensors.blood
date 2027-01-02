@@ -1,0 +1,102 @@
+/// Products of arrays, sums along indices, parts of matrices and matrices made of blocks for sparse arrays, whose entries are never written out here.
+namespace symbloo
+
+/// What a function of this part makes of sparse arrays among its arguments. Nothing if they have to be written out as lists.
+fn Kernel.tensors_of_sparse(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, n, x) = (k.what(t), k.len(t), k.arg(t, 0))
+    if name == TENSOR_PRODUCT { return if n > 1 { k.products_of_all(k.args(t))? } else { .None } }
+    let .Some(s) = k.sparse_in(x) else { return .None }
+    if name == SPARSE_ARRAY_Q { return .Some(Term.of(TRUE)) }
+    if s.usual != ZERO { return .None }
+    if name == ARRAY_DOT { return if n == 3 && k.sparse_in(k.arg(t, 1)) is .Some(b) && k.small(k.arg(t, 2)) is .Some(r) && r > 0 { k.sparse_array_dot(s, b, r.to_u64())? } else { .None } }
+    if name == TENSOR_TRANSPOSE && n == 2 && k.what(k.arg(t, 1)) == LIST { return .Some(k.make(TRANSPOSE, k.args(t))) }
+    if name == TENSOR_CONTRACT && n == 2 {
+        let .Some(pairs) = k.pairs_of_slots(k.arg(t, 1), s.sizes.len()) else { return .None }
+        return if pairs.all({ p => s.sizes[p[0]] == s.sizes[p[1]] }) { .Some(k.sparse_contracted(s, pairs)?) } else { .None }
+    }
+    if s.sizes.len() != 2 || n > 2 { return .None }
+    let .Some(by) = (if n == 2 { k.small(k.arg(t, 1)) } else { Option.Some(0i64) }) else { return .None }
+    let (rows, columns) = (s.sizes[0].to_i64(), s.sizes[1].to_i64())
+    if by.unsigned_abs() > MOST_NUMBERED { return .None }
+    match name {
+        UPPER_TRIANGULARIZE => .Some(k.moved_entries(s, s.sizes.clone(), { index => if index[1].to_i64() - index[0].to_i64() >= by { Option.Some(index.clone()) } else { Option.None } }))
+        LOWER_TRIANGULARIZE => .Some(k.moved_entries(s, s.sizes.clone(), { index => if index[1].to_i64() - index[0].to_i64() <= by { Option.Some(index.clone()) } else { Option.None } }))
+        DIAGONAL => {
+            let length = std.num.min(rows + std.num.min(by, 0), columns - std.num.max(by, 0))
+            if length < 1 { return .Some(k.make(LIST, [])) }
+            .Some(k.moved_entries(s, [length.to_u64()], { index => if index[1].to_i64() - index[0].to_i64() == by { Option.Some([std.num.min(index[0], index[1])]) } else { Option.None } }))
+        }
+        // Only what is kept can be something else than 0.
+        DIAGONAL_MATRIX_Q | UPPER_TRIANGULAR_MATRIX_Q | LOWER_TRIANGULAR_MATRIX_Q => {
+            for i in 0..s.places.len() {
+                let index = index_of(s.places[i], s.sizes)
+                let off = index[1].to_i64() - index[0].to_i64()
+                let inside = match name { DIAGONAL_MATRIX_Q => off == by, UPPER_TRIANGULAR_MATRIX_Q => off >= by, _ => off <= by }
+                if !inside && k.is_zero(s.values[i])? == .No { return .Some(Term.of(FALSE)) } else if !inside { return .None }
+            }
+            .Some(Term.of(TRUE))
+        }
+        SYMMETRIC_MATRIX_Q if n == 1 => if rows != columns { .Some(Term.of(FALSE)) } else if k.transposed_sparse(s, [1, 0]) == .Some(x) { .Some(Term.of(TRUE)) } else { .None }
+        _ => .None
+    }
+}
+/// The sum along the last `r` indices of `a` and the first ones of `b`, as a product of two matrices. Nothing if their lengths are not the same.
+fn Kernel.sparse_array_dot(mut k: Kernel, a: Sparse, b: Sparse, r: u64) -> Option<Term> fails { GivenUp } {
+    if r > a.sizes.len() || r > b.sizes.len() || b.usual != ZERO { return .None }
+    let (before, middle, behind) = (a.sizes[..a.sizes.len() - r].to_vec(), b.sizes[..r].to_vec(), b.sizes[r..].to_vec())
+    if a.sizes[before.len()..].to_vec() != middle { return .None }
+    let (.Some(rows), .Some(many), .Some(columns)) = (cells_of(before), cells_of(middle), cells_of(behind)) else { return .None }
+    let .Some(y) = k.sparse_dot(Sparse { sizes: [rows, many], usual: ZERO, places: a.places.clone(), values: a.values.clone() }, Sparse { sizes: [many, columns], usual: ZERO, places: b.places.clone(), values: b.values.clone() })? else { return .None }
+    let .Some(flat) = k.sparse_in(y) else { return .None }
+    let sizes = before.clone()
+    for m in behind { sizes.push(m) }
+    if sizes.is_empty() { return .Some(flat.at(0)) }
+    .Some(k.sparse(Sparse { sizes, usual: ZERO, places: flat.places, values: flat.values }))
+}
+/// The sums along these pairs of indices.
+fn Kernel.sparse_contracted(mut k: Kernel, s: Sparse, pairs: Vec<Vec<u64>>) -> Term fails { GivenUp } {
+    let rest = [i for i in 0..s.sizes.len() if !pairs.any({ p => p.contains(i) })]
+    let (sizes, sums): (Vec<u64>, Map<u64, Vec<Term>>) = ([s.sizes[i] for i in rest], Map.new())
+    for j in 0..s.places.len() {
+        k.count_step()?
+        let index = index_of(s.places[j], s.sizes)
+        if pairs.any({ p => index[p[0]] != index[p[1]] }) { continue }
+        let place = place_of([index[i] for i in rest], sizes)
+        let sum = sums.get_cloned(place) ?? []
+        sum.push(s.values[j])
+        sums.insert(place, sum)
+    }
+    let (places, values): (Vec<u64>, Vec<Term>) = ([], [])
+    for (place, sum) in sums.entries() { places.push(place); values.push(k.evaluate(k.make(PLUS, sum))?) }
+    if sizes.is_empty() { return if values.is_empty() { ZERO } else { values[0] } }
+    k.sparse(Sparse { sizes, usual: ZERO, places, values })
+}
+/// Blocks beside and below each other, some of them sparse, as one sparse matrix. A 0 stands for as many zeros as there is room for. Nothing if they do not fit together.
+fn Kernel.sparse_from_blocks(mut k: Kernel, rows: Vec<Vec<Term>>) -> Option<Term> fails { GivenUp } {
+    let (high, wide) = (Vec.filled(rows.len(), 0u64), Vec.filled(rows[0].len(), 0u64))
+    for i in 0..rows.len() { for j in 0..rows[i].len() {
+        if rows[i].len() != wide.len() { return .None }
+        if rows[i][j] == ZERO { continue }
+        let sizes = k.dimensions_of(rows[i][j])
+        if sizes.len() != 2 || high[i] != 0 && high[i] != sizes[0] || wide[j] != 0 && wide[j] != sizes[1] { return .None }
+        high[i] = sizes[0]
+        wide[j] = sizes[1]
+    } }
+    let (sizes, places, values): (Vec<u64>, Vec<u64>, Vec<Term>) = ([high.fold(0u64, { a, m => a + std.num.max(m, 1) }), wide.fold(0u64, { a, m => a + std.num.max(m, 1) })], [], [])
+    if cells_of(sizes) is .None { return .None }
+    let down = 0u64
+    for i in 0..rows.len() {
+        let right = 0u64
+        for j in 0..wide.len() {
+            let b = rows[i][j]
+            if b != ZERO {
+                let .Some(s) = (if k.sparse_in(b) is .Some(given) { Option.Some(given) } else { k.to_sparse(b, ZERO)? }) else { return .None }
+                if s.usual != ZERO { return .None }
+                for p in 0..s.places.len() { let index = index_of(s.places[p], s.sizes); places.push((down + index[0]) * sizes[1] + right + index[1]); values.push(s.values[p]) }
+            }
+            right += std.num.max(wide[j], 1)
+        }
+        down += std.num.max(high[i], 1)
+    }
+    .Some(k.sparse(Sparse { sizes, usual: ZERO, places, values }))
+}
