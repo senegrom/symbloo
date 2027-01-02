@@ -31,7 +31,7 @@ fn Kernel.or_as_typed(k: Kernel, t: Term, move value: Result<Option<Term>, Given
 /// `f(a==b, x)` as `f(a, x)==f(b, x)`.
 fn Kernel.over_parts(mut k: Kernel, t: Term) -> Option<Term> {
     let x = k.arg(t, 0)
-    match k.what(x) { LIST | RULE | EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | AND | OR | NOT | XOR => {}, _ => return .None }
+    match k.what(x) { LIST | RULE | EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY | AND | OR | NOT | XOR | XNOR | NAND | NOR | IMPLIES | EQUIVALENT => {}, _ => return .None }
     let args = k.args(x)
     for i in 0..args.len() {
         if k.what(x) == INEQUALITY && i % 2 == 1 { continue }

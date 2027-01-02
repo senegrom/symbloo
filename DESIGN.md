@@ -349,7 +349,7 @@ The tables for the tests have the whole structure of each result, `List("a", "b"
 
 All of it is in `logic`. What is true or false but no logic itself, such as `a` and `x>0`, is an atom, and `x<=0` is the opposite of the same one.
 
-**Decision diagrams** (`diagram.blood`) ask one atom after the other, always in the same order, and in them equal parts are there once. So equal logic is the same part, whatever it was typed as. What is counted, as by `SatisfiabilityCount`, or written for a part, as the decision tree of `BooleanConvert(t, "IF")`, is done once for it. A function of truth values
+**Decision diagrams** (`diagram.blood`) ask one atom after the other, always in the same order, and in them equal parts are there once. So equal logic is the same part, whatever it was typed as. Whoever goes through one needs some of the stack for each atom, so there are at most 4,000 of them. What is counted, as by `SatisfiabilityCount`, or written for a part, as the decision tree of `BooleanConvert(t, "IF")`, is done once for it. A function of truth values
 is such a diagram written down node by node, as in `BooleanFunction("BDD"->{3,2,1,-1})`.
 
 **The normal forms** (`normal.blood`) are made as Symja makes them: alternatives by multiplying out, demands from the ways on which the diagram is false, and then one clause makes another one shorter until none can. The shortest form is found by itself: first all products of literals that cannot be shorter, which follow from those of both sides of each node, then the fewest of them that say all. Those
@@ -369,7 +369,11 @@ before the letters, as in a system of linear inequalities, no cells are needed: 
 **Conditions without quantifiers** (`virtual.blood`, `quantifiers.blood`). With free letters in it, and no power above the square of a letter that is asked for, one letter goes after the other: it is enough to try what is smaller than everything and the zeros of the polynomials, or the places right behind them, and what sign a polynomial has there is a condition on the coefficients again. Then the
 parts go that follow from the others, which is a question to the cells. With higher powers the cells of the free letters are told (`bounds.blood`), and that is also what `CylindricalDecomposition` does, and `Reduce` for several real letters. Only there something is seen from digits, two thousand of them:
 which of the formulas for the zeros of a polynomial is the one that is meant, and whether what is told of a cell holds at the cut beside it as well, so that both can be told together. A letter is real if it stands in an order, or if an equation says that it is a polynomial in such ones; without any order the letters are complex. A comparison with a quotient that
-has no value does not hold. For whole numbers (`whole.blood`) it is the method of Cooper: right above one of the lower bounds of a letter there is a value for it, if there is any, and no farther away than the divisors in the conditions have in common. How much is asked in order to make a condition shorter is counted, and not measured in time, so that the same one comes out on a slow computer.
+has no value does not hold. For whole numbers (`whole.blood`) it is the method of Cooper: right above one of the lower bounds of a letter there is a value for it, if there is any, and no farther away than the divisors in the conditions have in common. Nothing has to be tried where a letter has to be divided: if `d` divides `x+s`,
+then `x` is `d*y-s`. In all of it nothing is told as below 0, for that is another condition of the same kind for whole numbers. What is left about a single letter is told by the rests that are allowed on each piece of the line, which is also how `Reduce` and `Solve` find the numbers with a given `Mod`. How much is asked in order to make a condition shorter is
+counted, for all questions together, and not measured in time, so that the same one comes out on a slow computer.
+
+A place where the line of a letter is cut is told as a formula in the letters before it. It is a number only if all of these are numbers: behind a letter that is free it is another one everywhere in the cell, so nothing that is so at the one point that was looked at may be taken for what is so in all of it.
 
 ## What is assumed
 

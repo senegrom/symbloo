@@ -28,6 +28,27 @@ test "each answer about logic that is listed with a reason is one to a question 
     }
 }
 
+/// What is not as in `decided.txt`, which `tools/logic_decided.py` has written: random questions with quantifiers and what z3 says of them, which goes other ways. Every `of`th of them.
+fn decided_otherwise(part: u64, of: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, GivenUp } {
+    let (wrong, i) = ("", 0u64)
+    for row in rows_of("../logic/decided.txt")? {
+        i += 1
+        if i % of != part { continue }
+        // `Resolve(..)/.x->(3)`: what it says of `x` has to hold for that number.
+        let (k, pieces) = (Kernel.new(Limits.of_ms(5000)), std.text.split(row[0], "/.x->"))
+        let u = k.evaluate(k.read(pieces[0]) catch { e => { wrong.push("${row[0]} cannot be read: ${e.why}\n"); continue } })?
+        let at: Vec<(Term, Term)> = []
+        if pieces.len() > 1 { at.push((k.name("x"), k.evaluate(k.read(pieces[1]) catch { e => { wrong.push("${pieces[1]} cannot be read: ${e.why}\n"); continue } })?)) }
+        let so = k.evaluate(k.fill(u, at))?
+        let value = if is_truth(so) { k.write(so) } else if k.holds_for(u, at)? is .Some(yes) { k.write(truth(yes)) } else { k.write(so) }
+        if value != row[1] { wrong.push("${row[0]} is $value, not ${row[1]}\n") }
+    }
+    wrong
+}
+test "quantifiers over real and whole numbers are decided as by z3, first part" { provide { std.sys.SystemFs } { assert decided_otherwise(0, 3)? == "" } }
+test "quantifiers over real and whole numbers are decided as by z3, second part" { provide { std.sys.SystemFs } { assert decided_otherwise(1, 3)? == "" } }
+test "quantifiers over real and whole numbers are decided as by z3, third part" { provide { std.sys.SystemFs } { assert decided_otherwise(2, 3)? == "" } }
+
 const SOME_LETTERS: str = "pqrstu"
 /// Some logic in the first `many` of these letters.
 fn some_logic(mut r: std.rand.Rng, many: u64, depth: u64) -> str {
@@ -198,6 +219,23 @@ test "cells are where the conditions hold" {
         }
     }
 }
+test "cells of three letters are where the conditions hold, also on the surfaces between them" {
+    let (r, met) = (std.rand.seeded(6), 0u64)
+    for _ in 0..24u64 {
+        let (k, text) = (Kernel.new(Limits.of_ms(2000)), some_condition(mut r, 3, 1 + r.below(2), true))
+        let (given, t) = (k.evaluate(k.read(text)?)?, k.read("CylindricalDecomposition($text,{x,y,z})")?)
+        // Some of them would take too long.
+        let .Ok(u) = try k.evaluate(t) else { continue }
+        met += 1
+        for _ in 0..60u64 {
+            // With numbers such as these one of two sides is often just as large as the other one.
+            let at = [(k.name(["x", "y", "z"][i]), k.fraction(Fraction.small(r.below(9).to_i64() - 4, 1 + r.below(2).to_i64()))) for i in 0..3u64]
+            let wanted = k.evaluate(k.fill(given, at))?
+            assert "$text at ${at.map({ p => k.write(p.1) })}: ${k.holds_for(u, at)? == .Some(wanted == Term.of(TRUE))}" == "$text at ${at.map({ p => k.write(p.1) })}: true"
+        }
+    }
+    assert met > 15
+}
 test "what is written for cells holds in each of them, and on each cut" {
     let r = std.rand.seeded(23)
     for round in 0..40u64 {
@@ -258,27 +296,28 @@ test "what is known to be true or false about real numbers is" {
     }
 }
 
-/// Whether `a*x+b*y+c`, or if `d` is not 0 its rest by `d`, is not above 0, below it, 0, or something else, as `how` says.
-fn holds_for_whole(p: [i64; 5], x: i64, y: i64) -> bool {
+/// Whether `a*x+b*y+c`, or if `d` is not 0 its rest by `d`, is not above `e`, below it, the same, another number, or above it, as `how` says.
+fn holds_for_whole(p: [i64; 6], x: i64, y: i64) -> bool {
     let v = p[0] * x + p[1] * y + p[2]
     if p[3] > 0 { v = (v % p[3] + p[3]) % p[3] }
-    match p[4] { 0 => v <= 0, 1 => v < 0, 2 => v == 0, _ => v != 0 }
+    match p[4] { 0 => v <= p[5], 1 => v < p[5], 2 => v == p[5], 3 => v != p[5], 4 => v > p[5], _ => v >= p[5] }
 }
 test "conditions on whole numbers without quantifiers say for every number what they say" {
     let r = std.rand.seeded(44)
     let met = [0u64, 0]
     for round in 0..200u64 {
         let (k, one, together) = (Kernel.new(), r.below(2) == 0, r.below(3) > 0)
-        let parts: Vec<[i64; 5]> = [[r.below(9).to_i64() - 4, r.below(9).to_i64() - 4, r.below(11).to_i64() - 5, if r.below(3) == 0 { r.below(4).to_i64() + 2 } else { 0 }, r.below(4).to_i64()] for _ in 0..1 + r.below(3)]
+        let parts: Vec<[i64; 6]> = []
+        for _ in 0..1 + r.below(3) { let d = if r.below(3) == 0 { r.below(4).to_i64() + 2 } else { 0 }; parts.push([r.below(9).to_i64() - 4, r.below(9).to_i64() - 4, r.below(11).to_i64() - 5, d, r.below(6).to_i64(), if d > 0 { r.below(4).to_i64() } else { 0 }]) }
         // Multiples of `y` between two bounds that are close together, so that often there is a fraction for it but no whole number
         if round >= 150 {
             let (a, b, c) = (r.below(3).to_i64() + 2, r.below(3).to_i64() + 2, r.below(5).to_i64())
             one = true
             together = true
-            parts = [[1, -a, c, 0, 0], [-1, b, -c - r.below(2).to_i64(), 0, 0]]
+            parts = [[1, -a, c, 0, 0, 0], [-1, b, -c - r.below(2).to_i64(), 0, 0, 0]]
         }
         let texts: Vec<str> = []
-        for p in parts { let sum = "(${p[0]})*x+(${p[1]})*y+(${p[2]})"; texts.push("${if p[3] > 0 { "Mod($sum,${p[3]})" } else { sum }}${["<=", "<", "==", "!="][p[4].to_u64()]}0") }
+        for p in parts { let sum = "(${p[0]})*x+(${p[1]})*y+(${p[2]})"; texts.push("${if p[3] > 0 { "Mod($sum,${p[3]})" } else { sum }}${["<=", "<", "==", "!=", ">", ">="][p[4].to_u64()]}${p[5]}") }
         let text = "Resolve(${if one { "Exists" } else { "ForAll" }}(y,${std.text.join(texts, if together { "&&" } else { "||" })}),Integers)"
         let u = k.evaluate(k.read(text)?)?
         for x in -9..10i64 {
@@ -292,14 +331,16 @@ test "conditions on whole numbers without quantifiers say for every number what 
 }
 test "what is known to be true or false about whole numbers is" {
     for (text, so) in [
-        ("ForAll(x,x^2>=x)", true), ("ForAll(x,x^2>x)", false), ("Exists(x,x^2==49)", true), ("Exists(x,x^2==7)", false), ("Exists(x,x^3-x-5==0)", false), ("Exists(x,10^40<x^3<10^40+10^27)", true), ("Exists(x,10^40<x^3<10^40+10^25)", false)
+        ("ForAll(x,x^2>=x)", true), ("ForAll(x,x^2>x)", false), ("Exists(x,Element(x,Integers)&&2*x==4)", true), ("Exists(x,x^2==49)", true), ("Exists(x,x^2==7)", false), ("Exists(x,x^3-x-5==0)", false), ("Exists(x,10^40<x^3<10^40+10^27)", true), ("Exists(x,10^40<x^3<10^40+10^25)", false)
         ("ForAll(x,Exists(y,y>x))", true), ("Exists(x,ForAll(y,y<=x))", false), ("Exists(x,x>3&&x<4)", false), ("Exists({x,y},6*x+10*y==4)", true), ("Exists({x,y},6*x+10*y==5)", false), ("Exists({x,y},12345*x+67891*y==1)", true)
         ("ForAll(n,Mod(n^3-n,6)==0)", true), ("ForAll(n,Mod(n^3-n,12)==0)", false), ("Exists(n,Mod(n^2,4)==3)", false), ("Exists(n,Mod(n,4)==1&&Mod(n,6)==2)", false), ("Exists(n,Mod(n,4)==1&&Mod(n,6)==3)", true), ("ForAll(n,Mod(Mod(n,12),4)==Mod(n,4))", true)
+        // `x<=-1&&x!=-1` is `x<-1`, and so on.
+        ("Exists(x,-x-1!=0&&4-5*x>=5&&4*x-8<=-3)", true), ("ForAll(x,3*x+7==1||-2*x-4>=1)", false), ("Exists(x,(x>2||x<0)&&x<=0&&x>=-1&&x!=-1)", false)
         // What can be paid with coins of 3 and 5
         ("ForAll(n,n>=8,Exists({a,b},a>=0&&b>=0&&n==3*a+5*b))", true), ("ForAll(n,n>=7,Exists({a,b},a>=0&&b>=0&&n==3*a+5*b))", false)] {
         assert "$text is ${last_value("Resolve($text,Integers)")}" == "$text is ${if so { "True" } else { "False" }}"
     }
-    for (text, wanted) in [("Resolve(Exists(y,x==2*y+1),Integers)", "Mod(x,2)==1"), ("Resolve(Exists(y,x<y<10),Integers)", "x<=8"), ("Resolve(Exists(y,x^2==3*y),Integers)", "Mod(x^2,3)==0"), ("Reduce(Exists(y,2*y==1),x,Integers)", "False")] { assert "$text is ${last_value(text)}" == "$text is $wanted" }
+    for (text, wanted) in [("Resolve(Exists(y,x==2*y+1),Integers)", "Mod(x,2)==1"), ("Resolve(Exists(y,x<y<10),Integers)", "x<=8"), ("Resolve(Exists(y,x^2==3*y),Integers)", "Mod(x,3)==0"), ("Reduce(Exists(y,2*y==1),x,Integers)", "False")] { assert "$text is ${last_value(text)}" == "$text is $wanted" }
 }
 
 test "what cannot be done stays as it was typed, and nothing runs on" {
@@ -317,4 +358,94 @@ test "what cannot be done stays as it was typed, and nothing runs on" {
     let start = std.perf.now_ns()
     let text = k.value_of("BooleanMinimize(${std.text.join(["(a$i&&b$i||Xor(a$i,c$i,b${i * 7 % 24}))" for i in 0..24u64], "&&")})")
     assert text.starts_with("given up") && std.perf.now_ns() - start < 4_000_000_000
+}
+
+test "arguments that are missing, or of the wrong kind, end nothing" {
+    let names = ["Xor", "Xnor", "Nand", "Nor", "Implies", "Equivalent", "Majority", "BooleanQ", "BooleanFunction", "BooleanConvert", "BooleanMinimize", "BooleanMinterms", "BooleanMaxterms", "BooleanTable", "BooleanVariables", "BooleanCountingFunction", "TautologyQ"
+        "SatisfiableQ", "SatisfiabilityInstances", "SatisfiabilityCount", "UnateQ", "LogicalExpand", "Conjunction", "Disjunction", "AllTrue", "AnyTrue", "NoneTrue", "Between", "LessThan", "MinMax", "ContainsAll", "ContainsExactly", "SubsetQ", "DisjointQ"
+        "AddSides", "MultiplySides", "DivideSides", "ApplySides", "ForAll", "Exists", "Resolve", "CylindricalDecomposition", "Reduce", "Simplify"]
+    let things = ["Rule()", "Rule(a)", "Rule({True})", "Rule({1,_},1)", "Rule(\"BDD\")", "Rule(\"BDD\",{})", "Rule(\"BDD\",{2,0,2,1,1,1,-1})", "Function()", "Function({x,y},x&&y)", "Function(x,x,Listable)", "#1&&#2&", "#(10^10)&", "{}", "{{}}", "{{1,0},{0}}", "{a,b}", "{a,a}"
+        "{1,0,1,1}", "{2,1}", "{1,2,0}", "\"\"", "\"CNF\"", "\"IF\"", "\"ANF\"", "0", "-1", "3", "10^30", "1/2", "1.5", "I", "Infinity", "Indeterminate", "True", "False", "x", "x(1)", "f()", "And()", "Not()", "Not(a,b)", "Implies(a)", "If(a,b)", "Xor()", "a&&b", "a||!a", "BooleanFunction()"
+        "BooleanFunction(Rule())", "BooleanFunction(6,2)", "BooleanFunction(6,2)[a]", "SparseArray({1,2})", "<|a->1|>", "x>0", "x<y<z", "Less()", "Inequality()", "Inequality(x,Less)", "Inequality(x,f,y)", "Inequality(x,Less,1,Less)", "Equal(x)", "Unequal(x,y,z)", "x/y<1", "x^2==-1", "Interval()"
+        "Interval({1})", "Exists()", "Exists(x)", "Exists({},x>0)", "Exists(x,x>0,x<1,x)", "ForAll(y,y^2+x>0)", "Exists(1,x>0)", "Mod()", "Mod(x,0)==1", "Mod(x,-2)==1", "Mod(x,2)>0", "Abs()", "Abs()<1", "Abs(x,y)<1", "Root()", "Sqrt(-2)<x", "x^(2^63-1)>0", "x^(-10^10)<0", "SeriesData()"
+        "Element()", "Element(x)", "Element(x,Integers)", "Scaled()", "Sequence()", "Null", "Reals", "Integers", "Booleans", "Complexes", "All", "SameTest->f", "Method->1", "Assumptions->Inequality(x,Less)", "GenerateConditions->x", "ConditionalExpression(x)"]
+    let r = std.rand.seeded(19)
+    for _ in 0..3000u64 {
+        let (k, call) = (Kernel.new(Limits.of_ms(100)), "${names[r.below(names.len)]}(${std.text.join([things[r.below(things.len)].clone() for _ in 0..r.below(4)], ",")})")
+        let text = "$call${if r.below(8) == 0 { "(${things[r.below(things.len)]})" } else { "" }}"
+        // Whatever comes out, it has to come out.
+        let _ = k.value_of(text)
+    }
+    for (text, wanted) in [
+        ("BooleanFunction(Rule())", "BooleanFunction(Rule())"), ("SatisfiableQ(Function())", "SatisfiableQ(Function())"), ("SubtractSides(10^10,Rule({True}))", "SubtractSides(10^10,Rule({True}))"), ("Reduce(Element(x),x)", "Reduce(Element(x),x)"), ("SatisfiableQ(Method->1)", "SatisfiableQ(Method->1)")
+        ("Resolve(Exists(x,Inequality(x,f,1)),Reals)", "Resolve(Exists(x,Inequality(x,f,1)),Reals)"), ("Resolve(Not(Exists(x,x>0),a),Reals)", "Resolve(Not(Exists(x,x>0),a),Reals)"), ("CylindricalDecomposition(Implies(a),b)", "CylindricalDecomposition(Implies(a),b)"), ("Refine(x,Inequality(x,Less))", "x")] {
+        assert "$text is ${last_value(text)}" == "$text is $wanted"
+    }
+}
+test "what is very long or deep is given up in time, and before the stack is full" {
+    for (text, wanted) in [
+        ("BooleanConvert(Apply(And,Table(x(i),{i,8000})),\"BDT\")", "given up: it gets too long"), ("BooleanMinimize(Apply(Or,Table(x(i),{i,8000})))", "given up: it gets too long")
+        ("Head(Resolve(Exists(Evaluate(Table(x(i),{i,8000})),Apply(Or,Table(x(i)>0,{i,8000}))),Reals))", "Resolve"), ("Head(Resolve(Exists(x,Apply(And,Table(x>i,{i,8000}))),Reals))", "Resolve"), ("Head(SatisfiabilityCount(BooleanFunction(\"BDD\"->{1000000,0,1,-1})))", "SatisfiabilityCount")
+        // Two zeros that are nearer to each other than 10^-899
+        ("Resolve(Exists(x,x^4-2*(10^300*x-1)^2==0&&x>0),Reals)", "True")] {
+        let start = std.perf.now_ns()
+        assert "$text is ${last_value(text)}" == "$text is $wanted"
+        assert std.perf.now_ns() - start < 15_000_000_000
+    }
+}
+test "True and False are no letters" {
+    for (text, wanted) in [("SatisfiableQ(True,{p})", "True"), ("TautologyQ(p||!p,{p})", "True"), ("BooleanVariables(Nand(True,p))", "{p}"), ("BooleanVariables(Xor())", "{}"), ("SatisfiableQ(If(If(r,r,False),q,!q),{q,r})", "True"), ("UnateQ(If(p,True,q))", "True")] { assert "$text is ${last_value(text)}" == "$text is $wanted" }
+}
+test "what is told of a cell is right everywhere in it, and not only at the point that was looked at" {
+    // At many points that lie on the surfaces where something changes, for these have numbers that are not large.
+    for (text, letters, free) in [
+        ("2+y*z>=0&&x^2-z*y^2-2*y<=1/2", "{y,z,x}", 3u64), ("x^2==z*y&&z^2<=y", "{y,z,x}", 3), ("z^2<=y&&x^2<=z^2-y", "{y,z,x}", 3), ("z^2==4*y^2&&x^2+(y+1)*x+z==0", "{y,z,x}", 3), ("x*y*z>=1&&x*z<=1", "{x,z,y}", 3), ("z*x==y&&y*z<=x&&x!=0", "{z,x,y}", 3)
+        // With roots of numbers as first letters. At the first point, where `x` is 0, the one before `y` is 0 by chance.
+        ("y*(Sqrt(2)*y+x)>=1", "{x,y}", 2), ("y^3-3*Sqrt(2)*y-Sqrt(2)*x<=1", "{x,y}", 2), ("x^2-Sqrt(2)*y^2*(y+1)<0", "{x,y}", 2), ("x^2-y^3+2*Sqrt(2)*y<0", "{x,y}", 2)] {
+        let (k, some) = (Kernel.new(), ["-2", "-3/2", "-1", "-3/4", "-1/2", "-1/4", "0", "1/4", "1/2", "1", "3/2", "2"])
+        let (given, u) = (k.evaluate(k.read(text)?)?, k.evaluate(k.read("CylindricalDecomposition($text,$letters)")?)?)
+        assert !k.has_part(u, Term.of(CYLINDRICAL_DECOMPOSITION))
+        for a in some { for b in some { for c in some[..if free == 3 { some.len } else { 1 }] {
+            let (root, at) = (poly_of("a^2-2", 1)?.real_zeros(Limits {})?[1].clone(), Vec.new<(Term, Coordinate)>())
+            at.push((k.read("Sqrt(2)")?, root))
+            for (x, v) in [("x", a.clone()), ("y", b.clone()), ("z", c.clone())] { at.push((k.name(x), Coordinate.fraction(k.rational(k.evaluate(k.read(v)?)?) ?? Fraction.small(0)))) }
+            let said = [if k.holds_nearly(t, at)? is .Some(so) { if so { "holds" } else { "does not hold" } } else { "is not clear" } for t in [u, given]]
+            assert "$text at $a, $b, $c ${said[0]}" == "$text at $a, $b, $c ${said[1]}"
+        } } }
+    }
+}
+test "a long condition is told even if there is no time to make it shorter" {
+    // It is right, which the closed questions say for each of some numbers.
+    let (k, asked) = (Kernel.new(), "ForAll(z,((2*y+1-x)*(2+3*z-2*x)-2*y<=1&&x^2-y^2-z^2+2*y<1/2)||z^2+x^2>=y)")
+    let u = k.evaluate(k.read("Resolve($asked,Reals)")?)?
+    assert !k.has_part(u, Term.of(RESOLVE))
+    for a in ["-1", "0", "1/2", "1", "2"] { for b in ["-1", "0", "1/2", "1", "3"] {
+        let so = k.value_of("Resolve($asked/.{x->($a),y->($b)},Reals)")
+        assert "$a, $b: ${k.holds_for(u, [(k.name("x"), k.read(a)?), (k.name("y"), k.read(b)?)])? == .Some(so == "True")}" == "$a, $b: true"
+    } }
+}
+test "what is asked for is never left in an answer, and other things that were wrong" {
+    for (text, wanted) in [
+        ("Resolve(ForAll(x,Mod(x,-3)<=0),Integers)", "Resolve(ForAll(x,Mod(x,-3)<=0),Integers)"), ("Resolve(Exists(x,Quotient(x,3)==5&&Mod(x,3)==2),Integers)", "Resolve(Exists(x,Quotient(x,3)==5&&Mod(x,3)==2),Integers)")
+        // A number that is not real is neither above 0 nor below it.
+        ("Resolve(ForAll(x,x^2>=0),Complexes)", "Resolve(ForAll(x,x^2>=0),Complexes)"), ("Resolve(Exists(x,x>0),Complexes)", "True")
+        ("Resolve(Exists(p,p==q),Booleans)", "True"), ("Resolve(ForAll(p,p==q),Booleans)", "False"), ("Resolve(Exists(x,Element(x,Reals)&&x^2==-2))", "False"), ("Resolve(ForAll(x,a*x+b==0))", "a==0&&b==0")
+        // Whole numbers that are found, or for which there are not even real ones
+        ("Resolve(Exists({x,y},x^2+y^2==25&&x>0&&y>0&&x<y),Integers)", "True"), ("Resolve(Exists({x,y},x^2+y^2==-3),Integers)", "False"), ("Resolve(ForAll({x,y},x^2+x*y+y^2>=0),Integers)", "True"), ("Resolve(ForAll({x,y},x^2+x*y-y^2!=1),Integers)", "False")
+        // What is told with roots stays what it is, in the order of the letters that were named, and a zero without a formula is not compared again.
+        ("Reduce(Exists(y,y^5+x*y+a==0&&y>0),{x,a},Reals)", "(x<0&&a<=4/5*(-x^5)^(1/4)/5^(1/4))||(x>=0&&a<0)"), ("Reduce(Exists(y,y^5+y^2+x*y+1==0&&y>0),x,Reals)==Resolve(Exists(y,y^5+y^2+x*y+1==0&&y>0),Reals)", "True")
+        // For `y==0` and `z==0` every `x` will do.
+        ("Reduce((z^2+y^2)*x-z*y==0,{z,x,y},Reals)/.{x->3,y->0,z->0}", "True"), ("Reduce((z^2+y^2)*x-z*y==0,{z,x,y},Reals)/.{x->3,y->1,z->0}", "False")
+        ("Simplify(Implies(a,a||b))", "True"), ("Simplify(Xor(a,b,!a,b))", "True"), ("MultiplySides(x<=y,I)", "MultiplySides(x<=y,I)")] {
+        assert "$text is ${last_value(text)}" == "$text is $wanted"
+    }
+}
+test "whole numbers are told by their rests" {
+    for (text, wanted) in [
+        ("Resolve(Exists(y,x==6*y+1||x==6*y+4),Integers)", "Mod(x,3)==1"), ("Resolve(Exists(y,3*y<=x&&x<=3*y+1),Integers)", "Mod(x,3)!=2"), ("Resolve(ForAll(y,Mod(3+y,5)<=4||Mod(x,7)==0),Integers)", "True"), ("Resolve(Exists(y,2*x>y&&3*y>x&&x<5),Integers)", "x>=1&&x<=4")
+        // By nothing but what has to be divided, without trying all of these numbers
+        ("Resolve(Exists(x,10^30*x+7>3&&Mod(x,10^20)==5),Integers)", "True"), ("Resolve(Exists(y,Mod(y,10^9)==x&&Mod(y,7)==3),Integers)", "x>=0&&x<=999999999"), ("Resolve(Exists(x,Mod(x,10^9)==3&&Mod(x,10^6)==4),Integers)", "False")
+        ("Reduce(Mod(x,4)<2&&0<x<9,x,Integers)", "x==1||x==4||x==5||x==8"), ("Reduce(Mod(x,4)>=2&&x>7,x,Integers)", "(C(1)∈Integers&&C(1)>=2&&x==2+4*C(1))||(C(1)∈Integers&&C(1)>=2&&x==3+4*C(1))")] {
+        assert "$text is ${last_value(text)}" == "$text is $wanted"
+    }
 }

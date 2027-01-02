@@ -11,7 +11,7 @@ fn Kernel.slots(mut k: Kernel, n: u64) -> Vec<Term> { [k.make(SLOT, [k.whole(i.t
 /// The body of a function of truth values and the letters for its arguments: of `#1&&#2&`, of `Function({p,q},p&&q)`, or of a function object.
 fn Kernel.logic_with_letters(mut k: Kernel, f: Term) -> Option<(Term, Vec<Term>)> {
     if k.function_nodes(f) is .Some(nodes) { let all = k.slots(nodes.arity); return .Some((k.apply(f, all), all)) }
-    if k.what(f) != FUNCTION { return .None }
+    if k.what(f) != FUNCTION || k.len(f) == 0 || k.len(f) > 2 { return .None }
     if k.len(f) == 2 { return .Some((k.arg(f, 1), k.args_of(k.arg(f, 0), LIST))) }
     let (found, most): (Vec<Term>, i64) = ([], 0)
     k.find_slots(k.arg(f, 0), mut found)
@@ -55,7 +55,7 @@ fn Kernel.boolean_minimize(mut k: Kernel, t: Term) -> Option<Term> fails { Given
     if k.logic_with_letters(given) is .Some((body, letters)) && k.len(given) == 1 { let u = k.in_shortest_form(body, demands, by)?; return .Some(k.make(FUNCTION, [u])) }
     .Some(k.in_shortest_form(given, demands, by)?)
 }
-fn Kernel.no_form(mut k: Kernel, form: Term) -> Option<Term> { k.say("BooleanConvert: ${k.shown(form)} is no form of logic."); .None }
+fn Kernel.no_form(mut k: Kernel, form: Term) -> Option<Term> { k.say("BooleanConvert::bform: ${k.shown(form)} is no form of logic."); .None }
 fn Kernel.boolean_in_form(mut k: Kernel, t: Term, form: Term) -> Option<Term> fails { GivenUp } {
     if logic_form(k.text_of(form)) is .Some((demands, by)) { return .Some(k.in_normal_form(t, demands, by)?) }
     let (d, atoms) = (Diagrams.new(k.limits), LogicAtoms {})
@@ -122,7 +122,7 @@ fn Diagrams.products(d: Diagrams, x: u32, mut known: Map<u32, Vec<Vec<u32>>>) ->
 /// The value of a function object for arguments that are true or false.
 fn Kernel.function_value(mut k: Kernel, t: Term) -> Option<Term> {
     let (f, args) = (k.function_nodes(k.head(t))?, k.args(t))
-    if args.len() != f.arity { k.say("BooleanFunction: ${k.shown(k.head(t))} has ${f.arity} arguments and has got ${args.len()}."); return .None }
+    if args.len() != f.arity { k.say("BooleanFunction::argrx: ${k.shown(k.head(t))} has ${f.arity} arguments and has got ${args.len()}."); return .None }
     if !args.all({ a => is_truth(a) }) { return .None }
     let (e, turned) = (if f.list.is_empty() { 1i64 } else { 2 }, f.turned)
     let at = 0u64
@@ -146,14 +146,15 @@ fn Kernel.boolean_function(mut k: Kernel, t: Term) -> Option<Term> fails { Given
         // Digits before the first one of the table say nothing.
         let digits = if many < 40 { number.sub(number.shr(1 << many.to_u64()).shl(1 << many.to_u64())) } else { number }
         (many.to_u64(), d.of_digits(digits, many.to_u64(), 0))
-    } else if k.what(spec) == RULE && args.len() > 1 {
+    } else if k.is_rule(spec) && args.len() > 1 {
         let f = k.function_nodes(k.make(BOOLEAN_FUNCTION, [spec]))?
         let inputs = [d.node(i.to_u32(), 1, 0) for i in 0..f.arity]
         (f.arity, f.part_for(inputs, mut d)?)
     } else if k.what(spec) == LIST && k.len(spec) > 0 {
-        let rules = k.args(spec).all({ r => k.what(r) == RULE && k.what(k.arg(r, 0)) == LIST })
+        let rules = k.args(spec).all({ r => k.is_rule(r) && k.what(k.arg(r, 0)) == LIST })
         let many = if rules { k.len(k.arg(k.arg(spec, 0), 0)) } else { k.len(spec).trailing_zeros() }
-        if many > MOST_IN_TABLE || !rules && k.len(spec) != 1 << many { k.say("BooleanFunction: ${k.shown(spec)} says no function."); return .None }
+        // A list of values says how many letters there are, and the number of them cannot be said again.
+        if many > MOST_IN_TABLE || !rules && (k.len(spec) != 1 << many || args.len() > 1 && !(letters is .Some(l) && l.len() == many)) { k.say("BooleanFunction::bspec: ${k.shown(k.make(LIST, args))} says no function."); return .None }
         let .Some(table) = (if rules { k.values_by_rules(k.args(spec), many) } else { k.truth_values(k.args(spec)) }) else { return .None }
         (many, d.of_table(table, 0))
     } else { return .None }
@@ -228,7 +229,7 @@ fn Kernel.by_terms(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     for row in k.args_of(spec, LIST) {
         let digits = Whole.of(0)
         if table {
-            if k.len(row) != n.to_u64() { k.say("${k.text_of(k.head(t))}: the rows do not all have $n digits."); return .None }
+            if k.len(row) != n.to_u64() { k.say("${k.text_of(k.head(t))}::bspec: The rows do not all have $n digits."); return .None }
             for a in k.args(row) {
                 let odd = if is_truth(a) { a == Term.of(TRUE) } else if k.whole_number(a) is .Some(m) { !m.is_even() } else { return .None }
                 digits = digits.shl(1).add(Whole.of(if odd { 1 } else { 0 }))
@@ -282,23 +283,24 @@ fn Kernel.table_level(mut k: Kernel, body: Term, levels: [Vec<Term>], given: [(T
 /// Behind it the letters can stand, and then how many are wanted.
 fn Kernel.satisfiability(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (name, (args, method)) = (k.what(t), k.without_option(k.args(t), METHOD))
+    if args.is_empty() { return .None }
     let (body, letters, most): (Term, Option<Vec<Term>>, u64) = (args[0], .None, 1)
     if name == SATISFIABILITY_INSTANCES && args.len() > 1 {
         let wanted: Option<u64> = if args[args.len() - 1] == Term.of(ALL) { .Some(std.u64.MAX) } else if k.small(args[args.len() - 1]) is .Some(n) && n > 0 { .Some(n.to_u64()) } else { .None }
         if wanted is .Some(n) { most = n; args.truncate(args.len() - 1) }
     }
-    if args.len() > 2 || method is .Some(m) && !k.is_text(m) { return .None }
+    if args.len() > 2 || method is .Some(m) && !k.is_text(m) { if args.len() == 3 && name == SATISFIABILITY_INSTANCES { k.say("SatisfiabilityInstances::intpm: ${k.shown(args[2])} is no number of instances.") }; return .None }
     if args.len() == 2 { letters = .Some(k.args_of(args[1], LIST)) }
     if k.logic_with_letters(body) is .Some((b, l)) {
         let given = letters ?? l.clone()
         if given.len() != l.len() { return .None }
         body = k.fill(b, [(l[i], given[i]) for i in 0..l.len()])
         letters = .Some(given)
-    }
-    if letters is .Some(l) && l.any({ a => is_truth(a) || k.is_number(a) || k.is_text(a) }) { return .None }
+    } else if k.what(body) == FUNCTION || k.what(body) == BOOLEAN_FUNCTION { return .None }
+    if letters is .Some(l) && l.find({ a => is_truth(a) || k.is_number(a) || k.is_text(a) }) is .Some(a) { k.say("${k.text_of(k.head(t))}::${if name == TAUTOLOGY_Q { "bvar" } else { "setraw" }}: ${k.shown(a)} is no letter that can be true or false."); return .None }
     if name == SATISFIABLE_Q || name == TAUTOLOGY_Q {
         // The atoms have to be the letters that are given.
-        if letters is .Some(l) && k.logic_with_letters(args[0]) is .None && !k.all_logic_in(body, l) { k.say("${k.text_of(k.head(t))}: ${k.shown(body)} is not true or false for all values of the letters."); return .None }
+        if letters is .Some(l) && k.logic_with_letters(args[0]) is .None && !k.all_logic_in(body, l) { k.say("${k.text_of(k.head(t))}::boolv: ${k.shown(body)} is not true or false for all values of the letters."); return .None }
         return .Some(truth(if name == SATISFIABLE_Q { k.can_be_true(body)? } else { !k.can_be_true(body, false)? }))
     }
     let some = letters ?? k.logic_letters(body)
@@ -315,7 +317,7 @@ fn Kernel.satisfiability(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp
     for a in some { let (i, _) = k.atom_for(a, mut atoms); let _ = s.atom(i) }
     let many = atoms.list.len()
     let x = k.logic_part(body, mut s, mut atoms)?
-    if atoms.list.len() > many || many != some.len() { return .None }
+    if atoms.list.len() > many || many != some.len() { k.say("SatisfiabilityInstances::bfun: ${k.shown(body)} is not true or false for all values of the letters."); return .None }
     s.demand([x])
     let all: Vec<Vec<u32>> = []
     s.add_instances(many, most, mut [], mut all)?

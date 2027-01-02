@@ -144,7 +144,7 @@ fn Kernel.with_near_roots(mut k: Kernel, t: Term, values: Vec<(Term, Coordinate)
     letters.push(own)
     let body = k.fill(k.arg(k.arg(t, 0), 0), [(k.make(SLOT, [ONE]), own)])
     let .Some((f, _)) = k.ratio_in(body, letters, mut [])? else { return .None }
-    let w = CellWork { levels: [[] for _ in letters], logic: .Known { yes: true }, bound: [], point: [x.clone() for (_, x) in values] }
+    let w = CellWork { levels: [[] for _ in letters], logic: .Known { yes: true }, bound: [], point: [x.among_letters(letters.len()) for (_, x) in values] }
     let _ = w.add(f, k.limits)?
     let (line, i) = (w.line(values.len(), k.limits)?, (k.small(k.arg(t, 1)) ?? 0) - 1)
     if line.gone.contains(true) || i < 0 || i >= line.cuts.len().to_i64() { .None } else { .Some(k.near_number(line.cuts[i.to_u64()].at.near_enough(k.limits)?)) }
@@ -157,16 +157,21 @@ fn Kernel.write_place(mut k: Kernel, mut c: FreeCell, letters: [Term], before: V
     let fixed = before.all({ b => b.place is .Some(_) })
     if c.at.exact is .Some(q) && fixed { c.place = .Some(k.fraction(q.clone())); return }
     if fixed && c.at.poly.degree(0) <= c.by.degree(level) { let row = [k.number(.Whole { n: n.clone() }) for n in c.at.poly.whole_row()]; c.place = .Some(k.zero_written(row, c.at, [], c.at.poly)?); return }
-    // With numbers for the letters that have some it can fall apart into factors.
-    let known = [if before[i].place is .Some(_) { before[i].at.clone() } else { Coordinate { exact: .None, poly: Poly.zero(1), near: Real.small(0), bits: 0 } } for i in 0..level]
+    // With numbers for the first letters, if these have some, it can fall apart into factors. A cut behind a letter that is free is no number, for it is another one elsewhere in the cell.
+    let numbers = before.find_index({ b => b.place is .None }) ?? level
+    let known = [if i < numbers { before[i].at.clone() } else { Coordinate { exact: .None, poly: Poly.zero(1), near: Real.small(0), bits: 0 } } for i in 0..level]
     let (p, whole) = (c.by.at_fractions(known), [b.at.clone() for b in before])
     whole.push(c.at.clone())
     for f in p.factors(limits)?.list { if f.base.degree(level) > 0 && f.base.degree(level) < p.degree(level) && f.base.sign_at(mut whole, limits)? == 0 { p = f.base.clone() } }
     let (row, values): (Vec<Term>, Vec<(Term, Coordinate)>) = ([], [])
     for i in 0..level { values.push((letters[i], before[i].at.near_enough(limits)?)) }
     let places = [before[i].place ?? letters[i] for i in 0..level]
-    // At cuts that are no fractions a coefficient can be 0 without looking so.
-    for q in p.rows(level) { row.push(if before.any({ b => b.place is .Some(_) && b.at.exact is .None }) && q.sign_at(mut whole, limits)? == 0 { ZERO } else { k.poly_written(q, places)? }) }
+    // At a cut a coefficient can be 0 without looking so. That is clear for numbers; beside a letter that is free it could be a chance that it is 0 at this point, so what is written is looked at, too.
+    for q in p.rows(level) {
+        let t = k.poly_written(q, places)?
+        let zero = before.any({ b => b.place is .Some(_) }) && q.sign_at(mut whole, limits)? == 0 && ([i for i in numbers..level].all({ i => q.degree(i) == 0 }) || !k.has_part(t, Term.of(ROOT)) && k.is_zero(t)? != .No)
+        row.push(if zero { ZERO } else { t })
+    }
     while row.len() > 1 && row[row.len() - 1] == ZERO { row.truncate(row.len() - 1) }
     c.place = .Some(k.zero_written(row, c.at, values, p)?)
 }
@@ -247,7 +252,7 @@ fn Kernel.cells_written(mut k: Kernel, c: PolyConditions, bound: Vec<Option<bool
 }
 /// `CylindricalDecomposition(t, letters)`.
 fn Kernel.cylindrical_decomposition(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let answer: Option<Term> = k.decomposed(t) catch { e => { if e.why.starts_with(TOO_SLOW) { fail e }; k.say("CylindricalDecomposition: ${e.why}."); .None } }
+    let answer: Option<Term> = k.decomposed(t) catch { e => { if e.why.starts_with(TOO_SLOW) { fail e }; k.say("CylindricalDecomposition::nsmet: ${e.why}."); .None } }
     answer
 }
 fn Kernel.decomposed(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
@@ -256,7 +261,7 @@ fn Kernel.decomposed(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.what(given) == LIST { given = k.evaluate(k.make(AND, k.args(given)))? }
     if k.cells_for(given, letters)? is .Some(u) { return .Some(u) }
     if letters.len() == 1 { return k.reduce_on_line(given, letters[0], true)? }
-    k.say("CylindricalDecomposition: ${k.shown(given)} is not about polynomials in these letters alone.")
+    k.say("CylindricalDecomposition::nrtpi: ${k.shown(given)} is not about polynomials in these letters alone.")
     .None
 }
 /// The cells in which conditions on real letters hold, or nothing if these are not about polynomials in them. Decimals are taken for the fractions that they are, and the places are told in decimals then.

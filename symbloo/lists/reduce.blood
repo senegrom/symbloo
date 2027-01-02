@@ -81,7 +81,7 @@ fn Kernel.place_between(mut k: Kernel, low: Option<Term>, high: Option<Term>) ->
 fn Kernel.add_places(mut k: Kernel, e: Term, x: Term, mut places: Vec<Term>) -> bool fails { GivenUp } {
     match k.what(e) {
         AND | OR | NOT => { for a in k.args(e) { if !k.add_places(a, x, mut places)? { return false } }; true }
-        EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY => {
+        EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY if k.compares(e) => {
             for (a, _, b) in k.comparisons(e) {
                 // No real number is as large as one that is not real.
                 if !k.has_part(a, x) && k.is_in_domain(a, Term.of(REALS))? == .Some(false) || !k.has_part(b, x) && k.is_in_domain(b, Term.of(REALS))? == .Some(false) { continue }
@@ -92,6 +92,14 @@ fn Kernel.add_places(mut k: Kernel, e: Term, x: Term, mut places: Vec<Term>) -> 
             true
         }
         _ => is_truth(e)
+    }
+}
+/// Whether it compares something. One with different signs between its sides has them at every second place, and one that somebody has typed as `Inequality(x, Less)` is none.
+fn Kernel.compares(k: Kernel, t: Term) -> bool {
+    match k.what(t) {
+        EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL => k.len(t) > 1
+        INEQUALITY => k.len(t) > 2 && k.len(t) % 2 == 1 && [i for i in 0..k.len(t) / 2].all({ i => match k.arg(t, 2 * i + 1).at { EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL => true, _ => false } })
+        _ => false
     }
 }
 /// What is compared in `a < b <= c`: each two neighbours and how.

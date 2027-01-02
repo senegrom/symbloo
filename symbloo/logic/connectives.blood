@@ -52,7 +52,7 @@ fn Kernel.majority(mut k: Kernel, t: Term) -> Option<Term> {
 fn Kernel.true_of_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, all, open): (Term, bool, Vec<Term>) = (k.arg(t, 0), k.what(t) == ALL_TRUE, [])
     if !k.is_applied(x) { return .None }
-    for a in k.args(x) {
+    for a in k.entries(x) {
         k.count_step()?
         let so = k.evaluate(k.apply(k.arg(t, 1), [a]))?
         if so == truth(!all) { return .Some(truth(k.what(t) == ANY_TRUE)) }
@@ -63,10 +63,15 @@ fn Kernel.true_of_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
 /// `ContainsAll(x, y)` and its relatives, perhaps with `SameTest -> test`; `SubsetQ`, `IntersectingQ` and `DisjointQ` are the same for any two calls with the same head.
 fn Kernel.as_sets(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let ((args, ask), name) = (k.without_option(k.args(t), SAME_TEST), k.what(t))
-    if args.len() != 2 || !args.all({ a => k.is_applied(a) }) { return .None }
-    if k.head(args[0]) != k.head(args[1]) { k.say("${k.text_of(k.head(t))}: The heads are not all the same."); return .None }
-    if k.what(args[0]) != LIST && name != SUBSET_Q && name != INTERSECTING_Q && name != DISJOINT_Q { return .None }
-    let (x, y) = (k.args(args[0]), k.args(args[1]))
+    if args.len() != 2 { return .None }
+    // An association stands for its values.
+    if !args.all({ a => k.is_listed(a) }) {
+        if name != SUBSET_Q && name != INTERSECTING_Q && name != DISJOINT_Q { return .None }
+        if k.head(args[0]) != k.head(args[1]) { k.say("${k.text_of(k.head(t))}::heads: The heads of ${k.shown(args[0])} and ${k.shown(args[1])} are not the same.") }
+        for a in args { if k.is_number(a) || k.is_text(a) { k.say("${k.text_of(k.head(t))}::lsa: ${k.shown(a)} is no list."); return .None } }
+        if k.head(args[0]) != k.head(args[1]) || !k.is_applied(args[0]) { return .None }
+    }
+    let (x, y) = (k.entries(args[0]), k.entries(args[1]))
     .Some(truth(match name {
         CONTAINS_ANY | INTERSECTING_Q => !k.those_in(x, y, ask, true)?.is_empty()
         CONTAINS_NONE | DISJOINT_Q => k.those_in(x, y, ask, true)?.is_empty()
@@ -80,7 +85,7 @@ fn Kernel.as_sets(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 fn Kernel.between(mut k: Kernel, x: Term, y: Term) -> Option<Term> {
     if k.what(y) != LIST && k.what(y) != INTERVAL { return .None }
     let pairs: Vec<Term> = if k.what(y) == LIST && k.len(y) == 2 && !k.args(y).all({ a => k.what(a) == LIST }) { [y] } else { k.args(y) }
-    if !pairs.all({ p => k.what(p) == LIST && k.len(p) == 2 }) { k.say("Between: a pair of numbers is expected."); return .None }
+    if !pairs.all({ p => k.what(p) == LIST && k.len(p) == 2 }) { k.say("Between::pair: ${k.shown(y)} is no pair, and no list of pairs."); return .None }
     let all = [k.make(LESS_EQUAL, [k.arg(p, 0), x, k.arg(p, 1)]) for p in pairs]
     // Of `Interval({a, b})` nobody knows which of its ends is the larger one.
     if k.what(y) == INTERVAL && pairs.len() == 1 && !k.notes[y.at.to_u64()].numeric && !k.args(pairs[0]).all({ a => k.notes[a.at.to_u64()].numeric }) {
@@ -93,8 +98,8 @@ fn Kernel.is_pair_of_numbers(k: Kernel, t: Term) -> bool { k.what(t) == LIST && 
 /// `MinMax(x)`, the least and the largest part, and with a second argument farther apart by that on both sides, by `{d, e}`, or by `Scaled(s)`, which is this part of their distance.
 fn Kernel.least_and_largest(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let x = k.arg(t, 0)
-    if k.what(x) != LIST && !(k.what(x) == INTERVAL && k.args(x).all({ p => k.is_pair_of_numbers(p) })) { return .None }
-    let numbers = k.make(LIST, k.args(x))
+    if !k.is_listed(x) && !(k.what(x) == INTERVAL && k.args(x).all({ p => k.is_pair_of_numbers(p) })) { return .None }
+    let numbers = k.make(LIST, k.entries(x))
     let ends = [k.evaluate(k.make(MIN, [numbers]))?, k.evaluate(k.make(MAX, [numbers]))?]
     if k.len(t) == 1 { return .Some(k.make(LIST, ends)) }
     let by = k.arg(t, 1)

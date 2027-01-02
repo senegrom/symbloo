@@ -34,13 +34,14 @@ fn Kernel.literal(mut k: Kernel, atoms: LogicAtoms, i: u32, turned: bool) -> Ter
 
 /// Whether it says something about others that are true or false. Anything else is an atom.
 fn Kernel.is_logic(k: Kernel, t: Term) -> bool {
+    if is_truth(t) { return true }
     match k.what(t) {
         AND | OR | NAND | NOR | XOR | XNOR | EQUIVALENT | MAJORITY => true
         NOT => k.len(t) == 1
         IMPLIES => k.len(t) == 2
         IF => k.len(t) == 3
         NOBODY => k.function_nodes(k.head(t)) is .Some(f) && f.arity == k.len(t)
-        _ => is_truth(t)
+        _ => false
     }
 }
 /// Some logic, put together from such parts.
@@ -81,11 +82,11 @@ fn Kernel.logic_of_parts<P: LogicParts>(mut k: Kernel, t: Term, mut p: P, mut at
 /// Nodes ask for arguments with higher numbers from one to the next.
 struct FunctionNodes { arity: u64, turned: bool, list: Vec<(u64, i64, i64)> }
 fn Kernel.function_nodes(k: Kernel, t: Term) -> Option<FunctionNodes> {
-    if k.what(t) != BOOLEAN_FUNCTION || k.len(t) != 1 { return .None }
+    if k.what(t) != BOOLEAN_FUNCTION || k.len(t) != 1 || !k.is_rule(k.arg(t, 0)) { return .None }
     let rule = k.arg(t, 0)
-    if k.what(rule) != RULE || k.text_of(k.arg(rule, 0)) != "BDD" || k.what(k.arg(rule, 1)) != LIST { return .None }
+    if k.text_of(k.arg(rule, 0)) != "BDD" || k.what(k.arg(rule, 1)) != LIST { return .None }
     let all = [k.small(a) ?? 0 for a in k.args(k.arg(rule, 1))]
-    if all.len() % 3 != 1 || all[0] == 0 || all[0].abs() > 1_000_000 { return .None }
+    if all.len() % 3 != 1 || all[0] == 0 || all[0].abs() > MOST_LEVELS.to_i64() { return .None }
     let f = FunctionNodes { arity: all[0].unsigned_abs(), turned: all[0] < 0, list: [(all[3 * i + 1].unsigned_abs(), all[3 * i + 2], all[3 * i + 3]) for i in 0..all.len() / 3] }
     for (i, yes, no) in f.list { for e in [yes, no] { if i >= f.arity || e == 0 || e.unsigned_abs() > f.list.len() || e.abs() > 1 && f.list[e.unsigned_abs() - 1].0 <= i { return .None } } }
     .Some(f)
@@ -103,8 +104,10 @@ fn FunctionNodes.part_for<P: LogicParts>(f: FunctionNodes, args: [u32], mut p: P
 }
 
 /// The parts of some tables: for each the atom that it asks for, and where it goes on. The ends ask for none, which comes after all others.
-struct Diagrams { asks: Vec<u32>, yes: Vec<u32>, no: Vec<u32>, places: Map<(u32, u32, u32), u32> = Map.new(), chosen: Map<(u32, u32, u32), u32> = Map.new(), limits: Limits }
+struct Diagrams { asks: Vec<u32>, yes: Vec<u32>, no: Vec<u32>, places: Map<(u32, u32, u32), u32> = Map.new(), chosen: Map<(u32, u32, u32), u32> = Map.new(), questions: u64 = 0, limits: Limits }
 const NO_ATOM: u32 = 0xffff_ffff
+/// Whoever goes through a diagram needs some of the stack for each atom that is asked for on the way.
+const MOST_LEVELS: u32 = 4000
 fn Diagrams.new(limits: Limits) -> Diagrams { Diagrams { asks: [NO_ATOM, NO_ATOM], yes: [0, 1], no: [0, 1], limits } }
 fn Diagrams.node(mut d: Diagrams, i: u32, yes: u32, no: u32) -> u32 {
     if yes == no { return yes }
@@ -124,8 +127,10 @@ fn Diagrams.decide(mut d: Diagrams, c: u32, yes: u32, no: u32) -> u32 fails { Gi
     if c < 2 { return if c == 1 { yes } else { no } }
     if yes == no || yes == 1 && no == 0 { return if yes == no { yes } else { c } }
     if d.chosen.get_cloned((c, yes, no)) is .Some(x) { return x }
-    if d.chosen.len() % 256 == 0 { d.limits.check_terms(d.chosen.len() + d.asks.len())? }
+    d.questions += 1
+    if d.questions % 256 == 0 { d.limits.check_terms(d.chosen.len() + d.asks.len())? }
     let (i, a, b): (u32, [u32; 3], [u32; 3]) = (std.num.min(d.asks[c.to_u64()], std.num.min(d.asks[yes.to_u64()], d.asks[no.to_u64()])), [c, yes, no], [c, yes, no])
+    if i >= MOST_LEVELS { fail GivenUp { why: TOO_LONG } }
     for j in 0..3u64 { let at = a[j].to_u64(); if d.asks[at] == i { a[j] = d.yes[at]; b[j] = d.no[at] } }
     let (x, y) = (d.decide(a[0], a[1], a[2])?, d.decide(b[0], b[1], b[2])?)
     let z = d.node(i, x, y)

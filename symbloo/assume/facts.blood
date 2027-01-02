@@ -89,7 +89,7 @@ fn Kernel.add_fact(mut k: Kernel, t: Term, mut f: Facts) fails { GivenUp } {
         POSITIVE | NEGATIVE | NON_NEGATIVE | NON_POSITIVE if args.len() == 1 => k.add_relation(args[0], match k.what(t) { POSITIVE => GREATER, NEGATIVE => LESS, NON_NEGATIVE => GREATER_EQUAL, _ => LESS_EQUAL }, ZERO, mut f)?
         LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | EQUAL => for i in 1..args.len() { k.add_relation(args[i - 1], k.what(t), args[i], mut f)? }
         UNEQUAL => for i in 0..args.len() { for j in 0..i { k.add_relation(args[j], UNEQUAL, args[i], mut f)? } }
-        INEQUALITY => for i in 0..args.len() / 2 { k.add_relation(args[2 * i], args[2 * i + 1].at, args[2 * i + 2], mut f)? }
+        INEQUALITY if k.compares(t) => for i in 0..args.len() / 2 { k.add_relation(args[2 * i], args[2 * i + 1].at, args[2 * i + 2], mut f)? }
         NOT if args.len() == 1 => { let u = k.contrary(args[0])?; if k.what(u) == NOT { f.truths.push((args[0], false)) } else { k.add_fact(u, mut f)? } }
         _ => if t == Term.of(FALSE) { f.impossible = true } else if !is_truth(t) && !k.is_number(t) && !k.is_text(t) { f.truths.push((t, true)) }
     }

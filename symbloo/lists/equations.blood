@@ -68,6 +68,7 @@ fn Kernel.solve_equations(mut k: Kernel, asked: Term) -> Option<Term> fails { Gi
     let units = [(x, k.multiple(x, k.unit_of(given, x))) for x in unknowns]
     if units.any({ u => u.0 != u.1 }) { given = k.evaluate(k.fill(given, units))? }
     let wanted = Wanted { numeric: k.what(t) == N_SOLVE || decimal, real: domain == Term.of(REALS) }
+    if domain == Term.of(INTEGERS) && !decimal && told == unknowns && k.has_part(given, Term.of(MOD)) && k.solved_by_rests(given, unknowns)? is .Some(u) { return .Some(u) }
     let .Some(found) = k.solutions_of(given, unknowns, wanted)? else { return .None }
     let (all, typed): (Vec<Term>, Vec<i64>) = ([], [])
     k.add_times(k.make(LIST, [given, k.make(LIST, unknowns)]), mut typed)
@@ -295,29 +296,33 @@ fn Kernel.reduce(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     if k.has_quantifier(args[0]) {
         // What stands behind the unknowns is a domain that is not known here.
         if args.len() > 2 { return .None }
-        let .Some(u) = k.without_quantifiers(args[0], if args.len() < k.len(t) { .Some(domain) } else { .None })? else { return .None }
+        let .Some(u) = k.without_quantifiers(args[0], if args.len() < k.len(t) { .Some(domain) } else { .None }, if args.len() == 2 { k.args_of(args[1], LIST) } else { [] })? else { return .None }
         if !k.has_comparison(u) { return .Some(u) }
-        args[0] = u
+        // Where cells were told already, with roots in them, nobody can say it better.
+        let more = k.args(t)
+        more[0] = u
+        return .Some(if k.has_part(u, Term.of(ROOT)) { u } else { k.reduce(k.make(REDUCE, more))? ?? u })
     }
     args[0] = k.in_and_or(args[0])?
     let (e, decimal, real) = (args[0], k.has_decimal(args[0]), domain == Term.of(REALS))
     if args.len() > 2 || is_truth(e) { return if is_truth(e) { .Some(e) } else { .None } }
     // `Element(x, Integers)` among the conditions says the same as the domain behind them.
-    for (c, set) in [(c, k.arg(c, 1)) for c in k.args_of(e, AND) if k.what(c) == ELEMENT && k.is_name(k.arg(c, 0)) && (k.arg(c, 1) == Term.of(REALS) || k.arg(c, 1) == Term.of(INTEGERS))] {
+    for (c, set) in [(c, k.arg(c, 1)) for c in k.args_of(e, AND) if k.what(c) == ELEMENT && k.len(c) == 2 && k.is_name(k.arg(c, 0)) && (k.arg(c, 1) == Term.of(REALS) || k.arg(c, 1) == Term.of(INTEGERS))] {
         let rest = [a for a in k.args_of(e, AND) if a != c]
         if domain != Term.of(COMPLEXES) && domain != set || k.all_unknowns(k.joined_by(AND, rest))?.any({ x => x != k.arg(c, 0) }) { break }
         if rest.is_empty() { return .Some(c) }
         let found = k.reduce(k.make(REDUCE, [k.joined_by(AND, rest), k.arg(c, 0), set]))?
         return if found == .Some(Term.of(TRUE)) { .Some(c) } else { found }
     }
+    if domain == Term.of(INTEGERS) && k.has_part(e, Term.of(MOD)) && k.reduced_by_rests(e, if args.len() == 2 { k.args_of(args[1], LIST) } else { [] })? is .Some(u) { return .Some(u) }
     let all = k.all_unknowns(e)?
     let unknowns = if args.len() == 2 { k.args_of(args[1], LIST) } else { all.clone() }
     if domain == Term.of(INTEGERS) && all.len() == 1 && unknowns == all { return k.reduce_to_whole(e, all[0])? }
     if all.len() == 1 && (unknowns == all || k.has_order(e)) && (real || domain == Term.of(COMPLEXES) && k.orders_itself(e, all[0])) && k.reduce_on_line(e, all[0], real)? is .Some(u) { return .Some(u) }
     // Several real letters: the cells in which the conditions hold, where the letters that nobody asks for come first.
+    let letters = [x for x in all if !unknowns.contains(x)]
+    for x in unknowns { if all.contains(x) { letters.push(x) } }
     if (k.has_order(e) || real && k.has_part(e, Term.of(UNEQUAL))) && unknowns.all({ x => k.is_name(x) }) && (real || domain == Term.of(COMPLEXES) && k.are_real_in(e, [])? == .Some(true)) {
-        let letters = [x for x in all if !unknowns.contains(x)]
-        for x in unknowns { if all.contains(x) { letters.push(x) } }
         // Some seconds of work are enough here, and after that it goes on as if there were none.
         let found = try k.cells_for(e, letters, 100_000)
         match found { .Ok(answer) => if answer is .Some(u) { return .Some(u) }, .Err(g) => if g.why != TOO_LONG { fail g } }
@@ -332,6 +337,8 @@ fn Kernel.reduce(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         for one in k.every_period(s)? {
             let (parts, conditions): (Vec<Term>, Vec<Term>) = ([], one.conditions.clone())
             for (x, v) in one.values {
+                // `y*Sqrt(x)` is real for `y==0` as well, whatever `x` is, and only the cells say that.
+                if real && k.is_root_times_letter(v) && (try k.cells_for(e, letters, 100_000)) is .Ok(found) && found is .Some(u) { return .Some(u) }
                 if real { let .Some(holds) = k.when_in(v, domain)? else { return .None }; if !conditions.contains(holds) { conditions.push(holds) } }
                 parts.push(k.make(EQUAL, [x, if decimal { k.told_in_decimals(v, false)? } else { v }]))
             }
@@ -346,6 +353,12 @@ fn Kernel.reduce(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     k.sort_cases(mut cases)
     .Some(k.joined_by(OR, cases))
 }
+/// Whether something with a letter in a root is multiplied by something else with a letter in it.
+fn Kernel.is_root_times_letter(k: Kernel, t: Term) -> bool {
+    let factors = [a for a in k.args_of(t, TIMES) if !k.notes[a.at.to_u64()].numeric && !(k.is_power(a) && k.is_negative(k.arg(a, 1)))]
+    factors.len() > 1 && factors.any({ a => k.has_letter_in_root(a) }) || k.args(t).any({ a => k.is_root_times_letter(a) })
+}
+fn Kernel.has_letter_in_root(k: Kernel, t: Term) -> bool { k.is_power(t) && !k.notes[t.at.to_u64()].numeric && k.rational(k.arg(t, 1)) is .Some(q) && !q.is_whole() || k.args(t).any({ a => k.has_letter_in_root(a) }) }
 /// Whether `x` itself stands on a side of an order, which says that it is real: in `x^2>1`, but not in `E^x>1`, for that holds for `x+2*I*Pi`, too. Of a size it is taken to be meant.
 fn Kernel.orders_itself(k: Kernel, t: Term, x: Term) -> bool {
     match k.what(t) { AND | OR | NOT => k.args(t).any({ a => k.orders_itself(a, x) }), LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY => k.both_sides(t).any({ s => k.stands_openly(s, x) }), _ => false }
