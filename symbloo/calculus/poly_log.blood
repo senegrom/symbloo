@@ -1,0 +1,151 @@
+/// `PolyLog(s, z)`, the sum of `z^k/k^s`, and `PolyLog(n, p, z)` after Niels Nielsen: where they are something simpler, and their numbers.
+// The numbers after mpmath/functions/zeta.py, Copyright (c) 2005-2026 Fredrik Johansson and mpmath contributors, BSD-3-Clause, see NOTICE.md; which forms are given follows PolyLog in BernoulliRandomFunctions of Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0.
+namespace symbloo
+
+fn Kernel.poly_log(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (s, z) = (k.arg(t, 0), k.arg(t, 1))
+    if z == ZERO { return .Some(ZERO) }
+    if k.what(z) == DIRECTED_INFINITY { return if k.small(s) is .Some(n) && n > 0 && k.len(z) == 1 { .Some(k.make(DIRECTED_INFINITY, [MINUS_ONE])) } else if k.small(s) is .Some(_) { .Some(Term.of(INDETERMINATE)) } else { .None } }
+    if s == ONE { return .Some(k.make(TIMES, [MINUS_ONE, k.make(LOG, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, z])])])])) }
+    if s == ZERO { return .Some(k.make(TIMES, [z, k.make(POWER, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, z])]), MINUS_ONE])])) }
+    if z == MINUS_ONE { return .Some(k.make(TIMES, [k.sum_term([k.make(POWER, [TWO, k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, s])])]), MINUS_ONE])?, k.make(ZETA, [s])])) }
+    let .Some(n) = k.small(s) else { return .None }
+    if n < 0 { return if n >= -60 { .Some(k.poly_log_as_quotient(-n, z)) } else { .None } }
+    if z == ONE { return .Some(k.make(ZETA, [s])) }
+    if n != 2 { return .None }
+    let text = if z == HALF { "Pi^2/12-Log(2)^2/2" } else if z == TWO { "Pi^2/4-I*Pi*Log(2)" } else if z == I { "I*Catalan-Pi^2/48" } else if k.conjugated(z) == I { "-I*Catalan-Pi^2/48" } else {
+        let other = k.evaluate(k.make(PLUS, [z, MINUS_ONE]))?
+        if other == I { "I*Catalan+Pi^2/16+I/4*Pi*Log(2)" } else if k.conjugated(other) == I { "-I*Catalan+Pi^2/16-I/4*Pi*Log(2)" } else { return .None }
+    }
+    .Some(k.read(text) ?? ZERO)
+}
+/// `(z+4*z^2+z^3)/(1-z)^4` for the order -3, with the numbers of Leonhard Euler: how many of the orders of `n` things go down `i` times.
+fn Kernel.poly_log_as_quotient(mut k: Kernel, n: i64, z: Term) -> Term {
+    let row: Vec<Whole> = [Whole.of(1)]
+    for m in 2..n + 1 {
+        let next: Vec<Whole> = []
+        for i in 0..m { let (a, b) = (if i < m - 1 { row[i.to_u64()].mul(Whole.of(i + 1)) } else { Whole.of(0) }, if i > 0 { row[i.to_u64() - 1].mul(Whole.of(m - i)) } else { Whole.of(0) }); next.push(a.add(b)) }
+        row = next
+    }
+    let above = [k.make(TIMES, [k.number(.Whole { n: row[i].clone() }), k.make(POWER, [z, k.whole(i.to_i64() + 1)])]) for i in 0..row.len()]
+    k.make(TIMES, [if above.len() == 1 { z } else { k.make(PLUS, above) }, k.make(POWER, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, z])]), k.whole(-1 - n)])])
+}
+/// `PolyLog(n, p, z)`, the integral of `Log(t)^(n-1)*Log(1-z*t)^p/t` from 0 to 1, divided by what makes it `PolyLog(n+1, z)` for a `p` of 1. Nothing if it is nothing simpler.
+fn Kernel.nielsen(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (n, p, z) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2))
+    if p == ONE { return .Some(k.make(POLY_LOG, [k.sum_term([n, ONE])?, z])) }
+    if z == ZERO { return .Some(ZERO) }
+    let .Some(m) = k.small(p) else { return .None }
+    if m < 1 || m > 30 { return .None }
+    let log = k.make(LOG, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, z])])])
+    let factorials = k.fraction(Fraction.of(Whole.of(if m % 2 == 0 { 1 } else { -1 }), factorial(m.to_u64()) ?? Whole.of(1)))
+    if n == ZERO { return .Some(k.make(TIMES, [factorials, k.make(POWER, [log, p])])) }
+    if k.small(n) is .Some(d) && d < 0 && d > -20 {
+        // Each step down is `z` times the derivative.
+        let (x, y) = (k.name("t "), ZERO)
+        y = k.make(TIMES, [factorials, k.make(POWER, [k.make(LOG, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, x])])]), p])])
+        for _ in 0..-d { let .Some(e) = k.derivative(y, By { x: .Some(x) }, mut Map.new())? else { return .None }; y = k.expanded(k.make(TIMES, [x, e]))? }
+        return .Some(k.fill(y, [(x, z)]))
+    }
+    if n != ONE { return .None }
+    if z == ONE { return .Some(k.make(ZETA, [k.whole(m + 1)])) }
+    // `Zeta(m+1)` and terms with `Log(1-z)^i*PolyLog(m+1-i, 1-z)/i!`, where the last one has `Log(z)` in it
+    let (all, rest): (Vec<Term>, Term) = ([k.make(ZETA, [k.whole(m + 1)])], k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, z])]))
+    for i in 0..m {
+        let c = k.fraction(Fraction.of(Whole.of(if i % 2 == 0 { -1 } else { 1 }), factorial(i.to_u64()) ?? Whole.of(1)))
+        all.push(k.make(TIMES, [c, k.make(POWER, [log, k.whole(i)]), k.make(POLY_LOG, [k.whole(m + 1 - i), rest])]))
+    }
+    all.push(k.make(TIMES, [factorials, k.make(POWER, [log, p]), k.make(LOG, [z])]))
+    .Some(k.make(PLUS, all))
+}
+
+/// The number with some `w` digits, and the power of 2 by which it may be off. Near 0 it is the sum itself. Otherwise it is a series in the logarithm of `z`, which has its digits wherever that is below 2 pi; and for a `z` far out that of `1/z` and a polynomial in the
+/// logarithm of `-z`. For a real `z` above 1 the imaginary part is below 0.
+fn Complex.poly_log(s: Complex, z: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (one, size) = (Complex.small(1), z.to_size())
+    if z.is_zero() { return z.clone().with_all(w) }
+    if size < 0.6 { return s.poly_log_sum(z, w, until) }
+    if s.is_whole() && s.re.sign() <= 0 && s.re > Real.small(-400) { return s.poly_log_of_low_order(z, w) }
+    if size > 1.9 && s.is_order(2000) {
+        // `PolyLog(n, z)+(-1)^n*PolyLog(n, 1/z)` is `-2` times the sum of `eta(2*k)*Log(-z)^(n-2*k)/(n-2*k)!`.
+        let (n, p) = (s.re.to_f64().to_i64(), w + 24)
+        let (log, (rest, off)) = (z.neg().ln(p)?, s.poly_log_sum(one.div(z, p), w, until)?)
+        let (sum, most) = (Complex.small(0), off)
+        for i in 0..n / 2 + 1 {
+            if is_late(until) { return .None }
+            let eta = if i == 0 { Complex.small(1) } else { Complex.small(2 * i).zeta(one, p, until)?.0.mul(Complex.real(Real.small(2).sub(Real.small(1, 2 - 2 * i), p)), p) }
+            let term = eta.mul(log.power((n - 2 * i).to_u64(), p), p).div(Complex.real(Real.of(factorial((n - 2 * i).to_u64()) ?? Whole.of(1))), p)
+            most = std.num.max(most, term.size() + 8 - p)
+            sum = sum.add(term, p)
+        }
+        let y = (if n % 2 == 0 { rest.neg() } else { rest }).sub(sum, p)
+        return .Some((y, most + 4))
+    }
+    // `gamma (1-s) (-u)^(s-1)` and the sum of `zeta (s-k) u^k/k!` for `u = ln z`; for a whole `s` the first one and the infinite term of the other come to `(1+1/2+..+1/(s-1)-ln (-u)) u^(s-1)/(s-1)!`.
+    let p = w + 40
+    let u = z.ln(p)?
+    if u.is_zero() { return if s.re > Real.small(1) { s.zeta(one, w, until) } else { .None } }
+    if u.to_size() > 6.0 {
+        // Far out for any other `s`: two zeta functions of Hurwitz at `1/2` more or less than `ln (-z)/(2 pi i)`
+        let (t, circle) = (one.sub(s, EXACT_BITS), Complex.real(Real.pi(p).shift(1)))
+        let (a, half) = (z.neg().ln(p)?.turned_back().div(circle, p), Complex.small(1, -1))
+        let ((x, off_x), (y, off_y)) = (t.zeta(half.add(a, p), p, until)?, t.zeta(half.sub(a, p), p, until)?)
+        let (turn, front) = (t.mul(Complex.real(Real.pi(p).shift(-1)), p).turned(), t.gamma(p)?.mul(circle.pow(t.neg(), p)?, p))
+        let (left, right) = (turn.exp(p)?.mul(x, p), turn.neg().exp(p)?.mul(y, p))
+        let sum = front.mul(left.add(right, p), p)
+        return .Some((sum, front.size() + std.num.max(left.size() - x.size() + off_x, right.size() - y.size() + off_y) + 6))
+    }
+    let (whole, n) = (s.is_order(100_000), s.re.to_f64().to_i64())
+    let (sum, most, power) = (Complex.small(0), -EXACT_BITS, one.clone())
+    if whole {
+        // The harmonic number, exactly
+        let h = Fraction.small(0)
+        for i in 1..n { if i > 5000 { return .None }; h = h.add(Fraction.small(1, i)) }
+        let y = u.power((n - 1).to_u64(), p).mul(Complex.real(Real.of_fraction(h, p)).sub(u.neg().ln(p)?, p), p).div(Complex.real(Real.of(factorial((n - 1).to_u64()) ?? Whole.of(1))), p)
+        sum = y.clone(); most = y.size()
+    } else {
+        let y = one.sub(s, EXACT_BITS).gamma(p)?.mul(u.neg().pow(s.sub(one, EXACT_BITS), p)?, p)
+        sum = y.clone(); most = y.size()
+    }
+    for i in 0i64..4000 {
+        if is_late(until) { return .None }
+        if i > 0 { power = power.mul(u, p).div(Complex.small(i), p) }
+        if whole && i == n - 1 { continue }
+        let (v, off) = s.sub(Complex.small(i), EXACT_BITS).zeta(one, p, until)?
+        let term = v.mul(power, p)
+        sum = sum.add(term, p)
+        most = std.num.max(most, std.num.max(term.size(), off + power.size() + p))
+        // For an `s` that is whole every other one is 0.
+        if i > n + 2 && !term.is_zero() && term.size() < most - p - 8 { return .Some((sum, most + 12 - p)) }
+    }
+    .None
+}
+/// Term by term
+fn Complex.poly_log_sum(s: Complex, z: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (p, sum, power, most, minus) = (w + 24, Complex.small(0), Complex.small(1), -EXACT_BITS, s.neg())
+    for i in 1i64..20_000 {
+        if is_late(until) { return .None }
+        power = power.mul(z, p)
+        let term = power.mul(Complex.small(i).pow(minus, p)?, p)
+        sum = sum.add(term, p)
+        most = std.num.max(most, term.size())
+        if term.size() < most - p - 8 && i.to_f64() > 2.0 * std.f64.max(-s.re.to_f64(), 0.0) { return .Some((sum, most + binary_length(i) + 4 - p)) }
+    }
+    .None
+}
+/// For the order `-n` it is the sum of `i!*S(n+1, i+1)*(z/(1-z))^(i+1)`, with the numbers of James Stirling.
+fn Complex.poly_log_of_low_order(s: Complex, z: Complex, w: i64) -> Option<(Complex, i64)> {
+    let (n, p) = (-(s.re.to_f64().to_i64()), w + 64)
+    let gap = Complex.small(1).sub(z, EXACT_BITS)
+    if gap.is_zero() { return .None }
+    let (row, q): (Vec<Whole>, Complex) = ([Whole.of(1)], z.div(gap, p))
+    for m in 1..n + 1 { let next: Vec<Whole> = []; for i in 0..m + 1 { next.push((if i < m { row[i.to_u64()].mul(Whole.of(i + 1)) } else { Whole.of(0) }).add(if i > 0 { row[i.to_u64() - 1].clone() } else { Whole.of(0) })) }; row = next }
+    let (sum, power, most, times) = (Complex.small(0), q.clone(), -EXACT_BITS, Whole.of(1))
+    for i in 0..row.len() {
+        if i > 0 { power = power.mul(q, p); times = times.mul(Whole.of(i.to_i64())) }
+        let term = power.mul(Complex.real(Real.of(row[i].mul(times))), p)
+        sum = sum.add(term, p)
+        most = std.num.max(most, term.size())
+    }
+    .Some((sum, most + 12 - p))
+}

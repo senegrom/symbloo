@@ -5,17 +5,111 @@ namespace symbloo
 fn Kernel.decimal_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (bare, asked) = k.working_precision(t)?
     let digits = if asked == 0.0 { k.work.many_digits } else { asked }
+    if digits > 0.0 && k.what(bare) == N_SUM && k.len(bare) == 2 && k.what(k.arg(bare, 1)) == LIST && k.len(k.arg(bare, 1)) > 1 {
+        let r = k.args(k.arg(bare, 1))
+        if r.len() < 4 && k.evaluate(r[r.len() - 1])? == k.make(DIRECTED_INFINITY, [ONE]) && k.has_part(k.arg(bare, 0), k.make(PRIME, [r[0]])) && k.small(if r.len() == 2 { ONE } else { r[1] }) is .Some(s) {
+            return if k.prime_sum_by_numbers(k.evaluate(k.arg(bare, 0))?, r[0], s, bits_for_right(digits) + 40)? is .Some(z) { if k.is_finite(z) { k.with_digits(z, digits)? } else { .Some(z) } } else { .None }
+        }
+    }
     if digits != 0.0 { return if digits > 0.0 { k.by_many_digits(bare, digits)? } else { .None } }
     let args = k.args(bare)
+    for o in args[1..] { if k.is_rule(o) && k.arg(o, 0) == Term.of(METHOD) && k.what(t) == N_INTEGRATE {
+        if k.text_of(k.arg(o, 1)) == "PrincipalValue" && k.what(args[1]) == LIST && k.len(args[1]) > 2 {
+            let (r, value) = (k.args(args[1]), k.make(RULE, [Term.of(PRINCIPAL_VALUE), Term.of(TRUE)]))
+            let z = k.evaluate(k.make(INTEGRATE, [args[0], k.make(LIST, [r[0], r[1], r[r.len() - 1]]), value]))?
+            return if k.notes[z.at.to_u64()].numeric && k.is_finite(z) { .Some(k.numeric(z)?) } else { .None }
+        }
+        if !k.is_method(k.arg(o, 1)) { return .None }
+    } }
+    // `{x, a, b, c}` goes by way of `b`.
+    if k.what(t) == N_INTEGRATE && args.len() > 1 && k.what(args[1]) == LIST && k.len(args[1]) > 3 {
+        let (r, sum) = (k.args(args[1]), Vec.new<Term>())
+        for j in 2..r.len() { let own = [a for a in args]; own[1] = k.make(LIST, [r[0], r[j - 1], r[j]]); let .Some(v) = k.decimal_of(k.make(N_INTEGRATE, own))? else { return .None }; sum.push(v) }
+        return .Some(k.sum_term(sum)?)
+    }
     while args.len() > 2 && k.is_rule(args[args.len() - 1]) { args.truncate(args.len() - 1) }
+    // The ends are worked out once, and the index of a sum has no value of its own.
+    if args.len() > 1 && k.what(args[1]) == LIST && k.what(t) == N_SUM && k.is_name(k.arg(args[1], 0)) {
+        let r = k.args(args[1])
+        for i in 1..r.len() { r[i] = k.evaluate(r[i])? }
+        args[1] = k.make(LIST, r)
+        if k.owner(r[0]) is .Some(_) {
+            let before = k.exchange_meaning(r[0], Meaning {})
+            let found = try k.decimal_by_ways(t, args)
+            let _ = k.exchange_meaning(r[0], move before)
+            return found?
+        }
+    }
+    k.decimal_by_ways(t, args)?
+}
+fn Kernel.decimal_by_ways(mut k: Kernel, t: Term, typed: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    let args = [a for a in typed]
     let y = k.evaluate(args[0])?
     if k.what(y) == LIST { let all: Vec<Term> = []; for a in k.args(y) { args[0] = a; let .Some(v) = k.decimal_of(k.make(k.what(t), args))? else { return .None }; all.push(v) }; return .Some(k.make(LIST, all)) }
+    if k.what(t) == N_SUM && args.len() == 2 && k.what(args[1]) == LIST && k.len(args[1]) > 1 && k.is_name(k.arg(args[1], 0)) {
+        let (x, last) = (k.arg(args[1], 0), k.evaluate(k.arg(args[1], k.len(args[1]) - 1))?)
+        if last == k.make(DIRECTED_INFINITY, [ONE]) && k.len(args[1]) < 4 {
+            let from = if k.len(args[1]) == 2 { ONE } else { k.evaluate(k.arg(args[1], 1))? }
+            if k.has_part(y, k.make(PRIME, [x])) { return if k.small(from) is .Some(s) { k.prime_sum_by_numbers(y, x, s, 70)? } else { .None } }
+            if k.sum_has_no_value(y, x, from)? { return .Some(k.make(DIRECTED_INFINITY, [])) }
+        }
+    }
     if args.len() == 2 && k.by_numbers(k.make(k.what(t), args))? is .Some(v) { return .Some(v) }
     let z = if k.what(t) == N_SUM { k.add_or_multiply(k.make(SUM, args))? } else { k.integrate(k.make(INTEGRATE, args))? }
-    if z is .Some(v) && k.notes[v.at.to_u64()].numeric && k.is_finite(v) && !k.has_part(v, Term.of(INTEGRATE)) && !k.has_part(v, Term.of(SUM)) { .Some(k.numeric(v)?) } else { .None }
+    if z is .Some(v) && k.notes[v.at.to_u64()].numeric && k.is_finite(v) && !k.has_part(v, Term.of(INTEGRATE)) && !k.has_part(v, Term.of(SUM)) { return .Some(k.numeric(v)?) }
+    if k.what(t) == N_SUM && args.len() == 2 && k.sum_as_it_falls(args[0], args[1])? is .Some(v) { return .Some(v) }
+    if k.what(t) == N_INTEGRATE && args[1..].all({ r => k.what(r) == LIST && k.len(r) == 3 && !k.has_letters(k.arg(r, 1)) && !k.has_letters(k.arg(r, 2)) }) { k.say("NIntegrate::ncvb: NIntegrate failed to converge to the wanted accuracy.") }
+    .None
+}
+fn Kernel.has_letters(k: Kernel, t: Term) -> bool { let all: Vec<(Term, Term)> = []; k.collect_letters(t, mut all); !all.is_empty() }
+/// Whether a sum from `a` on without an end has no value: as its terms do not get small enough, or as one of them has none.
+fn Kernel.sum_has_no_value(mut k: Kernel, y: Term, x: Term, a: Term) -> bool fails { GivenUp } {
+    if !k.has_part(y, x) { return y != ZERO && k.notes[y.at.to_u64()].numeric }
+    if k.sum_convergence(k.make(SUM_CONVERGENCE, [y, x]))? == .Some(Term.of(FALSE)) { return true }
+    let (.Some(from), places) = (k.end_as_double(a, [])?, Vec.new<Term>()) else { return false }
+    for f in k.args_of(y, TIMES) { if k.is_power(f) && k.is_negative(k.arg(f, 1)) { let _ = k.collect_places(k.arg(f, 0), ZERO, x, Bounds.of(from, 1.0e7), mut places)? } }
+    for p in places { if k.whole_number(k.difference(p, a)?) is .Some(n) && n.sign() >= 0 && !k.is_finite(k.with_value(y, x, p)?) { return true } }
+    false
+}
+/// A sum without an end of something that only knows whole numbers: term by term, if these get smaller so fast that not many of them matter.
+fn Kernel.sum_as_it_falls(mut k: Kernel, t: Term, range: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(range) != LIST || k.len(range) < 2 || k.len(range) > 3 || k.evaluate(k.arg(range, k.len(range) - 1))? != k.make(DIRECTED_INFINITY, [ONE]) { return .None }
+    let (x, from) = (k.arg(range, 0), if k.len(range) == 2 { ONE } else { k.evaluate(k.arg(range, 1))? })
+    let (sum, quiet, largest) = (k.number(.Double { x: 0.0 }), 0i64, 0.0f64)
+    for i in 0..400i64 {
+        k.count_step()?
+        let v = k.numeric(k.one_by_one(t, x, [k.sum_term([from, k.whole(i)])?], true)?)?
+        let .Some(z) = k.near(v)? else { return .None }
+        sum = k.sum_term([sum, v])?
+        largest = std.f64.max(largest, z.size())
+        quiet = if z.size() <= 1.0e-18 * largest { quiet + 1 } else { 0 }
+        // All of the last twenty were that small, and there were others before.
+        if quiet == 20 && i > 30 { return .Some(sum) }
+    }
+    .None
+}
+/// How `NIntegrate` can be asked to do it. What is asked for does not matter here, but what does not exist is told.
+const METHODS: [str; 23] = ["Automatic", "EvenOddSubdivision", "GlobalAdaptive", "LocalAdaptive", "DoubleExponential", "DoubleExponentialOscillatory", "LegendreGauss", "GaussKronrodRule", "GaussKronrod", "ClenshawCurtisRule", "ClenshawCurtis", "Romberg", "Simpson", "TrapezoidalRule", "Trapezoidal", "MonteCarlo", "AdaptiveMonteCarlo", "QuasiMonteCarlo", "AdaptiveQuasiMonteCarlo", "MultidimensionalRule", "LevinRule", "SymbolicPreprocessing", "PrincipalValue"]
+fn is_one_of(all: [str], name: str) -> bool { all.any({ a => a == name }) }
+const METHOD_OPTIONS: [str; 15] = ["Method", "Points", "MaxErrorIncreases", "MaxPoints", "RandomSeed", "Partitioning", "SingularityHandler", "SingularityDepth", "SymbolicProcessing", "OscillatorySelection", "PiecewiseSubdivision", "SymmetricRule", "Interpolation", "Generators", "Randomization"]
+fn Kernel.is_method(mut k: Kernel, m: Term) -> bool {
+    let (name, options): (Term, Vec<Term>) = if k.what(m) == LIST && k.len(m) > 0 { (k.arg(m, 0), k.args(m)[1..].to_vec()) } else { (m, []) }
+    if k.is_name(name) { return true }
+    if !is_one_of(METHODS, "${k.text_of(name)}") { k.say("NIntegrate::badmtd: ${k.shown(name)} is not a method that is known."); return false }
+    for o in options {
+        if !k.is_rule(o) { continue }
+        let (left, right): (str, Term) = ("${k.text_of(k.arg(o, 0))}", k.arg(o, 1))
+        if !is_one_of(METHOD_OPTIONS, left) { k.say("NIntegrate::moptxn: $left is not an option that is known."); return false }
+        if left == "Method" && !is_one_of(METHODS, "${k.text_of(if k.what(right) == LIST && k.len(right) > 0 { k.arg(right, 0) } else { right })}") { k.say("NIntegrate::nsr: ${k.shown(right)} is not a rule that is known."); return false }
+        if left == "SingularityHandler" && !is_one_of(["Automatic", "None", "DoubleExponential", "IMT", "DuffyCoordinates"], "${k.text_of(right)}") { k.say("NIntegrate::par: ${k.shown(right)} is not a handler that is known."); return false }
+        if left == "OscillatorySelection" && right != Term.of(TRUE) && right != Term.of(FALSE) && right != Term.of(AUTOMATIC) { k.say("NIntegrate::opttfa: ${k.shown(right)} is neither True nor False nor Automatic."); return false }
+    }
+    true
 }
 /// `NIntegrate(f, {x, a, b})` or `NSum(f, {k, a, b})`, or the same of what `N` finds behind `Integrate` or `Sum`. Nothing if the numbers do not settle.
 fn Kernel.by_numbers(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    // What is assumed about letters does not matter where there are none left.
+    if k.len(t) > 2 && k.args(t)[2..].all({ o => k.is_rule(o) && (k.arg(o, 0) == Term.of(ASSUMPTIONS) || k.arg(o, 0) == Term.of(METHOD) || k.arg(o, 0) == Term.of(GENERATE_CONDITIONS)) }) { return k.by_numbers(k.make(k.what(t), k.args(t)[0..2]))? }
     if k.len(t) != 2 { return .None }
     if k.work.many_digits > 0.0 { return k.by_many_digits(k.make(if k.what(t) == INTEGRATE || k.what(t) == N_INTEGRATE { N_INTEGRATE } else { N_SUM }, k.args(t)), k.work.many_digits)? }
     let (y, r) = (k.evaluate(k.arg(t, 0))?, k.evaluate(k.arg(t, 1))?)

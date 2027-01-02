@@ -1,0 +1,51 @@
+/// How much a curve bends, and the directions that go along with it: `ArcCurvature` and `FrenetSerretSystem`, after Jean Frédéric Frenet and Joseph Serret.
+// After AsymptoticComparisonFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The first derivatives of `{x(t), y(t), ..}`, where a single function stands for its graph. Nothing for anything else.
+fn Kernel.slopes_of_curve(mut k: Kernel, t: Term, many: u64) -> Option<Vec<Vec<Term>>> fails { GivenUp } {
+    let (r, x) = (k.arg(t, 0), k.arg(t, 1))
+    if !k.is_name(x) || !k.is_variable(x) { return .None }
+    let (now, all): (Vec<Term>, Vec<Vec<Term>>) = (if k.what(r) == LIST { k.args(r) } else { [x, r] }, [])
+    if now.len() < 2 { return .None }
+    for _ in 0..many {
+        let next: Vec<Term> = []
+        for a in now { let .Some(d) = k.derivative(a, By { x: .Some(x) }, mut Map.new())? else { return .None }; next.push(d) }
+        all.push(next.clone())
+        now = next
+    }
+    .Some(all)
+}
+fn Kernel.inner_product(mut k: Kernel, a: Vec<Term>, b: Vec<Term>) -> Term { let all = [k.make(TIMES, [a[i], b[i]]) for i in 0..a.len()]; k.make(PLUS, all) }
+fn Kernel.cross_product(mut k: Kernel, a: Vec<Term>, b: Vec<Term>) -> Vec<Term> { [k.make(PLUS, [k.make(TIMES, [a[i], b[j]]), k.make(TIMES, [MINUS_ONE, a[j], b[i]])]) for (i, j) in [(1u64, 2u64), (2, 0), (0, 1)]] }
+/// As short as it gets for a real letter.
+fn Kernel.short_for_real(mut k: Kernel, t: Term, x: Term) -> Term fails { GivenUp } { k.simplified(k.evaluate(t)?, false, k.make(ELEMENT, [x, Term.of(REALS)]))? }
+
+/// `Sqrt(r'.r'*r''.r''-(r'.r'')^2)/(r'.r')^(3/2)`
+fn Kernel.arc_curvature(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(d) = k.slopes_of_curve(t, 2)? else { return .None }
+    let (x, speed, mixed, bend) = (k.arg(t, 1), k.inner_product(d[0], d[0]), k.inner_product(d[0], d[1]), k.inner_product(d[1], d[1]))
+    let above = k.short_for_real(k.make(PLUS, [k.make(TIMES, [speed, bend]), k.make(TIMES, [MINUS_ONE, mixed, mixed])]), x)?
+    .Some(k.short_for_real(k.make(TIMES, [k.make(POWER, [above, HALF]), k.make(POWER, [k.short_for_real(speed, x)?, k.fraction(Fraction.small(-3, 2))])]), x)?)
+}
+/// `{{curvature}, {tangent, normal}}` in the plane, where the curvature has a sign, and `{{curvature, torsion}, {tangent, normal, binormal}}` in space.
+fn Kernel.frenet_system(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(d), x) = (k.slopes_of_curve(t, 3)?, k.arg(t, 1)) else { return .None }
+    if d[0].len() > 3 { return .None }
+    let speed = k.make(POWER, [k.short_for_real(k.inner_product(d[0], d[0]), x)?, HALF])
+    let over = k.make(POWER, [speed, MINUS_ONE])
+    let along = [k.short_for_real(k.make(TIMES, [a, over]), x)? for a in d[0]]
+    if d[0].len() == 2 {
+        let area = k.make(PLUS, [k.make(TIMES, [d[0][0], d[1][1]]), k.make(TIMES, [MINUS_ONE, d[0][1], d[1][0]])])
+        let bend = k.short_for_real(k.make(TIMES, [area, k.make(POWER, [speed, k.whole(-3)])]), x)?
+        let left = [k.short_for_real(k.make(TIMES, [MINUS_ONE, along[1]]), x)?, along[0]]
+        return .Some(k.make(LIST, [k.make(LIST, [bend]), k.make(LIST, [k.make(LIST, along), k.make(LIST, left)])]))
+    }
+    let area = [k.short_for_real(a, x)? for a in k.cross_product(d[0], d[1])]
+    let square = k.short_for_real(k.inner_product(area, area), x)?
+    let (size, turn) = (k.make(POWER, [square, HALF]), k.make(TIMES, [k.inner_product(area, d[2]), k.make(POWER, [square, MINUS_ONE])]))
+    let bend = k.short_for_real(k.make(TIMES, [size, k.make(POWER, [speed, k.whole(-3)])]), x)?
+    let up = [k.short_for_real(k.make(TIMES, [a, k.make(POWER, [size, MINUS_ONE])]), x)? for a in area]
+    let side = [k.short_for_real(a, x)? for a in k.cross_product(up, along)]
+    .Some(k.make(LIST, [k.make(LIST, [bend, k.short_for_real(turn, x)?]), k.make(LIST, [k.make(LIST, along), k.make(LIST, side), k.make(LIST, up)])]))
+}

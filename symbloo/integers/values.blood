@@ -172,6 +172,7 @@ fn special_about(name: u32, args: [Complex], w: i64, until: u64 = std.u64.MAX) -
             .Some((sum, off + binary_length(many)))
         }
         ZETA | HURWITZ_ZETA if n == 2 => if v == one { .None } else { v.zeta(z, w, until) }
+        POLY_LOG if n == 2 => v.poly_log(z, w, until)
         POLY_GAMMA if n == 1 => z.polygamma(0, w, until)
         POLY_GAMMA if n == 2 && v.is_order(1000) => z.polygamma(v.to_order(), w, until)
         // The digamma function and Euler's gamma, and zeta (r) - zeta (r, v + 1). Beside 0, where these cancel, it is r zeta (r + 1) v - r (r + 1) / 2 zeta (r + 2) v^2, and only one of these two has a real part for an imaginary `v`.

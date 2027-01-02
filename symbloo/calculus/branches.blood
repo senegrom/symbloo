@@ -1,0 +1,114 @@
+/// `AsymptoticSolve`: the solutions of an equation by the powers of another letter, after Isaac Newton and Victor Puiseux. In `c0+c1*y+c2*y^2+..`, where each `c` has a first power of something small, `y` can only begin with such a power that two of these terms are
+/// as large as each other and no other one is larger. What stands before it is a zero of the polynomial that these make, and what is left of `y` then is found in the same way.
+// What the order says and which solutions are left over real numbers follows AsymptoticSolve.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `AsymptoticSolve(equation, y, {x, a, n})`, with `{y, b}` for the solutions that go to `b`, and with `Reals` for those that are real on both sides of the place, or on the one that `Direction` says.
+fn Kernel.asymptotic_solve(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, rules) = k.without_options(t)
+    if args.len() < 3 || args.len() > 4 { return .None }
+    let (equation, unknown) = (if k.what(args[0]) == LIST && k.len(args[0]) == 1 { k.arg(args[0], 0) } else { args[0] }, args[1])
+    let (y, base): (Term, Option<Term>) = if k.what(unknown) == LIST && k.len(unknown) == 2 { (k.arg(unknown, 0), .Some(k.arg(unknown, 1))) } else if k.what(unknown) == LIST && k.len(unknown) == 1 { (k.arg(unknown, 0), .None) } else { (unknown, .None) }
+    let .Some((x, a, power)) = k.place_and_power(args[2], rules) else { return .None }
+    let (n, real) = (power ?? 1, args.len() == 4 && args[3] == Term.of(REALS))
+    if !k.is_variable(x) || !k.is_variable(y) || k.what(equation) != EQUAL || k.len(equation) != 2 || n < 0 || n > 60 || args.len() == 4 && !real && args[3] != Term.of(COMPLEXES) { return .None }
+    let side = if k.option_among(rules, Term.of(DIRECTION)) is .Some(r) { k.side_in(r) ?? 0 } else { 0i64 }
+    let (infinite, f) = (!k.is_finite(a), k.difference(k.arg(equation, 0), k.arg(equation, 1))?)
+    if infinite && a != k.make(DIRECTED_INFINITY, [ONE]) && a != k.make(DIRECTED_INFINITY, [MINUS_ONE]) { return .None }
+    let h = k.name(TINY)
+    // From above `x` is `a+h`, from below `a-h`.
+    let way = if infinite { k.arg(a, 0) } else if side > 0 { MINUS_ONE } else { ONE }
+    let place = if infinite { k.make(TIMES, [way, k.make(POWER, [h, MINUS_ONE])]) } else { k.make(PLUS, [a, k.make(TIMES, [way, h])]) }
+    let .Some(found) = k.branches_at(k.with_value(f, x, place)?, y, h, base, n, infinite)? else { return .None }
+    let small = if infinite { k.make(POWER, [k.make(TIMES, [way, x]), MINUS_ONE]) } else { k.make(TIMES, [way, k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, a])])]) }
+    let all: Vec<(Number, Term)> = []
+    for z in found {
+        if real && !(k.has_real_parts(z)? && (side != 0 || infinite || z.terms.all({ p => k.whole_number(p.power) is .Some(_) }))) { continue }
+        let terms = [k.make(TIMES, [k.multiplied_out(p.of)?, if infinite { k.make(POWER, [k.make(TIMES, [way, x]), k.make(TIMES, [MINUS_ONE, p.power])]) } else { k.make(POWER, [small, p.power]) }]) for p in z.terms]
+        let value = k.sum_term(terms)?
+        // In the order of their size near the place
+        let at = k.value_with(k.make(PLUS, [k.make(TIMES, [p.of, k.make(POWER, [k.fraction(Fraction.small(1, 1000)), p.power])]) for p in z.terms]), 53, [], 400)?
+        all.push((if at is .Some(v) { v.doubles() } else { Number.Double { x: 0.0 } }, value))
+    }
+    all.sort_by({ u, v => { let ((a, b), (c, d)) = (u.0.to_f64s(), v.0.to_f64s()); if (a - c).abs() > 1.0e-12 { a.cmp(c) } else { b.cmp(d) } } })
+    .Some(k.make(LIST, [k.make(LIST, [k.make(RULE, [y, z.1])]) for z in all]))
+}
+/// The same with a message if something is assumed about the letters of the call itself, for that does not count.
+fn Kernel.asymptotic_solve_or_say(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, rules) = k.without_options(t)
+    if k.option_among(rules, Term.of(ASSUMPTIONS)) is .Some(r) && args[1..].any({ b => k.args_of(b, LIST).any({ c => k.is_name(c) && c.at >= KNOWN && k.has_part(k.arg(r, 1), c) }) }) { k.say("AsymptoticSolve::avars: Only what is assumed of other letters counts here, and not ${k.shown(k.arg(r, 1))}.") }
+    k.calculate(t)?
+}
+/// All solutions of `f == 0` for `y` by the powers of `h`. For an `f` that is no polynomial those that go to a zero of it for `h = 0`, and only these if there is a `base`.
+fn Kernel.branches_at(mut k: Kernel, f: Term, y: Term, h: Term, base: Option<Term>, n: i64, relative: bool) -> Option<Vec<Expansion>> fails { GivenUp } {
+    let (log, powers) = (k.name(LONG), if base is .None { k.coefficients_of(f, y)? } else { [] })
+    let a = Approach { h, log, grows: log, many: n + 6 }
+    if powers.len() > 1 {
+        let c: Vec<Expansion> = []
+        for p in powers { let .Some(z) = k.expansion(p, mut a)? else { return .None }; c.push(z) }
+        return k.branches_of(c, .None, .None, n, relative, mut a)?
+    }
+    let starts: Vec<Term> = []
+    if base is .Some(b) { starts.push(b) } else {
+        let found = k.evaluate(k.make(SOLVE, [k.make(EQUAL, [k.with_value(f, h, ZERO)?, ZERO]), y]))?
+        for s in k.args_of(found, LIST) { if k.what(s) == LIST && k.len(s) == 1 && k.is_rule(k.arg(s, 0)) { starts.push(k.arg(k.arg(s, 0), 1)) } else { return .None } }
+    }
+    let all: Vec<Expansion> = []
+    for b in starts {
+        // By the powers of `y-b`, as many as are needed for the terms that are wanted
+        let (now, c) = (f, Vec.new<Expansion>())
+        for j in 0..n + 2 {
+            let .Some(z) = k.expansion(k.with_value(now, y, b)?, mut a)? else { return .None }
+            c.push(k.multiply_by_part(z, Part { of: k.evaluate(k.make(POWER, [k.make(FACTORIAL, [k.whole(j)]), MINUS_ONE]))?, power: ZERO })?)
+            let .Some(d) = k.derivative(now, By { x: .Some(y) }, mut Map.new())? else { return .None }
+            now = d
+        }
+        let .Some(some) = k.branches_of(c, .Some(ZERO), .None, n, relative, mut a)? else { return .None }
+        for z in some { all.push(k.add_expansions(Expansion.constant(b), z)?) }
+    }
+    .Some(all)
+}
+/// The solutions `y` of `c[0]+c[1]*y+.. == 0` whose powers come `after` this one, up to the power `n`, or up to `n-1` powers behind the `first` one if that is what counts.
+fn Kernel.branches_of(mut k: Kernel, c: Vec<Expansion>, after: Option<Term>, first: Option<Term>, n: i64, relative: bool, mut a: Approach) -> Option<Vec<Expansion>> fails { GivenUp } {
+    k.count_step()?
+    let (all, points): (Vec<Expansion>, Vec<(u64, f64, Term)>) = ([], [])
+    for j in 0..c.len() { if !c[j].terms.is_empty() { points.push((j, k.power_size(c[j].terms[0].power)?, c[j].terms[0].power)) } else if c[j].to is .Some(_) && j == 0 { return .None } }
+    if points.is_empty() { return .None }
+    // Nothing is left.
+    if points[0].0 > 0 { all.push(Expansion { terms: [], to: .None }) }
+    let (tried, before) = (Vec.new<Term>(), if after is .Some(e) { k.power_size(e)? } else { -std.f64.INFINITY })
+    for s in points { for t in points {
+        if s.0 >= t.0 { continue }
+        let p = k.product_term([k.difference(s.2, t.2)?, k.fraction(Fraction.small(1, (t.0 - s.0).to_i64()))])?
+        let size = k.power_size(p)?
+        if size <= before + 1.0e-12 || tried.contains(p) { continue }
+        let least = s.1 + s.0.to_f64() * size
+        if points.any({ q => q.1 + q.0.to_f64() * size < least - 1.0e-9 }) { continue }
+        tried.push(p)
+        let start = first ?? p
+        if size > (if relative { k.power_size(start)? + n.to_f64() - 1.0 } else { n.to_f64() }) + 1.0e-9 { all.push(Expansion { terms: [], to: .Some(p) }); continue }
+        let u = k.name("unknown ")
+        let edge = k.sum_term([k.make(TIMES, [c[q.0].terms[0].of, k.make(POWER, [u, k.whole((q.0 - s.0).to_i64())])]) for q in points if (q.1 + q.0.to_f64() * size - least).abs() < 1.0e-9 && q.0 >= s.0])?
+        let .Some((r, o)) = k.quotient_in(edge, u)? else { return .None }
+        let .Some(zeros) = k.zeros_of(r.numerator().to_owned(), o.x, o.ls)? else { return .None }
+        for z in zeros {
+            if z.at == ZERO { continue }
+            let .Some(some) = k.branches_of(k.moved_by(c, Part { of: z.at, power: p })?, .Some(p), .Some(start), n, relative, mut a)? else { return .None }
+            for w in some { let terms: Vec<Part> = [Part { of: z.at, power: p }]; for q in w.terms { terms.push(q) }; all.push(Expansion { terms, to: w.to }) }
+        }
+    } }
+    .Some(all)
+}
+/// What these are for `p+w` in the place of `y`.
+fn Kernel.moved_by(mut k: Kernel, c: Vec<Expansion>, p: Part) -> Vec<Expansion> fails { GivenUp } {
+    let now = c.clone()
+    // After William Horner: each time the last ones are right.
+    for i in 0..c.len() { for j in i + 1..c.len() { let l = c.len() - 1 - (j - i); now[l] = k.without_hidden_zeros(k.add_expansions(now[l], k.multiply_by_part(now[l + 1], p)?)?)? } }
+    now
+}
+/// Without coefficients that are 0 without looking like it, and the others multiplied out.
+fn Kernel.without_hidden_zeros(mut k: Kernel, x: Expansion) -> Expansion fails { GivenUp } {
+    let terms: Vec<Part> = []
+    for p in x.terms { let of = k.multiplied_out(p.of)?; if of != ZERO && (k.is_number(of) || k.is_zero(of)? == .No) { terms.push(Part { of, power: p.power }) } }
+    Expansion { terms, to: x.to }
+}

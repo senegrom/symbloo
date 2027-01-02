@@ -1,0 +1,128 @@
+/// Derivatives of an order that is a letter, of functions that change their form, of negative order, and by numbers alone.
+namespace symbloo
+
+/// `D(f, {x, n})` for more functions: logarithms, harmonic numbers, products of sines and of `x^m` with something else. As these only hold from 1 on, they stand in a `Piecewise`. Nothing for anything else.
+fn Kernel.derivative_from_1_on(mut k: Kernel, y: Term, x: Term, n: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(d) = k.derivative_of_late_order(y, x, n)? else { return .None }
+    .Some(k.evaluate(k.piece(d, k.make(GREATER_EQUAL, [n, ONE]), y))?)
+}
+fn Kernel.derivative_of_late_order(mut k: Kernel, y: Term, x: Term, n: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(y) == LOG && k.len(y) == 1 && k.linear_slope(k.arg(y, 0), x)? is .Some(a) {
+        // `a^n*(n-1)!*(-1)^(n-1)/u^n`
+        return .Some(k.evaluate(k.make(TIMES, [k.make(POWER, [a, n]), k.make(FACTORIAL, [k.make(PLUS, [n, MINUS_ONE])]), k.make(POWER, [MINUS_ONE, k.make(PLUS, [n, MINUS_ONE])]), k.make(POWER, [k.arg(y, 0), k.make(TIMES, [MINUS_ONE, n])])]))?)
+    }
+    if k.what(y) == HARMONIC_NUMBER && k.len(y) == 1 && k.arg(y, 0) == x { return .Some(k.evaluate(k.fill(k.read("PolyGamma(n,x)+(-1)^n*n!/x^(1+n)") ?? ZERO, [(k.name("n"), n), (k.name("x"), x)]))?) }
+    let factors = k.args_of(y, TIMES)
+    // `x^m*g` after Gottfried Wilhelm Leibniz: only the first `m` derivatives of `x^m` are not 0.
+    if factors.find_index({ f => k.base_and_exponent(f).0 == x && k.small(k.base_and_exponent(f).1) is .Some(m) && m > 0 && m < 20 }) is .Some(i) && factors.len() == 2 {
+        let (m, g, all) = (k.small(k.base_and_exponent(factors[i]).1) ?? 1, factors[1 - i], Vec.new<Term>())
+        for j in 0..m + 1 {
+            let .Some(d) = k.derivative_of_order(g, x, k.sum_term([n, k.whole(-j)])?)? else { return .None }
+            let falling = [k.make(PLUS, [n, k.whole(-i)]) for i in 0..j]
+            falling.push(k.fraction(Fraction.of((factorial(m.to_u64()) ?? Whole.of(1)).div((factorial((m - j).to_u64()) ?? Whole.of(1)).mul(factorial(j.to_u64()) ?? Whole.of(1))), Whole.of(1))))
+            falling.append_move([k.make(POWER, [x, k.whole(m - j)]), d])
+            all.push(k.make(TIMES, falling))
+        }
+        return .Some(k.sum_term(all)?)
+    }
+    // Products of sines as a sum of single ones, and with an exponential before them as exponentials
+    if factors.any({ f => k.what(k.base_and_exponent(f).0) == SIN || k.what(k.base_and_exponent(f).0) == COS }) {
+        let sum = k.expanded(k.in_other_form(if factors.any({ f => k.is_power(f) && k.arg(f, 0) == Term.of(EULER) }) { TRIG_TO_EXP } else { TRIG_REDUCE }, y)?)?
+        if sum == y { return .None }
+        let all: Vec<Term> = []
+        for a in k.args_of(sum, PLUS) { if !k.has_part(a, x) { continue }; let .Some(d) = k.derivative_of_order(k.with_one_power(a, x)?, x, n)? else { return .None }; all.push(d) }
+        return .Some(k.sum_term(all)?)
+    }
+    .None
+}
+/// `E^(a*x)*E^(b*x)` as one power
+fn Kernel.with_one_power(mut k: Kernel, t: Term, x: Term) -> Term fails { GivenUp } {
+    let (sum, rest): (Vec<Term>, Vec<Term>) = ([], [])
+    for f in k.args_of(t, TIMES) { if k.is_power(f) && k.arg(f, 0) == Term.of(EULER) && k.has_part(f, x) { sum.push(k.arg(f, 1)) } else { rest.push(f) } }
+    if sum.is_empty() { return t }
+    rest.push(k.make(POWER, [Term.of(EULER), k.multiplied_out(k.make(PLUS, sum))?]))
+    k.evaluate(k.make(TIMES, rest))?
+}
+
+/// The derivative of `Max`, `Min`, `Clip` and `Ramp` of something real: that of the form between two places where it changes, and none at these.
+fn Kernel.derivative_in_cases(mut k: Kernel, t: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let real = k.make(ELEMENT, [x, Term.of(REALS)])
+    let u = k.evaluate(k.make(PIECEWISE_EXPAND, [t, real]))?
+    if k.what(u) != PIECEWISE { return .None }
+    let d = k.evaluate(k.make(DERIVE, [u, x]))?
+    if k.has_part(d, Term.of(k.what(t))) || k.what(d) == DERIVE { .None } else { .Some(d) }
+}
+/// `Derivative(.., 1, ..)[Max][args]` and that of `Min`: 1 if this argument is the one that is taken, and of several the same ones the first. Higher derivatives are 0.
+fn Kernel.slope_of_extreme(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (orders, f, args) = (k.args(k.head(k.head(t))), k.arg(k.head(t), 0), k.args(t))
+    if f != Term.of(MAX) && f != Term.of(MIN) || orders.len() != args.len() || args.len() < 2 || !orders.all({ o => k.small(o) is .Some(n) && n >= 0 }) { return .None }
+    let all = [k.small(o) ?? 0 for o in orders]
+    if all.fold(0i64, { m, o => m + o }) != 1 { return if args.all({ a => k.notes[a.at.to_u64()].numeric }) { .Some(ZERO) } else { .None } }
+    let (i, conditions) = (all.find_index({ o => o == 1 }) ?? 0, Vec.new<Term>())
+    for j in 0..args.len() {
+        if j == i { continue }
+        // Before it an argument has to be passed, behind it it is enough to be as large.
+        let gap = if j < i { k.difference(args[j], args[i])? } else { k.difference(args[i], args[j])? }
+        let holds = if f == Term.of(MAX) { if j < i { LESS } else { GREATER_EQUAL } } else { if j < i { GREATER } else { LESS_EQUAL } }
+        conditions.push(k.evaluate(k.make(holds, [gap, ZERO]))?)
+    }
+    let c = k.evaluate(k.joined_by(AND, conditions))?
+    .Some(k.evaluate(k.piece(ONE, c, ZERO))?)
+}
+
+/// `Derivative(-1)[f]`: a function whose derivative is `f`, without a constant.
+fn Kernel.undone_derivative(mut k: Kernel, orders: [Term], f: Term) -> Option<Term> fails { GivenUp } {
+    if !orders.all({ o => k.small(o) is .Some(n) && n > -20 && n < 20 }) { return .None }
+    if k.what(k.head(f)) == DERIVATIVE && k.len(k.head(f)) == orders.len && k.len(f) == 1 {
+        let sums = [k.evaluate(k.make(PLUS, [orders[i], k.arg(k.head(f), i)]))? for i in 0..orders.len]
+        return .Some(if sums.all({ s => s == ZERO }) { k.arg(f, 0) } else { k.apply(k.make(DERIVATIVE, sums), [k.arg(f, 0)]) })
+    }
+    let (slots, letters) = ([k.make(SLOT, [k.whole(i.to_i64() + 1)]) for i in 0..orders.len], [k.name("slot ${i}") for i in 0..orders.len])
+    let (start, y) = (k.apply(f, letters), k.evaluate(k.apply(f, letters))?)
+    if y == start && orders.len > 1 { return .None }
+    for i in 0..orders.len {
+        let n = k.small(orders[i]) ?? 0
+        for _ in 0..n.abs() {
+            let .Some(d) = (if n > 0 { k.derivative(y, By { x: .Some(letters[i]) }, mut Map.new())? } else { k.integral(y, letters[i])? }) else { return .None }
+            if k.has_part(d, Term.of(INTEGRATE)) { return .None }
+            y = d
+        }
+    }
+    .Some(k.make(FUNCTION, [k.fill(y, [(letters[i], slots[i]) for i in 0..orders.len])]))
+}
+
+/// `Derivative(n, ..)[f][args]` with decimals, where no formula says it: one argument at a time by the mean of `f/h^n` on a circle around it. Nothing if that does not settle, for there may be a cut or a pole within it.
+fn Kernel.derivative_by_numbers(mut k: Kernel, t: Term, digits: f64) -> Option<Term> fails { GivenUp } {
+    let (orders, f, args) = (k.args(k.head(k.head(t))), k.arg(k.head(t), 0), k.args(t))
+    if orders.len() != args.len() || f.at >= KNOWN || !args.all({ a => k.notes[a.at.to_u64()].numeric }) { return .None }
+    let (i, x) = (orders.find_index({ o => o != ZERO }) ?? 0, k.name("moved "))
+    let .Some(n) = k.small(orders[i]) else { return .None }
+    for j in 0..orders.len() { if j != i && orders[j] != ZERO { return .None } }
+    if n < 1 || n > 200 { return .None }
+    let at = k.exactly_within(args[i])
+    let inner = [k.exactly_within(a) for a in args]
+    inner[i] = x
+    // At the pole of `Zeta(s)` there is none.
+    if f == Term.of(ZETA) && args.len() == 1 && at == ONE { return .Some(k.make(DIRECTED_INFINITY, [])) }
+    let y = k.make(TIMES, [k.apply(f, inner), k.make(FACTORIAL, [k.whole(n)]), k.make(POWER, [k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, at])]), k.whole(-1 - n)])])
+    let w = if digits > 0.0 { bits_for_right(digits) } else { 60 }
+    for radius in [Fraction.small(1, 2), Fraction.small(1, 16), Fraction.small(1, 1024)] {
+        if f == Term.of(ZETA) && k.near(k.difference(at, ONE)?)? is .Some(z) && z.size() < 2.0 * radius.to_f64() { continue }
+        let .Some(v) = k.settled_mean(y, x, at, radius, w, [])? else { continue }
+        // Of a real function of real numbers only the real part is meant.
+        let real = args.all({ a => k.has_no_i(a) }) && (v.im.sign() is .None || v.im.sign() == .Some(0) || v.middle().im.size() < v.middle().re.size() - 50)
+        if real { let m = Complex.real(v.middle().re.clone()); return if digits > 0.0 { k.with_digits(k.number_with(m, digits + 5.0), digits)? } else { .Some(k.number(m.round(53).doubles())) } }
+        return if digits > 0.0 { k.with_digits(k.number_with(v.middle(), digits + 5.0), digits)? } else { .Some(k.number(v.middle().round(53).doubles())) }
+    }
+    .None
+}
+/// Whether `x` is the only name in it that stands for nothing that the library knows.
+fn Kernel.has_only_letter(k: Kernel, t: Term, x: Term) -> bool { let all: Vec<(Term, Term)> = []; k.collect_letters(t, mut all); all == [(x, x)] }
+/// `Derivative(..)[f][args]` that nothing is known of as a function: of `Max` and `Min`, and by numbers if there are decimals.
+fn Kernel.slope_by_value(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.len(k.head(t)) != 1 { return .None }
+    if k.arg(k.head(t), 0) == Term.of(MAX) || k.arg(k.head(t), 0) == Term.of(MIN) { return k.slope_of_extreme(t)? }
+    let digits = -1.0f64
+    for a in k.args(t) { if k.is_decimal(a) { let own = if k.number_of(a) is .Some(.Long { x }) { x.p } else if k.number_of(a) is .Some(.LongComplex { re, .. }) { re.p } else { 0.0 }; if digits < 0.0 || own < digits { digits = own } } }
+    if digits < 0.0 { .None } else { k.derivative_by_numbers(t, digits)? }
+}

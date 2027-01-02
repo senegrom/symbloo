@@ -16,7 +16,15 @@ struct Approach { h: Term, log: Term, grows: Term, many: i64, short: bool = fals
 fn Expansion.constant(t: Term) -> Expansion { Expansion { terms: if t == ZERO { Vec.new<Part>() } else { [Part { of: t, power: ZERO }] }, to: .None } }
 /// The least power in it, which can be that of the rest. Nothing for 0.
 fn Expansion.least(x: Expansion) -> Option<Term> { if x.terms.is_empty() { x.to } else { .Some(x.terms[0].power) } }
-fn Kernel.power_size(mut k: Kernel, e: Term) -> f64 fails { GivenUp } { if k.rational(e) is .Some(q) { q.to_f64() } else if k.near(e)? is .Some(x) { x.re } else { 0.0 } }
+fn Kernel.power_size(mut k: Kernel, e: Term) -> f64 fails { GivenUp } {
+    if k.rational(e) is .Some(q) { return q.to_f64() }
+    if k.near(e)? is .Some(x) { return x.re }
+    // With numbers for the letters, if there are some
+    if k.work.given.is_empty() { return 0.0 }
+    let _ = k.sign_given(e)?
+    let values = [v for v in k.work.given]
+    if k.value_with(e, 50, values, 200)? is .Some(z) { z.middle().re.to_f64() } else { 0.0 }
+}
 /// The smaller one of two powers, where nothing is larger than all of them.
 fn Kernel.smaller_power(mut k: Kernel, a: Option<Term>, b: Option<Term>) -> Option<Term> fails { GivenUp } {
     let (.Some(x), .Some(y)) = (a, b) else { return if a is .None { b } else { a } }
@@ -165,7 +173,8 @@ fn Kernel.exp_of_expansion(mut k: Kernel, x: Expansion, mut a: Approach) -> Opti
     let power = ZERO
     if k.has_part(c, a.grows) {
         let .Some(n) = k.limit_far(k.product_term([c, k.make(POWER, [a.log, MINUS_ONE])])?, a.grows, mut Map.new())? else { return .None }
-        if !k.is_finite(n) || !k.notes[n.at.to_u64()].numeric { return .None }
+        // A power with a letter is one as long as the letter has a number.
+        if !k.is_finite(n) || !k.notes[n.at.to_u64()].numeric && k.work.given.is_empty() { return .None }
         if n != ZERO { power = n; c = k.multiplied_out(k.make(PLUS, [c, k.make(TIMES, [MINUS_ONE, n, a.log])]))? }
     }
     .Some(k.multiply_by_part(k.power_series(coefs, u)?, Part { of: k.raised_term(Term.of(EULER), c)?, power })?)
@@ -203,6 +212,7 @@ fn Kernel.expansion_of_call(mut k: Kernel, t: Term, mut a: Approach) -> Option<E
         for b in args { let .Some(x) = k.expansion(b, mut a)? else { return .None }; all = if sum { k.add_expansions(all, x)? } else { k.multiply_expansions(all, x)? } }
         return .Some(all)
     }
+    if (k.what(t) == SUM || k.what(t) == PRODUCT) && args.len() == 2 { return k.expansion_of_sum(t, mut a)? }
     if (k.what(t) == MAX || k.what(t) == MIN) && !args.is_empty() { return k.expansion_of_extreme(args, k.what(t) == MAX, mut a)? }
     if k.rows_of(t) is .Some((rows, rest)) {
         // The first one whose condition is true right beside the place

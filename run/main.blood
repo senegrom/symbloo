@@ -1,0 +1,19 @@
+/// Works out each line of a file: try IN [MILLISECONDS]
+namespace run
+pub fn main() needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    let args = std.os.args()
+    let (k, ms) = (symbloo.Kernel.new(), std.num.parse_u64(args[1])?)
+    for line in std.text.split(std.sys.Fs.read_text(args[0])?.trim_end(), "\n") {
+        if line.is_empty() { k = symbloo.Kernel.new(); std.sys.Stdio.write_out("\n")?; continue }
+        let start = std.perf.now_ns()
+        let (text, full) = answer(mut k, line, ms)
+        let said = std.text.join(k.take_messages(), " | ")
+        std.sys.Stdio.write_out("$line\t${text.replace("\n", "\\n")}\t${full.replace("\n", "\\n")}\t${said.replace("\n", "\\n")}\t${(std.perf.now_ns() - start) / 1_000_000}\n")?
+    }
+}
+fn answer(mut k: symbloo.Kernel, text: str, ms: u64) -> (str, str) {
+    let t = k.read(text) catch { e => return ("unreadable: ${e.why}", "") }
+    k.set_limits(symbloo.Limits.of_ms(ms))
+    let u = k.evaluate(t) catch { e => return ("given up: ${e.why}", "") }
+    (k.write(u), k.write_full(u))
+}

@@ -4,11 +4,13 @@ namespace symbloo
 
 /// `Integrate(f, x)`, `Integrate(f, {x, a, b})`, and by several letters, the last one first. What cannot be integrated stays, with what stands in it worked out.
 fn Kernel.integrate(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (ranges, options, assumed) = (k.args(t)[1..].to_vec(), Vec.new<Term>(), Term.of(TRUE))
+    let (ranges, options, assumed, principal, plain) = (k.args(t)[1..].to_vec(), Vec.new<Term>(), Term.of(TRUE), false, false)
     while !ranges.is_empty() && k.is_rule(ranges[ranges.len() - 1]) { let o = ranges[ranges.len() - 1]; options.insert(0, o) ?? (); ranges.truncate(ranges.len() - 1) }
     for o in options {
         if k.arg(o, 0) == Term.of(ASSUMPTIONS) { assumed = k.evaluate(k.arg(o, 1))? }
-        else if k.arg(o, 0) != Term.of(GENERATE_CONDITIONS) {
+        else if k.arg(o, 0) == Term.of(PRINCIPAL_VALUE) { principal = k.arg(o, 1) == Term.of(TRUE) }
+        else if k.arg(o, 0) == Term.of(GENERATE_CONDITIONS) { plain = k.arg(o, 1) == Term.of(FALSE) }
+        else if k.arg(o, 0) != Term.of(METHOD) {
             // Nobody knows here what this asks for.
             let all = k.args(t)
             all[0] = k.evaluate(all[0])?
@@ -16,21 +18,65 @@ fn Kernel.integrate(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
             return if u == t { .None } else { .Some(u) }
         }
     }
-    if !ranges.is_empty() && k.for_all_signs(t, assumed)? is .Some(z) { return if z == t { .None } else { .Some(z) } }
+    // Without the conditions, if nobody wants to see them
+    if plain {
+        let z = k.evaluate(k.make(INTEGRATE, [a for a in k.args(t) if !k.is_rule(a) || k.arg(a, 0) != Term.of(GENERATE_CONDITIONS)]))?
+        return if k.what(z) == CONDITIONAL_EXPRESSION && k.len(z) == 2 { .Some(k.arg(z, 0)) } else if k.has_part(z, Term.of(INTEGRATE)) { .None } else { .Some(z) }
+    }
+    // `{x, a, b, c}` goes by way of `b`.
+    if ranges.find_index({ r => k.what(r) == LIST && k.len(r) > 3 }) is .Some(i) {
+        let (r, parts) = (k.args(ranges[i]), Vec.new<Term>())
+        for j in 2..r.len() { let args = k.args(t); args[i + 1] = k.make(LIST, [r[0], r[j - 1], r[j]]); parts.push(k.make(INTEGRATE, args)) }
+        let z = k.sum_term(parts)?
+        return if k.has_part(z, Term.of(INTEGRATE)) { .None } else { .Some(z) }
+    }
     let y = k.evaluate(k.arg(t, 0))?
+    if y == Term.of(INDETERMINATE) { return .Some(y) }
+    if ranges.any({ r => k.what(r) == LIST && k.len(r) == 3 && k.arg(r, 1) == k.arg(r, 2) && !k.is_finite(k.arg(r, 1)) }) { return .Some(ZERO) }
+    if k.what(y) == DIRECTED_INFINITY && ranges.len() == 1 && k.what(ranges[0]) == LIST && k.len(ranges[0]) == 3 { return .Some(k.evaluate(k.make(TIMES, [y, k.make(PLUS, [k.arg(ranges[0], 2), k.make(TIMES, [MINUS_ONE, k.arg(ranges[0], 1)])])]))?) }
+    if ranges.len() == 1 && k.what(ranges[0]) == LIST && k.len(ranges[0]) == 3 && k.is_variable(k.arg(ranges[0], 0)) {
+        let (x, a, b) = (k.arg(ranges[0], 0), k.evaluate(k.arg(ranges[0], 1))?, k.evaluate(k.arg(ranges[0], 2))?)
+        if principal { if k.principal_value(y, x, a, b, assumed)? is .Some(z) { return .Some(z) } }
+        // With letters the special ways come first, for they know for which of them there is a value.
+        let letters: Vec<(Term, Term)> = []
+        k.collect_letters(k.make(LIST, [y, a, b]), mut letters)
+        if letters.any({ l => l.0 != x }) && k.what(y) != CONDITIONAL_EXPRESSION {
+            if assumed == Term.of(TRUE) && k.work.given.is_empty() && k.integral_in_units(y, x, a, b)? is .Some(z) { return .Some(z) }
+            if k.integral_in_special_way(y, x, a, b, assumed)? is .Some(z) {
+                // Where a letter may be below 0 it is better looked at with both signs than with a condition or a size.
+                if assumed != Term.of(TRUE) && (k.what(z) == CONDITIONAL_EXPRESSION || k.has_part(z, Term.of(ABS)) && !k.has_part(y, Term.of(ABS))) && k.for_all_signs(t, assumed)? is .Some(w) && !k.has_part(w, Term.of(INTEGRATE)) { return .Some(w) }
+                return .Some(z)
+            }
+            if k.integral_by_letter_place(y, x, a, b, assumed)? is .Some(z) { return .Some(z) }
+        }
+    }
+    if !ranges.is_empty() && k.for_all_signs(t, assumed)? is .Some(z) { return if z == t { .None } else { .Some(z) } }
     // A condition without the letters that run holds or not for the whole.
     if k.what(y) == CONDITIONAL_EXPRESSION && k.len(y) == 2 && !ranges.any({ r => k.has_part(k.arg(y, 1), if k.what(r) == LIST && k.len(r) > 0 { k.arg(r, 0) } else { r }) }) {
         let all = k.args(t)
         all[0] = k.arg(y, 0)
         return .Some(k.make(CONDITIONAL_EXPRESSION, [k.make(INTEGRATE, all), k.arg(y, 1)]))
     }
+    let now = k.assumed_now()?
+    let (needs, facts): (Vec<(Term, bool)>, Facts) = ([], k.facts_in(k.both_assumed(assumed, now))?)
+    let clear = if ranges.len() == 1 && k.what(ranges[0]) == LIST && k.len(ranges[0]) == 3 && k.is_variable(k.arg(ranges[0], 0)) { k.without_pole_between(y, k.arg(ranges[0], 0), k.evaluate(k.arg(ranges[0], 1))?, k.evaluate(k.arg(ranges[0], 2))?)? } else { Option<Term>.None }
     for i in 1..=ranges.len() {
         let r = k.evaluate(ranges[ranges.len() - i])?
+        if k.what(r) == LIST && k.len(r) == 3 {
+            // What a letter of an outer integral has to fulfil it has to at both of its ends.
+            let all: Vec<(Term, bool)> = []
+            for (t, c) in needs { if k.has_part(t, k.arg(r, 0)) { for e in [k.arg(r, 1), k.arg(r, 2)] { all.push((k.with_value(t, k.arg(r, 0), e)?, c)) } } else { all.push((t, c)) } }
+            needs = all
+            for n in k.needs_at_ends(y, k.arg(r, 0), k.arg(r, 1), k.arg(r, 2))? { needs.push(n) }
+        }
         let x = if k.what(r) == LIST && k.len(r) == 3 { k.arg(r, 0) } else { r }
         // In an integral by `x` within another one by `x` it is another letter.
         let outer = [k.evaluate(o)? for o in ranges[0..ranges.len() - i] if k.what(o) == LIST && k.len(o) == 3 && k.arg(o, 0) != x]
         // Nobody integrates by `Cos(x)`, for `Tan(x)` depends on it, too.
-        let z: Option<Term> = if !k.is_variable(x) || k.is_applied(x) && k.head(x).at < KNOWN { .None } else if x == r && k.what(y) == SERIES_DATA { k.series_changed(y, x, true)? } else if k.what(y) == LIST { k.for_each_part(y, r)? } else if x == r { k.integral_without_limits(y, x)? } else { k.integral_between(y, x, k.arg(r, 1), k.arg(r, 2), assumed, outer)? }
+        let z: Option<Term> = if !k.is_variable(x) || k.is_applied(x) && k.head(x).at < KNOWN { .None } else if x == r && k.what(y) == SERIES_DATA { k.series_changed(y, x, true)? } else if k.what(y) == LIST { k.for_each_part(y, r)? } else if x == r { k.integral_without_limits(y, x)? } else {
+            let own = k.integral_between(y, x, k.arg(r, 1), k.arg(r, 2), assumed, outer)?
+            if own is .None && outer.is_empty() { k.integral_in_special_way(y, x, k.arg(r, 1), k.arg(r, 2), assumed)? } else { own }
+        }
         let .Some(done) = z else {
             let left = ranges[0..ranges.len() - i].to_vec()
             // `Sqrt(x^2-y^2)` for a `y` from 0 to `x` is something else for an `x` below 0 than for one above it.
@@ -54,21 +100,120 @@ fn Kernel.integrate(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         }
         y = done
     }
-    .Some(y)
+    let z = k.with_needs(y, needs, facts)?
+    if clear is .Some(c) && k.is_finite(z) && k.what(z) != CONDITIONAL_EXPRESSION && k.what(z) != PIECEWISE { .Some(k.under_condition(z, k.with_known(c, facts)?)) } else { .Some(z) }
+}
+/// What has to be above 0 for an integral from `a` to `b` to have a value at its ends, if that depends on a letter: `1+n` for `x^n` at 0, and for `E^(-c*x)` at infinity the real part of `c`.
+fn Kernel.needs_at_ends(mut k: Kernel, y: Term, x: Term, a: Term, b: Term) -> Vec<(Term, bool)> fails { GivenUp } {
+    let all: Vec<(Term, bool)> = []
+    for end in [a, b] { for t in k.args_of(y, PLUS) {
+        let sum: Vec<Term> = []
+        for f in k.args_of(t, TIMES) {
+            let (base, e) = k.base_and_exponent(f)
+            if !k.has_part(f, x) { continue }
+            if k.is_finite(end) { if !k.has_part(e, x) && k.linear_slope(base, x)? is .Some(_) && k.with_value(base, x, end)? == ZERO { sum.push(e) } }
+            else if !k.has_part(base, x) && k.linear_slope(e, x)? is .Some(m) { sum.push(k.make(TIMES, [m, k.make(LOG, [base])])) }
+        }
+        let s = k.sum_term(sum)?
+        if k.notes[s.at.to_u64()].numeric || sum.is_empty() { continue }
+        let need = if k.is_finite(end) { (k.sum_term([s, ONE])?, false) } else if k.side(end)? is .Some(w) { (k.product_term([k.whole(-w), s])?, true) } else { continue }
+        if !all.contains(need) { all.push(need) }
+    } }
+    all
+}
+/// `y` under the conditions that all of these are above 0, as far as that is not known. Of two that only differ by a number the smaller one is enough.
+fn Kernel.with_needs(mut k: Kernel, y: Term, needs: [(Term, bool)], f: Facts) -> Term fails { GivenUp } {
+    if needs.is_empty() || !k.is_finite(y) || k.what(y) == CONDITIONAL_EXPRESSION || k.what(y) == PIECEWISE || k.has_part(y, Term.of(INTEGRATE)) { return y }
+    let left: Vec<(Term, bool)> = []
+    for i in 0..needs.len {
+        let (t, real) = needs[i]
+        if k.notes[t.at.to_u64()].numeric || k.with_known(k.evaluate(k.make(GREATER, [t, ZERO]))?, f)? == Term.of(TRUE) { continue }
+        let least = true
+        for j in 0..needs.len { if j != i && needs[j].1 == real && k.sign(k.difference(t, needs[j].0)?)? is .Some(s) && (s > 0 || s == 0 && j < i) { least = false } }
+        if least { left.push((t, real)) }
+    }
+    let all: Vec<Term> = []
+    for (t, real) in left { let c = k.sign_as_condition(t, 1, real)?; if !all.contains(c) { all.push(c) } }
+    k.under_condition(y, k.joined_by(AND, all))
 }
 fn Kernel.for_each_part(mut k: Kernel, y: Term, range: Term) -> Option<Term> fails { GivenUp } { let all = [k.evaluate(k.make(INTEGRATE, [a, range]))? for a in k.args(y)]; .Some(k.make(LIST, all)) }
 
 fn Kernel.integral_without_limits(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
     if k.integral_behind_step(f, x)? is .Some(z) { return .Some(z) }
+    if k.integral_of_size(f, x)? is .Some(z) { return .Some(z) }
+    if k.integral_with_real_root(f, x)? is .Some(z) { return .Some(z) }
     let y = k.integral(f, x)?
-    if y is .Some(z) && !k.has_part(z, Term.of(INTEGRATE)) { return y }
+    if y is .Some(z) && !k.has_part(z, Term.of(INTEGRATE)) { return .Some(k.with_lone_logarithm(z, f, x)?) }
     let g = k.evaluate(k.as_pieces(f, x))?
     if k.has_pieces(g, x) && k.integral_in_pieces(g, x)? is .Some(z) { .Some(z) } else { y }
+}
+/// Where a quotient of polynomials has only one linear factor below it, the logarithm of that is written for the sign with which what stands above is larger than 0: `-Log(1-3*x)/3` for `1/(1-3*x)`, `Log(-1+3*x)/3` for `-1/(1-3*x)`, and `Log(-2+x)` for `1/(x-2)`. And
+/// with letters in a sum that is no such factor it is that of the sum as it is typed.
+fn Kernel.with_lone_logarithm(mut k: Kernel, z: Term, f: Term, x: Term) -> Term fails { GivenUp } {
+    if !k.has_part(z, Term.of(LOG)) { return z }
+    let .Some((r, o)) = k.quotient_in(f, x)? else { return z }
+    let factors = r.denominator().factors(o.limits)?.list
+    if factors.len() != 1 || factors[0].exponent != 1 { return z }
+    let (c, base, (_, inside)) = (o.coefs(factors[0].base), k.from_poly(factors[0].base, o.ls)?, k.without_letter(f, x))
+    let typed = if c.degree() > 1 { if o.ls.len() < 2 { return z }; base } else {
+        if o.ls.len() > 1 { return z }
+        if k.is_power(inside) && k.arg(inside, 1) == MINUS_ONE { k.arg(inside, 0) } else {
+            let (_, left) = o.divided(o.coefs(r.numerator().to_owned()), c)?
+            if left.is_zero() { return z }
+            if k.sign(k.from_ratio(left.list[0].mul(o.coefs(r.denominator().to_owned()).list[1], o.limits)?.div(c.list[1], o.limits)?, o.ls)?)? == .Some(-1) { k.negated(base)? } else { base }
+        }
+    }
+    let (now, other) = (k.logarithm_of(k.without_content(typed)?.0)?, k.logarithm_of(typed)?)
+    let log = k.make(LOG, [typed])
+    k.evaluate(k.fill(z, [(now, log), (other, log)]))?
+}
+/// `u*Abs(u)/(2*m)` for `Abs(u)` with `u = m*x+c`, and the same for the sizes of odd powers of `x`, for `RealAbs` and for `RealSign`.
+fn Kernel.integral_of_size(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    if f == k.make(REAL_SIGN, [x]) { return .Some(k.make(REAL_ABS, [x])) }
+    let (base, e) = k.base_and_exponent(f)
+    if k.len(base) != 1 || k.what(base) != ABS && k.what(base) != REAL_ABS { return .None }
+    let (u, .Some(n)) = (k.arg(base, 0), k.small(e)) else { return .None }
+    if n == 1 && k.linear_slope(u, x)? is .Some(m) && k.notes[k.with_value(u, x, ZERO)?.at.to_u64()].numeric && k.notes[m.at.to_u64()].numeric { return .Some(k.product_term([HALF, k.make(POWER, [m, MINUS_ONE]), u, base])?) }
+    // `Abs(x)^n` and `Abs(x^n)` are the same.
+    let power = if u == x { n } else if n == 1 && k.is_power(u) && k.arg(u, 0) == x { k.small(k.arg(u, 1)) ?? 0 } else { 0 }
+    if power % 2 == 0 || k.what(base) != ABS { return .None }
+    let size = k.make(ABS, [x])
+    .Some(k.evaluate(if power == -1 { k.make(TIMES, [k.make(LOG, [size]), k.make(SIGN, [x])]) } else { k.make(TIMES, [k.fraction(Fraction.small(1, power + 1)), k.make(POWER, [x, k.whole(power)]), size]) })?)
+}
+/// With `Surd(u, n)` taken for `u^(1/n)`, whose derivative is the same multiple of it, and back again.
+fn Kernel.integral_with_real_root(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    if !k.has_part(f, Term.of(SURD)) { return .None }
+    let roots: Vec<(Term, Term)> = []
+    k.collect_real_roots(f, x, mut roots)
+    if roots.is_empty() { return .None }
+    let .Some(y) = k.integral(k.evaluate(k.fill(f, roots))?, x)? else { return .None }
+    if k.has_part(y, Term.of(INTEGRATE)) { return .None }
+    let z = k.with_real_roots(y, roots)?
+    let gap = k.make(PLUS, [k.derivative(z, By { x: .Some(x) }, mut Map.new())? ?? return .None, k.make(TIMES, [MINUS_ONE, f])])
+    // On both sides of the places where something in them is 0
+    for at in [Fraction.small(-37, 5), Fraction.small(-3, 7), Fraction.small(5, 9), Fraction.small(83, 11)] { if k.value_with(gap, 60, [(x, k.fraction(at.clone()))], 300)? is .Some(v) && !v.can_be_zero() && v.middle().size() > -40 { return .None } }
+    .Some(z)
+}
+fn Kernel.collect_real_roots(mut k: Kernel, t: Term, x: Term, mut all: Vec<(Term, Term)>) {
+    if !k.has_part(t, x) { return }
+    if k.what(t) == SURD && k.len(t) == 2 { let p = (t, k.make(POWER, [k.arg(t, 0), k.make(POWER, [k.arg(t, 1), MINUS_ONE])])); if !all.contains(p) { all.push(p) }; return }
+    for b in k.args(t) { k.collect_real_roots(b, x, mut all) }
+}
+/// With `Surd(u, 3)^2` for `u^(2/3)`
+fn Kernel.with_real_roots(mut k: Kernel, t: Term, roots: [(Term, Term)]) -> Term fails { GivenUp } {
+    if k.is_power(t) && k.rational(k.arg(t, 1)) is .Some(q) { for (s, _) in roots { if k.arg(s, 0) == k.arg(t, 0) && k.small(k.arg(s, 1)) is .Some(n) { let e = q.mul(Fraction.small(n)); if e.is_whole() { return k.evaluate(k.make(POWER, [s, k.fraction(e)]))? } } } }
+    if !k.is_applied(t) { return t }
+    let args = k.args(t)
+    for i in 0..args.len() { args[i] = k.with_real_roots(args[i], roots)? }
+    k.evaluate(k.apply(k.head(t), args))?
 }
 /// An integral of `f` by `x`, proven; the terms of a sum that have none stay behind `Integrate`. Nothing if nothing can be done.
 fn Kernel.integral(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
     if k.has_part(f, Term.of(INTEGRATE)) || !k.is_finite(f) { return .None }
     if k.antiderivative(f, x, DEEPEST_SUBSTITUTION)? is .Some(y) && k.is_antiderivative(y, f, x)? { return .Some(y) }
+    if k.integral_in_other_form(f, x)? is .Some(y) { return .Some(y) }
+    if k.integral_beside_root(f, x)? is .Some(y) { return .Some(y) }
+    if k.antiderivative_in_parallel(f, x)? is .Some(y) { return .Some(y) }
     // Term by term, and what has no `x` goes before the integral.
     let (terms, all) = (k.args_of(f, PLUS), Vec.new<Term>())
     if terms.len() == 1 {
@@ -198,7 +343,8 @@ fn Kernel.antiderivative_of_inner(mut k: Kernel, factors: [Term], x: Term) -> Op
 }
 /// With `Log(1-x^2)` for `Log(-1+x^2)`.
 fn Kernel.with_upright_logs(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
-    if k.what(t) == LOG && k.len(t) == 1 { return k.logarithm_of(k.arg(t, 0))? }
+    // A number that divides everything is left out: `Log(3+2*x^2)` for `Log(9+6*x^2)`.
+    if k.what(t) == LOG && k.len(t) == 1 { return if k.what(k.arg(t, 0)) == PLUS { let (u, _) = k.without_content(k.arg(t, 0))?; k.logarithm_of(u)? } else { k.logarithm_of(k.arg(t, 0))? } }
     if k.what(t) != PLUS && k.what(t) != TIMES { return t }
     let args = [k.with_upright_logs(a)? for a in k.args(t)]
     k.evaluate(k.apply(k.head(t), args))?

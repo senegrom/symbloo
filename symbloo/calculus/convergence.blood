@@ -1,0 +1,274 @@
+/// `SumConvergence(f, n)`: whether the sum of `f` without an end has a value, and for which letters. That is told by how large the terms are for a large `n`: factorials and powers of `n` by James Stirling's formula.
+// After SeriesTermGrowth.java and AsymptoticComparisonFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// How large a product is for a large `n`, but for a factor that goes to a number: `n^(rate*n)*ratio^n*base^(steps*n)*n^power*Log(n)^logs*Log(Log(n))^deep`, where only `base` has letters in it, and those that stand before all that are in `front`.
+struct Growth {
+    rate: Term = ZERO, ratio: Term = ONE, base: Option<Term> = .None, steps: Term = ZERO, power: Term = ZERO, logs: Term = ZERO, deep: Term = ZERO, front: Term = ONE
+    /// Divisors with a letter before their highest power.
+    divisors: Vec<Term> = []
+    /// Whether there is a factor that is only known to be bounded, as a sine, and if there is only one of these how fast its angle grows.
+    bounded: bool = false, wave: Option<Term> = .None
+    /// Whether all terms from some `n` on are 0.
+    ends: bool = false
+}
+
+fn Kernel.sum_convergence(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, _) = k.without_options(t)
+    if args.len() != 2 || !k.is_name(args[1]) || !k.is_variable(args[1]) { return .None }
+    let (y, n) = (args[0], args[1])
+    if k.what(y) == LIST { let each = [k.make(SUM_CONVERGENCE, [a, n]) for a in k.args(y)]; return .Some(k.make(LIST, each)) }
+    // `Sin(n*Pi)` is 0 for every whole `n`.
+    let f = k.with_known(y, k.facts_in(k.make(ELEMENT, [n, Term.of(INTEGERS)]))?)?
+    if k.converges(f, n)? is .Some(z) { return .Some(z) }
+    let waves = [SIN, COS, TAN, COT, SEC, CSC].any({ w => k.has_part(f, Term.of(w)) })
+    if waves {
+        // In `Sin(n)*Cos(n)-Sin(2*n)/2+1/n^2` only the last term is left.
+        let g = k.expanded(k.in_other_form(TRIG_REDUCE, f)?)?
+        if g != f && k.what(f) == PLUS && k.sum_convergence(k.make(SUM_CONVERGENCE, [g, n]))? is .Some(z) { return .Some(z) }
+        // The angles of `Sin(a*n)` are everywhere on the circle.
+        if k.is_made_of_waves(f, n)? && k.limit_far_out(f, n)? == .Some(Term.of(INDETERMINATE)) { return .Some(Term.of(FALSE)) }
+        return .None
+    }
+    k.converges_by_limits(f, n)?
+}
+/// Whether it is a sum of products of whole powers of `n`, numbers and sines of multiples of `n`, which are no fractions of a whole turn, and nothing stands below the line.
+fn Kernel.is_made_of_waves(mut k: Kernel, t: Term, n: Term) -> bool fails { GivenUp } {
+    if t == n || k.rational(t) is .Some(_) { return true }
+    match k.what(t) {
+        PLUS | TIMES => { for a in k.args(t) { if !k.is_made_of_waves(a, n)? { return false } }; true }
+        POWER => k.small(k.arg(t, 1)) is .Some(e) && e > 0 && k.is_made_of_waves(k.arg(t, 0), n)?
+        SIN | COS | TAN | COT | SEC | CSC => k.linear_slope(k.arg(t, 0), n)? is .Some(a) && k.near(a)? is .Some(z) && z.real && (k.rational(a) is .Some(_) || k.rational(k.product_term([a, k.make(POWER, [Term.of(PI), MINUS_ONE])])?) is .None)
+        _ => false
+    }
+}
+fn Kernel.limit_far_out(mut k: Kernel, t: Term, n: Term) -> Option<Term> fails { GivenUp } { k.limit_to(t, n, k.make(DIRECTED_INFINITY, [ONE]), 1)? }
+/// For any function: the terms have to go to 0, the quotient of two neighbours says something if it does not go to 1, `n*f` may go to nothing but 0, and the terms have to be smaller than `1/n^p` for a `p` above 1.
+fn Kernel.converges_by_limits(mut k: Kernel, f: Term, n: Term) -> Option<Term> fails { GivenUp } {
+    let no = Option.Some(Term.of(FALSE))
+    if k.limit_far_out(f, n)? is .Some(l) && l != ZERO && l != Term.of(INDETERMINATE) && !k.has_part(l, n) && (k.notes[l.at.to_u64()].numeric || !k.is_finite(l)) { return no }
+    let next = k.with_value(f, n, k.make(PLUS, [n, ONE]))?
+    if k.limit_far_out(k.evaluate(k.make(ABS, [k.make(TIMES, [next, k.make(POWER, [f, MINUS_ONE])])]))?, n)? is .Some(q) {
+        if k.side(q)? == .Some(1) && !k.is_finite(q) { return no }
+        if k.near(q)? is .Some(z) && z.real { if z.re < 1.0 - z.off - 1.0e-9 { return .Some(Term.of(TRUE)) }; if z.re > 1.0 + z.off + 1.0e-9 { return no } }
+    }
+    if k.limit_far_out(k.product_term([n, f])?, n)? is .Some(l) && l != ZERO && l != Term.of(INDETERMINATE) && (k.notes[l.at.to_u64()].numeric || !k.is_finite(l)) { return no }
+    let size = k.make(TIMES, [k.make(LOG, [k.make(ABS, [f])]), k.make(POWER, [k.make(LOG, [n]), MINUS_ONE])])
+    if k.limit_far_out(size, n)? is .Some(p) && (k.near(p)? is .Some(z) && z.real && z.re < -1.0 - z.off - 1.0e-9 || !k.is_finite(p) && k.side(p)? == .Some(-1)) { return .Some(Term.of(TRUE)) }
+    .None
+}
+
+/// `True`, `False` or a condition for the letters. Nothing if it is not known how large the terms are.
+fn Kernel.converges(mut k: Kernel, f: Term, n: Term) -> Option<Term> fails { GivenUp } {
+    if f == ZERO { return .Some(Term.of(TRUE)) }
+    if k.product_converges(f, n)? is .Some(z) { return .Some(z) }
+    let u = k.on_one_line(f)?
+    if u != f && k.product_converges(u, n)? is .Some(z) { return .Some(z) }
+    let sum = k.expanded(f)?
+    if k.what(sum) == PLUS { k.terms_converge(k.args(sum), n)? } else { .None }
+}
+fn Kernel.product_converges(mut k: Kernel, f: Term, n: Term) -> Option<Term> fails { GivenUp } {
+    let g = Growth {}
+    if !k.multiply_growth(mut g, f, ONE, n)? { return .None }
+    let .Some(z) = k.decided_by_growth(g)? else { return .None }
+    k.with_divisors(g, f, z, n)?
+}
+/// Terms that have sums have one together, and one that has none beside them leaves none.
+fn Kernel.terms_converge(mut k: Kernel, terms: [Term], n: Term) -> Option<Term> fails { GivenUp } {
+    let (endless, waning, steady, condition) = (0u64, 0u64, 0u64, Option<Term>.None)
+    for a in terms {
+        let g = Growth {}
+        if !k.multiply_growth(mut g, a, ONE, n)? { return .None }
+        let .Some(own) = k.decided_by_growth(g)? else { return .None }
+        let .Some(z) = k.with_divisors(g, a, own, n)? else { return .None }
+        if z == Term.of(TRUE) || k.goes_to_0(g)? { waning += 1 } else if z == Term.of(FALSE) && !g.bounded { steady += 1 }
+        if z == Term.of(FALSE) { endless += 1 } else if z != Term.of(TRUE) { if condition is .Some(_) { return .None }; condition = .Some(z) }
+    }
+    if condition is .Some(_) { return if endless == 0 { condition } else { .None } }
+    // The terms do not go to 0.
+    if steady == 1 && waning == terms.len - 1 { return .Some(Term.of(FALSE)) }
+    if endless > 1 { .None } else { .Some(truth(endless == 0)) }
+}
+/// With what has to be said about divisors such as `c*n^3+2`: that `c` is not 0, unless it does not matter, as for `c*n^3+n^2`.
+fn Kernel.with_divisors(mut k: Kernel, g: Growth, f: Term, found: Term, n: Term) -> Option<Term> fails { GivenUp } {
+    if g.divisors.is_empty() || found == Term.of(FALSE) { return .Some(found) }
+    let all: Vec<Term> = []
+    for d in g.divisors {
+        let c = k.coefficients_of(d, n)?
+        let top = c[c.len() - 1]
+        if !k.can_vanish(top) { all.push(found); continue }
+        let (unequal, rest) = (k.make(AND, [k.make(UNEQUAL, [top, ZERO]), found]), k.difference(d, k.make(TIMES, [top, k.make(POWER, [n, k.whole(c.len().to_i64() - 1)])]))?)
+        let other = if rest == ZERO { Option<Term>.None } else { k.converges(k.with_value(f, d, k.expanded(rest)?)?, n)? }
+        all.push(if other is .Some(z) { if z == found { found } else { k.make(OR, [unequal, z]) } } else { unequal })
+    }
+    .Some(k.evaluate(k.make(AND, all))?)
+}
+/// Whether a factor with letters can be 0, which `1/a` and `E^a` cannot.
+fn Kernel.can_vanish(k: Kernel, t: Term) -> bool {
+    if k.what(t) == TIMES { return k.args(t).any({ a => k.can_vanish(a) }) }
+    if k.is_power(t) { return !k.is_negative(k.arg(t, 1)) && k.can_vanish(k.arg(t, 0)) }
+    !k.notes[t.at.to_u64()].numeric
+}
+
+/// Takes `f^e` into the product. False if it is not known how large that is.
+fn Kernel.multiply_growth(mut k: Kernel, mut g: Growth, f: Term, e: Term, n: Term) -> bool fails { GivenUp } {
+    k.count_step()?
+    if !k.has_part(f, n) {
+        if k.sign(e)? == .Some(1) { for a in k.args_of(f, TIMES) { if k.can_vanish(a) { g.front = k.product_term([g.front, a])? } } }
+        return f != ZERO && k.is_finite(f)
+    }
+    let args = k.args(f)
+    // These are as large as what is in them, if that goes to 0, and a logarithm as what its argument has more than 1.
+    let small = match k.what(f) { SIN | TAN | ARC_SIN | ARC_TAN | SINH | TANH | ARC_SINH | ARC_TANH if args.len() == 1 => args[0], LOG => k.difference(args[0], ONE)?, _ => ONE }
+    if k.has_part(small, n) && k.multiply_small(mut g, small, e, n)? { return true }
+    match k.what(f) {
+        TIMES => { for a in args { if !k.multiply_growth(mut g, a, e, n)? { return false } }; return true }
+        POWER => return k.multiply_growth_of_power(mut g, args[0], args[1], e, n)?
+        FACTORIAL => return k.multiply_growth_of_gamma(mut g, k.sum_term([args[0], ONE])?, e, n)?
+        GAMMA if args.len() == 1 => return k.multiply_growth_of_gamma(mut g, args[0], e, n)?
+        POCHHAMMER => {
+            if k.small(args[0]) is .Some(m) && m <= 0 { return k.multiply_ending(mut g, args[1], e, n)? }
+            return k.multiply_growth_of_gamma(mut g, k.sum_term([args[0], args[1]])?, e, n)? && k.multiply_growth_of_gamma(mut g, args[0], k.negated(e)?, n)?
+        }
+        BINOMIAL => {
+            if k.small(args[0]) is .Some(m) && m >= 0 { return k.multiply_ending(mut g, args[1], e, n)? }
+            let minus = k.negated(e)?
+            return k.multiply_growth_of_gamma(mut g, k.sum_term([args[0], ONE])?, e, n)? && k.multiply_growth_of_gamma(mut g, k.sum_term([args[1], ONE])?, minus, n)? && k.multiply_growth_of_gamma(mut g, k.sum_term([args[0], k.negated(args[1])?, ONE])?, minus, n)?
+        }
+        SIN | COS => {
+            g.wave = if e == ONE && !g.bounded { k.linear_slope(args[0], n)? } else { .None }
+            g.bounded = true
+            let c = k.coefficients_of(args[0], n)?
+            for a in c { if !(k.near(a)? is .Some(z) && z.real) { return false } }
+            return !c.is_empty() && k.sign(e)? == .Some(1)
+        }
+        LOG | HARMONIC_NUMBER if args.len() == 1 => {
+            let twice = k.what(f) == LOG && k.what(args[0]) == LOG
+            if k.leading_sign(if twice { k.arg(args[0], 0) } else { args[0] }, n)? != .Some(1) { return false }
+            if twice { g.deep = k.sum_term([g.deep, e])? } else { g.logs = k.sum_term([g.logs, e])? }
+            return true
+        }
+        _ => {}
+    }
+    let c = k.coefficients_of(f, n)?
+    if c.len() < 2 { return false }
+    if k.sign(e)? == .Some(-1) && !k.notes[c[c.len() - 1].at.to_u64()].numeric { g.divisors.push(f) }
+    g.power = k.sum_term([g.power, k.make(TIMES, [k.whole(c.len().to_i64() - 1), e])])?
+    true
+}
+/// The sign of what stands before the highest power of a polynomial that is no number.
+fn Kernel.leading_sign(mut k: Kernel, t: Term, n: Term) -> Option<i64> fails { GivenUp } { let c = k.coefficients_of(t, n)?; if c.len() < 2 { .None } else { k.sign(c[c.len() - 1])? } }
+/// `Binomial(7, n)` is 0 from 8 on.
+fn Kernel.multiply_ending(mut k: Kernel, mut g: Growth, index: Term, e: Term, n: Term) -> bool fails { GivenUp } { g.ends = true; k.sign(e)? == .Some(1) && k.linear_slope(index, n)? is .Some(a) && k.sign(a)? == .Some(1) }
+/// Takes `x` into the product if it goes to 0.
+fn Kernel.multiply_small(mut k: Kernel, mut g: Growth, x: Term, e: Term, n: Term) -> bool fails { GivenUp } {
+    let (u, own) = (k.on_one_line(x)?, Growth {})
+    k.has_part(u, n) && k.multiply_growth(mut own, u, ONE, n)? && k.goes_to_0(own)? && k.multiply_growth(mut g, u, e, n)?
+}
+/// `(b^x)^e`
+fn Kernel.multiply_growth_of_power(mut k: Kernel, mut g: Growth, b: Term, x: Term, e: Term, n: Term) -> bool fails { GivenUp } {
+    if !k.has_part(x, n) { return k.multiply_growth(mut g, b, k.product_term([x, e])?, n)? }
+    let .Some(a) = k.linear_slope(x, n)? else { return false }
+    if k.sign(e)? is .None { return false }
+    let steps = k.product_term([a, e])?
+    if !k.has_part(b, n) {
+        if k.what(b) == TIMES && k.whole_number(e) is .Some(_) && k.whole_number(a) is .Some(_) { for c in k.args(b) { if !k.multiply_geometric(mut g, c, steps, e)? { return false } }; return true }
+        return k.multiply_geometric(mut g, b, steps, e)?
+    }
+    if k.coefficients_of(b, n)?.is_empty() {
+        // `(p/q)^x` is `p^x*q^(-x)` for a `p` and a `q` above 0.
+        let .Some((r, o)) = k.quotient_in(b, n)? else { return false }
+        let (p, q) = (k.from_poly(r.numerator().to_owned(), o.ls)?, k.from_poly(r.denominator().to_owned(), o.ls)?)
+        if k.leading_sign(q, n)? != .Some(1) || (if k.has_part(p, n) { k.leading_sign(p, n)? } else { k.sign(p)? }) != .Some(1) { return false }
+        return k.multiply_growth_of_power(mut g, p, x, e, n)? && k.multiply_growth_of_power(mut g, q, k.negated(x)?, e, n)?
+    }
+    // `(c*n^d+..)^(a*n+b)`
+    let c = k.coefficients_of(b, n)?
+    if k.leading_sign(b, n)? != .Some(1) || k.rational(steps) is .None { return false }
+    let d = k.whole(c.len().to_i64() - 1)
+    g.rate = k.sum_term([g.rate, k.make(TIMES, [d, steps])])?
+    g.ratio = k.product_term([g.ratio, k.make(POWER, [c[c.len() - 1], steps])])?
+    // `(n+1)^n` is about `E*n^n`, and for any second coefficient that is a number that does not matter.
+    g.power = k.sum_term([g.power, k.make(TIMES, [d, k.with_value(x, n, ZERO)?, e])])?
+    true
+}
+fn Kernel.multiply_geometric(mut k: Kernel, mut g: Growth, b: Term, steps: Term, e: Term) -> bool fails { GivenUp } {
+    let above = k.sign(b)? == .Some(1)
+    // `(b^n)^(1/2)` is only `(b^(1/2))^n` for a `b` above 0.
+    if b == ZERO || !above && k.whole_number(e) is .None { return false }
+    if k.notes[b.at.to_u64()].numeric && k.notes[steps.at.to_u64()].numeric { g.ratio = k.product_term([g.ratio, k.make(POWER, [b, steps])])?; return true }
+    let (base, times) = if k.notes[b.at.to_u64()].numeric { if !above { return false }; (k.raised_term(b, steps)?, ONE) } else { (b, steps) }
+    if k.rational(times) is .None { return false }
+    if g.base is .Some(c) && c != base {
+        if times != g.steps || k.whole_number(times) is .None { return false }
+        g.base = .Some(k.product_term([c, base])?)
+        return true
+    }
+    g.base = .Some(base)
+    g.steps = k.sum_term([g.steps, times])?
+    true
+}
+/// `Gamma(a*n+b)^e` is about `n^(a*e*n)*(a/E)^(a*e*n)*n^((b-1/2)*e)`.
+fn Kernel.multiply_growth_of_gamma(mut k: Kernel, mut g: Growth, x: Term, e: Term, n: Term) -> bool fails { GivenUp } {
+    if !k.has_part(x, n) { return !(k.small(x) is .Some(m) && m <= 0) }
+    let .Some(a) = k.linear_slope(x, n)? else { return false }
+    let steps = k.product_term([a, e])?
+    if k.sign(a)? != .Some(1) || k.sign(steps)? is .None { return false }
+    g.rate = k.sum_term([g.rate, steps])?
+    g.ratio = k.product_term([g.ratio, k.make(POWER, [a, steps]), k.make(POWER, [Term.of(EULER), k.make(TIMES, [MINUS_ONE, steps])])])?
+    g.power = k.sum_term([g.power, k.make(TIMES, [k.make(PLUS, [k.with_value(x, n, ZERO)?, k.fraction(Fraction.small(-1, 2))]), e])])?
+    true
+}
+
+/// Whether `n^power` and the logarithms go to 0, and whether their sum has a value.
+fn Kernel.power_goes_to_0(mut k: Kernel, g: Growth) -> bool fails { GivenUp } { for x in [g.power, g.logs, g.deep] { let s = k.sign(x)?; if s != .Some(0) { return s == .Some(-1) } }; false }
+fn Kernel.power_has_sum(mut k: Kernel, g: Growth) -> bool fails { GivenUp } { for x in [g.power, g.logs, g.deep] { let s = k.sign(k.sum_term([x, ONE])?)?; if s != .Some(0) { return s == .Some(-1) } }; false }
+/// Whether the size is below 1, 1, or above it.
+fn Kernel.compared_with_1(mut k: Kernel, t: Term) -> Option<i64> fails { GivenUp } { k.sign(k.difference(k.evaluate(k.make(ABS, [t]))?, ONE)?)? }
+fn Kernel.goes_to_0(mut k: Kernel, g: Growth) -> bool fails { GivenUp } {
+    if g.bounded || g.ends || g.base is .Some(_) || k.sign(g.power)? is .None { return false }
+    let s = k.sign(g.rate)?
+    if s != .Some(0) { return s == .Some(-1) }
+    match k.compared_with_1(g.ratio)? { .Some(c) => c < 0 || c == 0 && k.power_goes_to_0(g)?, .None => false }
+}
+fn Kernel.decided_by_growth(mut k: Kernel, g: Growth) -> Option<Term> fails { GivenUp } {
+    let yes = Term.of(TRUE)
+    if g.ends { return .Some(yes) }
+    let (letters, real) = (g.base is .Some(_) && g.steps != ZERO, k.sign(g.power)? is .Some(_))
+    let (.Some(s), .Some(_), .Some(_)) = (k.sign(g.rate)?, k.sign(g.logs)?, k.sign(g.deep)?) else { return .None }
+    if g.bounded && (letters || !real) { return .None }
+    if s < 0 { return .Some(yes) }
+    if s > 0 { return if letters { if k.sign(g.steps)? == .Some(1) { .Some(k.compared_base(EQUAL, g.base ?? ONE, ZERO)?) } else { .None } } else if g.bounded { .None } else { .Some(Term.of(FALSE)) } }
+    if letters { return k.radius_of(g)? }
+    let .Some(c) = k.compared_with_1(g.ratio)? else { return .None }
+    // A sine and the sign that changes in each step leave the sums bounded, and terms that go to 0 do the rest, after Gustav Dirichlet.
+    if g.bounded { return if c < 0 || c == 0 && (k.power_has_sum(g)? || k.power_goes_to_0(g)? && (g.ratio == ONE || g.ratio == MINUS_ONE) && g.wave is .Some(a) && k.sign(k.difference(ONE, k.make(TIMES, [g.ratio, k.make(COS, [a])]))?)? == .Some(1)) { .Some(yes) } else { .None } }
+    if c != 0 { return .Some(if c < 0 { yes } else { k.without_front(g)? }) }
+    let turns = k.sign(k.difference(g.ratio, ONE)?)? != .Some(0)
+    if !real { return if turns || g.logs != ZERO || g.deep != ZERO { .None } else { .Some(k.evaluate(k.make(GREATER, [k.make(RE, [k.negated(g.power)?]), ONE]))?) } }
+    .Some(if if turns { k.power_goes_to_0(g)? } else { k.power_has_sum(g)? } { yes } else { k.without_front(g)? })
+}
+/// There is no value, unless what stands before the terms is 0.
+fn Kernel.without_front(mut k: Kernel, g: Growth) -> Term fails { GivenUp } { if g.front == ONE { Term.of(FALSE) } else { k.evaluate(k.make(EQUAL, [g.front, ZERO]))? } }
+/// `z == 1` for a base `z`, and `z == -2` for `z+3`.
+fn Kernel.compared_base(mut k: Kernel, name: u32, base: Term, value: Term) -> Term fails { GivenUp } {
+    if k.what(base) == PLUS && k.len(base) == 2 && k.notes[k.arg(base, 0).at.to_u64()].numeric && k.is_name(k.arg(base, 1)) { return k.evaluate(k.make(name, [k.arg(base, 1), k.difference(value, k.arg(base, 0))?]))? }
+    k.evaluate(k.make(name, [base, value]))?
+}
+/// The size that the letters may have: up to a radius, and on the circle with this radius if the terms go to 0 there, but for the place where all have the same sign.
+fn Kernel.radius_of(mut k: Kernel, g: Growth) -> Option<Term> fails { GivenUp } {
+    let base = g.base ?? ONE
+    let (size, far) = (k.evaluate(k.make(ABS, [g.ratio]))?, k.evaluate(k.make(ABS, [base]))?)
+    if k.sign(g.power)? is .None {
+        if g.ratio != ONE || g.steps != ONE || g.logs != ZERO || g.deep != ZERO { return .None }
+        let on = k.make(LESS, [k.make(PLUS, [k.make(BOOLE, [k.make(EQUAL, [base, ONE])]), k.make(RE, [g.power])]), ZERO])
+        return .Some(k.evaluate(k.make(OR, [k.make(LESS, [far, ONE]), k.make(AND, [k.make(EQUAL, [far, ONE]), on])]))?)
+    }
+    let (radius, beyond) = (k.raised_term(size, k.product_term([MINUS_ONE, k.make(POWER, [g.steps, MINUS_ONE])])?)?, k.sign(g.steps)? == .Some(-1))
+    if !k.power_goes_to_0(g)? { return .Some(k.evaluate(k.make(if beyond { GREATER } else { LESS }, [far, radius]))?) }
+    let closed = k.make(if beyond { GREATER_EQUAL } else { LESS_EQUAL }, [far, radius])
+    if k.power_has_sum(g)? { return .Some(k.evaluate(closed)?) }
+    let over = k.raised_term(g.ratio, MINUS_ONE)?
+    let apart = if g.steps == MINUS_ONE { k.compared_base(UNEQUAL, base, g.ratio)? } else if g.steps == ONE { k.compared_base(UNEQUAL, base, over)? } else { k.make(UNEQUAL, [k.make(POWER, [base, g.steps]), over]) }
+    .Some(k.evaluate(k.make(AND, [closed, apart]))?)
+}

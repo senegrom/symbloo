@@ -1,0 +1,465 @@
+/// `ContourIntegrate(f, Element(z, region))`: integrals along circles, polygons and other ways in the plane, or around regions. Around a closed way it is `2*Pi*I` times the residues within, each as often as the way goes round it, after Augustin Louis Cauchy; along
+/// an open one the difference of an integral without limits at both ends, which is taken on both sides of every cut that the way crosses; and for functions such as `Conjugate(z)` an integral by the place on the way.
+// Which regions there are, how they are oriented, and what is given for letters follows ContourPath.java and ContourIntegrate.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// A part of a way: straight on, along an ellipse around `c` with these two radii between two angles, or a curve of a letter.
+enum ContourPart { Straight { p: Term, q: Term }, Arc { c: Term, rx: Term, ry: Term, from: Term, to: Term }, Curve { z: Term, t: Term, from: Term, to: Term } }
+/// One way, and whether it ends where it begins. Only what is the edge of a region, or an arc, can be asked to go the other way round.
+struct Contour { parts: Vec<ContourPart>, closed: bool, turns: bool = true }
+
+fn Kernel.contour_integral(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let ((args, rules), plain) = (k.without_options(t), false)
+    if args.len() != 2 || k.what(args[1]) != ELEMENT || k.len(args[1]) != 2 || !k.is_name(k.arg(args[1], 0)) { return .None }
+    let (z, principal, clockwise, digits, assumed) = (k.arg(args[1], 0), false, false, -1.0f64, k.assumed_now()?)
+    for o in rules {
+        let v = k.evaluate(k.arg(o, 1))?
+        match k.arg(o, 0).at {
+            PRINCIPAL_VALUE => principal = v == Term.of(TRUE)
+            GENERATE_CONDITIONS => plain = v == Term.of(FALSE)
+            ASSUMPTIONS => assumed = v
+            DIRECTION => match k.text_of(v) { "Clockwise" => clockwise = true, "Counterclockwise" | "Automatic" => {}, _ => return .None }
+            WORKING_PRECISION => digits = k.digits_wanted(v)? ?? 0.0
+            _ => {}
+        }
+    }
+    // The letter has no value of its own here.
+    let before = k.exchange_meaning(z, Meaning {})
+    let found: Result<Option<Term>, GivenUp> = try {
+        let (f, place) = (k.evaluate(args[0])?, k.evaluate(k.arg(args[1], 1))?)
+        if k.what(f) == LIST { let all: Vec<Term> = []; for g in k.args(f) { all.push(k.evaluate(k.make(CONTOUR_INTEGRATE, k.with_other_function(args, g, rules)))?) }; Option.Some(k.make(LIST, all)) }
+        else if k.ways_around(place)? is .Some(ways) {
+            let exact = k.with_fractions(f)?
+            let (v, decimal) = (k.integral_along(k.evaluate(exact)?, z, ways, principal, clockwise, plain, assumed)?, exact != f || digits == 0.0 || k.exactly_within(args[0]) != args[0])
+            if v is .Some(y) && decimal { if y == ZERO { Option.Some(k.number(.Double { x: 0.0 })) } else if k.notes[y.at.to_u64()].numeric { .Some(k.numeric(y)?) } else { v } } else if v is .Some(y) && digits > 0.0 && k.notes[y.at.to_u64()].numeric { k.with_digits(y, digits)? } else { v }
+        } else { .None }
+    }
+    let _ = k.exchange_meaning(z, move before)
+    found?
+}
+fn Kernel.with_other_function(k: Kernel, args: [Term], g: Term, rules: [Term]) -> Vec<Term> { let all: Vec<Term> = [g]; for a in args[1..] { all.push(a) }; for r in rules { all.push(r) }; all }
+/// `{x, y}` as `x+I*y`
+fn Kernel.complex_point(mut k: Kernel, p: Term) -> Option<Term> fails { GivenUp } { if k.what(p) == LIST && k.len(p) == 2 { .Some(k.sum_term([k.arg(p, 0), k.make(TIMES, [I, k.arg(p, 1)])])?) } else { .None } }
+fn Kernel.complex_points(mut k: Kernel, p: Term) -> Option<Vec<Term>> fails { GivenUp } {
+    if k.what(p) != LIST || k.len(p) == 0 { return .None }
+    let all: Vec<Term> = []
+    for a in k.args(p) { let .Some(c) = k.complex_point(a)? else { return .None }; all.push(c) }
+    .Some(all)
+}
+
+/// The ways around a region, or along it. Nothing for one that is not known.
+fn Kernel.ways_around(mut k: Kernel, t: Term) -> Option<Vec<Contour>> fails { GivenUp } {
+    let (args, n, circle) = (k.args(t), k.len(t), k.make(TIMES, [TWO, Term.of(PI)]))
+    let point = if n > 0 { k.complex_point(args[0])? } else { Option.Some(ZERO) }
+    match k.what(t) {
+        REGION if n == 1 => k.ways_around(args[0])?
+        CIRCLE | DISK if n < 4 => {
+            let .Some(c) = point else { return .None }
+            let (rx, ry) = if n < 2 { (ONE, ONE) } else if k.what(args[1]) == LIST && k.len(args[1]) == 2 { (k.arg(args[1], 0), k.arg(args[1], 1)) } else { (args[1], args[1]) }
+            if n < 3 { return .Some([Contour { parts: [ContourPart.Arc { c, rx, ry, from: ZERO, to: k.evaluate(circle)? }], closed: true }]) }
+            if k.what(args[2]) != LIST || k.len(args[2]) != 2 { return .None }
+            let (from, to) = (k.arg(args[2], 0), k.arg(args[2], 1))
+            let arc = ContourPart.Arc { c, rx, ry, from, to }
+            let (first, last) = (k.place_on(arc, ZERO)?, k.place_on(arc, ONE)?)
+            if k.what(t) == CIRCLE { .Some([Contour { parts: [arc], closed: k.is_zero(k.difference(first, last)?)? != .No }]) } else { .Some([Contour { parts: [ContourPart.Straight { p: c, q: first }, arc, ContourPart.Straight { p: last, q: c }], closed: true }]) }
+        }
+        ANNULUS if n == 2 || n == 3 => {
+            let .Some(c) = point else { return .None }
+            if k.what(args[1]) != LIST || k.len(args[1]) != 2 { return .None }
+            let (small, large) = (k.arg(args[1], 0), k.arg(args[1], 1))
+            if n == 2 { let whole = k.evaluate(circle)?; return .Some([Contour { parts: [ContourPart.Arc { c, rx: large, ry: large, from: ZERO, to: whole }], closed: true }, Contour { parts: [ContourPart.Arc { c, rx: small, ry: small, from: whole, to: ZERO }], closed: true }]) }
+            if k.what(args[2]) != LIST || k.len(args[2]) != 2 { return .None }
+            let (from, to) = (k.arg(args[2], 0), k.arg(args[2], 1))
+            let (outer, inner) = (ContourPart.Arc { c, rx: large, ry: large, from, to }, ContourPart.Arc { c, rx: small, ry: small, from: to, to: from })
+            let (a, b, d, e) = (k.place_on(outer, ZERO)?, k.place_on(outer, ONE)?, k.place_on(inner, ZERO)?, k.place_on(inner, ONE)?)
+            .Some([Contour { parts: [outer, ContourPart.Straight { p: b, q: d }, inner, ContourPart.Straight { p: e, q: a }], closed: true }])
+        }
+        RECTANGLE if n < 3 => {
+            let .Some(a) = point else { return .None }
+            let low = if n == 0 { k.make(LIST, [ZERO, ZERO]) } else { args[0] }
+            let high = if n == 2 { args[1] } else { k.make(LIST, [k.sum_term([k.arg(low, 0), ONE])?, k.sum_term([k.arg(low, 1), ONE])?]) }
+            let .Some(b) = k.complex_point(high)? else { return .None }
+            let corners = [a, k.sum_term([k.arg(high, 0), k.make(TIMES, [I, k.arg(low, 1)])])?, b, k.sum_term([k.arg(low, 0), k.make(TIMES, [I, k.arg(high, 1)])])?]
+            .Some([k.closed_way(corners)])
+        }
+        TRIANGLE | POLYGON if n < 2 => {
+            if n == 0 { return if k.what(t) == TRIANGLE { .Some([k.closed_way([ZERO, ONE, I])]) } else { .None } }
+            // Several of them, or one with holes
+            if k.what(args[0]) == RULE && k.len(args[0]) == 2 {
+                let (outer, inner) = (k.arg(args[0], 0), k.arg(args[0], 1))
+                let .Some(all) = k.ways_around(k.make(POLYGON, [outer]))? else { return .None }
+                let holes: Vec<Term> = if k.complex_points(inner)? is .Some(_) { [inner] } else { k.args(inner) }
+                for h in holes { let .Some(own) = k.ways_around(k.make(POLYGON, [h]))? else { return .None }; for w in own { all.push(w.reversed()) } }
+                return .Some(all)
+            }
+            let .Some(corners) = k.complex_points(args[0])? else {
+                if k.what(args[0]) != LIST { return .None }
+                let all: Vec<Contour> = []
+                for p in k.args(args[0]) { let .Some(own) = k.ways_around(k.make(k.what(t), [p]))? else { return .None }; all.append_move(own) }
+                return .Some(all)
+            }
+            let loops: Vec<Contour> = []
+            for l in k.loops_of(corners)? { loops.push(if k.area_of(l)? is .Some(s) && s < 0.0 { k.closed_way([l[l.len() - 1 - i] for i in 0..l.len()]) } else { k.closed_way(l) }) }
+            .Some(loops)
+        }
+        REGULAR_POLYGON if n > 0 && n < 4 => {
+            let (c, r, turn) = (if n == 3 { let .Some(p) = point else { return .None }; p } else { ZERO }, if n == 1 { ONE } else { args[n - 2] }, Option<Term>.None)
+            let .Some(m) = k.small(args[n - 1]) else { return .None }
+            if k.what(r) == LIST && k.len(r) == 2 { turn = .Some(k.arg(r, 1)); r = k.arg(r, 0) }
+            if m < 3 || m > 200 { return .None }
+            // With one side below all others, if nothing else is said
+            let first = turn ?? k.evaluate(k.make(TIMES, [k.fraction(Fraction.small(2 - m, 2 * m)), Term.of(PI)]))?
+            let corners: Vec<Term> = []
+            for i in 0..m { corners.push(k.expanded(k.make(PLUS, [c, k.make(TIMES, [r, k.place_at_angle(k.sum_term([first, k.make(TIMES, [k.fraction(Fraction.small(2 * i, m)), Term.of(PI)])])?)?])]))?) }
+            .Some([k.closed_way(corners)])
+        }
+        LINE if n == 1 => {
+            let .Some(points) = k.complex_points(args[0])? else { return .None }
+            if points.len() < 2 { return .None }
+            .Some([Contour { parts: [ContourPart.Straight { p: points[i - 1], q: points[i] } for i in 1..points.len()], closed: points.len() > 2 && points[0] == points[points.len() - 1], turns: false }])
+        }
+        PARAMETRIC_REGION if n == 2 => {
+            let r = if k.what(args[1]) == LIST && k.len(args[1]) == 1 { k.arg(args[1], 0) } else { args[1] }
+            let .Some(z) = point else { return .None }
+            if k.what(r) != LIST || k.len(r) != 3 { return .None }
+            let curve = ContourPart.Curve { z, t: k.arg(r, 0), from: k.arg(r, 1), to: k.arg(r, 2) }
+            let closed = k.is_zero(k.difference(k.place_on(curve, ZERO)?, k.place_on(curve, ONE)?)?)? != .No
+            .Some([Contour { parts: [curve], closed, turns: false }])
+        }
+        _ => .None
+    }
+}
+fn Kernel.closed_way(k: Kernel, corners: [Term]) -> Contour { Contour { parts: [ContourPart.Straight { p: corners[i], q: corners[(i + 1) % corners.len()] } for i in 0..corners.len()], closed: true } }
+fn ContourPart.reversed(p: ContourPart) -> ContourPart { match p { .Straight { p, q } => ContourPart.Straight { p: q, q: p }, .Arc { c, rx, ry, from, to } => ContourPart.Arc { c, rx, ry, from: to, to: from }, .Curve { z, t, from, to } => ContourPart.Curve { z, t, from: to, to: from } } }
+fn Contour.reversed(w: Contour) -> Contour { Contour { parts: [w.parts[w.parts.len() - 1 - i].reversed() for i in 0..w.parts.len()], closed: w.closed, turns: w.turns } }
+/// `Cos(a)+I*Sin(a)`
+fn Kernel.place_at_angle(mut k: Kernel, a: Term) -> Term fails { GivenUp } { k.sum_term([k.make(COS, [a]), k.make(TIMES, [I, k.make(SIN, [a])])])? }
+/// Where a part is after `s` of its way, from 0 to 1.
+fn Kernel.place_on(mut k: Kernel, w: ContourPart, s: Term) -> Term fails { GivenUp } {
+    match w {
+        .Straight { p, q } => k.sum_term([p, k.make(TIMES, [s, k.make(PLUS, [q, k.make(TIMES, [MINUS_ONE, p])])])])?
+        .Arc { c, rx, ry, from, to } => { let a = k.sum_term([from, k.make(TIMES, [s, k.make(PLUS, [to, k.make(TIMES, [MINUS_ONE, from])])])])?; k.sum_term([c, k.make(TIMES, [rx, k.make(COS, [a])]), k.make(TIMES, [I, ry, k.make(SIN, [a])])])? }
+        .Curve { z, t, from, to } => k.with_value(z, t, k.make(PLUS, [from, k.make(TIMES, [s, k.make(PLUS, [to, k.make(TIMES, [MINUS_ONE, from])])])]))?
+    }
+}
+/// Twice the area within a polygon, above 0 if it goes round against the clock.
+fn Kernel.area_of(mut k: Kernel, all: [Term]) -> Option<f64> fails { GivenUp } {
+    let sum = 0.0f64
+    for i in 0..all.len { let (.Some(a), .Some(b)) = (k.near(all[i])?, k.near(all[(i + 1) % all.len])?) else { return .None }; sum += a.re * b.im - b.re * a.im }
+    .Some(sum)
+}
+/// Above 0 if the second way goes to the left of the first.
+fn cross_of(x: f64, y: f64, s: f64, t: f64) -> f64 { x * t - y * s }
+/// The simple polygons of one whose sides cross each other: at each crossing it falls into two.
+fn Kernel.loops_of(mut k: Kernel, all: Vec<Term>) -> Vec<Vec<Term>> fails { GivenUp } {
+    let n = all.len()
+    for i in 0..n { for j in i + 2..n {
+        if i == 0 && j == n - 1 { continue }
+        let (a, b, c, d) = (all[i], all[i + 1], all[j], all[(j + 1) % n])
+        let (.Some(p), .Some(q), .Some(u), .Some(v)) = (k.near(a)?, k.near(b)?, k.near(c)?, k.near(d)?) else { continue }
+        let (e, f, g, h) = (cross_of(q.re - p.re, q.im - p.im, u.re - p.re, u.im - p.im), cross_of(q.re - p.re, q.im - p.im, v.re - p.re, v.im - p.im), cross_of(v.re - u.re, v.im - u.im, p.re - u.re, p.im - u.im), cross_of(v.re - u.re, v.im - u.im, q.re - u.re, q.im - u.im))
+        if !(e * f < -1.0e-18 && g * h < -1.0e-18) { continue }
+        // The crossing is as far on the way from `a` to `b` as these say, worked out exactly.
+        let (x, y, r, w) = (k.parts_of_point(a)?, k.parts_of_point(b)?, k.parts_of_point(c)?, k.parts_of_point(d)?)
+        let text = "((u1-x1)*(w2-u2)-(u2-x2)*(w1-u1))/((y1-x1)*(w2-u2)-(y2-x2)*(w1-u1))"
+        let s = k.evaluate(k.fill(k.read(text) ?? ZERO, [(k.name("x1"), x.0), (k.name("x2"), x.1), (k.name("y1"), y.0), (k.name("y2"), y.1), (k.name("u1"), r.0), (k.name("u2"), r.1), (k.name("w1"), w.0), (k.name("w2"), w.1)]))?
+        let at = k.place_on(ContourPart.Straight { p: a, q: b }, s)?
+        let (first, second): (Vec<Term>, Vec<Term>) = ([at], [])
+        for l in i + 1..j + 1 { first.push(all[l]) }
+        for l in 0..i + 1 { second.push(all[l]) }
+        second.push(at)
+        for l in j + 1..n { second.push(all[l]) }
+        let found = k.loops_of(first)?
+        found.append_move(k.loops_of(second)?)
+        return found
+    } }
+    [all.clone()]
+}
+fn Kernel.parts_of_point(mut k: Kernel, p: Term) -> (Term, Term) fails { GivenUp } { (k.evaluate(k.make(RE, [p]))?, k.evaluate(k.make(IM, [p]))?) }
+
+/// The whole integral along these ways.
+fn Kernel.integral_along(mut k: Kernel, f: Term, z: Term, ways: [Contour], principal: bool, clockwise: bool, plain: bool, assumed: Term) -> Option<Term> fails { GivenUp } {
+    if !k.has_part(f, z) && ways.all({ w => w.closed }) { return .Some(ZERO) }
+    // Clockwise: whatever goes round against it is turned round.
+    let all: Vec<Contour> = []
+    let first_goes_back = ways.len > 0 && ways[0].turns && k.goes_clockwise(ways[0])?
+    for w in ways { all.push(if clockwise && w.turns && !first_goes_back { w.reversed() } else { w.clone() }) }
+    if [CONJUGATE, ABS, RE, IM, ARG].any({ n => k.has_part(f, Term.of(n)) }) { return k.integral_by_place(f, z, all)? }
+    let (closed, cuts) = (all.all({ w => w.closed }), k.has_cuts(f, z))
+    if closed && !cuts { return k.integral_by_residues(f, z, all, principal, plain, assumed)? }
+    let sum: Vec<Term> = []
+    for w in all { for p in w.parts { let .Some(v) = k.integral_along_part(f, z, p, principal, assumed)? else { return .None }; if v == Term.of(UNDEFINED) { return .Some(v) }; sum.push(v) } }
+    .Some(k.evaluate(k.make(SIMPLIFY, [k.expanded(k.sum_term(sum)?)?]))?)
+}
+fn Kernel.goes_clockwise(mut k: Kernel, w: Contour) -> bool fails { GivenUp } {
+    for p in w.parts { if p is .Arc { from, to, .. } { return k.sign(k.difference(to, from)?)? == .Some(-1) } }
+    let corners = [if p is .Straight { p: a, .. } { a } else { ZERO } for p in w.parts]
+    k.area_of(corners)? is .Some(s) && s < 0.0
+}
+/// Whether it has logarithms, roots and other functions with cuts of something with `z`.
+fn Kernel.has_cuts(k: Kernel, t: Term, z: Term) -> bool {
+    if !k.has_part(t, z) || t == z { return false }
+    match k.what(t) { LOG | ARC_TAN | ARC_TANH | ARC_SIN | ARC_COS | ARC_SINH | ARC_COSH | ARC_COT | ARC_COTH | POLY_LOG | EXP_INTEGRAL_EI | LOG_GAMMA | COS_INTEGRAL => return true, _ => {} }
+    if k.is_power(t) && k.has_part(k.arg(t, 0), z) && k.whole_number(k.arg(t, 1)) is .None { return true }
+    k.args(t).any({ a => k.has_cuts(a, z) })
+}
+
+/// With a letter for the place on each part: `Conjugate(z)` is known there.
+fn Kernel.integral_by_place(mut k: Kernel, f: Term, z: Term, ways: [Contour]) -> Option<Term> fails { GivenUp } {
+    let sum: Vec<Term> = []
+    for w in ways { for p in w.parts {
+        let (s, from, to): (Term, Term, Term) = match p { .Arc { from, to, .. } => (k.name("place "), from, to), .Curve { t, from, to, .. } => (t, from, to), .Straight { .. } => (k.name("place "), ZERO, ONE) }
+        let at = match p { .Straight { .. } => k.place_on(p, s)?, .Arc { c, rx, ry, .. } => if rx == ry { k.sum_term([c, k.make(TIMES, [rx, k.make(POWER, [Term.of(EULER), k.make(TIMES, [I, s])])])])? } else { k.sum_term([c, k.make(TIMES, [rx, k.make(COS, [s])]), k.make(TIMES, [I, ry, k.make(SIN, [s])])])? }, .Curve { z: y, .. } => y }
+        let other = k.evaluate(k.conjugated(at))?
+        let g = k.with_conjugates(f, z, at, other)?
+        let .Some(d) = k.derivative(at, By { x: .Some(s) }, mut Map.new())? else { return .None }
+        let y = k.expanded(k.in_other_form(EXP_TO_TRIG, k.make(TIMES, [g, d]))?)?
+        let .Some(v) = (if k.integral_between(y, s, from, to)? is .Some(u) { Option.Some(u) } else { k.integral_between(k.evaluate(k.make(TIMES, [g, d]))?, s, from, to)? }) else { return .None }
+        sum.push(v)
+    } }
+    .Some(k.evaluate(k.make(SIMPLIFY, [k.sum_term(sum)?]))?)
+}
+/// `f` at the place `at`, whose conjugate is `other`: the real part is half of their sum, and the size the root of their product.
+fn Kernel.with_conjugates(mut k: Kernel, t: Term, z: Term, at: Term, other: Term) -> Term fails { GivenUp } {
+    if t == z { return at }
+    if !k.has_part(t, z) || !k.is_applied(t) { return t }
+    let args = [k.with_conjugates(a, z, at, other)? for a in k.args(t)]
+    let u = if args.len() == 1 { k.evaluate(k.conjugated(args[0]))? } else { ZERO }
+    k.evaluate(match k.what(t) {
+        CONJUGATE => u
+        RE => k.make(TIMES, [HALF, k.make(PLUS, [args[0], u])])
+        IM => k.make(TIMES, [k.number(.Complex { re: Fraction.small(0), im: Fraction.small(-1, 2) }), k.make(PLUS, [args[0], k.make(TIMES, [MINUS_ONE, u])])])
+        ABS => k.make(POWER, [k.expanded(k.in_other_form(EXP_TO_TRIG, k.expanded(k.make(TIMES, [args[0], u]))?)?)?, HALF])
+        _ => k.apply(k.head(t), args)
+    })?
+}
+
+/// Along one part: an integral without limits at its ends, and on both sides of each place where the way crosses a cut. `Undefined` if there is a pole on the way.
+fn Kernel.integral_along_part(mut k: Kernel, f: Term, z: Term, p: ContourPart, principal: bool, assumed: Term) -> Option<Term> fails { GivenUp } {
+    let s = k.name("place ")
+    let at = k.place_on(p, s)?
+    // A pole on a straight way
+    if p is .Straight { p: a, q: b } && k.notes[a.at.to_u64()].numeric && k.notes[b.at.to_u64()].numeric {
+        let .Some(poles) = k.singular_places(f, z, 1.0e3)? else { return .None }
+        for c in poles { if k.is_between(c, a, b)? {
+            if !principal { return .Some(Term.of(UNDEFINED)) }
+            return k.principal_value(k.evaluate(k.make(TIMES, [k.difference(b, a)?, k.with_value(f, z, at)?]))?, s, ZERO, ONE, assumed)?
+        } }
+    }
+    let .Some(y) = k.integral(f, z)? else { return .None }
+    if k.has_part(y, Term.of(INTEGRATE)) { return .None }
+    let places: Vec<Fraction> = [Fraction.small(0), Fraction.small(1)]
+    let g = k.with_value(y, z, at)?
+    k.collect_crossings(y, z, at, s, mut places)?
+    places.sort_by({ a, b => a.cmp(b) })
+    let sum: Vec<Term> = []
+    for i in 1..places.len() {
+        let ends: Vec<Term> = []
+        for (c, side) in [(places[i - 1].clone(), -1i64), (places[i].clone(), 1)] {
+            let .Some(v) = k.limit_to(g, s, k.fraction(c.clone()), side)? else { return .None }
+            if !k.is_finite(v) { return .None }
+            ends.push(v)
+        }
+        sum.push(k.difference(ends[1], ends[0])?)
+    }
+    let whole = k.sum_term(sum)?
+    // Held against the integral by the place on the way, as far as there are numbers
+    let (.Some(d), .Some(v)) = (k.derivative(at, By { x: .Some(s) }, mut Map.new())?, k.near(whole)?) else { return .Some(whole) }
+    let h = k.evaluate(k.make(TIMES, [k.with_value(f, z, at)?, d]))?
+    let (total, done) = (Total {}, true)
+    for i in 1..places.len() { if done { if k.integral_by_numbers(h, s, k.fraction(places[i - 1].clone()), k.fraction(places[i].clone()))? is .Some(u) { total.add(u.value, u.sizes) } else { done = false } } }
+    if done && total.value.add(.DoubleComplex { re: -v.re, im: -v.im }).size() > 1.0e-7 * (total.sizes + 1.0e-9) { .None } else { .Some(whole) }
+}
+/// Whether `c` lies between `a` and `b`, or is one of them.
+fn Kernel.is_between(mut k: Kernel, c: Term, a: Term, b: Term) -> bool fails { GivenUp } {
+    let q = k.evaluate(k.make(TIMES, [k.make(PLUS, [c, k.make(TIMES, [MINUS_ONE, a])]), k.make(POWER, [k.make(PLUS, [b, k.make(TIMES, [MINUS_ONE, a])]), MINUS_ONE])]))?
+    k.near(q)? is .Some(v) && v.im.abs() <= 1.0e-9 && v.re > -1.0e-9 && v.re < 1.0 + 1.0e-9 && k.is_zero(k.evaluate(k.make(IM, [q]))?)? != .No
+}
+/// Where what a logarithm or a root is of is below 0 on the way, or what other functions are of lies on their cuts: found by looking along it, and then as a simple fraction of the way that can be proven.
+fn Kernel.collect_crossings(mut k: Kernel, t: Term, z: Term, at: Term, s: Term, mut all: Vec<Fraction>) fails { GivenUp } {
+    if !k.has_part(t, z) || !k.is_applied(t) { return }
+    for a in k.args(t) { k.collect_crossings(a, z, at, s, mut all)? }
+    let own: Option<Term> = match k.what(t) {
+        LOG | LOG_GAMMA | EXP_INTEGRAL_EI | COS_INTEGRAL if k.len(t) == 1 => .Some(k.arg(t, 0))
+        POWER if k.has_part(k.arg(t, 0), z) && k.whole_number(k.arg(t, 1)) is .None => .Some(k.arg(t, 0))
+        // `PolyLog(n, u)` and `ArcTanh(u)` for `u` above 1, and `ArcTan(u)` beyond `I`
+        POLY_LOG if k.len(t) == 2 => .Some(k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, k.arg(t, 1)])]))
+        ARC_TANH if k.len(t) == 1 => .Some(k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, k.arg(t, 0), k.arg(t, 0)])]))
+        ARC_TAN if k.len(t) == 1 => .Some(k.make(PLUS, [ONE, k.make(TIMES, [k.arg(t, 0), k.arg(t, 0)])]))
+        _ => .None
+    }
+    let .Some(u) = own else { return }
+    let (g, before): (Term, Option<f64>) = (k.with_value(u, z, at)?, .None)
+    for i in 0..401i64 {
+        let q = Fraction.small(i, 400)
+        let .Some(v) = k.near(k.with_value(g, s, k.fraction(q.clone()))?)? else { before = .None; continue }
+        if v.re >= 0.0 && v.im.abs() > 1.0e-9 || v.re > 1.0e-9 { before = if v.re < 0.0 { .Some(v.im) } else { .None }; if v.re >= 0.0 { continue } }
+        if v.im.abs() < 1.0e-9 { if !all.contains(q) { all.push(q) }; before = .None; continue }
+        if before is .Some(w) && (w > 0.0) != (v.im > 0.0) {
+            // Between these two: a fraction with a small denominator at which the imaginary part is 0
+            for d in 3i64..60 { for n in i * d / 400..i * d / 400 + 1 { let c = Fraction.small(n, d); if c > Fraction.small(i - 1, 400) && c < q && k.near(k.with_value(g, s, k.fraction(c.clone()))?)? is .Some(y) && y.im.abs() < 1.0e-9 && !all.contains(c) { all.push(c) } } }
+        }
+        before = .Some(v.im)
+    }
+}
+
+/// Where a function without cuts has no value, as far as `far` from 0: zeros of what is below a line, and the poles of tangents, gamma functions and others. Nothing if they are not known.
+fn Kernel.singular_places(mut k: Kernel, t: Term, z: Term, far: f64) -> Option<Vec<Term>> fails { GivenUp } {
+    let all: Vec<Term> = []
+    if k.collect_singular(t, z, far, mut all)? { .Some(all) } else { .None }
+}
+fn Kernel.collect_singular(mut k: Kernel, t: Term, z: Term, far: f64, mut all: Vec<Term>) -> bool fails { GivenUp } {
+    if !k.has_part(t, z) || t == z { return true }
+    if !k.is_applied(t) { return false }
+    for a in k.args(t) { if !k.collect_singular(a, z, far, mut all)? { return false } }
+    if k.is_power(t) && k.is_negative(k.arg(t, 1)) { return k.collect_zeros(k.arg(t, 0), z, far, mut all)? }
+    let (first, step) = match k.what(t) { TAN | SEC => (k.product_term([HALF, Term.of(PI)])?, Term.of(PI)), COT | CSC => (ZERO, Term.of(PI)), TANH | SECH => (k.product_term([HALF, I, Term.of(PI)])?, k.product_term([I, Term.of(PI)])?), COTH | CSCH => (ZERO, k.product_term([I, Term.of(PI)])?), GAMMA | POLY_GAMMA | HARMONIC_NUMBER | FACTORIAL => (ZERO, MINUS_ONE), ZETA => (ONE, ZERO), _ => return true }
+    let u = k.arg(t, k.len(t) - 1)
+    let .Some(m) = k.linear_slope(u, z)? else { return false }
+    k.collect_steps_in_plane(k.with_value(u, z, ZERO)?, m, first, step, k.what(t) == GAMMA || k.what(t) == FACTORIAL || k.what(t) == POLY_GAMMA || k.what(t) == HARMONIC_NUMBER, far, mut all)?
+}
+/// Where `m*z+c` is `first+n*step` for a whole `n`, or only for an `n` from 0 on, as far as `far` from 0.
+fn Kernel.collect_steps_in_plane(mut k: Kernel, c: Term, m: Term, first: Term, step: Term, one_way: bool, far: f64, mut all: Vec<Term>) -> bool fails { GivenUp } {
+    for n in if one_way || step == ZERO { 0i64 } else { -200 }..if step == ZERO { 1i64 } else { 200 } {
+        let p = k.evaluate(k.make(TIMES, [k.make(PLUS, [first, k.make(TIMES, [k.whole(n), step]), k.make(TIMES, [MINUS_ONE, c])]), k.make(POWER, [m, MINUS_ONE])]))?
+        let .Some(v) = k.near(p)? else { return false }
+        if v.size() <= far && !all.contains(p) { all.push(p) }
+    }
+    true
+}
+/// The zeros of a polynomial, or of `a*E^(m*z+c)+b`.
+fn Kernel.collect_zeros(mut k: Kernel, t: Term, z: Term, far: f64, mut all: Vec<Term>) -> bool fails { GivenUp } {
+    if k.quotient_in(t, z)? is .Some((r, o)) {
+        if k.zeros_of(r.numerator().to_owned(), o.x, o.ls)? is .Some(zeros) { for p in zeros { if !all.contains(p.at) { all.push(p.at) } }; return true }
+        // Those of a high degree as `Root(..)`
+        let s = k.evaluate(k.make(SOLVE, [k.make(EQUAL, [t, ZERO]), z]))?
+        if k.what(s) != LIST { return false }
+        for l in k.args(s) { if k.what(l) != LIST || k.len(l) != 1 || !k.is_rule(k.arg(l, 0)) { return false }; let p = k.arg(k.arg(l, 0), 1); if !all.contains(p) { all.push(p) } }
+        return true
+    }
+    if k.what(t) == PLUS && k.len(t) == 2 {
+        for (a, b) in [(k.arg(t, 0), k.arg(t, 1)), (k.arg(t, 1), k.arg(t, 0))] {
+            if k.has_part(a, z) { continue }
+            let (front, e) = k.without_letter(b, z)
+            if !k.is_power(e) || k.arg(e, 0) != Term.of(EULER) { continue }
+            let .Some(m) = k.linear_slope(k.arg(e, 1), z)? else { return false }
+            let first = k.evaluate(k.make(LOG, [k.make(TIMES, [MINUS_ONE, a, k.make(POWER, [front, MINUS_ONE])])]))?
+            return k.collect_steps_in_plane(k.with_value(k.arg(e, 1), z, ZERO)?, m, first, k.make(TIMES, [TWO, I, Term.of(PI)]), false, far, mut all)?
+        }
+    }
+    false
+}
+
+/// How often a closed way goes round a point, and whether the point lies on it: then only what the way turns as seen from there counts, half a turn for a point on a smooth part.
+fn Kernel.turns_around(mut k: Kernel, w: Contour, a: Term) -> Option<(Fraction, bool)> fails { GivenUp } {
+    if w.parts.len() == 1 && w.parts[0] is .Arc { c, rx, ry, from, to } {
+        let times = k.rational(k.evaluate(k.make(TIMES, [k.difference(to, from)?, k.make(POWER, [k.make(TIMES, [TWO, Term.of(PI)]), MINUS_ONE])]))?)
+        if times is .Some(n) && n.is_whole() {
+            // Within an ellipse the sum of these two squares is below 1.
+            let (x, y) = k.parts_of_point(k.difference(a, c)?)?
+            let gap = k.evaluate(k.make(PLUS, [k.make(POWER, [k.make(TIMES, [x, k.make(POWER, [rx, MINUS_ONE])]), TWO]), k.make(POWER, [k.make(TIMES, [y, k.make(POWER, [ry, MINUS_ONE])]), TWO]), MINUS_ONE]))?
+            let .Some(s) = k.sign(k.expanded(gap)?)? else { return .None }
+            return .Some((if s < 0 { n } else if s == 0 { n.mul(Fraction.small(1, 2)) } else { Fraction.small(0) }, s == 0))
+        }
+    }
+    let .Some(p) = k.near(a)? else { return .None }
+    let (sum, on, last): (f64, bool, Option<f64>) = (0.0, false, .None)
+    for part in w.parts {
+        let many = if part is .Straight { .. } { 1i64 } else { 720 }
+        if part is .Straight { p: u, q: v } && k.is_between(a, u, v)? { on = true }
+        for i in 0..many + 1 {
+            let .Some(v) = k.near(k.place_on(part, k.fraction(Fraction.small(i, many)))?)? else { return .None }
+            let (x, y) = (v.re - p.re, v.im - p.im)
+            if x * x + y * y < 1.0e-20 { on = true; last = .None; continue }
+            let angle = std.f64.atan2(y, x)
+            if last is .Some(b) {
+                let d = angle - b
+                while d > std.f64.PI { d -= 2.0 * std.f64.PI }
+                while d < -std.f64.PI { d += 2.0 * std.f64.PI }
+                // Straight through the point it does not turn.
+                if d.abs() < std.f64.PI - 1.0e-9 { sum += d }
+            }
+            last = .Some(angle)
+        }
+    }
+    let turns = sum / (2.0 * std.f64.PI)
+    for d in 1i64..25 { let n = (turns * d.to_f64()).round(); if (turns - n / d.to_f64()).abs() < 1.0e-6 { return .Some((Fraction.small(n.to_i64(), d), on)) } }
+    .None
+}
+/// `2*Pi*I` times the residues, each as often as the ways go round its place. Where that depends on a letter it is a `Piecewise` of all cases, for a circle.
+fn Kernel.integral_by_residues(mut k: Kernel, f: Term, z: Term, ways: [Contour], principal: bool, plain: bool, assumed: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(far) = k.reach_of_ways(ways)? else { return if k.quotient_in(f, z)? is .Some((r, o)) && r.denominator().degree(o.x) == 0 { .Some(ZERO) } else { k.residues_in_cases(f, z, ways, [], ZERO, plain, assumed)? } }
+    let .Some(places) = k.singular_places(f, z, far + 1.0)? else { return .None }
+    let (sum, open): (Vec<Term>, Vec<Term>) = ([], [])
+    for a in places {
+        if k.near(a)? is .None { open.push(a); continue }
+        let (times, on) = (Fraction.small(0), false)
+        for w in ways { let .Some((n, here)) = k.turns_around(w, a)? else { return .None }; times = times.add(n); on = on || here }
+        if times.is_zero() && !on { continue }
+        let .Some(c) = k.residue_or_slope(f, z, a)? else { return .None }
+        if on {
+            // `Sin(z-1)/(z-1)` has a value at 1 after all.
+            if c == ZERO && k.is_finite(k.evaluate(k.make(LIMIT, [f, k.make(RULE, [z, a])]))?) { continue }
+            let simple = k.evaluate(k.make(LIMIT, [k.make(TIMES, [f, k.make(POWER, [k.make(PLUS, [z, k.make(TIMES, [MINUS_ONE, a])]), TWO])]), k.make(RULE, [z, a])]))? == ZERO
+            if !principal || !simple { return .Some(Term.of(UNDEFINED)) }
+        }
+        sum.push(k.make(TIMES, [k.fraction(times), c]))
+    }
+    let base = k.sum_term(sum)?
+    if open.is_empty() { .Some(k.times_circle(base)?) } else { k.residues_in_cases(f, z, ways, open, base, plain, assumed)? }
+}
+fn Kernel.times_circle(mut k: Kernel, t: Term) -> Term fails { GivenUp } { let v = k.evaluate(k.make(TIMES, [TWO, I, Term.of(PI), t]))?; let w = k.expanded(v)?; if k.has_no_i(w) && !k.has_no_i(v) || k.notes[w.at.to_u64()].size < k.notes[v.at.to_u64()].size { w } else { v } }
+/// A residue, for a simple zero of what is below the line by its slope there.
+fn Kernel.residue_or_slope(mut k: Kernel, f: Term, z: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    if k.has_part(a, Term.of(ROOT)) && k.quotient_in(f, z)? is .Some((r, o)) { let (up, down) = (k.from_poly(r.numerator().to_owned(), o.ls)?, k.from_poly(r.denominator().to_owned().derivative(o.x), o.ls)?); return .Some(k.with_value(k.make(TIMES, [up, k.make(POWER, [down, MINUS_ONE])]), z, a)?) }
+    k.residue_at(f, z, a)?
+}
+/// How far from 0 a way comes at most, if all of it are numbers.
+fn Kernel.reach_of_ways(mut k: Kernel, ways: [Contour]) -> Option<f64> fails { GivenUp } {
+    let most = 0.0f64
+    for w in ways { for p in w.parts { for i in 0..33i64 { let .Some(v) = k.near(k.place_on(p, k.fraction(Fraction.small(i, 32)))?)? else { return .None }; most = std.f64.max(most, v.size() * 1.02) } } }
+    .Some(most)
+}
+/// For whole circles: a place `a` lies within if `Abs(a-c)` is less than the radius. Each choice of those that do gives a value, and that one of them lies on a circle is left out.
+fn Kernel.residues_in_cases(mut k: Kernel, f: Term, z: Term, ways: [Contour], open: [Term], base: Term, plain: bool, assumed: Term) -> Option<Term> fails { GivenUp } {
+    let places = open.to_vec()
+    if places.is_empty() { let .Some(all) = k.singular_places(f, z, 1.0e3)? else { return .None }; places = all }
+    // For each condition the sum of the residues that come with it, and the distance and the radius
+    let (cases, facts): (Vec<(Term, Term, Term)>, Facts) = ([], k.facts_in(assumed)?)
+    let sure = base
+    for w in ways {
+        if w.parts.len() != 1 { return .None }
+        let .Arc { c, rx, ry, from, to } = w.parts[0] else { return .None }
+        if rx != ry { return .None }
+        let .Some(times) = k.rational(k.evaluate(k.make(TIMES, [k.difference(to, from)?, k.make(POWER, [k.make(TIMES, [TWO, Term.of(PI)]), MINUS_ONE])]))?) else { return .None }
+        if !times.is_whole() { return .None }
+        for a in places {
+            let .Some(r) = k.residue_or_slope(f, z, a)? else { return .None }
+            let (v, size) = (k.make(TIMES, [k.fraction(times.clone()), r]), k.evaluate(k.make(ABS, [k.difference(a, c)?]))?)
+            // A radius is above 0.
+            let holds = if size == ZERO { Term.of(TRUE) } else { k.with_known(k.evaluate(k.make(LESS, [size, rx]))?, facts)? }
+            if holds == Term.of(TRUE) { sure = k.sum_term([sure, v])?; continue }
+            if holds == Term.of(FALSE) { continue }
+            if cases.find_index({ e => e.1 == size && e.2 == rx }) is .Some(i) { cases[i].0 = k.sum_term([cases[i].0, v])? } else { cases.push((v, size, rx)) }
+        }
+    }
+    if cases.len() > 4 { return .None }
+    let (rows, border): (Vec<Term>, Vec<Term>) = ([], [])
+    let none = k.times_circle(k.on_one_line(sure)?)?
+    for mask in 1..1u64 << cases.len() {
+        let (sum, conditions, possible): (Vec<Term>, Vec<Term>, bool) = ([sure], [], true)
+        for i in 0..cases.len() {
+            let within = mask >> i & 1 == 1
+            // Who is within a small circle is within a larger one.
+            for j in 0..cases.len() { if within && mask >> j & 1 == 0 && cases[i].1 == cases[j].1 && k.sign(k.difference(cases[j].2, cases[i].2)?)? == .Some(1) { possible = false } }
+            if within { sum.push(cases[i].0) }
+            conditions.push(k.evaluate(k.make(if within { LESS } else { GREATER_EQUAL }, [cases[i].1, cases[i].2]))?)
+        }
+        if !possible { continue }
+        let v = k.times_circle(k.on_one_line(k.sum_term(sum)?)?)?
+        if v != none { rows.push(k.make(LIST, [v, k.joined_by(AND, conditions)])) }
+    }
+    for (_, size, radius) in cases { border.push(k.evaluate(k.make(UNEQUAL, [size, radius]))?) }
+    let value = if rows.is_empty() { none } else { k.evaluate(k.make(PIECEWISE, [k.make(LIST, rows), none]))? }
+    .Some(if plain || border.is_empty() { value } else { k.make(CONDITIONAL_EXPRESSION, [value, k.joined_by(AND, border)]) })
+}

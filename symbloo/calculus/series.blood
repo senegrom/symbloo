@@ -5,23 +5,26 @@
 namespace symbloo
 
 /// `Series(f, {x, a, n})`, also by several letters one after the other, where the coefficients are series by the later ones, and `Series(f, x->a)` for the first term. With `Assumptions->x>a` it only has to be right `above` the place. Nothing if there is no such
-/// expansion.
-fn Kernel.series(mut k: Kernel, y: Term, ranges: [Term], above: bool = false) -> Option<Term> fails { GivenUp } {
+/// expansion, not even one with factors, see `calculus/mixed_series.blood`.
+fn Kernel.series(mut k: Kernel, y: Term, ranges: [Term], side: i64 = 0) -> Option<Term> fails { GivenUp } {
     let (r, last) = (ranges[0], ranges[ranges.len() - 1])
-    let whole = k.what(r) == LIST && k.len(r) == 3 && k.small_power(k.arg(r, 2)) is .Some(_)
-    if !whole && !k.is_rule(r) || !k.is_variable(k.arg(r, 0)) { return .None }
-    let (x, a) = (k.arg(r, 0), k.arg(r, 1))
-    if k.is_rule(last) && k.arg(last, 0) == Term.of(ASSUMPTIONS) && ranges.len() > 1 {
-        return k.series(y, ranges[0..ranges.len() - 1], k.is_beyond(k.arg(last, 1), x, a)? == .Some(true))?
-    }
-    if k.what(y) == LIST { let all: Vec<Term> = []; for b in k.args(y) { let .Some(s) = k.series(b, ranges, above)? else { return .None }; all.push(s) }; return .Some(k.make(LIST, all)) }
+    if !k.is_range_of_series(r) { return .None }
+    let (whole, x, a) = (!k.is_rule(r), k.arg(r, 0), k.arg(r, 1))
+    if k.is_rule(last) && k.arg(last, 0) == Term.of(ASSUMPTIONS) && ranges.len() > 1 { return k.series_assumed(y, ranges[0..ranges.len() - 1], k.arg(last, 1))? }
+    if k.without_open_series(y, x) is .Some(u) { return k.series(k.evaluate(u)?, ranges, side)? }
+    if k.what(y) == LIST || k.what(y) == EQUAL { let all: Vec<Term> = []; for b in k.args(y) { let .Some(s) = k.series(b, ranges, side)? else { return .None }; all.push(s) }; return .Some(k.apply(k.head(y), all)) }
     if !k.has_part(y, x) { return if ranges.len() == 1 { .Some(y) } else { k.series(y, ranges[1..])? } }
     let n = if whole { k.small(k.arg(r, 2)) ?? 0 } else { -MOST_POWERS }
-    let .Some(z) = k.expansion_near(y, x, a, n, above)? else { return .None }
-    // Of one without a number of terms there is the first one, and the size of the next.
-    let end = if whole { n } else if z.terms.is_empty() { return .None } else { k.power_size(z.terms[0].power)?.floor().to_i64() }
-    if ranges.len() > 1 { for i in 0..z.terms.len() { let .Some(c) = k.series(z.terms[i].of, ranges[1..])? else { return .None }; z.terms[i].of = c } }
-    k.series_data(z, x, a, end)
+    let found = k.expansion_near(y, x, a, n, side)?
+    if ranges.len() > 1 {
+        let .Some(z) = found else { return .None }
+        for i in 0..z.terms.len() { let .Some(c) = k.series(z.terms[i].of, ranges[1..])? else { return .None }; z.terms[i].of = c }
+        return k.series_data(z, x, a, n)
+    }
+    if found is .Some(z) && k.series_in_full(y, z, x, a, n, whole)? is .Some(s) { return .Some(s) }
+    if side == 0 && whole && k.series_of_both_sides(y, x, a, n)? is .Some(s) { return .Some(s) }
+    if side == 0 && k.mixed_series(y, x, a, if whole { n } else { 1 })? is .Some(s) { return .Some(s) }
+    if k.stays_without_series(y, x, a) { .Some(y) } else { .None }
 }
 /// More terms than anybody wants.
 const MOST_POWERS: i64 = 1000
@@ -35,37 +38,43 @@ fn Kernel.powers_of(k: Kernel, t: Term) -> Option<(i64, i64, i64)> {
     if step < 1 { .None } else { .Some((from, to, step)) }
 }
 
-/// `y` by the powers of `x-a`, or of `1/x`, with everything up to the power `n` at least, right on both sides of the place or only `above` it. The logarithm of these stands in the coefficients.
-fn Kernel.expansion_near(mut k: Kernel, y: Term, x: Term, a: Term, n: i64, above: bool = false) -> Option<Expansion> fails { GivenUp } {
+/// `y` by the powers of `x-a`, or of `1/x`, with everything up to the power `n` at least, right on both sides of the place, or only above it for a `side` of 1 and only below it for -1. The logarithm of these stands in the coefficients.
+fn Kernel.expansion_near(mut k: Kernel, y: Term, x: Term, a: Term, n: i64, side: i64 = 0) -> Option<Expansion> fails { GivenUp } {
     if n > MOST_POWERS { return .None }
     let (h, infinite) = (k.name(TINY), k.what(a) == DIRECTED_INFINITY)
     if infinite && a != k.make(DIRECTED_INFINITY, [ONE]) && a != k.make(DIRECTED_INFINITY, [MINUS_ONE]) { return .None }
     let below = infinite && k.arg(a, 0) == MINUS_ONE
-    let place = if infinite { k.make(TIMES, [k.arg(a, 0), k.make(POWER, [h, MINUS_ONE])]) } else { k.make(PLUS, [a, h]) }
+    let (under, halves) = (!infinite && side < 0, [ARC_TANH, ARC_COTH, COS_INTEGRAL].any({ f => k.has_part(y, Term.of(f)) }))
+    let place = if infinite { k.make(TIMES, [k.arg(a, 0), k.make(POWER, [h, MINUS_ONE])]) } else if under { k.make(PLUS, [a, k.make(TIMES, [MINUS_ONE, h])]) } else { k.make(PLUS, [a, h]) }
     let (t, base) = (k.with_value(k.as_pieces(y, x, false), x, place)?, k.series_base(x, a)?)
-    // `h` is `1/x`, or `-1/x` for an `x` below all numbers.
-    let logarithm = if infinite { k.negated(k.make(LOG, [if below { k.make(TIMES, [MINUS_ONE, x]) } else { x }]))? } else { k.make(LOG, [base]) }
+    // `h` is `1/x`, or `-1/x` for an `x` below all numbers, and `a-x` for one that is only below `a`.
+    let logarithm = if infinite { k.negated(k.make(LOG, [if below { k.make(TIMES, [MINUS_ONE, x]) } else { x }]))? } else { k.make(LOG, [if under { k.negated(base)? } else { base }]) }
     // For many powers it is tried with fewer terms first, for `x^500*(1+..)` has enough of them soon.
     let enough = std.num.max(n, 0) + 2
     let many = std.num.min(enough, 30)
     while many < enough + 40 {
         let log = k.name(LONG)
-        let c = Approach { h, log, grows: log, many, both: if infinite || above { .None } else { .Some(h) } }
+        let c = Approach { h, log, grows: log, many, both: if infinite || side != 0 { .None } else { .Some(h) } }
         let found = k.expansion(t, mut c)?
         if found is .None && !c.short { return .None }
-        if found is .Some(z) && (z.to is .None || k.power_size(z.to ?? ZERO)? > n.to_f64() && (n > -MOST_POWERS || !z.terms.is_empty())) {
+        // Of fractions as powers it is asked for a little more, for the rest to begin where it does.
+        let least = if found is .Some(z) && (z.terms.any({ p => k.whole_number(p.power) is .None }) || z.to is .Some(e) && k.whole_number(e) is .None) { n.to_f64() + 1.0 } else { n.to_f64() + 1.0e-6 }
+        if found is .Some(z) && (z.to is .None || k.power_size(z.to ?? ZERO)? >= least && (n > -MOST_POWERS || !z.terms.is_empty())) {
             // What a later letter stands for can have an earlier one in it, and any of them the logarithm.
             c.turns.reverse()
             c.turns.push((log, logarithm))
             for i in 0..z.terms.len() {
                 let p = z.terms[i]
-                if below { let .Some(e) = k.small(p.power) else { return .None }; if e % 2 != 0 { p.of = k.negated(p.of)? } }
+                // `(-1/x)^(1/2)` is a power of `1/x` only with a turn by half a circle, and so is `(a-x)^(1/2)` for one of `x-a`.
+                if below || under { if k.small(p.power) is .Some(e) { if e % 2 != 0 { p.of = k.negated(p.of)? } } else if under { p.of = k.product_term([p.of, k.make(POWER, [Term.of(EULER), k.make(TIMES, [MINUS_ONE, I, Term.of(PI), p.power])])])? } else { return .None } }
                 for (name, value) in c.turns { if k.has_part(p.of, name) { p.of = k.with_value(p.of, name, k.fill(value, [(h, base)]))? } }
                 // `-5/3` for `1/3*Sqrt(2)*(3/Sqrt(2)-4*Sqrt(2))`, if all of it is one term then
                 if k.notes[p.of.at.to_u64()].numeric && !k.is_number(p.of) { let c = k.multiplied_out(p.of)?; if k.what(c) != PLUS && k.notes[c.at.to_u64()].size < k.notes[p.of.at.to_u64()].size { p.of = c } }
+                // Sums with fractions before their terms over one line: `1/2*(2*a+a^2)`, but `Log(2)/2-Log(x)/2` and `f''(0)/2+g''(0)/2`.
+                if k.what(p.of) == PLUS && !halves && k.notes[p.of.at.to_u64()].size < 200 && !k.has_part(p.of, Term.of(DERIVATIVE)) { p.of = k.on_one_line(p.of)? }
                 z.terms[i] = p
             }
-            return if k.comes_near(y, z, x, a, above)? { .Some(z) } else { .None }
+            return if k.comes_near(y, z, x, a, side)? { .Some(z) } else { .None }
         }
         let next = many + if many < 8 { 3 } else { many / 2 }
         many = if many < enough { std.num.min(next, enough) } else { next }
@@ -73,19 +82,21 @@ fn Kernel.expansion_near(mut k: Kernel, y: Term, x: Term, a: Term, n: i64, above
     .None
 }
 /// Whether the sum comes near to `y` as quickly as its rest says, on both sides of the place: from `2^-60` to `2^-90` the gap has to become smaller by nearly `2^(-30*to)`. True if nobody has numbers.
-fn Kernel.comes_near(mut k: Kernel, y: Term, z: Expansion, x: Term, a: Term, above: bool) -> bool fails { GivenUp } {
+fn Kernel.comes_near(mut k: Kernel, y: Term, z: Expansion, x: Term, a: Term, only: i64) -> bool fails { GivenUp } {
     let (base, letters, infinite) = (k.series_base(x, a)?, Vec.new<(Term, Term)>(), k.what(a) == DIRECTED_INFINITY)
     let gap = k.make(PLUS, [y, k.make(TIMES, [MINUS_ONE, k.make(PLUS, [k.make(TIMES, [p.of, k.make(POWER, [base, p.power])]) for p in z.terms])])])
     k.add_unknowns(gap, mut letters, mut Map.new())?
     if letters.any({ l => l.0 != x && (k.has_part(l.0, x) || k.is_without_digits(l.0)) }) { return true }
     // `Cos(y)` can be the letter, too.
     if !letters.any({ l => l.0 == x }) { letters.push((x, ZERO)) }
-    let (values, step) = (k.point(letters, 0), if z.to is .Some(e) { k.power_size(e)? * 30.0 } else { 30.0 })
+    // Bessel functions take long for what is that near to 0, and so there it is looked at half as near.
+    let slow = [BESSEL_J, BESSEL_Y, BESSEL_I, BESSEL_K, GAMMA, EXP_INTEGRAL_E, ELLIPTIC_K, ELLIPTIC_E].any({ f => k.has_part(y, Term.of(f)) })
+    let (values, step) = (k.point(letters, 0), (if z.to is .Some(e) { k.power_size(e)? } else { 1.0 }) * (if slow { 15.0 } else { 30.0 }))
     for side in [ONE, MINUS_ONE] {
-        if (infinite || above) && side != ONE { break }
+        if infinite && side != ONE || only != 0 && (only > 0) != (side == ONE) { continue }
         let sizes: Vec<i64> = []
         // Nearer if there is another place not far away, as for `1/(x-E^(-80))`.
-        for bits in [60i64, 90, 300, 330] {
+        for bits in if slow { [30i64, 45, 60, 75] } else { [60i64, 90, 300, 330] } {
             let h = k.make(POWER, [TWO, k.whole(-bits)])
             let at = if infinite { k.make(TIMES, [k.arg(a, 0), k.make(POWER, [h, MINUS_ONE])]) } else { k.make(PLUS, [a, k.make(TIMES, [side, h])]) }
             for i in 0..values.len() { if values[i].0 == x { values[i].1 = k.evaluate(at)? } }
@@ -102,27 +113,38 @@ fn Kernel.comes_near(mut k: Kernel, y: Term, z: Expansion, x: Term, a: Term, abo
 }
 /// `x-a`, or `1/x`
 fn Kernel.series_base(mut k: Kernel, x: Term, a: Term) -> Term fails { GivenUp } { if k.what(a) == DIRECTED_INFINITY { k.make(POWER, [x, MINUS_ONE]) } else { k.difference(x, a)? } }
-/// The powers up to `n` as `SeriesData`. Nothing if they are no fractions, or if there would be too many between them.
+/// The powers up to `n` as `SeriesData`, with a rest that begins with the first power that is left out, or with what is not known. Nothing if they are no fractions, or if there would be too many between them.
 fn Kernel.series_data(mut k: Kernel, z: Expansion, x: Term, a: Term, n: i64) -> Option<Term> {
     if n <= -FARTHEST_POWER || n >= FARTHEST_POWER { return .None }
-    let (step, parts, ends): (i64, Vec<(Fraction, Term)>, Vec<Fraction>) = (1, [], [])
-    // The rest begins with the first power that is left out, or with what is not known.
-    for p in z.terms {
-        let .Some(e) = k.rational(p.power) else { return .None }
-        if e > Fraction.small(n) && !(parts.is_empty() && n < 0) { ends.push(e); break }
-        parts.push((e, p.of))
-    }
-    if z.to is .Some(e) { let .Some(q) = k.rational(e) else { return .None }; ends.push(q) }
-    let powers = [p.0.clone() for p in parts]
-    for e in ends { if e < Fraction.small(n + 1) { powers.push(e.clone()) } }
-    for e in powers {
-        let below = e.denominator().to_i64() ?? 0
+    let (step, powers, rest): (i64, Vec<Term>, Option<Fraction>) = (1, [], .None)
+    for p in z.terms { let .Some(e) = k.rational(p.power) else { return .None }; if e > Fraction.small(n) { rest = .Some(e); break }; powers.push(p.power) }
+    if z.to is .Some(e) { let .Some(q) = k.rational(e) else { return .None }; if rest is .None || q < (rest ?? q) { rest = .Some(q) } }
+    if rest is .Some(e) && e < Fraction.small(n + 1) { powers.push(k.fraction(e.clone())) }
+    let .Some(d) = k.common_step(powers) else { return .None }
+    let to = Fraction.small(n * d + 1, d)
+    if rest is .Some(e) && e < to { to = e }
+    k.series_until(z, x, a, to)
+}
+/// The least common denominator of these powers. Nothing if one of them is no fraction, or if it is too large.
+fn Kernel.common_step(k: Kernel, powers: [Term]) -> Option<i64> {
+    let step: i64 = 1
+    for p in powers {
+        let below = (k.rational(p)?).denominator().to_i64() ?? 0
         if below == 0 || below > 100 { return .None }
         step = step / gcd_of_words(step.to_u64(), below.to_u64()).to_i64() * below
         if step > 10_000 { return .None }
     }
-    let to = n * step + 1
-    for e in ends { let own = e.mul(Fraction.small(step)).floor().to_i64() ?? to; if own < to { to = own } }
+    .Some(step)
+}
+/// All powers below `end` as `SeriesData`, and the rest from there on.
+fn Kernel.series_until(mut k: Kernel, z: Expansion, x: Term, a: Term, end: Fraction) -> Option<Term> {
+    let parts: Vec<(Fraction, Term)> = []
+    for p in z.terms { let .Some(e) = k.rational(p.power) else { return .None }; if e >= end { break }; parts.push((e, p.of)) }
+    let powers = [k.fraction(p.0.clone()) for p in parts]
+    powers.push(k.fraction(end.clone()))
+    let .Some(step) = k.common_step(powers) else { return .None }
+    let .Some(to) = end.mul(Fraction.small(step)).numerator().to_i64() else { return .None }
+    if to < -FARTHEST_POWER || to > FARTHEST_POWER { return .None }
     let (from, coefs) = (to, Vec.new<Term>())
     for i in 0..parts.len() {
         let .Some(place) = parts[i].0.mul(Fraction.small(step)).numerator().to_i64() else { return .None }
@@ -147,8 +169,10 @@ fn Kernel.expansion_of_series(mut k: Kernel, t: Term) -> Option<Expansion> fails
 fn Kernel.normal(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     if k.is_association(t) { return k.make(LIST, k.args(t)) }
     if k.expansion_of_series(t)? is .Some(z) {
-        let (base, terms): (Term, Vec<Term>) = (k.series_base(k.arg(t, 0), k.arg(t, 1))?, [])
-        for p in z.terms { terms.push(k.make(TIMES, [k.normal(p.of)?, k.make(POWER, [base, p.power])])) }
+        // Far out a root of `1/x` is `1` divided by that of `x`.
+        let (far, terms) = (k.arg(t, 1) == k.make(DIRECTED_INFINITY, [ONE]), Vec.new<Term>())
+        let base = if far { k.arg(t, 0) } else { k.series_base(k.arg(t, 0), k.arg(t, 1))? }
+        for p in z.terms { terms.push(k.make(TIMES, [k.normal(p.of)?, k.make(POWER, [base, if far { k.negated(p.power)? } else { p.power }])])) }
         return k.sum_term(terms)?
     }
     if k.what(t) == CONDITIONAL_EXPRESSION && k.len(t) == 2 { return k.normal(k.arg(t, 0))? }
@@ -168,7 +192,14 @@ fn Kernel.series_coefficient(mut k: Kernel, t: Term) -> Option<Term> fails { Giv
     if !own && (k.what(r) != LIST || k.len(r) != 3 || !k.is_variable(k.arg(r, 0))) { return .None }
     if own && k.what(r) == LIST && k.len(r) == 3 && k.arg(r, 0) == k.arg(y, 0) && k.arg(r, 1) == k.arg(y, 1) { return k.series_coefficient(k.make(SERIES_COEFFICIENT, [y, k.arg(r, 2)]))? }
     let power = if own { r } else { k.arg(r, 2) }
-    let .Some(n) = k.rational(power) else { return .None }
+    if own && k.what(r) == LIST && k.len(r) > 0 {
+        // `SeriesCoefficient(s, {2, 3})`: what stands before `x^2` is a series again.
+        let .Some(c) = k.series_coefficient(k.make(SERIES_COEFFICIENT, [y, k.arg(r, 0)]))? else { return .None }
+        if k.len(r) == 1 || c == ZERO || c == Term.of(INDETERMINATE) { return .Some(c) }
+        let others = k.make(LIST, k.args(r)[1..])
+        return if k.what(c) == SERIES_DATA { k.series_coefficient(k.make(SERIES_COEFFICIENT, [c, others]))? } else { .Some(if k.args(others).all({ i => i == ZERO }) { c } else { ZERO }) }
+    }
+    let .Some(n) = k.rational(power) else { return if own || !k.is_name(power) || k.notes[power.at.to_u64()].numeric { .None } else { k.general_coefficient(y, k.arg(r, 0), k.arg(r, 1), power)? } }
     let found = if own { k.expansion_of_series(y)? } else { k.expansion_near(y, k.arg(r, 0), k.arg(r, 1), n.ceil().to_i64() ?? MOST_POWERS + 1)? }
     let .Some(z) = found else { return .None }
     if own && z.to is .Some(e) && k.power_size(e)? <= n.to_f64() { return .Some(Term.of(INDETERMINATE)) }
@@ -176,24 +207,41 @@ fn Kernel.series_coefficient(mut k: Kernel, t: Term) -> Option<Term> fails { Giv
     .Some(ZERO)
 }
 
-/// The derivative of a series by `x`, or its integral. Nothing if there is a logarithm of `x` in its coefficients, or if its place depends on `x`.
+/// The derivative of a series by `x`, or its integral. Nothing if there is something else of `x` in its coefficients than the logarithm, or if its place depends on `x`.
 fn Kernel.series_changed(mut k: Kernel, t: Term, x: Term, integral: bool) -> Option<Term> fails { GivenUp } {
     let .Some(z) = k.expansion_of_series(t)? else { return .None }
     let (a, own) = (k.arg(t, 1), k.arg(t, 0) == x)
-    if k.has_part(a, x) || own && z.terms.any({ p => k.has_part(p.of, x) }) || !own && k.has_part(k.arg(t, 0), x) { return .None }
+    if k.has_part(a, x) || !own && k.has_part(k.arg(t, 0), x) { return .None }
     // `(1/x)^p` is `x^(-p)`.
     let (all, way) = (Vec.new<Part>(), if k.what(a) == DIRECTED_INFINITY { MINUS_ONE } else { ONE })
-    let by = if !own { ZERO } else if integral { way } else { k.negated(way)? }
+    let (by, log, letter) = (if !own { ZERO } else if integral { way } else { k.negated(way)? }, k.make(LOG, [if way == ONE { k.series_base(x, a)? } else { x }]), k.name(LONG))
     for p in z.terms {
+        if own && k.has_part(p.of, x) {
+            let .Some(q) = k.power_with_logarithm_changed(Part { of: k.fill(p.of, [(log, letter)]), power: k.product_term([way, p.power])? }, x, letter, integral)? else { return .None }
+            all.push(Part { of: k.with_value(q.of, letter, log)?, power: k.product_term([way, q.power])? })
+            continue
+        }
         let power = k.sum_term([p.power, by])?
         let of = if !own { let u = if integral { k.integral(p.of, x)? } else { k.derivative(p.of, By { x: .Some(x) }, mut Map.new())? }; let .Some(v) = u else { return .None }; v }
             else if !integral { k.product_term([way, p.of, p.power])? }
-            else if power == ZERO { k.product_term([p.of, k.make(LOG, [if way == ONE { k.series_base(x, a)? } else { x }])])? }
+            else if power == ZERO { k.product_term([p.of, log])? }
             else { k.product_term([way, p.of, k.make(POWER, [power, MINUS_ONE])])? }
         all.push(Part { of, power })
     }
     let to = k.sum_term([z.to ?? ZERO, by])?
     k.series_data(k.gathered(all, .Some(to))?, k.arg(t, 0), a, k.power_size(to)?.ceil().to_i64())
+}
+/// The derivative of `c*x^p`, or its integral, for a `c` with the logarithm in it, which is the `letter` there.
+fn Kernel.power_with_logarithm_changed(mut k: Kernel, p: Part, x: Term, letter: Term, integral: bool) -> Option<Part> fails { GivenUp } {
+    if k.has_part(p.of, x) { return .None }
+    let by = By { x: .Some(letter) }
+    if !integral { let .Some(d) = k.derivative(p.of, by, mut Map.new())? else { return .None }; return .Some(Part { of: k.sum_term([d, k.product_term([p.power, p.of])?])?, power: k.difference(p.power, ONE)? }) }
+    let q = k.sum_term([p.power, ONE])?
+    if q == ZERO { let .Some(c) = k.integral(p.of, letter)? else { return .None }; return .Some(Part { of: c, power: ZERO }) }
+    // `c/q-c'/q^2+c''/q^3-..`, which ends for a polynomial
+    let (sum, d, over) = (Vec.new<Term>(), p.of, k.make(POWER, [q, MINUS_ONE]))
+    for _ in 0..30 { sum.push(k.product_term([d, over])?); let .Some(e) = k.derivative(d, by, mut Map.new())? else { return .None }; if e == ZERO { return .Some(Part { of: k.sum_term(sum)?, power: q }) }; d = k.product_term([MINUS_ONE, over, e])? }
+    .None
 }
 /// `O(x)`, `O(x-a)` and `O(1/x)`: a series of which nothing is known but the size. So what is written can be read again.
 fn Kernel.order_term(mut k: Kernel, u: Term) -> Option<Term> {
@@ -204,17 +252,27 @@ fn Kernel.order_term(mut k: Kernel, u: Term) -> Option<Term> {
     if !k.is_variable(x) || others.any({ a => k.has_part(a, x) }) { return .None }
     .Some(k.make(SERIES_DATA, [x, if others.is_empty() { place } else { k.make(PLUS, others) }, k.make(LIST, []), ONE, ONE, ONE]))
 }
-/// What a series becomes if something is put in the place of its letter: another series gives one again, and a number nothing that is known, as the rest is not. A constant such as `Pi` stays there, as a letter does.
+/// What a series becomes if something is put in the place of its letter: another series gives one again. For one around 0 the number 1 gives the sum of all that is known, and 0 what each term comes to, and that of the rest; any other number gives nothing that is known.
+/// A constant such as `Pi` stays there, as a letter does.
 fn Kernel.series_at(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, .Some(z)) = (k.arg(t, 0), k.expansion_of_series(t)?) else { return .None }
-    if k.is_number(x) { k.say("SeriesData::ssdn: Attempt to evaluate a series at the number ${k.shown(x)}."); return .Some(Term.of(INDETERMINATE)) }
+    if k.is_number(x) {
+        let one = k.near(x)? is .Some(v) && v.real && v.re == 1.0
+        if k.arg(t, 1) != ZERO || !one && x != ZERO { k.say("SeriesData::ssdn: Attempt to evaluate a series at the number ${k.shown(x)}."); return .Some(Term.of(INDETERMINATE)) }
+        let all = [k.make(TIMES, [p.of, k.make(POWER, [x, p.power])]) for p in z.terms]
+        if x == ZERO { all.push(k.make(POWER, [ZERO, z.to ?? ONE])) }
+        return .Some(k.evaluate(k.make(PLUS, all))?)
+    }
     let (.Some(inner), a) = (k.expansion_of_series(x)?, k.arg(t, 1)) else { return .None }
     let c = Approach { h: k.name(TINY), log: k.make(LOG, [k.series_base(k.arg(x, 0), k.arg(x, 1))?]), grows: k.arg(x, 0), many: 20 }
     let small = if k.what(a) == DIRECTED_INFINITY { k.power_of_expansion(inner, MINUS_ONE, mut c)? } else { Option.Some(k.add_expansions(inner, Expansion.constant(k.negated(a)?))?) }
     let .Some(u) = small else { return .None }
     let .Some(least) = u.least() else { return .None }
     if k.power_size(least)? <= 0.0 { return .None }
-    let sum = Expansion { terms: [], to: .Some(k.product_term([least, z.to ?? ZERO])?) }
+    // As far as the rest of the outer one allows, and no farther than the degree of that, as Symja has it: `x^2+x^3` in a series up to `x^3` is known up to the fourth power.
+    let (to, step) = (k.product_term([least, z.to ?? ZERO])?, k.small(k.arg(t, 5)) ?? 1)
+    if step == 1 && k.small(least) is .Some(v) && v < 100_000 && k.small_power(z.to ?? ZERO) is .Some(n) { to = k.whole(std.num.min(n + v - 1, n * v)) }
+    let sum = Expansion { terms: [], to: .Some(to) }
     for p in z.terms { let .Some(y) = k.power_of_expansion(u, p.power, mut c)? else { return .None }; sum = k.add_expansions(sum, k.multiply_by_part(y, Part { of: p.of, power: ZERO })?)? }
     let end = k.power_size(sum.to ?? ZERO)?.ceil().to_i64()
     k.series_data(sum, k.arg(x, 0), k.arg(x, 1), end)

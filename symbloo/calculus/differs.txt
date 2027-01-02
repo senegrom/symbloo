@@ -1081,7 +1081,6 @@ Integrate(Abs(x^2-y),{x,-1,1},{y,0,1/2})	3.2.0 does not find it	1/12+2/15*Sqrt(2
 Integrate(x^2+y,{x,0,1},{y,0,x},Assumptions->a>0)	3.2.0 does not find it	5/12
 Integrate(1/(x-y),{x,0,1},{y,0,1})	not found here	Integrate(1/(x-y),{x,0,1},{y,0,1})
 Integrate(x*Boole(x^2+y^2<=1&&x>0),{x,-Infinity,Infinity},{y,-Infinity,Infinity})	3.2.0 does not find it	2/3
-Integrate(Sin(p*x)*Sin(q*x)/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)	it stays, but another form of it	Integrate((Sin(p*x)*Sin(q*x))/x^2,{x,0,Infinity},Assumptions->p>0&&q>0)
 Integrate(Sin(p*x)*Sin(q*x)/x^2,{x,0,Infinity},Assumptions->p>q>0)	3.2.0 does not find it	1/2*Pi*q
 Integrate(1/Sqrt((x-a)*(b-x)),{x,a,b})	3.2.0 divides by 0	Pi
 Integrate(Sqrt(a^2-x^2),{x,-a,a})	3.2.0 does not find it	1/2*a^2*Pi

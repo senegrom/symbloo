@@ -1,0 +1,248 @@
+/// Sums that need a way of their own: with the numbers of Fibonacci and others that come from those before them, over the divisors of a number, with zeta functions, with logarithms, and those in which only a few terms are not 0.
+// The sums of products of divisor functions are those of Srinivasa Ramanujan, the ones with harmonic numbers those of Leonhard Euler.
+namespace symbloo
+
+/// A sum from `a` on without an end. Nothing if it is none of these.
+fn Kernel.sum_of_special(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    if [FIBONACCI, LUCAS_L, CHEBYSHEV_T, CHEBYSHEV_U].any({ f => k.has_part(y, Term.of(f)) }) { return k.sum_of_recurrence(y, x, a)? }
+    if a == ONE && [DIVISOR_SIGMA, MOEBIUS_MU, EULER_PHI].any({ f => k.has_part(y, Term.of(f)) }) { return k.sum_over_divisors(y, x)? }
+    if k.has_part(y, Term.of(HARMONIC_NUMBER)) { return k.sum_like_known(y, x, a, k.make(DIRECTED_INFINITY, [ONE]), HARMONIC_SUMS)? }
+    if k.has_part(y, Term.of(ZETA)) { return k.sum_of_zetas(y, x, a)? }
+    if k.has_part(y, Term.of(LOG)) || k.has_part(y, Term.of(ARC_TANH)) { return k.sum_of_logarithms(y, x, a)? }
+    .None
+}
+
+/// Terms with `KroneckerDelta(u)`, `KroneckerDelta(u, v)` or `DiscreteDelta(u)` for a polynomial `u`: only those for its whole zeros between the limits are left. Nothing for anything else, or if nobody can say whether they are between them.
+fn Kernel.sum_of_deltas(mut k: Kernel, y: Term, x: Term, a: Term, b: Term) -> Option<Term> fails { GivenUp } {
+    let factors = k.args_of(y, TIMES)
+    let .Some(i) = factors.find_index({ f => (k.what(f) == KRONECKER_DELTA || k.what(f) == DISCRETE_DELTA) && k.has_part(f, x) }) else { return .None }
+    let d = factors[i]
+    if k.len(d) > 2 || k.len(d) == 2 && k.what(d) == DISCRETE_DELTA { return .None }
+    let u = if k.len(d) == 2 { k.difference(k.arg(d, 0), k.arg(d, 1))? } else { k.arg(d, 0) }
+    let .Some((r, o)) = k.quotient_in(u, x)? else { return .None }
+    let .Some(zeros) = k.zeros_of(r.numerator().to_owned(), o.x, o.ls)? else { return .None }
+    let all: Vec<Term> = []
+    for z in zeros {
+        if !k.notes[z.at.at.to_u64()].numeric { return .None }
+        if k.whole_number(z.at) is .None { continue }
+        let (low, high) = (k.order_of(a, z.at)?, k.order_of(z.at, b)?)
+        if low is .None || high is .None { return .None }
+        if low == .Some(.Greater) || high == .Some(.Greater) { continue }
+        all.push(k.with_value(k.make(TIMES, [factors[j] for j in 0..factors.len() if j != i]), x, z.at)?)
+    }
+    .Some(k.sum_term(all)?)
+}
+
+/// `c(k)*w^k`, where `c(k)` is made of polynomials and of numbers each of which is a sum of multiples of those before it. Elwyn Berlekamp's and James Massey's algorithm finds the rule `c(k) = r1*c(k-1)+..` from enough of them, and that is the denominator of
+/// the sum. With a number for `w` the terms have to get smaller.
+fn Kernel.sum_of_recurrence(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(first) = k.small(a) else { return .None }
+    let (own, w, front): (Vec<Term>, Vec<Term>, Vec<Term>) = ([], [], [])
+    for f in k.args_of(y, TIMES) {
+        let (b, e) = k.base_and_exponent(f)
+        if !k.has_part(f, x) { front.push(f) }
+        else if b == ZERO && e == x { w.push(ZERO) }
+        else if !k.has_part(b, x) { let .Some(s) = k.linear_slope(e, x)? else { return .None }; w.push(k.make(POWER, [b, s])); front.push(k.make(POWER, [b, k.with_value(e, x, ZERO)?])) }
+        else { own.push(f) }
+    }
+    let (c, q, numbers) = (k.make(TIMES, own), k.product_term(w)?, Vec.new<Fraction>())
+    for i in 0..90i64 { let .Some(v) = k.rational(k.with_value(c, x, k.whole(first + i))?) else { return .None }; numbers.push(v.clone()) }
+    if q == ZERO { return .Some(k.product_term([k.make(TIMES, front), if first == 0 { k.fraction(numbers[0].clone()) } else { ZERO }])?) }
+    let .Some(rule) = k.rule_behind(numbers)? else { return .None }
+    if k.near(q)? is .Some(z) {
+        let gone = k.near(k.make(ABS, [k.evaluate(k.make(TIMES, [k.with_value(c, x, k.whole(first + 460))?, k.make(POWER, [k.with_value(c, x, k.whole(first + 400))?, MINUS_ONE])]))?]))?
+        if gone is .Some(g) && std.f64.pow(g.re, 1.0 / 60.0) * z.size() >= 0.9999 { return .None }
+    }
+    // `N/D` with `D = 1-r1*w-..` and the first few terms of `c*D` above it
+    let above: Vec<Term> = []
+    for i in 0..rule.len() - 1 { let s = Fraction.small(0); for j in 0..i + 1 { s = s.add(rule[j].mul(numbers[i - j])) }; above.push(k.make(TIMES, [k.fraction(s), k.make(POWER, [q, k.whole(i.to_i64())])])) }
+    let below = [k.make(TIMES, [k.fraction(rule[j].clone()), k.make(POWER, [q, k.whole(j.to_i64())])]) for j in 0..rule.len()]
+    let sum = k.evaluate(k.make(TIMES, [k.make(TIMES, front), k.make(POWER, [q, a]), k.expanded(k.make(PLUS, above))?, k.make(POWER, [k.expanded(k.make(PLUS, below))?, MINUS_ONE])]))?
+    .Some(k.on_one_line(sum)?)
+}
+/// The shortest `1, -r1, -r2, ..` with `c(k)-r1*c(k-1)-.. = 0` for all of these numbers. Nothing if it takes more than a third of them to say it.
+fn Kernel.rule_behind(mut k: Kernel, s: [Fraction]) -> Option<Vec<Fraction>> fails { GivenUp } {
+    let (c, b, l, m, d): (Vec<Fraction>, Vec<Fraction>, u64, u64, Fraction) = ([Fraction.small(1)], [Fraction.small(1)], 0, 1, Fraction.small(1))
+    for n in 0..s.len {
+        k.count_step()?
+        let gap = s[n].clone()
+        for i in 1..l + 1 { if i < c.len() { gap = gap.add(c[i].mul(s[n - i])) } }
+        if gap.is_zero() { m += 1; continue }
+        let (before, q) = (c.clone(), gap.div(d))
+        while c.len() < b.len() + m { c.push(Fraction.small(0)) }
+        for i in 0..b.len() { c[i + m] = c[i + m].sub(q.mul(b[i])) }
+        if 2 * l <= n { l = n + 1 - l; b = before; d = gap; m = 1 } else { m += 1 }
+    }
+    if 3 * l > s.len { return .None }
+    while c.len() < l + 1 { c.push(Fraction.small(0)) }
+    c.truncate(l + 1)
+    .Some(c)
+}
+
+/// From 1 on: `f(k)/k^s` for a function of the divisors of `k`, as products of zeta functions. They have a sum if each of these has one.
+fn Kernel.sum_over_divisors(mut k: Kernel, y: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let (s, front, sigma, other): (Term, Vec<Term>, Vec<Term>, Option<Term>) = (ZERO, [], [], .None)
+    for f in k.args_of(y, TIMES) {
+        let (b, e) = k.base_and_exponent(f)
+        if !k.has_part(f, x) { front.push(f) }
+        else if b == x && !k.has_part(e, x) { s = k.difference(s, e)? }
+        else if k.what(b) == DIVISOR_SIGMA && k.len(b) == 2 && k.arg(b, 1) == x && !k.has_part(k.arg(b, 0), x) && k.small(e) is .Some(n) && n > 0 && n < 3 { for _ in 0..n { sigma.push(k.arg(b, 0)) } }
+        else if other is .None { other = .Some(f) } else { return .None }
+    }
+    let (above, below): (Vec<Term>, Vec<Term>) = ([s], [])
+    if other is .Some(f) {
+        let moebius = k.make(MOEBIUS_MU, [x])
+        if !sigma.is_empty() { return .None }
+        if f == moebius { above = []; below = [s] } else if f == k.make(ABS, [moebius]) || f == k.make(POWER, [moebius, TWO]) { below = [k.product_term([TWO, s])?] } else if f == k.make(EULER_PHI, [x]) { above = [k.difference(s, ONE)?]; below = [s] } else { return .None }
+    } else if sigma.len() == 1 { above.push(k.difference(s, sigma[0])?) } else if sigma.len() == 2 {
+        let both = k.sum_term(sigma)?
+        for v in [sigma[0], sigma[1], both] { above.push(k.difference(s, v)?) }
+        below = [k.difference(k.product_term([TWO, s])?, both)?]
+    } else { return .None }
+    for v in above { if k.near(v)? is .Some(z) && z.re <= 1.0 { return .None } }
+    for v in above { front.push(k.make(ZETA, [v])) }
+    for v in below { if k.near(v)? is .Some(z) && z.re <= 1.0 { return .None }; front.push(k.make(POWER, [k.make(ZETA, [v]), MINUS_ONE])) }
+    .Some(k.evaluate(k.make(TIMES, front))?)
+}
+
+/// What stands in a sum of `k`, from which number, and what that sum is, for the letters of the pattern, where `n` is the last index.
+const HARMONIC_SUMS: [(str, i64, str, str); 5] = [
+    ("HarmonicNumber(k)*k^q_", 1, "q<-1&&q>-30&&IntegerQ(q)", "(1-q/2)*Zeta(1-q)-Sum(Zeta(j+1)*Zeta(-q-j),{j,1,-q-2})/2"), ("HarmonicNumber(k)^2/k^2", 1, "True", "17/360*Pi^4"), ("HarmonicNumber(k,2)/k^3", 1, "True", "Pi^2*Zeta(3)/2-9/2*Zeta(5)")
+    ("(-1)^k*HarmonicNumber(k)/k!", 0, "True", "(EulerGamma-ExpIntegralEi(1))/E"), ("x_^k*HarmonicNumber(k)/k!", 0, "True", "E^x*(EulerGamma+Gamma(0,x)+Log(x))")
+]
+const SUMS_TO_A_LETTER: [(str, i64, str, str); 11] = [
+    ("StirlingS2(n_,k)", 0, "True", "BellB(n)"), ("StirlingS2(n_,k)*x_^k", 0, "True", "BellB(n,x)"), ("Subfactorial(k)*Binomial(n_,k)", 0, "True", "n!"), ("CatalanNumber(k)*CatalanNumber(-k+n_)", 0, "True", "CatalanNumber(1+n)"), ("Fibonacci(k)^2", 0, "True", "Fibonacci(n)*Fibonacci(1+n)")
+    ("Fibonacci(k)^2", 1, "True", "Fibonacci(n)*Fibonacci(1+n)"), ("Fibonacci(2*k)", 1, "True", "-1+Fibonacci(1+2*n)"), ("Fibonacci(2*k)", 0, "True", "-1+Fibonacci(1+2*n)"), ("k*Fibonacci(k)", 1, "True", "2+n*Fibonacci(2+n)-Fibonacci(3+n)"), ("x_^k/k!", 0, "True", "E^x*Gamma(1+n,x)/n!")
+    ("Binomial(n_,k)*x_^k*y_^(n_-k)", 0, "True", "(x+y)^n")
+]
+/// The sum from `a` to `b`, if one of these lines fits.
+fn Kernel.sum_like_known(mut k: Kernel, y: Term, x: Term, a: Term, b: Term, table: [(str, i64, str, str)]) -> Option<Term> fails { GivenUp } {
+    let (outside, inside) = k.without_letter(y, x)
+    for (left, from, when, right) in table {
+        // What is 0 at 0 may as well begin at 1.
+        if k.small(a) != .Some(from) && !(from == 0 && a == ONE && left.contains("HarmonicNumber")) { continue }
+        let .Some(names) = k.matching(k.evaluate(k.fill(k.read(left) ?? ZERO, [(k.name("k"), x)]))?, inside)? else { continue }
+        if names.any({ n => k.has_part(n.1, x) }) || names.any({ n => n.0 == k.name("n") && n.1 != b }) { continue }
+        let all = [v for v in names]
+        all.push((k.name("n"), b))
+        if k.evaluate(k.fill(k.read(when) ?? ZERO, all))? != Term.of(TRUE) { continue }
+        return .Some(k.evaluate(k.make(TIMES, [outside, k.fill(k.read(right) ?? ZERO, all)]))?)
+    }
+    .None
+}
+
+/// `c(k)*(Zeta(s*k+t)-1)`, or without the `-1`: as `Zeta(u)` is the sum of `1/m^u` it is that of `c(k)/m^(s*k+t)` by `k` first, and then by `m` from 2 on, or from 1 on.
+fn Kernel.sum_of_zetas(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    let (factors, m) = (k.args_of(y, TIMES), k.name("m "))
+    let .Some(i) = factors.find_index({ f => k.has_part(f, Term.of(ZETA)) }) else { return .None }
+    let (z, less) = (factors[i], k.what(factors[i]) == PLUS && k.len(factors[i]) == 2 && k.arg(factors[i], 0) == MINUS_ONE)
+    if less { z = k.arg(z, 1) }
+    if k.what(z) != ZETA || k.len(z) != 1 { return .None }
+    let .Some(s) = k.linear_slope(k.arg(z, 0), x)? else { return .None }
+    // Each of them needs a value of its own.
+    if k.small(s) is .None || (k.small(s) ?? 0) < 1 || k.near(k.with_value(k.arg(z, 0), x, a)?)? is .None || (k.near(k.with_value(k.arg(z, 0), x, a)?)? is .Some(v) && v.re <= 1.0) { return .None }
+    let inner = k.product_term([k.make(TIMES, [factors[j] for j in 0..factors.len() if j != i]), k.make(POWER, [m, k.make(TIMES, [MINUS_ONE, k.arg(z, 0)])])])?
+    // For the first `m` the terms have to get smaller: that is the largest one.
+    let .Some(q) = k.limit_to(k.evaluate(k.make(TIMES, [k.with_value(inner, x, k.make(PLUS, [x, ONE]))?, k.make(POWER, [inner, MINUS_ONE])]))?, x, k.make(DIRECTED_INFINITY, [ONE]), 1)? else { return .None }
+    if k.near(k.with_value(q, m, if less { TWO } else { ONE })?)? is .Some(v) && v.size() >= 1.0 - v.off { return .None }
+    let .Some(g) = k.sum_without_end(inner, x, a)? else { return .None }
+    if k.has_part(g, x) || k.has_part(g, Term.of(SUM)) { return .None }
+    let w = k.on_one_line(g)?
+    if k.sum_without_end(w, m, if less { TWO } else { ONE })? is .Some(v) && k.is_finite(v) { .Some(v) } else if k.sum_of_logarithms(g, m, if less { TWO } else { ONE })? is .Some(v) { .Some(v) } else { .None }
+}
+
+/// Logarithms of quotients of polynomials times polynomials, and a quotient of polynomials that takes away what does not get smaller: `Log(1+1/k)-1/k`. The sum up to `n` is known: of `Log(k+c)` by `LogGamma`, and of `k*Log(k)` and `k^2*Log(k)` but for a constant.
+/// Its limit is the sum without an end.
+fn Kernel.sum_of_logarithms(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    let (n, rational, logs, .Some(from)) = (k.name("last "), Vec.new<Term>(), Vec.new<(Term, Term)>(), k.small(a)) else { return .None }
+    // With `(-1)^k` before it each two neighbours are one term.
+    let factors = k.args_of(y, TIMES)
+    if factors.find_index({ f => k.is_power(f) && k.arg(f, 0) == MINUS_ONE && k.arg(f, 1) == x }) is .Some(i) {
+        let rest = k.evaluate(k.make(TIMES, [factors[j] for j in 0..factors.len() if j != i]))?
+        if k.what(rest) == PLUS || k.limit_to(rest, x, k.make(DIRECTED_INFINITY, [ONE]), 1)? != .Some(ZERO) { return .None }
+        let pair = k.evaluate(k.make(PLUS, [k.with_value(rest, x, k.make(PLUS, [a, k.make(TIMES, [TWO, x])]))?, k.make(TIMES, [MINUS_ONE, k.with_value(rest, x, k.make(PLUS, [a, ONE, k.make(TIMES, [TWO, x])]))?])]))?
+        let .Some(z) = k.sum_of_logarithms(pair, x, ZERO)? else { return .None }
+        return .Some(k.product_term([k.whole(if from % 2 == 0 { 1 } else { -1 }), z])?)
+    }
+    for t in k.args_of(k.expanded(k.with_logarithms(y))?, PLUS) {
+        if k.quotient_in(t, x)? is .Some(_) { rational.push(t); continue }
+        let factors = k.args_of(t, TIMES)
+        let .Some(i) = factors.find_index({ f => k.what(f) == LOG && k.len(f) == 1 }) else { return .None }
+        logs.push((k.make(TIMES, [factors[j] for j in 0..factors.len() if j != i]), k.arg(factors[i], 0)))
+    }
+    if logs.is_empty() { return .None }
+    if rational.is_empty() && logs.all({ l => !k.has_part(l.0, x) }) && k.logarithm_of_product(logs, x, a)? is .Some(z) { return .Some(z) }
+    // `p(x)*Log(x)`, with all logarithms of `x+c` moved to that of `x`, and what that leaves over at both ends
+    let (moved, all): (Vec<Term>, Vec<Term>) = ([], [])
+    for (p, r) in logs {
+        let .Some((q, o)) = k.quotient_in(r, x)? else { return .None }
+        for (poly, up) in [(q.numerator().to_owned(), 1i64), (q.denominator().to_owned(), -1)] {
+            let parts = poly.factors(o.limits)?
+            all.push(k.make(TIMES, [k.whole(up), k.make(LOG, [k.number(.Whole { n: parts.number.clone() })]), k.make(SUM, [p, k.make(LIST, [x, a, n])])]))
+            for f in parts.list {
+                let (c, times) = (o.coefs(f.base), k.whole(up * f.exponent.to_i64()))
+                if c.degree() == 0 { all.push(k.make(TIMES, [times, k.make(LOG, [k.from_poly(f.base, o.ls)?]), k.make(SUM, [p, k.make(LIST, [x, a, n])])])); continue }
+                if c.degree() > 1 { return .None }
+                let (lead, shift) = (k.from_ratio(c.list[1], o.ls)?, k.from_ratio(c.list[0].div(c.list[1], o.limits)?, o.ls)?)
+                if lead != ONE { all.push(k.make(TIMES, [times, k.make(LOG, [lead]), k.make(SUM, [p, k.make(LIST, [x, a, n])])])) }
+                if k.small(shift) is .Some(s) {
+                    if s.abs() > 50 || from + s < 1 { return .None }
+                    let g = k.expanded(k.make(TIMES, [times, k.with_value(p, x, k.make(PLUS, [x, k.whole(-s)]))?]))?
+                    moved.push(g)
+                    // From `a+s` to `n+s` instead of from 1 to `n`
+                    for j in 1..from + s { all.push(k.make(TIMES, [MINUS_ONE, k.with_value(g, x, k.whole(j))?, k.make(LOG, [k.whole(j)])])) }
+                    for j in 1..s.abs() + 1 { let at = k.make(PLUS, [n, k.whole(if s > 0 { j } else { 1 - j })]); all.push(k.make(TIMES, [k.whole(if s > 0 { 1 } else { -1 }), k.with_value(g, x, at)?, k.make(LOG, [at])])) }
+                } else {
+                    if k.has_part(p, x) { return .None }
+                    all.push(k.make(TIMES, [times, p, k.make(PLUS, [k.make(LOG_GAMMA, [k.make(PLUS, [n, ONE, shift])]), k.make(TIMES, [MINUS_ONE, k.make(LOG_GAMMA, [k.make(PLUS, [a, shift])])])])]))
+                }
+            }
+        }
+    }
+    let together = if moved.is_empty() { ZERO } else { k.expanded(k.make(PLUS, moved))? }
+    let coefs = k.coefficients_of(together, x)?
+    if coefs.len() > 3 || coefs.is_empty() && together != ZERO { return .None }
+    for j in 0..coefs.len() { all.push(k.make(TIMES, [coefs[j], k.fill(k.evaluate(k.read(["LogGamma(1+#)", "Log(Glaisher)+(#^2/2+#/2+1/12)*Log(#)-#^2/4", "Zeta(3)/(4*Pi^2)+(#^3/3+#^2/2+#/6)*Log(#)-#^3/9+#/12"][j]) ?? ZERO)?, [(k.make(SLOT, [ONE]), n)])])) }
+    if !rational.is_empty() { let .Some(z) = k.sum_between(k.sum_term(rational)?, x, a, n)? else { return .None }; if k.has_part(z, Term.of(SUM)) { return .None }; all.push(z) }
+    let .Some(l) = k.limit_to(k.evaluate(k.make(PLUS, all))?, n, k.make(DIRECTED_INFINITY, [ONE]), 1)? else { return .None }
+    if k.is_finite(l) { .Some(k.expanded(l)?) } else { .None }
+}
+/// With `ArcTanh(u)` as `(Log(1+u)-Log(1-u))/2` and each logarithm of one quotient
+fn Kernel.with_logarithms(mut k: Kernel, t: Term) -> Term {
+    if k.what(t) == ARC_TANH && k.len(t) == 1 { return k.make(TIMES, [HALF, k.make(LOG, [k.make(TIMES, [k.make(PLUS, [ONE, k.arg(t, 0)]), k.make(POWER, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, k.arg(t, 0)])]), MINUS_ONE])])])]) }
+    if k.what(t) != PLUS && k.what(t) != TIMES { return t }
+    k.apply(k.head(t), [k.with_logarithms(b) for b in k.args(t)])
+}
+/// The logarithm of a product without an end, if all of these have the same factor before them, or its opposite.
+fn Kernel.logarithm_of_product(mut k: Kernel, logs: [(Term, Term)], x: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    let all: Vec<Term> = []
+    for (c, r) in logs { let q = k.evaluate(k.make(TIMES, [c, k.make(POWER, [logs[0].0, MINUS_ONE])]))?; let .Some(e) = k.small(q) else { return .None }; all.push(k.make(POWER, [r, k.whole(e)])) }
+    let .Some(p) = k.product_between(k.on_one_line(k.evaluate(k.make(TIMES, all))?)?, x, a, k.make(DIRECTED_INFINITY, [ONE]))? else { return .None }
+    if k.has_part(p, Term.of(PRODUCT)) || p == ZERO || !k.is_finite(p) { .None } else { .Some(k.evaluate(k.make(TIMES, [logs[0].0, k.make(LOG, [p])]))?) }
+}
+
+/// Every `s`-th term from `a` on, without an end: with `u^k` before the terms, and the `s` roots of 1 for `u`, all sums together are `s` times that.
+fn Kernel.sum_in_steps(mut k: Kernel, y: Term, x: Term, a: Term, s: i64) -> Option<Term> fails { GivenUp } {
+    if s < 2 || s > 12 { return .None }
+    let u = k.name("turn of x ")
+    let .Some(f) = k.sum_without_end(k.evaluate(k.make(TIMES, [y, k.make(POWER, [u, x])]))?, x, a)? else { return .None }
+    if k.has_part(f, Term.of(SUM)) || !k.is_finite(f) { return .None }
+    let all: Vec<Term> = []
+    for j in 0..s {
+        let turn = k.evaluate(k.make(POWER, [Term.of(EULER), k.make(TIMES, [k.fraction(Fraction.small(2 * j, s)), I, Term.of(PI)])]))?
+        let z = k.with_value(f, u, turn)?
+        if !k.is_finite(z) { return .None }
+        all.push(k.make(TIMES, [k.make(POWER, [turn, k.make(TIMES, [MINUS_ONE, a])]), z]))
+    }
+    let sum = k.product_term([k.fraction(Fraction.small(1, s)), k.make(PLUS, all)])?
+    .Some(if k.has_no_i(sum) { sum } else { k.expanded(k.in_other_form(EXP_TO_TRIG, sum)?)? })
+}
+/// A sum without limits is one but for a constant: with polygamma functions for harmonic numbers, and for a sine without what does not depend on `x`.
+fn Kernel.in_steps_of_one(mut k: Kernel, z: Term, x: Term) -> Term fails { GivenUp } {
+    if !k.has_part(z, Term.of(HARMONIC_NUMBER)) { return z }
+    let args = k.args(z)
+    if k.what(z) == HARMONIC_NUMBER && args.len() == 1 { return k.make(POLY_GAMMA, [ZERO, k.sum_term([args[0], ONE])?]) }
+    if k.what(z) == HARMONIC_NUMBER && args.len() == 2 && k.small(args[1]) is .Some(m) && m > 1 && m < 20 { return k.product_term([k.fraction(Fraction.of(Whole.of(if m % 2 == 0 { -1 } else { 1 }), factorial((m - 1).to_u64()) ?? Whole.of(1))), k.make(POLY_GAMMA, [k.whole(m - 1), k.sum_term([args[0], ONE])?])])? }
+    for i in 0..args.len() { args[i] = k.in_steps_of_one(args[i], x)? }
+    k.evaluate(k.apply(k.head(z), args))?
+}

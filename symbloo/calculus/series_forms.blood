@@ -1,0 +1,131 @@
+/// What a series is beside its powers: where its rest begins, what it is where the function has another form on each side, and what is assumed about its letters.
+// Where the rest begins if there are fractions among the powers, and what has no series, follows SeriesFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `{x, a, n}` or `x->a`. Otherwise it is said what is wrong with it.
+fn Kernel.is_range_of_series(mut k: Kernel, r: Term) -> bool {
+    let list = k.what(r) == LIST && k.len(r) == 3
+    if !list && !k.is_rule(r) { return false }
+    if !k.is_variable(k.arg(r, 0)) { k.say("Series::ivar: ${k.shown(k.arg(r, 0))} is not a valid variable."); return false }
+    if list && k.small_power(k.arg(r, 2)) is .None { k.say("Series::serlim: Series order specification ${k.shown(k.arg(r, 2))} is not a machine-sized integer."); return false }
+    true
+}
+/// Without the calls of `Series` by `x` in it that have no number for how far they go: each of them is as good as its function. Nothing if there is none.
+fn Kernel.without_open_series(mut k: Kernel, t: Term, x: Term) -> Option<Term> {
+    if !k.has_part(t, Term.of(SERIES)) { return .None }
+    if k.what(t) == SERIES && k.len(t) == 2 && k.len(k.arg(t, 1)) > 0 && k.arg(k.arg(t, 1), 0) == x { return .Some(k.arg(t, 0)) }
+    let (args, any) = (k.args(t), false)
+    for i in 0..args.len() { if k.without_open_series(args[i], x) is .Some(u) { args[i] = u; any = true } }
+    if any { .Some(k.apply(k.head(t), args)) } else { .None }
+}
+/// With what is assumed: which side of the place counts, and which signs the letters have. What is found has to be the same for two choices of numbers for these.
+fn Kernel.series_assumed(mut k: Kernel, y: Term, ranges: [Term], assumed: Term) -> Option<Term> fails { GivenUp } {
+    let (x, letters) = (k.arg(ranges[0], 0), Vec.new<(Term, Term)>())
+    let side = if k.is_beyond(assumed, x, k.arg(ranges[0], 1))? is .Some(above) { if above { 1i64 } else { -1 } } else { 0 }
+    let call: Vec<Term> = [y]
+    for r in ranges { call.push(r) }
+    call.push(k.make(RULE, [Term.of(ASSUMPTIONS), assumed]))
+    if k.for_all_signs(k.make(SERIES, call), assumed)? is .Some(z) && k.what(z) != SERIES { return .Some(z) }
+    k.collect_letters(assumed, mut letters)
+    letters.retain({ l => l.0 != x })
+    if letters.is_empty() { return k.series(y, ranges, side)? }
+    let found: Option<Term> = .None
+    for i in 0..4u64 {
+        let values = k.numbers_above(letters, [], i)?
+        if !k.fits(assumed, values)? { continue }
+        let before = std.mem.replace(mut k.work.given, values)
+        let one = try k.series(y, ranges, side)
+        k.work.given = before
+        let .Some(s) = one? else { return .None }
+        if found is .Some(z) { return if s == z { found } else { .None } }
+        found = .Some(s)
+    }
+    .None
+}
+
+/// The series of `y` from its expansion, with a rest that begins where a power of `y` can stand next. Of one without a number `n` of terms there is only the first.
+fn Kernel.series_in_full(mut k: Kernel, y: Term, z: Expansion, x: Term, a: Term, n: i64, whole: bool) -> Option<Term> fails { GivenUp } {
+    // What is only a number on both sides, as `If(x>2, x, 5)` at 0, is that without a rest.
+    if z.to is .None && z.terms.all({ p => p.power == ZERO }) && (k.has_cases_by(y, x) || k.has_part(y, Term.of(CLIP))) { return .Some(if z.terms.is_empty() { ZERO } else { z.terms[0].of }) }
+    if z.terms.is_empty() { return if whole { k.series_data(z, x, a, n) } else { .None } }
+    let .Some(first) = k.rational(z.terms[0].power) else { return .None }
+    if !whole { return k.series_data(Expansion { terms: [z.terms[0]], to: if z.terms.len() > 1 { .Some(z.terms[1].power) } else { z.to } }, x, a, std.num.max(1, first.floor().to_i64() ?? 1)) }
+    // `O(x)^5` if it begins behind the last power that was asked for, but a root stays there: `x^(5/2)+O(x)^3`.
+    if first > Fraction.small(n) {
+        let root = !first.is_whole() && first < Fraction.small(n + 1)
+        return k.series_until(z, x, a, if root { first.add(Fraction.small(1, first.denominator().to_i64() ?? 1)) } else { first })
+    }
+    if z.terms.all({ p => k.whole_number(p.power) is .Some(_) }) && (z.to is .None || k.whole_number(z.to ?? ZERO) is .Some(_)) { return k.series_data(z, x, a, n) }
+    let to = k.end_by_steps(y, z, x, a, n)?
+    for p in z.terms { if k.rational(p.power) is .Some(e) && e > Fraction.small(n) { if e < to { to = e }; break } }
+    if z.to is .Some(e) && k.rational(e) is .Some(q) && q < to { to = q }
+    k.series_until(z, x, a, to)
+}
+/// Where the rest of a series up to the power `n` begins that has fractions for its powers: for a sum where the first rest of its parts does, and for `x^q*g` where that of `x^q` does, or that of `g` with `q` added.
+fn Kernel.end_by_steps(mut k: Kernel, y: Term, z: Expansion, x: Term, a: Term, n: i64) -> Fraction fails { GivenUp } {
+    let (args, base, end) = (k.args(y), k.series_base(x, a)?, Fraction.small(n + 1))
+    if k.is_finite(a) && (k.what(y) == PLUS || k.what(y) == TIMES && args.any({ b => k.base_and_exponent(b).0 == base && k.rational(k.base_and_exponent(b).1) is .Some(_) })) {
+        let (sum, shift, parts) = (k.what(y) == PLUS, Fraction.small(0), Vec.new<Term>())
+        for b in args { if !sum && k.base_and_exponent(b).0 == base && k.rational(k.base_and_exponent(b).1) is .Some(q) { shift = shift.add(q) } else { parts.push(b) } }
+        if !sum { end = end_of_power(shift, n); parts = [k.make(TIMES, parts)] }
+        for b in parts {
+            if !k.has_part(b, x) { continue }
+            // Divided by a power of `x` it is known as much farther.
+            let far = if shift.sign() < 0 { n - (shift.floor().to_i64() ?? 0) } else { n }
+            let .Some(w) = k.expansion_near(b, x, a, far)? else { continue }
+            let own = k.end_by_steps(b, w, x, a, far)?.add(shift)
+            if own < end { end = own }
+        }
+        return end
+    }
+    // Powers that differ by whole numbers belong together, and the lowest of them counts.
+    let lowest: Vec<Fraction> = []
+    for p in z.terms { if k.rational(p.power) is .Some(q) && !lowest.any({ l => l.sub(q).is_whole() }) { let own = end_of_power(q, n); if own < end { end = own }; lowest.push(q) } }
+    end
+}
+/// The next power behind `n` for `x^q` times a series: one that differs from `q` by a whole number, or for a `q` above 1 the next one with this denominator.
+fn end_of_power(q: Fraction, n: i64) -> Fraction {
+    if q.is_whole() { return Fraction.small(n + 1) }
+    if q > Fraction.small(1) { return Fraction.small(n).add(Fraction.small(1, q.denominator().to_i64() ?? 1)) }
+    let gap = q.sub(Fraction.small(q.floor().to_i64() ?? 0))
+    Fraction.small(n).add(gap)
+}
+
+/// Where a function has another form below the place than above it, or jumps there: both series, as `Piecewise`. The condition that holds at the place itself says on which side that counts.
+fn Kernel.series_of_both_sides(mut k: Kernel, y: Term, x: Term, a: Term, n: i64) -> Option<Term> fails { GivenUp } {
+    if !k.is_finite(a) || !k.has_cases_by(y, x) { return .None }
+    let all: Vec<Term> = []
+    for side in [-1i64, 1] {
+        let .Some(z) = k.expansion_near(y, x, a, n, side)? else { return .None }
+        let .Some(s) = k.series_in_full(y, z, x, a, n, true)? else { return .None }
+        all.push(s)
+    }
+    let here = k.chosen_at(y, x, a)?
+    let own: Option<Term> = if !k.has_part(here, x) { .Some(here) } else if k.expansion_near(here, x, a, n)? is .Some(z) { k.series_in_full(here, z, x, a, n, true)? } else { .None }
+    .Some(k.evaluate(k.piece(all[0], k.make(if own == .Some(all[0]) { LESS_EQUAL } else { LESS }, [x, a]), all[1]))?)
+}
+/// The form that is chosen where `x` is `a`. A condition that nobody can decide there is taken for one that does not hold.
+fn Kernel.chosen_at(mut k: Kernel, t: Term, x: Term, a: Term) -> Term fails { GivenUp } {
+    if !k.has_part(t, x) || !k.is_applied(t) { return t }
+    let args = k.args(t)
+    if k.what(t) == IF && args.len() == 3 { return if k.with_value(args[0], x, a)? == Term.of(TRUE) { k.chosen_at(args[1], x, a)? } else { k.chosen_at(args[2], x, a)? } }
+    if k.what(t) == WHICH { for i in 0..args.len() / 2 { if k.with_value(args[2 * i], x, a)? == Term.of(TRUE) { return k.chosen_at(args[2 * i + 1], x, a)? } } }
+    if k.what(t) == PIECEWISE && args.len() > 0 { for r in k.args_of(args[0], LIST) { if k.len(r) == 2 && k.with_value(k.arg(r, 1), x, a)? == Term.of(TRUE) { return k.chosen_at(k.arg(r, 0), x, a)? } }; return if args.len() > 1 { k.chosen_at(args[1], x, a)? } else { ZERO } }
+    for i in 0..args.len() { args[i] = k.chosen_at(args[i], x, a)? }
+    k.evaluate(k.apply(k.head(t), args))?
+}
+/// Whether `If`, `Which` or `Piecewise` decides something by `x` in it.
+fn Kernel.has_cases_by(k: Kernel, t: Term, x: Term) -> bool { k.has_part(t, x) && (k.what(t) == IF || k.what(t) == WHICH || k.what(t) == PIECEWISE || k.args(t).any({ b => k.has_cases_by(b, x) })) }
+
+/// What has no series and is given back as it is: real and imaginary parts, functions that nobody knows at infinity, and powers with letters within a sum.
+fn Kernel.stays_without_series(k: Kernel, y: Term, x: Term, a: Term) -> bool { k.is_simple_enough(y, x) && k.has_no_series(y, x, a, false) }
+fn Kernel.is_simple_enough(k: Kernel, t: Term, x: Term) -> bool {
+    !k.has_part(t, x) || t == x || (k.head(t).at >= KNOWN || match k.what(t) { PLUS | TIMES | POWER | RE | IM | ABS | CONJUGATE | CLIP => true, _ => false }) && k.args(t).all({ b => k.is_simple_enough(b, x) })
+}
+fn Kernel.has_no_series(k: Kernel, t: Term, x: Term, a: Term, inside: bool) -> bool {
+    if !k.has_part(t, x) || t == x { return false }
+    match k.what(t) { RE | IM | ABS | CONJUGATE | CLIP => return true, _ => {} }
+    if k.is_applied(t) && k.head(t).at >= KNOWN && !k.is_finite(a) { return true }
+    if k.is_power(t) && inside && !k.has_part(k.arg(t, 1), x) && !k.notes[k.arg(t, 1).at.to_u64()].numeric { return true }
+    k.args(t).any({ b => k.has_no_series(b, x, a, inside || k.what(t) == PLUS) })
+}

@@ -1,0 +1,47 @@
+/// Expansions of sums and products without an end, such as `Sum(x^(k^2)/(1-x)^k, {k, 0, Infinity})`: term by term, as long as these begin with low powers.
+// Which of them have one follows SeriesFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// More terms than this nobody waits for.
+const MOST_SERIES_TERMS: i64 = 400
+/// So many terms in a row have to begin with too high a power, and some others farther out as well.
+const QUIET_TERMS: i64 = 4
+
+/// `Sum(f, {k, a, b})` or `Product(..)` with `h` in `f`, where each end is a whole number or infinite, up to the power `a.many`. Nothing if the terms do not begin with higher and higher powers.
+fn Kernel.expansion_of_sum(mut k: Kernel, t: Term, mut a: Approach) -> Option<Expansion> fails { GivenUp } {
+    let (f, r, sum) = (k.arg(t, 0), k.arg(t, 1), k.what(t) == SUM)
+    if k.what(r) != LIST || k.len(r) < 2 || k.len(r) > 3 { return .None }
+    let (i, from, to) = (k.arg(r, 0), if k.len(r) == 3 { k.evaluate(k.arg(r, 1))? } else { ONE }, k.evaluate(k.arg(r, k.len(r) - 1))?)
+    let (up, down) = (k.make(DIRECTED_INFINITY, [ONE]), k.make(DIRECTED_INFINITY, [MINUS_ONE]))
+    if !k.is_name(i) || from != down && k.small(from) is .None || to != up && k.small(to) is .None || from != down && to != up { return .None }
+    let all = Expansion.constant(if sum { ZERO } else { ONE })
+    // Up from the first one, or down from the last one, or from 0 both ways
+    let ways: Vec<(i64, i64)> = if from == down && to == up { [(0, 1), (-1, -1)] } else if from == down { [(k.small(to) ?? 0, -1)] } else { [(k.small(from) ?? 0, 1)] }
+    for (start, way) in ways {
+        let (quiet, low, steady) = (0i64, -std.f64.INFINITY, 0i64)
+        for j in 0..MOST_SERIES_TERMS {
+            k.count_step()?
+            let .Some(x) = k.expansion(k.evaluate(k.fill(f, [(i, k.whole(start + way * j))]))?, mut a)? else { return .None }
+            let own = k.least_power_added(x, sum)?
+            all = if sum { k.add_expansions(all, x)? } else { k.multiply_expansions(all, x)? }
+            quiet = if own > a.many.to_f64() { quiet + 1 } else { 0 }
+            // Terms that go on with the same power have no such sum.
+            steady = if own <= low { steady + 1 } else { 0 }
+            if steady > 12 { return .None }
+            low = own
+            if quiet == QUIET_TERMS {
+                for far in [3i64, 9, 27, 60] { let .Some(z) = k.expansion(k.evaluate(k.fill(f, [(i, k.whole(start + way * (j + far)))]))?, mut a)? else { return .None }; if k.least_power_added(z, sum)? <= a.many.to_f64() { return .None } }
+                break
+            }
+            if j == MOST_SERIES_TERMS - 1 { return .None }
+        }
+    }
+    // What was left out begins behind this power; but a product can begin below 0.
+    let least = if sum { 0.0 } else if all.least() is .Some(e) { std.f64.min(k.power_size(e)?, 0.0) } else { 0.0 }
+    .Some(k.gathered(all.terms, k.smaller_power(all.to, .Some(k.whole(a.many + least.floor().to_i64())))?)?)
+}
+/// The first power that a term adds to a sum, or a factor to a product, where it is that of what it has more than 1.
+fn Kernel.least_power_added(mut k: Kernel, x: Expansion, sum: bool) -> f64 fails { GivenUp } {
+    let y = if sum { x.clone() } else { k.add_expansions(x, Expansion.constant(MINUS_ONE))? }
+    if y.least() is .Some(e) { k.power_size(e)? } else { std.f64.INFINITY }
+}

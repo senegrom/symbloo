@@ -1,0 +1,254 @@
+/// `SeriesCoefficient(f, {x, a, n})` for a letter `n`: a formula for what stands before every power, as `Piecewise`. It is found term by term, for quotients of polynomials from their simple fractions, and has to give the same as the expansion for the first few powers.
+// The forms of the results are those of SeriesFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// What stands before `u^n`: a `formula` for every `n` from `from` on, if there is one, and `single` values for a few numbers, which count more than that. With `parity` the formula only holds for even `n`, or for odd ones, and the others are 0. `late` is for
+/// functions that Symja writes with the value for 0 behind the formula, and `above` for those of them that begin with `n>0`; `to` is where the formula ends, if it does.
+struct GeneralTerm { from: i64 = 0, to: Option<i64> = .None, formula: Option<Term> = .None, singles: Vec<(i64, Term)> = [], parity: Option<i64> = .None, late: bool = false, above: bool = false }
+/// More single values than this, or a start farther away, are not written down.
+const MANY_SINGLES: i64 = 100
+
+/// Nothing if there is no formula that is known here.
+fn Kernel.general_coefficient(mut k: Kernel, f: Term, x: Term, a: Term, n: Term) -> Option<Term> fails { GivenUp } {
+    if !k.is_finite(a) || k.has_part(f, n) || k.has_part(a, x) || k.has_part(a, n) { return .None }
+    let u = k.name(SMALL)
+    let y = k.with_value(f, x, k.make(PLUS, [a, u]))?
+    let found = if k.power_of_line(y, u) is .Some((b, m)) { k.general_term_of_binomial(b, m, u, n)? } else { k.general_term(y, u, n)? }
+    let .Some(g) = found else { return .None }
+    // The first ones, and some before these, as the expansion has them
+    let start = std.num.min(g.from, g.singles.fold(0i64, { m, s => std.num.min(m, s.0) }))
+    if k.expansion_near(f, x, a, std.num.max(start, 0) + 4)? is .Some(z) {
+        for i in start - 1..std.num.max(start, 0) + 5 {
+            let own = ZERO
+            for p in z.terms { if p.power == k.whole(i) { own = p.of } }
+            let here = k.term_at(g, n, i)?
+            if own != here && k.are_apart(own, here)? { return .None }
+        }
+    }
+    .Some(k.general_term_written(g, n)?)
+}
+/// The value for the number `i`.
+fn Kernel.term_at(mut k: Kernel, g: GeneralTerm, n: Term, i: i64) -> Term fails { GivenUp } {
+    for s in g.singles { if s.0 == i { return s.1 } }
+    if g.formula is .Some(y) && i >= g.from && (g.to is .None || i <= (g.to ?? 0)) && (g.parity is .None || g.parity == .Some(around(i, 2))) { k.with_value(y, n, k.whole(i))? } else { ZERO }
+}
+/// As `Piecewise`: single values at the beginning stand before the formula, which begins behind them then, and so do those farther on.
+fn Kernel.general_term_written(mut k: Kernel, g: GeneralTerm, n: Term) -> Term fails { GivenUp } {
+    let (singles, from, rows) = (g.singles.clone(), g.from, Vec.new<(Term, Term)>())
+    singles.sort_by({ s, t => s.0.cmp(t.0) })
+    if g.formula is .None {
+        // A polynomial begins with its highest power.
+        singles.reverse()
+        for s in singles { if s.1 != ZERO { rows.push((s.1, k.make(EQUAL, [n, k.whole(s.0)]))) } }
+        return k.evaluate(k.cases_of(rows, ZERO))?
+    }
+    let y = g.formula ?? ZERO
+    if g.late && singles.len() == 1 && singles[0].0 == from - 1 {
+        rows = [(y, if g.above { k.make(GREATER, [n, k.whole(from - 1)]) } else { k.make(GREATER_EQUAL, [n, k.whole(from)]) }), (singles[0].1, k.make(EQUAL, [n, k.whole(from - 1)]))]
+        return k.evaluate(k.cases_of(rows, ZERO))?
+    }
+    while singles.any({ s => s.0 == from }) { from += 1 }
+    for s in singles { if s.1 != ZERO || s.0 > from { rows.push((s.1, k.make(EQUAL, [n, k.whole(s.0)]))) } }
+    let when = if g.to is .Some(e) { k.make(LESS_EQUAL, [k.whole(from), n, k.whole(e)]) } else { k.make(GREATER_EQUAL, [n, k.whole(from)]) }
+    rows.push((y, if g.parity is .Some(p) { k.make(AND, [k.make(EQUAL, [k.make(MOD, [n, TWO]), k.whole(p)]), when]) } else { when }))
+    k.evaluate(k.cases_of(rows, ZERO))?
+}
+
+fn Kernel.general_term(mut k: Kernel, y: Term, u: Term, n: Term) -> Option<GeneralTerm> fails { GivenUp } {
+    k.count_step()?
+    if !k.has_part(y, u) { return if k.is_finite(y) { .Some(GeneralTerm { singles: [(0, y)] }) } else { .None } }
+    if k.quotient_in(y, u)? is .Some((r, o)) { return k.general_term_of_quotient(r, o, u, n)? }
+    if k.general_term_of_function(y, u, n)? is .Some(g) { return .Some(g) }
+    // All quotients of polynomials together, and the others one by one
+    let sum = k.expanded(y)?
+    let waves = [SIN, COS, SINH, COSH].any({ w => k.has_part(sum, Term.of(w)) })
+    if waves && k.what(sum) != PLUS {
+        // Sines beside exponentials as exponentials, and several sines as a sum of single ones
+        let other = if k.has_powers_with(sum, u) || k.has_part(sum, Term.of(SINH)) || k.has_part(sum, Term.of(COSH)) { k.expanded(k.with_exponentials(sum, u)?)? } else { k.expanded(k.in_other_form(TRIG_REDUCE, sum)?)? }
+        if other != sum { sum = other }
+    }
+    if k.what(sum) == PLUS && sum != y {
+        let (quotients, all) = (Vec.new<Term>(), Vec.new<GeneralTerm>())
+        for t in k.args(sum) { if k.quotient_in(t, u)? is .Some(_) || !k.has_part(t, u) { quotients.push(t) } else { let .Some(g) = k.general_term(t, u, n)? else { return .None }; all.push(g) } }
+        if !quotients.is_empty() { let .Some(g) = k.general_term(k.sum_term(quotients)?, u, n)? else { return .None }; all.push(g) }
+        return k.general_terms_added(all, n)?
+    }
+    if k.what(y) == PLUS {
+        let (quotients, all) = (Vec.new<Term>(), Vec.new<GeneralTerm>())
+        for t in k.args(y) { if k.quotient_in(t, u)? is .Some(_) { quotients.push(t) } else { let .Some(g) = k.general_term(t, u, n)? else { return .None }; all.push(g) } }
+        if !quotients.is_empty() { let .Some(g) = k.general_term(k.sum_term(quotients)?, u, n)? else { return .None }; all.push(g) }
+        return k.general_terms_added(all, n)?
+    }
+    // A number and a power of `u` before one function
+    let ((outside, inside), by, left) = (k.without_letter(y, u), 0i64, Vec.new<Term>())
+    for f in k.args_of(inside, TIMES) { let (b, e) = k.base_and_exponent(f); if b == u && k.small(e) is .Some(m) && m.abs() < MANY_SINGLES { by += m } else { left.push(f) } }
+    if left.len() != 1 || outside == ONE && by == 0 { return .None }
+    let .Some(g) = k.general_term(left[0], u, n)? else { return .None }
+    g.from += by
+    if g.formula is .Some(z) { g.formula = .Some(k.product_term([outside, k.with_value(z, n, k.make(PLUS, [n, k.whole(-by)]))?])?) }
+    for i in 0..g.singles.len() { g.singles[i] = (g.singles[i].0 + by, k.product_term([outside, g.singles[i].1])?) }
+    if g.parity is .Some(p) { g.parity = .Some(around(p + by, 2)) }
+    if by != 0 { g.late = false }
+    .Some(g)
+}
+fn Kernel.has_powers_with(k: Kernel, t: Term, u: Term) -> bool { k.is_power(t) && k.has_part(k.arg(t, 1), u) || k.args(t).any({ a => k.has_powers_with(a, u) }) }
+/// The sum: the formulas together from where the last one of them begins, and single values before that and wherever one of them has some.
+fn Kernel.general_terms_added(mut k: Kernel, all: Vec<GeneralTerm>, n: Term) -> Option<GeneralTerm> fails { GivenUp } {
+    if all.len() == 1 { return .Some(all[0].clone()) }
+    let (parity, from, places) = (Option<i64>.None, std.i64.MIN, Vec.new<i64>())
+    for g in all { if g.formula is .Some(_) { if g.parity is .Some(_) { return .None }; from = std.num.max(from, g.from) } }
+    for g in all { for s in g.singles { if !places.contains(s.0) { places.push(s.0) } }; if g.formula is .Some(_) { if from - g.from > MANY_SINGLES { return .None }; for i in g.from..from { if !places.contains(i) { places.push(i) } } } }
+    let singles: Vec<(i64, Term)> = []
+    for i in places { let values = [k.term_at(g, n, i)? for g in all]; singles.push((i, k.sum_term(values)?)) }
+    if from == std.i64.MIN { return .Some(GeneralTerm { singles }) }
+    let terms = [g.formula ?? ZERO for g in all if g.formula is .Some(_)]
+    let late = all.all({ g => g.late || g.formula is .None }) && singles.len() == 1 && singles[0].0 == from - 1
+    .Some(GeneralTerm { from, formula: .Some(k.on_one_line_by_factorials(terms)?), singles, parity, late, above: late && all.any({ g => g.above }) })
+}
+/// A sum with one denominator for all terms that have the same factorials.
+fn Kernel.on_one_line_by_factorials(mut k: Kernel, terms: Vec<Term>) -> Term fails { GivenUp } {
+    let groups: Vec<(Term, Vec<Term>)> = []
+    for t in terms {
+        let (below, above): (Vec<Term>, Vec<Term>) = ([], [])
+        for f in k.args_of(t, TIMES) { let (b, e) = k.base_and_exponent(f); if k.what(b) == FACTORIAL && k.is_negative(e) { below.push(f) } else { above.push(f) } }
+        let d = k.make(TIMES, below)
+        if groups.find_index({ g => g.0 == d }) is .Some(i) { groups[i].1.push(k.make(TIMES, above)) } else { groups.push((d, [k.make(TIMES, above)])) }
+    }
+    let all: Vec<Term> = []
+    for g in groups {
+        let sum = k.sum_term(g.1)?
+        // Powers of numbers stay as they are, and only what all of them have in common goes before.
+        if g.1.len() > 1 { let (part, front) = k.without_content(sum)?; sum = if k.has_letters_below(sum) { k.on_one_line(sum)? } else { k.make(TIMES, [front, part]) } }
+        all.push(k.product_term([g.0, sum])?)
+    }
+    k.sum_term(all)?
+}
+
+/// Whether a power in it has a base that is no number.
+fn Kernel.has_letters_below(k: Kernel, t: Term) -> bool { k.is_power(t) && !k.notes[k.arg(t, 0).at.to_u64()].numeric || k.args(t).any({ a => k.has_letters_below(a) }) }
+/// The base and the exponent of `(c*u+d)^m` for a whole `m` above 1, and a `d` that is not 0.
+fn Kernel.power_of_line(k: Kernel, y: Term, u: Term) -> Option<(Term, i64)> { if k.is_power(y) && k.small(k.arg(y, 1)) is .Some(m) && m > 1 && k.what(k.arg(y, 0)) == PLUS { .Some((k.arg(y, 0), m)) } else { .None } }
+/// `Binomial(m, n)*c^n*d^(m-n)` for `n` from 0 to `m`
+fn Kernel.general_term_of_binomial(mut k: Kernel, b: Term, m: i64, u: Term, n: Term) -> Option<GeneralTerm> fails { GivenUp } {
+    let (.Some(c), d, top) = (k.linear_slope(b, u)?, k.with_value(b, u, ZERO)?, k.whole(m)) else { return if m <= 20 { k.general_term(k.make(POWER, [b, k.whole(m)]), u, n)? } else { .None } }
+    .Some(GeneralTerm { to: .Some(m), formula: .Some(k.product_term([k.make(POWER, [c, n]), k.make(POWER, [d, k.make(PLUS, [top, k.make(TIMES, [MINUS_ONE, n])])]), k.make(BINOMIAL, [top, n])])?) })
+}
+
+/// A polynomial has single values, and a simple fraction `c/(u-r)^m` is `c*(-1)^m*Binomial(n+m-1, m-1)/r^(n+m)`.
+fn Kernel.general_term_of_quotient(mut k: Kernel, r: Ratio, o: InLetter, u: Term, n: Term) -> Option<GeneralTerm> fails { GivenUp } {
+    let .Some(parts) = o.fractions(r)? else { return .None }
+    let all: Vec<GeneralTerm> = []
+    if parts.whole.list.len().to_i64() > MANY_SINGLES { return .None }
+    let singles: Vec<(i64, Term)> = []
+    for i in 0..parts.whole.list.len() { let c = k.from_ratio(parts.whole.list[i], o.ls)?; if c != ZERO { singles.push((i.to_i64(), c)) } }
+    if !singles.is_empty() { all.push(GeneralTerm { singles }) }
+    for p in parts.parts {
+        let (base, m) = (o.coefs(p.base), p.times.to_i64())
+        if base.degree() == 1 {
+            let (lead, c) = (k.from_ratio(base.list[1], o.ls)?, k.from_ratio(p.above.list[0], o.ls)?)
+            let root = k.from_ratio(base.list[0].div(base.list[1], o.limits)?.neg(), o.ls)?
+            if root == ZERO { all.push(GeneralTerm { singles: [(-m, k.product_term([c, k.make(POWER, [lead, k.whole(-m)])])?)] }); continue }
+            let choose: Vec<Term> = [k.make(PLUS, [n, k.whole(i)]) for i in 1..m]
+            let rising = if m > 1 { k.expanded(k.product_term(choose)?)? } else { ONE }
+            let front = k.product_term([c, k.make(POWER, [lead, k.whole(-m)]), k.make(POWER, [MINUS_ONE, k.whole(m)]), k.make(POWER, [k.make(FACTORIAL, [k.whole(m - 1)]), MINUS_ONE])])?
+            // Of a fraction `p/q` it is `(q/p)^n`, and the rest is a number.
+            let power = if k.rational(root) is .Some(q) && !(q.is_whole() && !q.abs().is_one()) { k.make(TIMES, [k.make(POWER, [root, k.whole(-m)]), k.make(POWER, [k.fraction(q.inverse()), n])]) } else { k.make(POWER, [root, k.make(PLUS, [k.whole(-m), k.make(TIMES, [MINUS_ONE, n])])]) }
+            all.push(GeneralTerm { formula: .Some(k.product_term([front, rising, power])?) })
+            continue
+        }
+        if base.degree() != 2 || m != 1 { return .None }
+        let .Some(y) = k.general_term_over_square(p.above, base, o, n)? else { return .None }
+        all.push(GeneralTerm { formula: .Some(y) })
+    }
+    k.general_terms_added(all, n)?
+}
+/// Of `(c0+c1*u)/(1-p*u+q*u^2)`: the numbers of Leonardo Fibonacci, the polynomials of Pafnuty Chebyshev, or powers of the two zeros.
+fn Kernel.general_term_over_square(mut k: Kernel, above: Coefs, base: Coefs, o: InLetter, n: Term) -> Option<Term> fails { GivenUp } {
+    if base.list[0].is_zero() { return .None }
+    let c = [if i < above.list.len() { k.from_ratio(above.list[i].div(base.list[0], o.limits)?, o.ls)? } else { ZERO } for i in 0..2u64]
+    let (p, q) = (k.from_ratio(base.list[1].div(base.list[0], o.limits)?.neg(), o.ls)?, k.from_ratio(base.list[2].div(base.list[0], o.limits)?, o.ls)?)
+    let (next, before) = (k.make(PLUS, [n, ONE]), k.make(PLUS, [n, MINUS_ONE]))
+    if p == ONE && q == MINUS_ONE { return .Some(k.sum_term([k.make(TIMES, [c[0], k.make(FIBONACCI, [next])]), k.make(TIMES, [c[1], k.make(FIBONACCI, [n])])])?) }
+    if q == ONE && c[0] != ZERO {
+        let b = k.product_term([HALF, p])?
+        if c[1] == ZERO { return .Some(k.product_term([c[0], k.make(CHEBYSHEV_U, [n, b])])?) }
+        if k.difference(c[1], k.make(TIMES, [MINUS_ONE, b, c[0]]))? == ZERO { return .Some(k.product_term([c[0], k.make(CHEBYSHEV_T, [n, b])])?) }
+        return .Some(k.sum_term([k.make(TIMES, [c[0], k.make(CHEBYSHEV_U, [n, b])]), k.make(TIMES, [c[1], k.make(CHEBYSHEV_U, [before, b])])])?)
+    }
+    // `((p+s)^(n+1)-(p-s)^(n+1))/(2^(n+1)*s)` for `s = Sqrt(p^2-4*q)`
+    let s = k.raised_term(k.expanded(k.make(PLUS, [k.make(TIMES, [p, p]), k.make(TIMES, [k.whole(-4), q])]))?, HALF)?
+    if s == ZERO { return .None }
+    if k.notes[p.at.to_u64()].numeric && k.notes[q.at.to_u64()].numeric {
+        // With numbers the zeros themselves: `(2+Sqrt(3))^n`
+        let all: Vec<Term> = []
+        for w in [ONE, MINUS_ONE] {
+            let z = k.multiplied_out(k.make(TIMES, [HALF, k.make(PLUS, [p, k.make(TIMES, [w, s])])]))?
+            // `(c0*z+c1)/(w*s)*z^n`
+            all.push(k.make(TIMES, [k.multiplied_out(k.make(TIMES, [w, k.make(PLUS, [k.make(TIMES, [c[0], z]), c[1]]), k.make(POWER, [s, MINUS_ONE])]))?, k.make(POWER, [z, n])]))
+        }
+        return .Some(k.sum_term(all)?)
+    }
+    let all: Vec<Term> = []
+    for (e, v) in [(next, c[0]), (n, c[1])] {
+        if v == ZERO { continue }
+        let both = k.make(PLUS, [k.make(TIMES, [MINUS_ONE, k.make(POWER, [k.make(PLUS, [p, k.make(TIMES, [MINUS_ONE, s])]), e])]), k.make(POWER, [k.make(PLUS, [p, s]), e])])
+        all.push(k.make(TIMES, [v, both, k.make(POWER, [TWO, k.make(TIMES, [MINUS_ONE, e])]), k.make(POWER, [s, MINUS_ONE])]))
+    }
+    .Some(k.sum_term(all)?)
+}
+
+/// Functions whose coefficients are known at 0: the formula, from where on, and for which `n` if only for even or odd ones; and values beside it.
+const GENERAL_TERMS: [(u32, str, i64, i64); 9] = [
+    (COSH, "1/n!", 0, 0), (SINH, "1/n!", 1, 1), (SINC, "I^n*(1+(-1)^n)/(2*(1+n)!)", 0, -1), (SINH_INTEGRAL, "1/(n^2*Gamma(n))", 1, 1)
+    (TAN, "I^(1+n)*2^n*(-1+(-1)^n)*(-1+2^(1+n))*BernoulliB(1+n)/(1+n)!", 1, -1), (COT, "-I*(I*2)^n*(-1+(-1)^n)*BernoulliB(1+n)/(1+n)!", 0, -1)
+    (ARC_TAN, "I^(1+n)*(-1+(-1)^n)/(2*n)", 1, -1), (ARC_TANH, "1/n", 1, 1), (SIN_INTEGRAL, "I*I^n*(-1+(-1)^n)/(2*n*n!)", 1, -1)
+]
+/// One function of something linear in `u`.
+fn Kernel.general_term_of_function(mut k: Kernel, y: Term, u: Term, n: Term) -> Option<GeneralTerm> fails { GivenUp } {
+    let over = k.make(POWER, [k.make(FACTORIAL, [n]), MINUS_ONE])
+    if k.is_power(y) {
+        let (b, e) = (k.arg(y, 0), k.arg(y, 1))
+        if !k.has_part(b, u) {
+            // `b^(c*u+d)`
+            let .Some(c) = k.linear_slope(e, u)? else { return .None }
+            let slope = k.product_term([c, k.make(LOG, [b])])?
+            return .Some(GeneralTerm { formula: .Some(k.product_term([k.with_value(y, u, ZERO)?, if slope == ONE { ONE } else { k.make(POWER, [slope, n]) }, over])?) })
+        }
+        let .Some(c) = k.linear_slope(b, u)? else { return .None }
+        let d = k.with_value(b, u, ZERO)?
+        if k.has_part(e, u) || d == ZERO || k.whole_number(e) is .Some(_) { return .None }
+        let own = k.product_term([k.make(POWER, [d, k.make(PLUS, [e, k.make(TIMES, [MINUS_ONE, n])])]), k.make(POWER, [c, n]), k.make(BINOMIAL, [e, n])])?
+        return .Some(if d == ONE { GeneralTerm { formula: .Some(own) } } else { GeneralTerm { from: 1, formula: .Some(own), singles: [(0, k.raised_term(d, e)?)], late: true, above: true } })
+    }
+    if k.len(y) != 1 { return .None }
+    let .Some(c) = k.linear_slope(k.arg(y, 0), u)? else { return .None }
+    let (d, name) = (k.with_value(k.arg(y, 0), u, ZERO)?, k.what(y))
+    let power = if c == ONE { ONE } else { k.make(POWER, [c, n]) }
+    if name == LOG {
+        if d == ZERO { return .None }
+        if d == ONE { return .Some(GeneralTerm { from: 1, formula: .Some(k.product_term([k.make(POWER, [MINUS_ONE, k.make(PLUS, [ONE, n])]), power, k.make(POWER, [n, MINUS_ONE])])?) }) }
+        let plain = c == ONE && k.what(d) != PLUS
+        let q = if plain { k.product_term([k.make(POWER, [MINUS_ONE, k.make(PLUS, [ONE, n])]), k.make(POWER, [d, k.make(TIMES, [MINUS_ONE, n])]), k.make(POWER, [n, MINUS_ONE])])? } else { k.product_term([MINUS_ONE, k.make(POWER, [k.product_term([MINUS_ONE, c, k.make(POWER, [d, MINUS_ONE])])?, n]), k.make(POWER, [n, MINUS_ONE])])? }
+        return .Some(GeneralTerm { from: 1, formula: .Some(q), singles: [(0, k.evaluate(k.make(LOG, [d]))?)], late: true, above: !plain })
+    }
+    if name == SIN || name == COS {
+        // At a quarter of a turn one of both is the other one.
+        let turns = k.rational(k.product_term([TWO, d, k.make(POWER, [Term.of(PI), MINUS_ONE])])?)
+        if turns is .Some(t) && t.is_whole() {
+            let quarter = around(t.numerator().to_i64() ?? 0, 4)
+            // `Sin(v+Pi/2)` is `Cos(v)`, and with each other quarter it goes on so.
+            let (sine, minus) = if name == SIN { (quarter % 2 == 0, quarter >= 2) } else { (quarter % 2 == 1, quarter == 1 || quarter == 2) }
+            let text = if sine { "I/2*I^n*(-1+(-1)^n)" } else { "I^n*(1+(-1)^n)/2" }
+            return .Some(GeneralTerm { formula: .Some(k.product_term([if minus { MINUS_ONE } else { ONE }, power, k.fill(k.read(text) ?? ZERO, [(k.name("n"), n)]), over])?) })
+        }
+        return .Some(GeneralTerm { formula: .Some(k.product_term([power, k.make(name, [k.make(PLUS, [d, k.make(TIMES, [HALF, n, Term.of(PI)])])]), over])?) })
+    }
+    // The tangent at a quarter of a turn is the other one with a minus.
+    let turned = (name == TAN || name == COT) && d == k.product_term([HALF, Term.of(PI)])?
+    let .Some(i) = GENERAL_TERMS.find_index({ g => g.0 == (if !turned { name } else if name == TAN { COT } else { TAN }) }) else { return .None }
+    if d != ZERO && !turned { return .None }
+    let (_, text, from, parity) = GENERAL_TERMS[i]
+    if turned { text = if name == TAN { "I^(1+n)*2^n*(-1+(-1)^n)*BernoulliB(1+n)/(1+n)!" } else { "-I*(I*2)^n*(-1+(-1)^n)*(-1+2^(1+n))*BernoulliB(1+n)/(1+n)!" } }
+    let formula = k.product_term([power, k.fill(k.read(text) ?? ZERO, [(k.name("n"), n)])])?
+    .Some(GeneralTerm { from, formula: .Some(formula), singles: if name == COT && !turned { [(-1, k.raised_term(c, MINUS_ONE)?)] } else if name == TAN && turned { [(-1, k.negated(k.raised_term(c, MINUS_ONE)?)?)] } else { [] }, parity: if parity < 0 { .None } else { .Some(parity) } })
+}

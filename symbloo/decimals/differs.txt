@@ -45,7 +45,7 @@ InputForm(Sign(5.0`20+12.0`3*I))	as many digits as are right, by how much the va
 InputForm(Sign(1.0`30+2.0`30*I))	as many digits as are right, by how much the value changes with its numbers	Complex(4.47213595499957939281834733746`29.7959*^-1,8.94427190999915878563669467493`30.3979*^-1)
 InputForm(Sign(10^(-30)*(1.0`30+2.0`30*I)))	as many digits as are right, by how much the value changes with its numbers	Complex(4.47213595499957939281834733746`29.7959*^-1,8.94427190999915878563669467493`30.3979*^-1)
 N(Pi,30);{Element(Im(Sqrt(Pi+I)),Reals),NotElement(Im(Sqrt(Pi+I)),Reals)}	nothing depends on what was asked for before	{True,notelement((1+Pi^2)^(1/4)*Sin(ArcTan(1/Pi)/2),Reals)}
-N(Pi,30);RealDigits(Im(Sqrt(Pi+I)))	nothing depends on what was asked for before, and an exact number has no last digit	RealDigits((1+Pi^2)^(1/4)*Sin(ArcTan(1/Pi)/2))
+N(Pi,30);RealDigits(Im(Sqrt(Pi+I)))	nothing depends on what was asked for before	RealDigits((1+Pi^2)^(1/4)*Sin(ArcTan(1/Pi)/2))
 N(Pi,30);Log(-Im(Sqrt(Pi+I)))	nothing depends on what was asked for before	I*Pi+Log((1+Pi^2)^(1/4)*Sin(ArcTan(1/Pi)/2))
 N(Pi,20);{Element((7+2*10^-35*I)^(1/3),Reals),Element((7+2*10^-100*I)^(1/3),Reals)}	nothing depends on what was asked for before	{True,True}
 N(EllipticK(3), 20)	another form of the same value	1.0010773804561062361-I*1.1714200841467698589
@@ -163,6 +163,7 @@ RealDigits(E,36,25,4)	Symja 3.2.0 knows no more than sixteen digits of a constan
 RealDigits(-68.964412,8)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{1,0,4,7,5,5,6,1,6,6,4,3,3,7,5,7,2,7},3}
 RealDigits(Log(3),8,29)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{1,0,6,2,3,7,2,4,7,5,2,5,5,0,0,6,0,5,2,2,7,3,2,4,4,0,6,3,0},1}
 RealDigits(8.6541*^-38,10,25)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{8,6,5,4,0,9,9,9,9,9,9,9,9,9,9,9,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate},-37}
+RealDigits(2^(1/3),2)	Symja 3.2.0 knows no more than sixteen digits of a constant	RealDigits(2^(1/3),2)
 RealDigits(-28.388558725,10,15)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{2,8,3,8,8,5,5,8,7,2,5,0,0,0,0},2}
 RealDigits(-20.5628,8)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{2,4,4,4,0,1,1,6,5,1,1,2,4,3,0,1,2,5},2}
 RealDigits(2^(1/3),10,27)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{1,2,5,9,9,2,1,0,4,9,8,9,4,8,7,3,1,6,4,7,6,7,2,1,0,6,0},1}
@@ -211,6 +212,7 @@ RealDigits(1.3629*^8,36)	the digits that the 53 binary ones of a double make up,
 RealDigits(Gamma(1/3),10,23)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{2,6,7,8,9,3,8,5,3,4,7,0,7,7,4,7,6,3,3,6,5,5,6},1}
 RealDigits(99.5599,10,22,5)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{0,0,0,0,9,9,5,5,9,9,0,0,0,0,0,0,0,0,0,0,Indeterminate,Indeterminate},6}
 RealDigits(Pi,36,11)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{3,5,3,18,5,10,11,8,25,5,15},1}
+RealDigits(2^(1/3))	Symja 3.2.0 knows no more than sixteen digits of a constant	RealDigits(2^(1/3))
 RealDigits(52.383,2)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{1,1,0,1,0,0,0,1,1,0,0,0,1,0,0,0,0,0,1,1,0,0,0,1,0,0,1,0,0,1,1,0,1,1,1,0,1,0,0,1,0,1,1,1,1,0,0,0,1,1,0,1,1},6}
 RealDigits(85.0,36,12)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{2,13,0,0,0,0,0,0,0,0,0,Indeterminate},2}
 RealDigits(ArcTan(2),36,23,-11)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{35,0,7,15,18,11,9,17,0,2,20,12,2,30,1,31,2,10,30,2,14,28,7},-10}
@@ -261,6 +263,8 @@ RealDigits(-26.896913657,8,24,7)	the digits that the 53 binary ones of a double 
 RealDigits(10^12*Pi,8,17)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{5,5,5,5,6,5,4,0,7,1,7,4,2,5,6,2,6},14}
 RealDigits(10^12*Pi,10,26,-8)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{6,2,6,4,3,3,8,3,2,7,9,5,0,2,8,8,4,1,9,7,1,6,9,3,9,9},-7}
 RealDigits(46.627813661,16,29)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{2,14,10,0,11,8,6,5,6,5,15,10,1,14,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate,Indeterminate},2}
+RealDigits(2^(1/3),8)	Symja 3.2.0 knows no more than sixteen digits of a constant	RealDigits(2^(1/3),8)
+RealDigits(2^(1/3),36)	Symja 3.2.0 knows no more than sixteen digits of a constant	RealDigits(2^(1/3),36)
 RealDigits(38.44,8)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{4,6,3,4,1,2,1,7,2,7,0,2,4,3,6,5,6,0},2}
 RealDigits(459408/30,2)	the digits are exact, and a period begins as early as it can	{{1,1,1,0,1,1,1,1,0,1,0,{0,0,1,1}},14}
 RealDigits(Log(3),16,24,-5)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{10,7,10,10,13,0,3,0,10,9,7,6,10,4,1,9,8,13,5,5,0,5,3,11},-4}
@@ -321,6 +325,7 @@ RealDigits(699160/30,2)	the digits are exact, and a period begins as early as it
 RealDigits(Exp(-20),8,19)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{2,1,5,5,1,0,3,1,2,5,7,4,6,7,1,1,4,6,7},-9}
 RealDigits(-19.6,16)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{1,3,9,9,9,9,9,9,9,9,9,9,9,10},2}
 RealDigits(ArcTan(2),36,25)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{1,3,30,31,4,25,8,7,32,4,5,35,0,7,15,18,11,9,17,0,2,20,12,2,30},1}
+RealDigits(2^(1/3),16)	Symja 3.2.0 knows no more than sixteen digits of a constant	RealDigits(2^(1/3),16)
 RealDigits(-3.3*^9,3)	the digits that the 53 binary ones of a double make up, rounded from what it is exactly, as in the newest Symja	{{2,2,1,1,1,2,2,2,1,1,2,1,0,0,2,2,2,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},20}
 RealDigits(-32/9,2)	the digits are exact, and a period begins as early as it can	{{{1,1,1,0,0,0}},2}
 RealDigits(Log(3),36,29)	Symja 3.2.0 knows no more than sixteen digits of a constant	{{1,3,19,28,30,28,0,3,2,18,19,29,11,22,28,16,6,4,5,7,17,21,19,16,16,23,17,33,7},1}
@@ -456,8 +461,3 @@ Accuracy(9391/640)	Symja 3.2.0 does not know this function	Infinity
 Accuracy(-3.8*^-25)	Symja 3.2.0 does not know this function	40.37481
 Accuracy(-997169)	Symja 3.2.0 does not know this function	Infinity
 Accuracy(8.2599*^2)	Symja 3.2.0 does not know this function	13.03761
-RealDigits(2^(1/3))	it has endlessly many digits, so somebody has to say how many of them	RealDigits(2^(1/3))
-RealDigits(2^(1/3),2)	it has endlessly many digits, so somebody has to say how many of them	RealDigits(2^(1/3),2)
-RealDigits(2^(1/3),8)	it has endlessly many digits, so somebody has to say how many of them	RealDigits(2^(1/3),8)
-RealDigits(2^(1/3),16)	it has endlessly many digits, so somebody has to say how many of them	RealDigits(2^(1/3),16)
-RealDigits(2^(1/3),36)	it has endlessly many digits, so somebody has to say how many of them	RealDigits(2^(1/3),36)

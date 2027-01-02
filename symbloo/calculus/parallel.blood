@@ -1,0 +1,253 @@
+/// Integrals after Robert Risch and Arthur Norman: `f` is a quotient of polynomials in `x` and some functions whose derivatives are such quotients as well, such as `E^x`, `Log(x)` and `Sqrt(x^2+1)`. Its integral is taken to be one, too, with some logarithms added: the
+/// denominator is known, and the numbers in the numerator and before the logarithms follow from linear equations. It finds products such as `E^x*Log(x+Sqrt(x^2+4))` that nothing else here does, but if there is no solution that does not prove anything.
+// After sympy/integrals/heurisch.py, Copyright (c) 2006-2023 SymPy Development Team, BSD-3-Clause, see NOTICE.md, which follows the "Poor Man's Integrator" of Manuel Bronstein.
+namespace symbloo
+
+/// The functions, each with the letter that stands for it, and for powers how the exponents are divided: the base, or `E`, and what each exponent is a multiple of.
+struct Tower { x: Term, all: Vec<(Term, Term)> = [], units: Vec<(Term, Term)> = [] }
+/// More of them, or more unknown numbers, take too long.
+const MOST_FUNCTIONS: u64 = 6
+const MOST_UNKNOWNS: u64 = 90
+
+fn Kernel.antiderivative_in_parallel(mut k: Kernel, f: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    if k.notes[f.at.to_u64()].size > 250 { return .None }
+    let c = Tower { x }
+    let t = k.with_few_functions(f, x)?
+    if !k.collect_units(t, mut c)? { return .None }
+    let .Some(y) = k.in_tower(t, mut c)? else { return .None }
+    // What the derivatives need, until nothing new comes
+    let (slopes, i): (Vec<Term>, u64) = ([], 0)
+    while i < c.all.len() {
+        if c.all.len() > MOST_FUNCTIONS { return .None }
+        let .Some(d) = k.derivative(c.all[i].1, By { x: .Some(x) }, mut Map.new())? else { return .None }
+        let e = k.with_few_functions(d, x)?
+        if !k.collect_units(e, mut c)? { return .None }
+        let .Some(z) = k.in_tower(e, mut c)? else { return .None }
+        slopes.push(z)
+        i += 1
+    }
+    if c.all.is_empty() { return .None }
+    let names = [n.0 for n in c.all]
+    names.insert(0, x) ?? ()
+    slopes.insert(0, ONE) ?? ()
+    let together = [s for s in slopes]
+    together.append_move([n for n in names])
+    together.push(y)
+    let .Some(ls) = k.letters_of(together)? else { return .None }
+    let places: Vec<u64> = []
+    for n in names { let .Some(j) = ls.find(n) else { return .None }; places.push(j) }
+    let (.Some(r), ways) = (k.to_ratio(y, ls)?, Vec.new<Ratio>()) else { return .None }
+    for s in slopes { let .Some(w) = k.to_ratio(s, ls)? else { return .None }; ways.push(w) }
+    // `t^2` is `p` for the letter of `Sqrt(p)`.
+    let roots: Vec<RootLetter> = []
+    for i in 0..c.all.len() {
+        let g = c.all[i].1
+        if !k.is_power(g) || k.has_part(k.arg(g, 1), x) { continue }
+        let .Some(e) = k.rational(k.arg(g, 1)) else { continue }
+        let (.Some(inside), .Some(over)) = (k.in_tower(k.arg(g, 0), mut c)?, e.inverse().numerator().to_i64()) else { return .None }
+        if e.sign() < 0 || !e.numerator().is_one() { continue }
+        let .Some(w) = k.to_ratio(inside, ls)? else { return .None }
+        if w.denominator().is_number() && w.denominator().to_number() is .Some(n) && n.is_one() { roots.push(RootLetter { letter: places[i + 1], over: over.to_u64(), is: w.numerator().to_owned() }) }
+    }
+    let .Some((parts, logs)) = k.parallel_solution(r, ways, places, ls, roots)? else { return .None }
+    let sum: Vec<Term> = [k.from_ratio(parts, ls)?]
+    for (n, p) in logs { sum.push(k.make(TIMES, [k.from_ratio(n, ls)?, k.make(LOG, [k.from_poly(p, ls)?])])) }
+    let back = [c.all[c.all.len() - 1 - i] for i in 0..c.all.len()]
+    let z = k.make(PLUS, sum)
+    for (n, g) in back { z = k.fill(z, [(n, g)]) }
+    let found = k.evaluate(z)?
+    if k.is_antiderivative(found, f, x)? { .Some(found) } else { .None }
+}
+/// A letter whose power `over` is a polynomial in the others.
+struct RootLetter { letter: u64, over: u64, is: Poly }
+fn Poly.without_powers_of_roots(p: Poly, roots: [RootLetter], limits: Limits) -> Poly fails { GivenUp } {
+    let q = p.clone()
+    for r in roots {
+        if q.degree(r.letter) < r.over { continue }
+        let sum = Poly.zero(q.letters())
+        for part in q.parts(r.letter) {
+            let own: Vec<u64> = [if j == r.letter { part.power % r.over } else { 0u64 } for j in 0..q.letters()]
+            sum = sum.add(part.of.mul(r.is.pow((part.power / r.over).to_u32(), limits)?, limits)?.mul(Poly.term(Whole.of(1), own), limits)?)
+        }
+        q = sum
+    }
+    q
+}
+/// The quotient, and the numbers before the logarithms of these polynomials. `ways` are the derivatives of the letters at these `places`.
+fn Kernel.parallel_solution(mut k: Kernel, f: Ratio, ways: [Ratio], places: [u64], ls: Letters, roots: [RootLetter]) -> Option<(Ratio, Vec<(Ratio, Poly)>)> fails { GivenUp } {
+    let (q, limits, many) = (Poly.number(Whole.of(1), ls.len()), k.limits, ls.len())
+    // All derivatives times `q` are polynomials.
+    for w in ways { let .Some(more) = w.denominator().divide(q.gcd(w.denominator(), limits)?, limits)? else { return .None }; q = q.mul(more, limits)? }
+    let steps: Vec<Poly> = []
+    for w in ways { let .Some(more) = q.divide(w.denominator(), limits)? else { return .None }; steps.push(w.numerator().mul(more, limits)?) }
+    // A factor of the denominator that divides its own derivative stays as it is, any other one has a power less.
+    let (below, logs) = (Poly.number(Whole.of(1), many), Vec.new<Poly>())
+    for g in f.denominator().factors(limits)?.list {
+        if places.all({ i => g.base.degree(i) == 0 }) { continue }
+        let own = g.base.along(steps, places, limits)?
+        let stays = own.is_zero() || own.divide(g.base, limits)? is .Some(_)
+        for _ in 0..if stays { g.exponent } else { g.exponent - 1 } { below = below.mul(g.base, limits)? }
+        logs.push(g.base.clone())
+    }
+    for g in q.factors(limits)?.list { if places.any({ i => g.base.degree(i) > 0 }) && !logs.any({ l => l == g.base }) { logs.push(g.base.clone()) } }
+    // The common denominator of everything
+    let whole = f.denominator().clone()
+    let parts: Vec<Poly> = [q.mul(below, limits)?.mul(below, limits)?]
+    for l in logs { parts.push(q.mul(l, limits)?) }
+    for p in parts { let .Some(more) = p.divide(whole.gcd(p, limits)?, limits)? else { return .None }; whole = whole.mul(more, limits)? }
+    let (.Some(up), .Some(over)) = (whole.divide(f.denominator(), limits)?, whole.divide(parts[0], limits)?) else { return .None }
+    let (right, slope) = (f.numerator().mul(up, limits)?, below.along(steps, places, limits)?)
+    // How high each letter can come: one higher than in `f`, or as high as in the denominator
+    let most = [std.num.max(f.numerator().degree(i) + 1, below.degree(i) + 1) for i in places]
+    // Two Bessel functions turn into each other.
+    let others = 0u64
+    for j in 1..places.len { others = std.num.max(others, f.numerator().degree(places[j])) }
+    for j in 1..most.len() { most[j] = std.num.max(most[j], others) }
+    for total in [2u64, 3, 4, 6, 8] {
+        let powers: Vec<Vec<u64>> = [[]]
+        for m in most { let next: Vec<Vec<u64>> = []; for p in powers { let done = p.fold(0u64, { s, e => s + e }); for e in 0..std.num.min(m, total - done) + 1 { let more = p.clone(); more.push(e); next.push(more) } }; powers = next }
+        if powers.len() + logs.len() > MOST_UNKNOWNS { return .None }
+        let columns: Vec<Poly> = []
+        for p in powers {
+            let own: Vec<u64> = [0u64 for _ in 0..many]
+            for i in 0..places.len { own[places[i]] = p[i] }
+            let m = Poly.term(Whole.of(1), own)
+            columns.push(m.along(steps, places, limits)?.mul(below, limits)?.sub(m.mul(slope, limits)?).mul(over, limits)?)
+        }
+        for j in 0..logs.len() { let .Some(more) = whole.divide(parts[j + 1], limits)? else { return .None }; columns.push(logs[j].along(steps, places, limits)?.mul(more, limits)?) }
+        let .Some(numbers) = k.numbers_before([c.without_powers_of_roots(roots, limits)? for c in columns], right.without_powers_of_roots(roots, limits)?, places, ls)? else { continue }
+        let sum = Ratio.whole(Poly.zero(many))
+        for i in 0..powers.len() { if numbers[i].is_zero() { continue }; let own: Vec<u64> = [0u64 for _ in 0..many]; for j in 0..places.len { own[places[j]] = powers[i][j] }; sum = sum.add(numbers[i].mul(Ratio.whole(Poly.term(Whole.of(1), own)), limits)?, limits)? }
+        let all: Vec<(Ratio, Poly)> = []
+        for j in 0..logs.len() { if !numbers[powers.len() + j].is_zero() { all.push((numbers[powers.len() + j].clone(), logs[j].clone())) } }
+        return .Some((sum.div(Ratio.whole(below.clone()), limits)?, all))
+    }
+    .None
+}
+/// The derivative of a polynomial whose letters at these places have these derivatives.
+fn Poly.along(p: Poly, steps: [Poly], places: [u64], limits: Limits) -> Poly fails { GivenUp } { let sum = Poly.zero(p.letters()); for i in 0..places.len { sum = sum.add(p.derivative(places[i]).mul(steps[i], limits)?) }; sum }
+/// Numbers, or quotients of the other letters, with which the columns add up to `right`: one equation for each product of powers of the letters at these `places`.
+fn Kernel.numbers_before(mut k: Kernel, columns: [Poly], right: Poly, places: [u64], ls: Letters) -> Option<Vec<Ratio>> fails { GivenUp } {
+    let (rows, index, n, limits): (Vec<Vec<Ratio>>, Map<Vec<u64>, u64>, u64, Limits) = ([], Map.new(), columns.len, k.limits)
+    let nothing = Ratio.whole(Poly.zero(ls.len()))
+    for j in 0..n + 1 {
+        let p = if j < n { columns[j].clone() } else { right.clone() }
+        for i in 0..p.len() {
+            k.count_step()?
+            let (key, left) = ([p.power(i, l) for l in places], [if places.any({ i => i == l }) { 0u64 } else { p.power(i, l) } for l in 0..ls.len()])
+            let at = if index.get_cloned(key) is .Some(a) { a } else { index.insert(key, rows.len()); rows.push([nothing.clone() for _ in 0..n + 1]); rows.len() - 1 }
+            rows[at][j] = rows[at][j].add(Ratio.whole(Poly.term(p.coefficient(i), left)), limits)?
+        }
+    }
+    let (at, found): (u64, Vec<(u64, u64)>) = (0, [])
+    for j in 0..n {
+        // The shortest row of those that have this unknown
+        let (first, least): (Option<u64>, u64) = (.None, std.u64.MAX)
+        for i in at..rows.len() { if rows[i][j].is_zero() { continue }; let long = 0u64; for v in rows[i] { if !v.is_zero() { long += 1 } }; if long < least { first = .Some(i); least = long } }
+        let .Some(i) = first else { continue }
+        rows.swap(at, i)
+        let top = rows[at][j].inverse()
+        for l in j..n + 1 { if !rows[at][l].is_zero() { rows[at][l] = ls.reduced(rows[at][l].mul(top, limits)?, limits)? ?? return .None } }
+        for i in 0..rows.len() {
+            if i == at || rows[i][j].is_zero() { continue }
+            k.count_step()?
+            let m = rows[i][j].neg()
+            for l in j..n + 1 { if !rows[at][l].is_zero() { rows[i][l] = ls.reduced(rows[i][l].add(rows[at][l].mul(m, limits)?, limits)?, limits)? ?? return .None } }
+        }
+        found.push((at, j))
+        at += 1
+    }
+    for i in at..rows.len() { if !rows[i][n].is_zero() { return .None } }
+    let all = [nothing.clone() for _ in 0..n]
+    for (i, j) in found { all[j] = rows[i][n].clone() }
+    .Some(all)
+}
+
+/// `Sec(u)^2` as `1+Tan(u)^2`, `Sech(u)^2` as `1-Tanh(u)^2`, and Bessel functions of whole orders by those of the orders 0 and 1, for of these the derivatives are known by themselves.
+fn Kernel.with_few_functions(mut k: Kernel, t: Term, x: Term) -> Term fails { GivenUp } {
+    if !k.has_part(t, x) || !k.is_applied(t) { return t }
+    let args = k.args(t)
+    for i in 0..args.len() { args[i] = k.with_few_functions(args[i], x)? }
+    if k.what(t) == POWER && k.small(args[1]) is .Some(n) && n % 2 == 0 && (k.what(args[0]) == SEC || k.what(args[0]) == SECH) {
+        let (u, round) = (k.arg(args[0], 0), k.what(args[0]) == SEC)
+        return k.evaluate(k.make(POWER, [k.make(PLUS, [ONE, k.make(TIMES, [if round { ONE } else { MINUS_ONE }, k.make(POWER, [k.make(if round { TAN } else { TANH }, [u]), TWO])])]), k.whole(n / 2)]))?
+    }
+    match k.what(t) {
+        BESSEL_J | BESSEL_Y | BESSEL_I | BESSEL_K if args.len() == 2 && k.small(args[0]) is .Some(_) => {
+            let (n, z, name) = (k.small(args[0]) ?? 0, args[1], k.what(t))
+            if n > 1 && n < 20 {
+                // `J(n) = 2*(n-1)/z*J(n-1)-J(n-2)`, and with other signs for the others
+                let (front, last) = (if name == BESSEL_I { -1i64 } else { 1 }, if name == BESSEL_J || name == BESSEL_Y { -1i64 } else { 1 })
+                let sum = k.make(PLUS, [k.make(TIMES, [k.whole(2 * (n - 1) * front), k.make(POWER, [z, MINUS_ONE]), k.make(name, [k.whole(n - 1), z])]), k.make(TIMES, [k.whole(last), k.make(name, [k.whole(n - 2), z])])])
+                return k.with_few_functions(k.evaluate(sum)?, x)?
+            }
+        }
+        _ => {}
+    }
+    k.evaluate(k.apply(k.head(t), args))?
+}
+/// For each base the largest exponent of which all others are whole multiples. False if something in it is no such function.
+fn Kernel.collect_units(mut k: Kernel, t: Term, mut c: Tower) -> bool fails { GivenUp } {
+    if !k.has_part(t, c.x) || t == c.x { return true }
+    if !k.is_applied(t) { return false }
+    if k.what(t) == POWER {
+        let (b, e) = (k.arg(t, 0), k.arg(t, 1))
+        if k.whole_number(e) is .Some(_) { return k.collect_units(b, mut c)? }
+        let all: Vec<(Term, Term)> = []
+        if k.has_part(e, c.x) {
+            if k.has_part(b, c.x) { return false }
+            for s in k.args_of(k.expanded(k.exponent_to_e(t)?)?, PLUS) { if k.has_part(s, c.x) { all.push((Term.of(EULER), s)) } }
+            if !k.collect_units(e, mut c)? { return false }
+        } else {
+            for s in k.args_of(e, PLUS) { if k.whole_number(s) is .None { all.push((b, s)) } }
+            if !k.collect_units(b, mut c)? { return false }
+        }
+        for (base, s) in all {
+            let old: Option<u64> = .None
+            for i in 0..c.units.len() {
+                if c.units[i].0 != base || old is .Some(_) { continue }
+                let q = k.product_term([s, k.make(POWER, [c.units[i].1, MINUS_ONE])])?
+                // The common divisor of two fractions, one of which is 1
+                if k.rational(q) is .Some(r) { old = .Some(i); c.units[i].1 = k.product_term([c.units[i].1, k.fraction(Fraction.of(Whole.of(1), r.denominator().to_owned()))])? }
+            }
+            // A root itself and not one divided by it, for its square is a polynomial.
+            if old is .None { c.units.push((base, if base != Term.of(EULER) && k.is_negative(s) { k.negated(s)? } else { s })) }
+        }
+        return true
+    }
+    match k.what(t) {
+        PLUS | TIMES => { for a in k.args(t) { if !k.collect_units(a, mut c)? { return false } }; true }
+        LOG | TAN | TANH | ARC_TAN | ARC_TANH | ARC_SIN | ARC_SINH | ERF | ERFI | EXP_INTEGRAL_EI if k.len(t) == 1 => k.collect_units(k.arg(t, 0), mut c)?
+        BESSEL_J | BESSEL_Y | BESSEL_I | BESSEL_K if k.len(t) == 2 && !k.has_part(k.arg(t, 0), c.x) => k.linear_slope(k.arg(t, 1), c.x)? is .Some(_)
+        _ => false
+    }
+}
+/// `t` with letters for these functions.
+fn Kernel.in_tower(mut k: Kernel, t: Term, mut c: Tower) -> Option<Term> fails { GivenUp } {
+    if !k.has_part(t, c.x) || t == c.x { return .Some(t) }
+    let args = k.args(t)
+    if k.what(t) == PLUS || k.what(t) == TIMES { for i in 0..args.len() { let .Some(a) = k.in_tower(args[i], mut c)? else { return .None }; args[i] = a }; return .Some(k.evaluate(k.make(k.what(t), args))?) }
+    if k.what(t) != POWER { return .Some(k.letter_in_tower(t, mut c)) }
+    let (b, e) = (args[0], args[1])
+    if k.whole_number(e) is .Some(_) { let .Some(a) = k.in_tower(b, mut c)? else { return .None }; return .Some(k.evaluate(k.make(POWER, [a, e]))?) }
+    let (factors, grows): (Vec<Term>, bool) = ([], k.has_part(e, c.x))
+    for s in k.args_of(if grows { k.expanded(k.exponent_to_e(t)?)? } else { e }, PLUS) {
+        if grows && !k.has_part(s, c.x) { factors.push(k.make(POWER, [Term.of(EULER), s])); continue }
+        if !grows && k.whole_number(s) is .Some(_) { let .Some(a) = k.in_tower(b, mut c)? else { return .None }; factors.push(k.make(POWER, [a, s])); continue }
+        let base = if grows { Term.of(EULER) } else { b }
+        let done = false
+        for (own, unit) in [u for u in c.units] {
+            if done || own != base { continue }
+            let q = k.product_term([s, k.make(POWER, [unit, MINUS_ONE])])?
+            if k.small(q) is .Some(n) { let l = k.letter_in_tower(k.evaluate(k.make(POWER, [base, unit]))?, mut c); factors.push(k.make(POWER, [l, k.whole(n)])); done = true }
+        }
+        if !done { return .None }
+    }
+    .Some(k.evaluate(k.make(TIMES, factors))?)
+}
+fn Kernel.letter_in_tower(mut k: Kernel, t: Term, mut c: Tower) -> Term {
+    for (n, g) in c.all { if g == t { return n } }
+    let name = k.name("function ${c.all.len()} ")
+    c.all.push((name, t))
+    name
+}

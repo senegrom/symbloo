@@ -6808,6 +6808,7 @@ read	{7.*^-450, Precision(7.*^-450), 7.*^-450 == 0}	List(0.0`, Precision(0.0`), 
 read	{7^450<=Pi^1000,Pi^1000>=7^450,7^450>=Pi^1000,Pi^1000<=7^450}	List(LessEqual(Power(7, 450), Power(Pi, 1000)), GreaterEqual(Power(Pi, 1000), Power(7, 450)), GreaterEqual(Power(7, 450), Power(Pi, 1000)), LessEqual(Power(Pi, 1000), Power(7, 450)))
 read	{7^450<Pi^1000,Pi^1000>7^450,7^450>Pi^1000,Pi^1000<7^450}	List(Less(Power(7, 450), Power(Pi, 1000)), Greater(Power(Pi, 1000), Power(7, 450)), Greater(Power(7, 450), Power(Pi, 1000)), Less(Power(Pi, 1000), Power(7, 450)))
 read	{8.^5, 11.^7, 13.^9}	List(Power(8.0`, 5), Power(11.0`, 7), Power(13.0`, 9))
+read	{8^^7.4, 2^^101.01, -16^^a.c, 36^^z.i}	List(Times(7, 0.4`), Times(5, 0.01`), Times(-1, Dot(10, c)), Dot(35, i))
 read	{BesselK(5/2, 3), BesselK(5/2, Sqrt(2)), BesselK(5/2, 3.0)}	List(BesselK(Rational(5,2), 3), BesselK(Rational(5,2), Power(2, Rational(1,2))), BesselK(Rational(5,2), 3.0`))
 read	{BioMolecule(m["MMCIFString"])===m,BioMolecule(c["MMCIFString"])===c,m===c}	List(SameQ(biomolecule(m("MMCIFString")), m), SameQ(biomolecule(c("MMCIFString")), c), SameQ(m, c))
 read	{Block(Sequence({a}), a=1;a)}	List(Block(Sequence(List(a)), CompoundExpression(Set(a, 1), a)))

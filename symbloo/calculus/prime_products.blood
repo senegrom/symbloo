@@ -1,0 +1,149 @@
+/// Products over all prime numbers, after Leonhard Euler: that of `1-1/p^s` is `1/Zeta(s)`, and every quotient of polynomials in `1/p^(1/q)` that is a product of such factors gives zeta functions. For others the logarithm of a factor by powers of `1/p` gives
+/// numbers, for the sums of `1/p^s` over all primes come from zeta functions as well, after August Ferdinand Moebius.
+namespace symbloo
+
+/// What stands in a product over `Prime(k)` as a quotient of polynomials in `u = 1/p^(1/q)`, which is 1 at 0.
+struct PrimeFactor { r: Ratio, o: InLetter, q: i64 }
+/// How many factors `1-u^n` are tried, and how many powers the series of a logarithm has.
+const MOST_ZETAS: i64 = 40
+
+/// `y` with `Prime(x)` in it and no other `x`. Nothing for anything else, or if the factors do not go to 1.
+fn Kernel.prime_factor(mut k: Kernel, y: Term, x: Term) -> Option<PrimeFactor> fails { GivenUp } {
+    let (p, u) = (k.make(PRIME, [x]), k.name("one over a prime "))
+    if !k.has_part(y, p) { return .None }
+    // The roots of the primes, and the least common denominator of their exponents
+    let (q, roots, t) = (1i64, Vec.new<Term>(), k.with_prime_powers_apart(y, p)?)
+    k.collect_exponents_of(t, p, mut roots)
+    for e in roots { let .Some(f) = k.rational(e) else { return .None }; let d = f.denominator().to_i64() ?? 0; if d < 1 || d > 12 { return .None }; q = q / gcd_of_words(q.to_u64(), d.to_u64()).to_i64() * d }
+    let pairs: Vec<(Term, Term)> = []
+    for e in roots { pairs.push((k.make(POWER, [p, e]), k.make(POWER, [u, k.product_term([e, k.whole(-q)])?]))) }
+    pairs.push((p, k.make(POWER, [u, k.whole(-q)])))
+    let z = k.on_one_line(k.evaluate(k.fill(t, pairs))?)?
+    if k.has_part(z, x) { return .None }
+    let .Some((r, o)) = k.quotient_in(z, u)? else { return .None }
+    if o.ls.len() != 1 || k.with_value(z, u, ZERO)? != ONE { return .None }
+    .Some(PrimeFactor { r, o, q })
+}
+/// `(9*p^7)^(1/2)` as `3*p^(7/2)`, for primes are above 0.
+fn Kernel.with_prime_powers_apart(mut k: Kernel, t: Term, p: Term) -> Term fails { GivenUp } {
+    if !k.has_part(t, p) || !k.is_applied(t) || t == p { return t }
+    let args = [k.with_prime_powers_apart(a, p)? for a in k.args(t)]
+    let u = k.evaluate(k.apply(k.head(t), args))?
+    if k.is_power(u) && k.what(k.arg(u, 0)) != PLUS { k.power_expanded(u, Facts { carefree: true })? } else { u }
+}
+fn Kernel.collect_exponents_of(k: Kernel, t: Term, p: Term, mut all: Vec<Term>) {
+    if k.is_power(t) && k.arg(t, 0) == p { if !all.contains(k.arg(t, 1)) { all.push(k.arg(t, 1)) }; return }
+    for a in k.parts_of(t) { k.collect_exponents_of(a, p, mut all) }
+}
+/// The coefficients of 1, `u`, `u^2` and so on up to `u^n`.
+fn PrimeFactor.series(f: PrimeFactor, n: i64) -> Option<Vec<Fraction>> fails { GivenUp } {
+    let (.Some(above), .Some(below)) = (f.o.numbers_in(f.r.numerator())?, f.o.numbers_in(f.r.denominator())?) else { return .None }
+    if below.is_empty() || below[0].is_zero() { return .None }
+    let all: Vec<Fraction> = []
+    for i in 0..n.to_u64() + 1 {
+        f.o.limits.check()?
+        let c = if i < above.len() { above[i].clone() } else { Fraction.small(0) }
+        for j in 1..std.num.min(i + 1, below.len()) { c = c.sub(below[j].mul(all[i - j])) }
+        all.push(c.div(below[0]))
+    }
+    .Some(all)
+}
+/// The coefficients of a polynomial without other letters.
+fn InLetter.numbers_in(o: InLetter, p: Poly) -> Option<Vec<Fraction>> fails { GivenUp } {
+    let all: Vec<Fraction> = []
+    for c in o.coefs(p).list { let (.Some(n), .Some(d)) = (c.numerator().to_number(), c.denominator().to_number()) else { return .None }; all.push(Fraction.of(n, d)) }
+    .Some(all)
+}
+/// The product over all primes from the `start`-th one on, exactly. Nothing if it is no product of factors `1-u^n`, or has no value.
+fn Kernel.product_over_primes(mut k: Kernel, y: Term, x: Term, start: i64) -> Option<Term> fails { GivenUp } {
+    let .Some(f) = k.prime_factor(y, x)? else { return .None }
+    if start < 1 || start > 200 { return .None }
+    let .Some(c) = f.series(3 * MOST_ZETAS)? else { return .None }
+    // Each first power `c*u^n` that is there asks for `(1-u^n)^(-c)`.
+    let found: Vec<(i64, i64)> = []
+    for n in 1..c.len().to_i64() {
+        let own = c[n.to_u64()].clone()
+        if own.is_zero() { continue }
+        let .Some(times) = (if own.is_whole() { own.numerator().to_i64() } else { Option<i64>.None }) else { return .None }
+        if n > MOST_ZETAS || times.abs() > 20 || found.len() > 12 { return .None }
+        found.push((n, times))
+        // Divided by `(1-u^n)^(-times)`
+        for _ in 0..times.abs() { if times > 0 { for i in 1..c.len() { let j = c.len() - i; if j >= n.to_u64() { c[j] = c[j].sub(c[j - n.to_u64()]) } } } else { for j in n.to_u64()..c.len() { c[j] = c[j].add(c[j - n.to_u64()]) } } }
+    }
+    let all: Vec<Term> = []
+    for (n, times) in found {
+        let s = Fraction.small(n, f.q)
+        if s <= Fraction.small(1) { return .None }
+        all.push(k.make(POWER, [k.make(ZETA, [k.fraction(s)]), k.whole(times)]))
+    }
+    for i in 1..start { all.push(k.evaluate(k.make(POWER, [k.fill(y, [(x, k.whole(i))]), MINUS_ONE]))?) }
+    .Some(k.product_term(all)?)
+}
+/// The same as a number with `w` binary digits: the first primes one by one, and for the others `E^(l1*P(1)+l2*P(2)+..)` with the logarithm by powers of `u` and the sums `P(s)` of `1/p^s` without these first primes. 0 and something infinite are told by the first
+/// power that has no such sum.
+fn Kernel.prime_product_by_numbers(mut k: Kernel, y: Term, x: Term, start: i64, w: i64) -> Option<Term> fails { GivenUp } {
+    let .Some(f) = k.prime_factor(y, x)? else {
+        // Factors that go to a number below 1, or above it
+        if start >= 1 && k.has_part(y, k.make(PRIME, [x])) && k.limit_far_out(k.fill(y, [(k.make(PRIME, [x]), x)]), x)? is .Some(l) && k.near(l)? is .Some(z) { if z.size() < 1.0 - z.off { return .Some(k.number(.Double { x: 0.0 })) }; if z.size() > 1.0 + z.off { return .Some(k.make(DIRECTED_INFINITY, [])) } }
+        return .None
+    }
+    let .Some(c) = f.series(w + 20)? else { return .None }
+    // `Log(f)' = f'/f` says `n*l[n] = n*c[n]-(l1*c[n-1]+2*l2*c[n-2]+..)`.
+    let l: Vec<Fraction> = [Fraction.small(0)]
+    let most = std.num.min(w / 4 + 10, c.len().to_i64() - 1).to_u64()
+    for n in 1..most + 1 { f.o.limits.check()?; let s = c[n].mul(Fraction.small(n.to_i64())); for j in 1..n { s = s.sub(l[j].mul(c[n - j]).mul(Fraction.small(j.to_i64()))) }; l.push(s.div(Fraction.small(n.to_i64()))) }
+    // `p < 229` one by one
+    let (first, bits, product) = (std.num.max(50, start), w + 40, Close.whole(1))
+    for i in start..first + 1 { let .Some(v) = k.value_with(k.evaluate(k.fill(y, [(x, k.whole(i))]))?, bits)? else { return .None }; if v.is_zero() { return .Some(k.number(.Double { x: 0.0 })) }; product = product.mul(v, bits) }
+    for n in 1..most + 1 { if !l[n].is_zero() { if Fraction.small(n.to_i64(), f.q) <= Fraction.small(1) { return .Some(if l[n].sign() < 0 { k.number(.Double { x: 0.0 }) } else { k.make(DIRECTED_INFINITY, []) }) }; break } }
+    let (sum, primes) = (Real.small(0), first_primes(first.to_u64()))
+    for n in 1..most + 1 {
+        if l[n].is_zero() { continue }
+        let s = Fraction.small(n.to_i64(), f.q)
+        // The rest is below `2*229^(1-s)/(s-1)`.
+        if s.to_f64() * 7.8 > bits.to_f64() + 20.0 { break }
+        let .Some(p) = k.prime_sum(s, primes, bits)? else { return .None }
+        sum = sum.add(p.mul(Real.of_fraction(l[n], bits), bits), bits)
+    }
+    let .Some(e) = sum.exp(bits) else { return .None }
+    let z = product.mul(Close.real(Span.exact(e)), bits).middle()
+    .Some(k.number(.Long { x: Sure.of(z.re, (w - 30).to_f64() / 3.33) }))
+}
+fn first_primes(n: u64) -> Vec<i64> { let (all, c): (Vec<i64>, i64) = ([2], 3); while all.len() < n { if all.all({ p => c % p != 0 }) { all.push(c) }; c += 2 }; all }
+/// The sum of `1/p^s` over all primes but these first ones: `Log(Zeta(s))+mu(2)*Log(Zeta(2*s))/2+..`, where each zeta function is without the factors of these primes.
+fn Kernel.prime_sum(mut k: Kernel, s: Fraction, primes: Vec<i64>, bits: i64) -> Option<Real> fails { GivenUp } {
+    let sum = Real.small(0)
+    for j in 1i64..200 {
+        let (e, mu) = (s.mul(Fraction.small(j)), moebius_of(j))
+        if e.to_f64() * 7.8 > bits.to_f64() + 20.0 && j > 1 { break }
+        if mu == 0 { continue }
+        let .Some(z) = k.value_with(k.make(ZETA, [k.fraction(e.clone())]), bits + 20)? else { return .None }
+        let rest = z.re.x.clone()
+        for p in primes { let .Some(v) = k.value_with(k.make(POWER, [k.whole(p), k.fraction(e.neg())]), bits + 20)? else { return .None }; rest = rest.mul(Real.small(1).sub(v.re.x, bits + 20), bits + 20) }
+        let .Some(l) = Complex.real(rest).ln(bits + 20) else { return .None }
+        sum = sum.add(l.re.mul(Real.of_fraction(Fraction.small(mu, j), bits), bits), bits)
+    }
+    .Some(sum)
+}
+fn moebius_of(n: i64) -> i64 {
+    let (left, sign, p) = (n, 1i64, 2i64)
+    while p * p <= left { if left % p == 0 { left /= p; if left % p == 0 { return 0 }; sign = -sign }; p += 1 }
+    if left > 1 { -sign } else { sign }
+}
+/// The sum of `y` over all primes from the `start`-th one on as a number with `w` binary digits: the first ones one by one, and the others by the powers of `1/p` in `y`, as for the product. Something infinite if one of these has no sum.
+fn Kernel.prime_sum_by_numbers(mut k: Kernel, y: Term, x: Term, start: i64, w: i64) -> Option<Term> fails { GivenUp } {
+    let .Some(f) = k.prime_factor(k.evaluate(k.make(PLUS, [ONE, y]))?, x)? else { return .None }
+    let .Some(c) = f.series(w + 20)? else { return .None }
+    let (first, bits, sum) = (std.num.max(50, start), w + 40, Real.small(0))
+    for i in start..first + 1 { let .Some(v) = k.value_with(k.evaluate(k.fill(y, [(x, k.whole(i))]))?, bits)? else { return .None }; if !v.is_real() { return .None }; sum = sum.add(v.re.x, bits) }
+    let primes = first_primes(first.to_u64())
+    for n in 1..c.len() {
+        if c[n].is_zero() { continue }
+        let s = Fraction.small(n.to_i64(), f.q)
+        if s <= Fraction.small(1) { return .Some(k.make(DIRECTED_INFINITY, [])) }
+        if s.to_f64() * 7.8 > bits.to_f64() + 20.0 { break }
+        let .Some(p) = k.prime_sum(s, primes, bits)? else { return .None }
+        sum = sum.add(p.mul(Real.of_fraction(c[n], bits), bits), bits)
+    }
+    .Some(if w <= 70 { k.numeric(k.number(.Long { x: Sure.of(sum, (w - 30).to_f64() / 3.33) }))? } else { k.number(.Long { x: Sure.of(sum, (w - 30).to_f64() / 3.33) }) })
+}

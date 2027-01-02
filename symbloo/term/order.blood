@@ -21,20 +21,21 @@ pub fn Kernel.compare(k: Kernel, a: Term, b: Term) -> Ordering {
     if k.is_text(a) || k.is_name(a) { name_order(k.text_of(a), k.text_of(b)) } else if p == 2 { k.compare_associations(a, b) } else { k.compare_calls(a, b) }
 }
 
-/// Numbers 0, infinity 1, associations 2, texts 3, names 4, functions 5, and behind them the patterns: those that stand for one, as `_` and `x_`, and those for several.
+/// Numbers 0, infinity 1, associations 2, texts 3, series 4, names 5, functions 6, and behind them the patterns: those that stand for one, as `_` and `x_`, and those for several.
 fn Kernel.class(k: Kernel, t: Term) -> u32 {
     match k.nodes[t.at.to_u64()] {
         .Number { .. } => 0
         .Text { .. } => 3
-        .Name { .. } => 4
-        .Sealed { .. } => 5
+        .Name { .. } => 5
+        .Sealed { .. } => 6
         .Apply { .. } => match k.what(t) {
             DIRECTED_INFINITY => 1
             ASSOCIATION => 2
-            BLANK => 6
-            BLANK_SEQUENCE | BLANK_NULL_SEQUENCE => 7
-            PATTERN | OPTIONAL if k.len(t) > 0 => std.num.max(5, k.class(k.arg(t, k.len(t) - 1)))
-            _ => 5
+            SERIES_DATA if k.len(t) == 6 => 4
+            BLANK => 7
+            BLANK_SEQUENCE | BLANK_NULL_SEQUENCE => 8
+            PATTERN | OPTIONAL if k.len(t) > 0 => std.num.max(6, k.class(k.arg(t, k.len(t) - 1)))
+            _ => 6
         }
     }
 }

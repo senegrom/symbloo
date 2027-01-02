@@ -1,0 +1,171 @@
+/// Limits by whole numbers, and of what goes up and down without an end: `DiscreteLimit`, `MaxLimit`, `MinLimit`, and how large two functions are beside each other.
+// How whole numbers are sorted by what they leave over follows DiscreteLimit.java, the rest AsymptoticComparisonFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// More classes than this are not tried.
+const MOST_CLASSES: i64 = 400
+/// The names that stand for whole numbers and for angles here.
+const STEP: str = "step "
+const TURN: str = "angle "
+
+/// `DiscreteLimit(f, n->Infinity)`, also with several letters one after the other.
+fn Kernel.discrete_limit(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (y, what, pairs) = (k.arg(t, 0), k.arg(t, 1), Vec.new<(Term, Term)>())
+    for r in k.args_of(what, LIST) {
+        if !k.is_rule(r) { k.say("DiscreteLimit::lim: ${k.shown(r)} is not of the form n->a."); return .None }
+        let (names, places) = (k.args_of(k.arg(r, 0), LIST), k.args_of(k.arg(r, 1), LIST))
+        if names.len() != places.len() { k.say("DiscreteLimit::lim: ${k.shown(r)} is not of the form n->a."); return .None }
+        for i in 0..names.len() { pairs.push((names[i], places[i])) }
+    }
+    for (n, a) in pairs {
+        if !k.is_name(n) || !k.is_variable(n) { k.say("DiscreteLimit::ivar: ${k.shown(n)} is no variable."); return .None }
+        if a != k.make(DIRECTED_INFINITY, [ONE]) && a != k.make(DIRECTED_INFINITY, [MINUS_ONE]) { k.say("DiscreteLimit::dlim: Whole numbers go to nothing but Infinity and -Infinity, and not to ${k.shown(a)}."); return .None }
+    }
+    if pairs.is_empty() { return .None }
+    // A letter for which nothing is known as long as another one is there may do as the last one.
+    for turned in [false, true] {
+        let now: Option<Term> = .Some(y)
+        for i in 0..pairs.len() { let (n, a) = pairs[if turned { pairs.len() - 1 - i } else { i }]; if now is .Some(z) { now = k.limit_by_steps(z, n, a)? } }
+        if now is .Some(_) { return now }
+    }
+    .None
+}
+/// The limit for whole `n`. What only depends on what `n` leaves over, as `Mod(n, 3)` and `Sin(n*Pi/2)` do, is a number for each class of them, and there is a limit if it is the same for all.
+fn Kernel.limit_by_steps(mut k: Kernel, y: Term, n: Term, a: Term) -> Option<Term> fails { GivenUp } {
+    if !k.has_part(y, n) { return .Some(y) }
+    let f = k.with_turns_apart(y, n)?
+    let (m, many, found) = (k.name(STEP), 1i64, Option<Term>.None)
+    if !k.collect_period(f, n, mut many)? { return .None }
+    let whole = k.facts_in(k.make(ELEMENT, [m, Term.of(INTEGERS)]))?
+    for r in 0..std.num.min(many, MOST_CLASSES) {
+        let inside = k.fill(f, [(n, if many == 1 { m } else { k.make(PLUS, [k.make(TIMES, [k.whole(many), m]), k.whole(r)]) })])
+        let g = k.with_known(k.evaluate(k.with_terms_apart(inside)?)?, whole)?
+        let .Some(l) = k.limit_to(g, m, a, 1)? else { return .None }
+        if l == Term.of(INDETERMINATE) { return if k.is_made_of_waves(g, m)? || k.what(g) == TIMES { .Some(l) } else { .None } }
+        if found is .Some(z) && z != l && (!k.is_finite(z) || !k.is_finite(l) || k.is_zero(k.difference(z, l)?)? == .No) { return .Some(Term.of(INDETERMINATE)) }
+        if found is .None { found = .Some(l) }
+    }
+    if many > MOST_CLASSES { .None } else { found }
+}
+/// Powers of numbers below 0 and of `I` as a power of their size and a sine: `(-3)^n` is `3^n*Cos(Pi*n)` for a whole `n`.
+fn Kernel.with_turns_apart(mut k: Kernel, t: Term, n: Term) -> Term fails { GivenUp } {
+    if !k.has_part(t, n) || !k.is_applied(t) { return t }
+    let args = [k.with_turns_apart(a, n)? for a in k.args(t)]
+    if k.what(t) == POWER && !k.has_part(args[0], n) && k.number_of(args[0]) is .Some(b) {
+        let (re, im) = (k.evaluate(k.make(RE, [args[0]]))?, k.evaluate(k.make(IM, [args[0]]))?)
+        if re == ZERO || im == ZERO && k.is_negative(re) {
+            let (size, turn) = (k.evaluate(k.make(ABS, [args[0]]))?, if im == ZERO { ONE } else if k.is_negative(im) { k.fraction(Fraction.small(-1, 2)) } else { HALF })
+            let u = k.make(TIMES, [turn, Term.of(PI), args[1]])
+            return k.make(TIMES, [k.make(POWER, [size, args[1]]), k.make(PLUS, [k.make(COS, [u]), k.make(TIMES, [I, k.make(SIN, [u])])])])
+        }
+    }
+    k.apply(k.head(t), args)
+}
+/// With the sums in angles and in `Mod` multiplied out, so that it is seen what is a whole turn.
+fn Kernel.with_terms_apart(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    if !k.is_applied(t) { return t }
+    let args = [k.with_terms_apart(a)? for a in k.args(t)]
+    match k.what(t) { SIN | COS | TAN | COT | SEC | CSC | MOD => args[0] = k.expanded(k.evaluate(args[0])?)?, _ => {} }
+    k.apply(k.head(t), args)
+}
+/// Makes `many` a multiple of the steps after which everything in `t` is the same again that comes round at all. False if there are too many of them.
+fn Kernel.collect_period(mut k: Kernel, t: Term, n: Term, mut many: i64) -> bool fails { GivenUp } {
+    if !k.has_part(t, n) { return true }
+    for a in k.args(t) { if !k.collect_period(a, n, mut many)? { return false } }
+    let (round, all) = (match k.what(t) { SIN | COS | TAN | COT | SEC | CSC => true, _ => false }, Vec.new<Whole>())
+    if round { for a in k.args_of(k.expanded(k.arg(t, 0))?, PLUS) {
+        // `p/q*Pi*n^i` is the same multiple of `2*Pi` again after `2*q` steps, but for whole ones.
+        let (outside, inside) = k.without_letter(a, n)
+        let (b, e) = k.base_and_exponent(inside)
+        if b == n && k.small(e) is .Some(i) && i > 0 && k.rational(k.product_term([outside, k.make(POWER, [Term.of(PI), MINUS_ONE])])?) is .Some(q) { all.push(q.denominator().mul(Whole.of(2))) }
+    } }
+    if k.what(t) == MOD && k.len(t) == 2 && k.whole_number(k.arg(t, 1)) is .Some(m) && !m.is_zero() {
+        let c = k.coefficients_of(k.arg(t, 0), n)?
+        let below = Whole.of(1)
+        for v in c { if k.rational(v) is .Some(q) { below = below.mul(q.denominator()) } else { return true } }
+        if !c.is_empty() { all.push(below.mul(m.abs())) }
+    }
+    for w in all { let .Some(s) = w.to_i64() else { return false }; if s > 1_000_000 { return false }; many = many / gcd_of_words(many.to_u64(), s.to_u64()).to_i64() * s; if many > 1_000_000 { return false } }
+    true
+}
+
+/// `MaxLimit(f, x->a)` and `MinLimit`: the largest number to which `f` comes again and again near `a`, or the smallest. At a finite place on both sides of it, unless `Direction` says something else.
+fn Kernel.extreme_limit(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (y, rule, side, most) = (k.arg(t, 0), k.arg(t, 1), 0i64, k.what(t) == MAX_LIMIT)
+    if !k.is_rule(rule) || !k.is_variable(k.arg(rule, 0)) || k.has_part(k.arg(rule, 1), k.arg(rule, 0)) { return .None }
+    for o in k.args(t)[2..] { if k.is_rule(o) && k.arg(o, 0) == Term.of(ASSUMPTIONS) { continue }; let .Some(s) = k.side_in(o) else { return .None }; side = s }
+    k.extreme_limit_to(y, k.arg(rule, 0), k.arg(rule, 1), side, most)?
+}
+fn Kernel.extreme_limit_to(mut k: Kernel, y: Term, x: Term, a: Term, side: i64, most: bool) -> Option<Term> fails { GivenUp } {
+    if !k.has_part(y, x) { return .Some(y) }
+    let (f, infinite, all) = (k.as_pieces(y, x, false), k.what(a) == DIRECTED_INFINITY, Vec.new<Term>())
+    if infinite {
+        if k.len(a) != 1 { return .None }
+        let .Some(s) = k.sign_given(k.arg(a, 0))? else { return .None }
+        return k.extreme_beyond(k.with_value(f, x, if s > 0 { x } else { k.make(TIMES, [MINUS_ONE, x]) })?, x, most)?
+    }
+    for s in [-1i64, 1] { if side != -s { let .Some(l) = k.extreme_beyond(k.with_value(f, x, k.make(PLUS, [a, k.make(TIMES, [k.whole(-s), k.make(POWER, [x, MINUS_ONE])])]))?, x, most)? else { return .None }; all.push(l) } }
+    let z = k.evaluate(k.make(if most { MAX } else { MIN }, all))?
+    if k.what(z) == MAX || k.what(z) == MIN { .None } else { .Some(z) }
+}
+/// The same for an `x` that grows without an end: with names for the sine and the cosine of something infinite the limit is a function of an angle, and that has a largest value.
+fn Kernel.extreme_beyond(mut k: Kernel, t: Term, x: Term, most: bool) -> Option<Term> fails { GivenUp } {
+    let (known, angles): (Map<Term, Term>, Vec<Term>) = (Map.new(), [])
+    let .Some(y) = k.spelt_out(t, x, mut angles, mut known)? else { return .None }
+    if angles.is_empty() { let l = k.limit_beyond(t, x)?; return if l == .Some(Term.of(INDETERMINATE)) { .None } else { l } }
+    if angles.len() > 1 { return .None }
+    let .Some(l) = k.limit_far(y, x, mut known)? else { return .None }
+    if k.has_part(l, k.name(BOUNDED)) || k.has_part(l, x) { return .None }
+    let v = k.name(TURN)
+    k.extreme_on_circle(k.evaluate(k.fill(l, [(k.name(SINE), k.make(SIN, [v])), (k.name(COSINE), k.make(COS, [v]))]))?, v, most)?
+}
+/// The largest value of `g` for all angles `v`, or the smallest: first by numbers, and then it is the one of a few exact values that is the same. Infinite, if it grows without an end towards some angle.
+fn Kernel.extreme_on_circle(mut k: Kernel, g: Term, v: Term, most: bool) -> Option<Term> fails { GivenUp } {
+    if !k.has_part(g, v) { return .Some(g) }
+    let (way, best, at) = (if most { 1.0f64 } else { -1.0 }, -std.f64.INFINITY, 0.0f64)
+    for i in 0..360i64 { let angle = (i.to_f64() + 0.37) * std.f64.PI / 180.0; if k.value_at_angle(g, v, angle)? is .Some(w) && way * w > best { best = way * w; at = angle } }
+    if best == -std.f64.INFINITY { return .None }
+    let step = std.f64.PI / 180.0
+    for _ in 0..90u64 {
+        let (now, before) = (at, best)
+        for s in [step, -step] { if k.value_at_angle(g, v, now + s)? is .Some(w) && way * w > best { best = way * w; at = now + s } }
+        if best == before { step /= 2.0 }
+        if best > 1.0e13 { return .Some(k.make(DIRECTED_INFINITY, [if most { ONE } else { MINUS_ONE }])) }
+    }
+    let places: Vec<Term> = [k.product_term([k.fraction(Fraction.small(i, 12)), Term.of(PI)])? for i in 0..24i64]
+    k.collect_turning_places(g, v, mut places)?
+    for p in places {
+        let z = k.with_value(g, v, p)?
+        if k.is_finite(z) && k.near(z)? is .Some(w) && w.real && (way * w.re - best).abs() <= 1.0e-9 * std.f64.max(1.0, best.abs()) { return .Some(z) }
+    }
+    .None
+}
+fn Kernel.value_at_angle(mut k: Kernel, g: Term, v: Term, at: f64) -> Option<f64> fails { GivenUp } {
+    let .Some(z) = k.value_with(g, 53, [(v, k.fraction(Fraction.of_f64(at) ?? Fraction.small(0)))], 200)? else { return .None }
+    if z.is_real() { .Some(z.re.to_f64()) } else { .None }
+}
+/// The angles at which the slope of `g` is 0, as far as `Tan(v/2)` says it by a polynomial.
+fn Kernel.collect_turning_places(mut k: Kernel, g: Term, v: Term, mut all: Vec<Term>) fails { GivenUp } {
+    let .Some(d) = k.derivative(g, By { x: .Some(v) }, mut Map.new())? else { return }
+    let u = k.name(TINY)
+    let (y, whole) = k.by_tangent(d, v, u)?
+    for f in k.args_of(k.evaluate(k.make(FACTOR, [y]))?, TIMES) {
+        if k.quotient_in(f, u)? is .Some((r, o)) && r.numerator().degree(o.x) < 5 && k.zeros_of(r.numerator().to_owned(), o.x, o.ls, true)? is .Some(zeros) {
+            for z in zeros { all.push(k.evaluate(k.make(TIMES, [if whole { ONE } else { TWO }, k.make(ARC_TAN, [z.at])]))?); if whole { all.push(k.evaluate(k.make(PLUS, [Term.of(PI), k.make(ARC_TAN, [z.at])]))?) } }
+        }
+    }
+}
+
+/// `AsymptoticLess(f, g, x->a)`, where `f/g` goes to 0, and its relatives: with `LessEqual` it stays below some number, with `Equal` in both directions, and with `Equivalent` it goes to 1.
+fn Kernel.compared_near(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (f, g, rule, name) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2), k.what(t))
+    if !k.is_rule(rule) || !k.is_variable(k.arg(rule, 0)) { return .None }
+    if name == ASYMPTOTIC_GREATER || name == ASYMPTOTIC_GREATER_EQUAL { std.mem.swap(mut f, mut g) }
+    let (x, a, q) = (k.arg(rule, 0), k.arg(rule, 1), k.evaluate(k.make(TIMES, [f, k.make(POWER, [g, MINUS_ONE])]))?)
+    if name == ASYMPTOTIC_LESS || name == ASYMPTOTIC_GREATER || name == ASYMPTOTIC_EQUIVALENT { return if k.limit_to(q, x, a, 0)? is .Some(l) { .Some(truth(l == (if name == ASYMPTOTIC_EQUIVALENT { ONE } else { ZERO }))) } else { .None } }
+    for both in [q, k.evaluate(k.make(POWER, [q, MINUS_ONE]))?][0..if name == ASYMPTOTIC_EQUAL { 2u64 } else { 1 }] {
+        let .Some(l) = k.extreme_limit_to(k.evaluate(k.make(ABS, [both]))?, x, a, 0, true)? else { return .None }
+        if !k.is_finite(l) { return .Some(Term.of(FALSE)) }
+    }
+    .Some(Term.of(TRUE))
+}

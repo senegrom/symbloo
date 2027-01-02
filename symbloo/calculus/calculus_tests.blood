@@ -340,7 +340,7 @@ test "what is said of a series has to be what numbers near by come to, on both s
         ("E^(a*x)", "1+a*x+O(x)^2", false, true), ("E^(a*x)", "1+2*a*x+O(x)^2", false, false), ("f(x)", "7+O(x)^2", false, true)
     ] {
         let (x, z) = (k.name("x"), k.expansion_of_series(k.evaluate(k.read(s)?)?)? ?? Expansion.constant(ZERO))
-        assert "$f is $s: ${k.comes_near(k.evaluate(k.read(f)?)?, z, x, ZERO, above)?}" == "$f is $s: $near"
+        assert "$f is $s: ${k.comes_near(k.evaluate(k.read(f)?)?, z, x, ZERO, if above { 1 } else { 0 })?}" == "$f is $s: $near"
     }
 }
 

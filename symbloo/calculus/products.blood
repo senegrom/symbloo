@@ -5,6 +5,7 @@ namespace symbloo
 fn Kernel.product_between(mut k: Kernel, y: Term, x: Term, a: Term, b: Term) -> Option<Term> fails { GivenUp } {
     if y == ZERO || y == ONE { return .Some(y) }
     let many = k.sum_term([b, ONE, k.negated(a)?])?
+    if b == k.make(DIRECTED_INFINITY, [ONE]) && k.has_part(y, k.make(PRIME, [x])) { return if k.small(a) is .Some(s) { k.product_over_primes(y, x, s)? } else { .None } }
     if !k.has_part(y, x) {
         if k.is_finite(b) { return .Some(k.raised_term(y, many)?) }
         let .Some(z) = k.near(y)? else { return .None }

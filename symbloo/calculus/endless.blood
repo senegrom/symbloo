@@ -8,16 +8,21 @@ fn Kernel.sum_without_end(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Te
     if !k.has_part(base, x) && k.linear_slope(e, x)? is .Some(s) {
         // `b^(s*x+c)`: it has a sum if `b^s` is smaller than 1, and with letters that is taken for granted.
         let q = k.raised_term(base, s)?
+        if base == ZERO && k.small(a) is .Some(n) && n >= 0 && e == x { return .Some(if n == 0 { outside } else { ZERO }) }
         if k.near(q)? is .Some(z) && z.size() >= 1.0 - z.off { return .None }
         return .Some(k.product_term([outside, k.with_value(inside, x, a)?, k.make(POWER, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, q])]), MINUS_ONE])])?)
     }
+    if k.sum_of_special(y, x, a)? is .Some(z) { return .Some(z) }
     if k.sum_of_waning(y, x, a)? is .Some(z) { return .Some(z) }
     if k.sum_of_waves(y, x, a)? is .Some(z) { return .Some(z) }
     if k.what(inside) == LOG && k.len(inside) == 1 { return k.sum_of_one(y, x, a, k.make(DIRECTED_INFINITY, [ONE]))? }
+    // A term that has no value, if it is not the sum of several that go different ways
+    if k.quotient_in(y, x)? is .Some((r, o)) && k.zeros_of(r.denominator().to_owned(), o.x, o.ls)? is .Some(zeros) { for z in zeros { if k.whole_number(k.difference(z.at, a)?) is .Some(n) && n.sign() >= 0 { return if k.what(y) == PLUS { .None } else { .Some(k.make(DIRECTED_INFINITY, [])) } } } }
     if k.sum_by_quotient(y, x, a)? is .Some(z) { return .Some(z) }
     if k.sum_term_by_term(y, x, a)? is .Some(z) { return .Some(z) }
     if k.sum_of_fractions(y, x, a)? is .Some(z) { return .Some(z) }
-    k.sum_that_grows(y, x, a)?
+    if k.sum_that_grows(y, x, a)? is .Some(z) { return .Some(z) }
+    .None
 }
 /// The terms of a sum one by one, but all quotients of polynomials together, for `1/k-1/(k+4)` has a sum and its terms have none. With `q^x` before it a quotient is taken apart, and with `(-1)^x` each two neighbours are one term.
 fn Kernel.sum_term_by_term(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Term> fails { GivenUp } {
@@ -155,20 +160,6 @@ fn Kernel.sum_that_grows(mut k: Kernel, y: Term, x: Term, a: Term) -> Option<Ter
     let .Some(l) = k.limit_to(k.product_term([x, y])?, x, k.make(DIRECTED_INFINITY, [ONE]), 1)? else { return .None }
     let way = if k.is_finite(l) { k.sign(l)? } else { k.side(l)? }
     if way is .Some(s) && s != 0 { .Some(k.make(DIRECTED_INFINITY, [k.whole(s)])) } else { .None }
-}
-/// `PolyLog(s, z)`, the sum of `z^x/x^s`, where it is something simpler.
-fn Kernel.poly_log(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (s, z) = (k.arg(t, 0), k.arg(t, 1))
-    if z == ZERO { return .Some(ZERO) }
-    if s == ONE { return .Some(k.make(TIMES, [MINUS_ONE, k.make(LOG, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, z])])])])) }
-    if s == ZERO { return .Some(k.make(TIMES, [z, k.make(POWER, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, z])]), MINUS_ONE])])) }
-    let .Some(n) = k.small(s) else { return .None }
-    if n < 0 { return .None }
-    if z == ONE { return .Some(k.make(ZETA, [s])) }
-    if z == MINUS_ONE { return .Some(k.make(TIMES, [k.sum_term([k.make(POWER, [TWO, k.whole(1 - n)]), MINUS_ONE])?, k.make(ZETA, [s])])) }
-    if n != 2 { return .None }
-    let text = if z == HALF { "Pi^2/12-Log(2)^2/2" } else if z == I { "I*Catalan-Pi^2/48" } else if k.conjugated(z) == I { "-I*Catalan-Pi^2/48" } else { return .None }
-    .Some(k.read(text) ?? ZERO)
 }
 /// The sum of the terms from `a` on, by the quotient of two neighbours: `u/(x+1)` belongs to the exponential function, `u` to the geometric series, and so on. For one that nobody knows it may begin up to `early` terms before that.
 fn Kernel.sum_by_quotient(mut k: Kernel, t: Term, x: Term, a: Term, early: i64 = 6) -> Option<Term> fails { GivenUp } {
