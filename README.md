@@ -206,13 +206,14 @@ Symja 3.2.0 gives the same for 7 of 8 inputs. Where it does not its newest versi
 | `Resolve(ForAll(x,x^2+b*x+c>0),Reals)`, `Reduce(Exists({x,y},x^2+y^2<a&&x+y>1),a,Reals)` | `b^2<4*c`, `a>1/2` |
 | `CylindricalDecomposition(x^2+y^2<4&&x>0,{x,y})` | `0<x<2&&-Sqrt(4-x^2)<y<Sqrt(4-x^2)` |
 | `Reduce(x*y>1&&y<x,{x,y},Reals)` | `(x<=-1&&y<x)\|\|(-1<x<0&&y<1/x)\|\|(x>1&&1/x<y<x)` |
+| `Reduce(Mod(x,6)==4&&x>10,x,Integers)`, `Solve(Mod(x,4)==1&&Mod(x,3)==2,x,Integers)` | `C(1)∈Integers&&C(1)>=2&&x==4+6*C(1)`, `{{x->ConditionalExpression(5+12*C(1),C(1)∈Integers)}}` |
 
 Logic with some hundred letters is decided by a search that learns from its dead ends, and anything else is asked of a decision diagram. `BooleanMinimize` gives the fewest alternatives there are, or demands with `"CNF"`; only if there are too many to choose from it takes some of which none can be left out. A function of truth values is an expression that can be read again: `BooleanFunction(6,2)` is
 `BooleanFunction("BDD"->{-2,0,2,-2,1,1,-1})`.
 
 Whether something holds for one real number or for all of them is decided for all conditions on polynomials, their quotients and their sizes, also with roots of numbers in them, and nothing in it is rounded. With three or four letters that takes far less than a second in most cases, with more of them, or with high powers, it can take very long, and is given up then. Other
 letters are told when it holds. A place that has no formula stands there as `Root(1+u*#1+#1^5&,1,0)`, the first real zero of that polynomial. Over the whole numbers the same is done for
-conditions without products of letters, also with `Mod`: `Resolve(Exists(y,x==2*y+1),Integers)` is `Mod(x,2)==1`. Over the complex numbers there is only little yet.
+conditions without products of letters, also with `Mod`: `Resolve(Exists(y,x==2*y+1),Integers)` is `Mod(x,2)==1`. Where letters are multiplied there, small numbers are tried, and it is asked whether there are real ones. Over the complex numbers there is only little yet.
 
 ### Values and numbers
 

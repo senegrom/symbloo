@@ -21,7 +21,7 @@ fn shifted_by_one(mut row: Vec<Whole>) { let n = row.len(); for i in 1..n { for 
 /// How often the sign changes along the coefficients, so that no more zeros can lie above 0.
 fn changes_of_sign(row: [Whole]) -> u64 { let (n, last) = (0u64, 0i64); for c in row { let s = c.sign(); if s != 0 { if last != 0 && s != last { n += 1 }; last = s } }; n }
 
-/// All real zeros of an irreducible polynomial in one letter in order, by the rule of Descartes: the line is halved until in each part there is none or one for certain.
+/// All real zeros of an irreducible polynomial in one letter in order, by the rule of Descartes: the line is halved until in each part there is none or one for certain. It is never cut at a zero, for these are no fractions.
 fn Poly.real_zeros(p: Poly, limits: Limits) -> Vec<Coordinate> fails { GivenUp } {
     let (row, all) = (p.whole_row(), Vec.new<Coordinate>())
     if row.len() < 2 { return all }
@@ -32,28 +32,31 @@ fn Poly.real_zeros(p: Poly, limits: Limits) -> Vec<Coordinate> fails { GivenUp }
         let (n, high, found): (u64, i64, Vec<Coordinate>) = (c.len() - 1, 1, [])
         for i in 0..n { if !c[i].is_zero() { high = std.num.max(high, (c[i].bits().to_i64() - c[n].bits().to_i64() + 1) / (n - i).to_i64() + 3) } }
         // On the line from 0 to 1 now.
-        halve_line([c[i].shl(i * high.to_u64()) for i in 0..=n], Whole.of(0), high, p, side, mut found, limits)?
-        if side < 0 { found.reverse() } else if row[0].is_zero() { all.push(Coordinate.fraction(Fraction.small(0))) }
+        halve_line([c[i].shl(i * high.to_u64()) for i in 0..=n], high, p, side, mut found, limits)?
+        if side < 0 { found.reverse() }
         all.append_move(found)
     }
     all
 }
-/// Of the zeros of `c` between 0 and 1, which stand for those of `p` from `low*2^exp` to `(low+1)*2^exp`, on this side of 0.
-fn halve_line(move c: Vec<Whole>, low: Whole, exp: i64, p: Poly, side: i64, mut found: Vec<Coordinate>, limits: Limits) fails { GivenUp } {
-    limits.check()?
-    let (n, back) = (c.len() - 1, c.clone())
-    back.reverse()
-    shifted_by_one(mut back)
-    let many = changes_of_sign(back)
-    if many == 0 { return }
-    if many == 1 { found.push(Coordinate { exact: .None, poly: p.clone(), near: Real.of(low.shl(1).add(Whole.of(1)).mul(Whole.of(side)), exp - 1), bits: 1 - exp, over: n }); return }
-    let first = [c[i].shl(n - i) for i in 0..=n]
-    let second = first.clone()
-    shifted_by_one(mut second)
-    halve_line(first, low.shl(1), exp - 1, p, side, mut found, limits)?
-    let middle = low.shl(1).add(Whole.of(1))
-    if second[0].is_zero() { found.push(Coordinate.fraction(Real.of(middle.mul(Whole.of(side)), exp - 1).to_fraction())); let _ = second.try_remove(0) }
-    halve_line(move second, middle, exp - 1, p, side, mut found, limits)?
+/// The zeros of `all` between 0 and 1, which stand for those of `p` from 0 to `2^high`, on this side of 0. What is still to be halved waits in a row: a part from `low*2^exp` to `(low+1)*2^exp` with its polynomial, and two zeros can be so close
+/// together that there are thousands of them one inside the other.
+fn halve_line(move all: Vec<Whole>, high: i64, p: Poly, side: i64, mut found: Vec<Coordinate>, limits: Limits) fails { GivenUp } {
+    let (n, todo): (u64, Vec<(Vec<Whole>, Whole, i64)>) = (all.len() - 1, [])
+    todo.push((move all, Whole.of(0), high))
+    while (try todo.pop()) is .Ok { value: (c, low, exp) } {
+        limits.check()?
+        let back = c.clone()
+        back.reverse()
+        shifted_by_one(mut back)
+        let many = changes_of_sign(back)
+        if many == 0 { continue }
+        if many == 1 { found.push(Coordinate { exact: .None, poly: p.clone(), near: Real.of(low.shl(1).add(Whole.of(1)).mul(Whole.of(side)), exp - 1), bits: 1 - exp, over: n }); continue }
+        let first = [c[i].shl(n - i) for i in 0..=n]
+        let second = first.clone()
+        shifted_by_one(mut second)
+        todo.push((move second, low.shl(1).add(Whole.of(1)), exp - 1))
+        todo.push((move first, low.shl(1), exp - 1))
+    }
 }
 
 /// The sign of a polynomial in one letter at a number with some `bits` binary digits behind the point: with somewhat more digits than these, and only if that says nothing with all that its value has.
@@ -83,7 +86,7 @@ fn Coordinate.come_near(mut x: Coordinate, bits: i64, limits: Limits) fails { Gi
             for i in 1..=row.len() { slope = slope.mul(x.near, w).add(y, w); y = y.mul(x.near, 2 * w).add(Real.of(row[row.len() - i].clone()), 2 * w) }
             if !slope.is_zero() {
                 let (at, off) = (Real.of(x.near.sub(y.div(slope, w), w).places(want + 2), -want - 2), Real.small(1, -want))
-                let inside = at.sub(x.near, EXACT_BITS).abs() < Real.small(1, -x.bits)
+                let inside = at.sub(x.near, EXACT_BITS).abs().add(off, EXACT_BITS) <= Real.small(1, -x.bits)
                 if inside && sign_of_row(row, at.sub(off, EXACT_BITS), want) == below && sign_of_row(row, at.add(off, EXACT_BITS), want) == -below { x.near = at; x.bits = want; continue }
             }
         }
@@ -100,6 +103,12 @@ fn Coordinate.span(mut x: Coordinate, bits: i64, limits: Limits) -> Span fails {
 }
 /// The same without what is known by the coordinates before it.
 fn Coordinate.by_itself(x: Coordinate) -> Coordinate { Coordinate { exact: x.exact.clone(), poly: x.poly.clone(), near: x.near.clone(), bits: x.bits, over: x.poly.degree(0) } }
+/// The same where there are `n` letters, more or fewer behind those that stand for the coordinates up to this one.
+fn Coordinate.among_letters(x: Coordinate, n: u64) -> Coordinate {
+    let y = x.clone()
+    if x.beside is .Some(b) && b.letters() != n { y.beside = .Some(b.rename([std.num.min(j, n - 1) for j in 0..b.letters()], n)) }
+    y
+}
 /// Which of two is the larger one, or whether they are the same.
 fn compare_points(x: Coordinate, y: Coordinate, limits: Limits) -> Ordering fails { GivenUp } {
     if x.exact is .Some(p) && y.exact is .Some(q) { return p.cmp(q) }

@@ -378,8 +378,9 @@ fn Kernel.with_smaller_numbers(mut k: Kernel, t: Term) -> Term fails { GivenUp }
 /// Logic without what is there twice and what another part says already, in order: `a||(a&&b)` is `a`, and `a||(!a&&b)` is `a||b`. What all parts have in common goes outside: `(a||b)&&(a||c)` is `a||(b&&c)`. What is always true or never, as `a||b||!(a&&b)`, is asked of `logic`.
 fn Kernel.shorter_logic(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     let name = k.what(t)
-    if name != AND && name != OR { return t }
+    if !k.is_logic(t) || is_truth(t) { return t }
     for yes in [true, false] { if !k.can_be_true(t, yes)? { return truth(!yes) } }
+    if name != AND && name != OR { return t }
     let (dual, all): (u32, Vec<Term>) = (if name == AND { OR } else { AND }, [])
     for a in k.args(t) { if !all.contains(a) { all.push(a) } }
     let no = [k.evaluate(k.make(NOT, [a]))? for a in all]
@@ -408,5 +409,5 @@ fn Kernel.simplify(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let parts = k.args(t)
     parts[0] = x
     let .Some(all) = k.over_parts(k.apply(k.head(t), parts)) else { return .Some(k.simplified(x, full, assumed)?) }
-    .Some(if k.what(all) == AND || k.what(all) == OR { let y = k.evaluate(all)?; k.shorter_logic(y)? } else { all })
+    .Some(if k.is_logic(all) { let y = k.evaluate(all)?; k.shorter_logic(y)? } else { all })
 }

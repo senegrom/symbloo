@@ -51,7 +51,7 @@ fn Kernel.solve_for(mut k: Kernel, z: Term, x: Term, wanted: Wanted) -> Option<V
 fn Kernel.branches_in(mut k: Kernel, t: Term, x: Term, real: bool) -> Option<(Term, Vec<Term>)> fails { GivenUp } {
     if !k.has_part(t, x) { return .None }
     match k.what(t) {
-        ABS if real => return .Some((t, [k.arg(t, 0), k.negated(k.arg(t, 0))?]))
+        ABS if real && k.len(t) == 1 => return .Some((t, [k.arg(t, 0), k.negated(k.arg(t, 0))?]))
         MAX | MIN => return .Some((t, k.args(t)))
         SIGN if real => return .Some((t, [MINUS_ONE, ZERO, ONE]))
         UNIT_STEP if real && k.len(t) == 1 => return .Some((t, [ZERO, ONE]))

@@ -967,3 +967,91 @@ CylindricalDecomposition(y^3, y)	CylindricalDecomposition(y^3,y)
 CylindricalDecomposition(Cos(y) < 0, y)	CylindricalDecomposition(Cos(y)<0,y)
 
 Solve(ForAll(), x)	Solve(ForAll(),x)
+
+DisjointQ({p}, <|q -> 1|>)	True
+
+IntersectingQ(<|q -> p|>, {p})	True
+
+SubsetQ({p}, <|q -> p|>)	True
+
+{SubsetQ(<|a -> 1, b -> 2|>, <|a -> 1|>), SubsetQ(<|a -> 1, b -> 2|>, <|a -> 2|>), SubsetQ(<|a -> 1, b -> 2|>, {1}), SubsetQ({1, 2}, <|a -> 1|>)}	{True,True,True,True}
+
+MinMax(<|"a" -> 3, "b" -> 1, "c" -> 9|>)	{1,9}
+
+AllTrue(<|"a" -> 2, "b" -> 4|>, EvenQ)	True
+
+ContainsOnly(<|a -> x, b -> y|>, {x, y, z})	True
+
+ContainsOnly(<|a -> x, b -> y|>, <|1 -> x, 2 -> y, 3 -> z|>)	True
+
+DisjointQ({2}, <|u -> 2|>)	False
+
+DisjointQ({2}, <|u -> 3|>)	True
+
+IntersectingQ(<|u -> 1, v -> 4|>, {4, 5})	True
+
+ContainsAny({2}, <|u -> 2|>)	True
+
+Check(SatisfiabilityInstances(y^2+3), failed, SatisfiabilityInstances::bfun)	failed
+
+Check(Exists(E, y < 1), failed, Exists::ivar)	failed
+
+Check(ForAll(3, y > 2), failed, ForAll::ivar)	failed
+
+Check(Exists(u + v, w > 0), failed, Exists::ivar)	failed
+
+Check(Exists(t^2, z), failed, Exists::ivar)	failed
+
+Check(DisjointQ({p}, 7), failed, DisjointQ::lsa)	failed
+
+Check(IntersectingQ("s", {p}), failed, IntersectingQ::heads)	failed
+
+Check(SubsetQ("pq", "q"), failed, SubsetQ::lsa)	failed
+
+Check(BooleanFunction({True,False,False}), $Failed, BooleanFunction::bspec)	$Failed
+
+Check(BooleanFunction({True}, Array(x,32)), $Failed, BooleanFunction::bspec)	$Failed
+
+Check(BooleanFunction({True,False}, Array(x,33)), $Failed, BooleanFunction::bspec)	$Failed
+
+Solve(Mod(x, 4) == 3, x, Integers)	{{x->ConditionalExpression(3+4*C(1),C(1)∈Integers)}}
+
+Solve(Mod(x, 4) == 1 && Mod(x, 3) == 2, x, Integers)	{{x->ConditionalExpression(5+12*C(1),C(1)∈Integers)}}
+
+Solve(Mod(x, 4) == 1 && Mod(x, 2) == 0, x, Integers)	{}
+
+Solve(0 <= x <= 20 && Mod(6*x + 4, 10) == 0, x, Integers)	{{x->1},{x->6},{x->11},{x->16}}
+
+Solve(0 <= x <= 20 && Mod(2*x + 1, 4) == 0, x, Integers)	{}
+
+Solve(Mod(x, 3) == 1 && Mod(x, 5) == 2 && 0 <= x < 30, x, Integers)	{{x->7},{x->22}}
+
+Solve(Mod(x, 3) == 1, x, Integers)	{{x->ConditionalExpression(1+3*C(1),C(1)∈Integers)}}
+
+Reduce(Exists(y, x == 2*y + 1), x, Integers)	C(1)∈Integers&&x==1+2*C(1)
+
+Reduce(Exists(y, x == 2*y), x, Integers)	C(1)∈Integers&&x==2*C(1)
+
+Reduce(Exists(y, x == 3*y + 2), x, Integers)	C(1)∈Integers&&x==2+3*C(1)
+
+Reduce(0 <= x <= 10 && Mod(x, 3) == 1, x, Integers)	x==1||x==4||x==7||x==10
+
+Reduce(Mod(x, 5) == 0 && 1 <= x <= 4, x, Integers)	False
+
+Reduce(Mod(x, 3) == 1, x, Integers)	C(1)∈Integers&&x==1+3*C(1)
+
+Reduce(Mod(2*x, 6) == 4, x, Integers)	C(1)∈Integers&&x==2+3*C(1)
+
+Reduce(Mod(x, 6) == 4 && x > 10, x, Integers)	C(1)∈Integers&&C(1)>=2&&x==4+6*C(1)
+
+Reduce(Mod(x, 3) != 1, x, Integers)	C(1)∈Integers&&(x==3*C(1)||x==2+3*C(1))
+
+Reduce(Mod(x, 3) != 1 && x > 0, x, Integers)	(C(1)∈Integers&&C(1)>=1&&x==3*C(1))||(C(1)∈Integers&&C(1)>=0&&x==2+3*C(1))
+
+Reduce(Mod(x, 2) == 1 && Mod(x, 3) == 2, x, Integers)	C(1)∈Integers&&x==5+6*C(1)
+
+Reduce(Mod(x, 4) == 1 && Mod(x, 6) == 2, x, Integers)	False
+
+Reduce(Mod(x, 2) == 0 || x > 5, x, Integers)	(x∈Integers&&x>=6)||(C(1)∈Integers&&x==2*C(1))
+
+Reduce(Mod(x, 2) == 1 && x == 5, x, Integers)	x==5

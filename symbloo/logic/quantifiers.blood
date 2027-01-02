@@ -12,13 +12,24 @@ fn Kernel.can_be_asked_for(k: Kernel, t: Term) -> bool {
 /// What is built in for `Exists(x, t)`, `Exists(x, condition, t)` and the same with `ForAll`. The letter has no value inside, whatever it is elsewhere, and one that does not occur is not asked for.
 fn Kernel.quantified(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (letters, n) = (k.args_of(k.arg(t, 0), LIST), k.len(t))
-    for x in letters { if !k.can_be_asked_for(x) { k.say("${k.text_of(k.head(t))}: ${k.shown(x)} is no letter that can be asked for."); return .None } }
+    for x in letters { if !k.can_be_asked_for(x) { k.say("${k.text_of(k.head(t))}::ivar: ${k.shown(x)} is no letter that can be asked for."); return .None } }
     let parts: Vec<Term> = []
     for i in 1..n { parts.push(k.without_values(letters, k.arg(t, i))?) }
-    let used = [x for x in letters if parts.any({ p => k.has_part(p, x) })]
+    let used = k.letters_used(letters, parts)
     if used.is_empty() { return .Some(if n == 2 { parts[0] } else { k.make(if k.what(t) == EXISTS { AND } else { IMPLIES }, parts) }) }
     parts.insert(0, if used.len() == letters.len() { k.arg(t, 0) } else if k.what(k.arg(t, 0)) == LIST { k.make(LIST, used) } else { used[0] }) ?? ()
     .Some(k.apply(k.head(t), parts))
+}
+/// Those of these letters that stand in one of the parts. All of them are looked for at once, for there can be thousands.
+fn Kernel.letters_used(k: Kernel, letters: [Term], parts: [Term]) -> Vec<Term> {
+    let (wanted, found, seen, todo): (Set<Term>, Set<Term>, Set<Term>, Vec<Term>) = (Set.new(), Set.new(), Set.new(), parts.to_vec())
+    for x in letters { let _ = wanted.insert(x) }
+    while (try todo.pop()) is .Ok { value: u } {
+        if !seen.insert(u) { continue }
+        if wanted.contains(u) { let _ = found.insert(u) }
+        if k.is_applied(u) { todo.push(k.head(u)); for a in k.parts_of(u) { todo.push(a) } }
+    }
+    [x for x in letters if found.contains(x)]
 }
 /// Worked out as if these letters had no values.
 fn Kernel.without_values(mut k: Kernel, letters: [Term], t: Term) -> Term fails { GivenUp } {
@@ -39,24 +50,26 @@ fn Kernel.asked_in_front(mut k: Kernel, t: Term, yes: bool, mut front: Vec<Asked
     let (name, args) = (k.what(t), k.args(t))
     if k.is_quantifier(t) {
         let letters = k.args_of(args[0], LIST)
+        if front.len() + letters.len() > MOST_ASKED_FOR { fail GivenUp { why: TOO_LONG } }
         let own = [(x, k.fresh_name(if k.is_name(x) { x } else { k.head(x) })) for x in letters]
         for (_, new) in own { front.push(AskedFor { letter: new, one: (name == EXISTS) == yes }) }
         let body = if args.len() == 2 { args[1] } else if name == EXISTS { k.make(AND, [args[1], args[2]]) } else { k.make(OR, [k.not_so(args[1]), args[2]]) }
         return k.asked_in_front(k.fill(body, own), yes, mut front)?
     }
     match name {
-        NOT => k.asked_in_front(args[0], !yes, mut front)?
+        NOT if args.len() == 1 => k.asked_in_front(args[0], !yes, mut front)?
         AND | OR => { let all: Vec<Term> = []; for a in args { all.push(k.asked_in_front(a, yes, mut front)?) }; k.evaluate(k.make(if (name == AND) == yes { AND } else { OR }, all))? }
-        IMPLIES => k.asked_in_front(k.make(OR, [k.not_so(args[0]), args[1]]), yes, mut front)?
+        IMPLIES if args.len() == 2 => k.asked_in_front(k.make(OR, [k.not_so(args[0]), args[1]]), yes, mut front)?
         NAND | NOR => k.asked_in_front(k.make(if name == NAND { AND } else { OR }, args), !yes, mut front)?
         // Anything else as alternatives, where what has quantifiers in it is an atom.
         _ => {
             let u = k.in_normal_form(t, false, NOBODY)?
-            if k.what(u) != AND && k.what(u) != OR && k.what(u) != NOT { fail GivenUp { why: "a quantifier stands in something that is no logic" } }
+            if u == t || !is_truth(u) && k.what(u) != AND && k.what(u) != OR && k.what(u) != NOT { fail GivenUp { why: "a quantifier stands in something that is no logic" } }
             k.asked_in_front(u, yes, mut front)?
         }
     }
 }
+const MOST_ASKED_FOR: u64 = 2000
 fn Kernel.has_quantifier(k: Kernel, t: Term) -> bool { k.has_part(t, Term.of(EXISTS)) || k.has_part(t, Term.of(FOR_ALL)) }
 
 /// What is said about these letters as polynomials, numbered in their order. Nothing if something else than polynomials, their quotients and sizes is compared.
@@ -66,15 +79,15 @@ fn Kernel.poly_logic(mut k: Kernel, t: Term, yes: bool, letters: [Term], mut roo
     if is_truth(t) { return .Some(known_logic((t == Term.of(TRUE)) == yes)) }
     let (name, args, all) = (k.what(t), k.args(t), Vec.new<PolyLogic>())
     match name {
-        NOT => return k.poly_logic(args[0], !yes, letters, mut roots)?
+        NOT if args.len() == 1 => return k.poly_logic(args[0], !yes, letters, mut roots)?
         AND | OR | NAND | NOR => {
             let so = yes == (name == AND || name == OR)
             for a in args { let .Some(l) = k.poly_logic(a, so, letters, mut roots)? else { return .None }; all.push(l) }
             return .Some(joined_logic((name == AND || name == NAND) == so, all))
         }
-        IMPLIES => { for (a, so) in [(args[0], !yes), (args[1], yes)] { let .Some(l) = k.poly_logic(a, so, letters, mut roots)? else { return .None }; all.push(l) }; return .Some(joined_logic(!yes, all)) }
+        IMPLIES if args.len() == 2 => { for (a, so) in [(args[0], !yes), (args[1], yes)] { let .Some(l) = k.poly_logic(a, so, letters, mut roots)? else { return .None }; all.push(l) }; return .Some(joined_logic(!yes, all)) }
         ELEMENT if args.len() == 2 && args[1] == Term.of(REALS) => return .Some(known_logic(yes))
-        EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY => {
+        EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | INEQUALITY if k.compares(t) => {
             let pairs = k.comparisons(t)
             if name == UNEQUAL && args.len() > 2 { pairs = []; for i in 0..args.len() { for j in 0..i { pairs.push((args[j], UNEQUAL, args[i])) } } }
             for (a, how, b) in pairs { let .Some(l) = k.poly_relation(a, how, b, letters, mut roots)? else { return .None }; all.push(if yes { l } else { l.opposite() }) }
@@ -84,13 +97,13 @@ fn Kernel.poly_logic(mut k: Kernel, t: Term, yes: bool, letters: [Term], mut roo
     }
     if !k.is_logic(t) { return .None }
     let u = k.in_normal_form(t, false, NOBODY)?
-    if u == t || k.is_logic(u) && k.what(u) != AND && k.what(u) != OR && k.what(u) != NOT { .None } else { k.poly_logic(u, yes, letters, mut roots)? }
+    if u == t || k.is_logic(u) && !is_truth(u) && k.what(u) != AND && k.what(u) != OR && k.what(u) != NOT { .None } else { k.poly_logic(u, yes, letters, mut roots)? }
 }
 fn Kernel.poly_relation(mut k: Kernel, a: Term, how: u32, b: Term, letters: [Term], mut roots: Vec<Term>) -> Option<PolyLogic> fails { GivenUp } {
     if how == GREATER || how == GREATER_EQUAL { return k.poly_relation(b, mirrored(how), a, letters, mut roots)? }
     // A size is one of two things: both of them are below `c`, or one of them is above it, and elsewhere it depends on the sign.
-    if k.what(a) == ABS && !k.has_part(b, Term.of(ABS)) && how != EQUAL && how != UNEQUAL { return k.both_ways(k.arg(a, 0), true, how, b, letters, mut roots)? }
-    if k.what(b) == ABS && !k.has_part(a, Term.of(ABS)) && how != EQUAL && how != UNEQUAL { return k.both_ways(k.arg(b, 0), false, how, a, letters, mut roots)? }
+    if k.what(a) == ABS && k.len(a) == 1 && !k.has_part(b, Term.of(ABS)) && how != EQUAL && how != UNEQUAL { return k.both_ways(k.arg(a, 0), true, how, b, letters, mut roots)? }
+    if k.what(b) == ABS && k.len(b) == 1 && !k.has_part(a, Term.of(ABS)) && how != EQUAL && how != UNEQUAL { return k.both_ways(k.arg(b, 0), false, how, a, letters, mut roots)? }
     if k.innermost_size(k.make(LIST, [a, b])) is .Some(size) {
         let (x, cases) = (k.arg(size, 0), Vec.new<PolyLogic>())
         for (u, sign) in [(x, GREATER_EQUAL), (k.make(TIMES, [MINUS_ONE, x]), LESS)] {
@@ -129,6 +142,9 @@ fn Kernel.poly_conditions(mut k: Kernel, t: Term, letters: [Term]) -> Option<Pol
     let all: Vec<Term> = []
     // `f(x)` is no letter beside `x`.
     if letters.any({ x => letters.any({ y => x != y && k.has_part(x, y) }) }) { return .None }
+    let atoms = LogicAtoms {}
+    k.add_atoms_of(t, mut atoms)
+    if atoms.list.len() > MOST_COMPARISONS { fail GivenUp { why: TOO_LONG } }
     while all.len() < 10 {
         let (names, missing) = (all.clone(), Vec.new<Term>())
         for x in letters { names.push(x) }
@@ -196,8 +212,9 @@ fn PolyLogic.cases(l: PolyLogic, most: u64) -> Option<Vec<PolyLogic>> {
     }
     if all.len() > most { .None } else { .Some(all) }
 }
-/// For making conditions shorter: how many letters they have, the polynomials of those that are roots of numbers, and how many questions may still be asked.
-struct Shortening { letters: u64, roots: Vec<Poly> = [], questions: u64 = 500 }
+/// For making conditions shorter: how many letters they have, the polynomials of those that are roots of numbers, and how many questions may still be asked, with how many steps and what work for resultants in all of them together.
+/// The answer is right without that, so it may not take much longer than to find it.
+struct Shortening { letters: u64, roots: Vec<Poly> = [], questions: u64 = 500, steps: u64 = 6000, work: u64 = 60_000 }
 /// Without what follows from the rest: a part of several demands that the others bring with them, an alternative that is a case of the others, each where `where_used` holds. What is left is looked at again in its place.
 fn Kernel.without_idle_parts(mut k: Kernel, l: PolyLogic, where_used: PolyLogic, mut w: Shortening) -> PolyLogic fails { GivenUp } {
     let (parts, all): (Vec<PolyLogic>, bool) = match l { .All { list } => (list.clone(), true), .Any { list } => (list.clone(), false), _ => return l.clone() }
@@ -239,24 +256,29 @@ fn Kernel.without_idle_parts(mut k: Kernel, l: PolyLogic, where_used: PolyLogic,
 }
 /// Whether the second one holds for all values of its letters for which the first one does. What is not seen with little work counts as no; the time is only looked at far behind that, so that the same answer comes out on a slow computer.
 fn Kernel.follows(mut k: Kernel, a: PolyLogic, b: PolyLogic, mut w: Shortening) -> bool fails { GivenUp } {
-    if w.questions == 0 { return false }
+    if w.questions == 0 || w.steps == 0 || w.work == 0 { return false }
     w.questions -= 1
-    let limits = k.limits
+    let (limits, before, most) = (k.limits, k.work.steps, std.num.min(w.work, 20_000))
     k.limits.until = std.num.min(limits.until, std.perf.now_ns() + 2_000_000_000)
-    k.limits.steps = std.num.min(limits.steps, k.work.steps + 2000)
+    k.limits.steps = std.num.min(limits.steps, before + std.num.min(w.steps, 2000))
     k.limits.terms = std.num.min(limits.terms, 20_000)
-    let so: Result<bool, GivenUp> = try { let cells = CellWork.of(joined_logic(false, [a.opposite(), b.clone()]), [.Some(false) for _ in 0..w.letters], k.limits, w.roots, 20_000)?; k.holds_over(mut cells)? }
+    let left = 0u64
+    let so: Result<bool, GivenUp> = try { let cells = CellWork.of(joined_logic(false, [a.opposite(), b.clone()]), [.Some(false) for _ in 0..w.letters], k.limits, w.roots, most)?; left = cells.left; k.holds_over(mut cells)? }
+    w.work -= most - left
+    w.steps -= std.num.min(w.steps, k.work.steps - before)
     k.limits = limits
     limits.check()?
     so == .Ok(true)
 }
 
-/// Whether all letters are real: what is put in an order is, and so is a letter that is asked for one value, or is free, and for which an equation gives a polynomial in such ones.
+/// `Element(x, Reals)`
+fn Kernel.is_said_real(k: Kernel, t: Term) -> bool { k.what(t) == ELEMENT && k.len(t) == 2 && k.arg(t, 1) == Term.of(REALS) }
+/// Whether all letters are real: what is put in an order is, or is said to be, and so is a letter that is asked for one value, or is free, and for which an equation gives a polynomial in such ones.
 /// Nothing if nothing is put in an order, for then they are all complex.
 fn Kernel.are_real_in(mut k: Kernel, t: Term, front: Vec<AskedFor>) -> Option<bool> fails { GivenUp } {
     let (atoms, all, real) = (LogicAtoms {}, k.letters_compared(t)?, Vec.new<Term>())
     k.add_atoms_of(t, mut atoms)
-    for a in atoms.list { if k.has_order(a) { for x in k.all_unknowns(a)? { if !real.contains(x) { real.push(x) } } } }
+    for a in atoms.list { if k.has_order(a) || k.is_said_real(a) { for x in k.all_unknowns(if k.has_order(a) { a } else { k.arg(a, 0) })? { if !real.contains(x) { real.push(x) } } } }
     if real.is_empty() { return .None }
     let equations = [k.difference(k.arg(a, 0), k.arg(a, 1))? for a in k.args_of(t, AND) if k.what(a) == EQUAL && k.len(a) == 2]
     let again = true
@@ -276,31 +298,35 @@ fn Kernel.are_real_in(mut k: Kernel, t: Term, front: Vec<AskedFor>) -> Option<bo
 fn Kernel.resolve(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let args = [a for a in k.args(t) if k.what(a) != RULE]
     if args.is_empty() || args.len() > 2 { return .None }
-    k.without_quantifiers(args[0], if args.len() == 2 { .Some(args[1]) } else { .None })?
+    k.without_quantifiers(args[0], if args.len() == 2 { .Some(args[1]) } else { .None }, [])?
 }
-/// The same as a condition without quantifiers, or nothing if there is none to be found, as for letters that are fractions or primes.
-fn Kernel.without_quantifiers(mut k: Kernel, t: Term, domain: Option<Term>) -> Option<Term> fails { GivenUp } {
+/// The same as a condition without quantifiers, or nothing if there is none to be found, as for letters that are fractions or primes. If it is told letter by letter, those in `last` come last.
+fn Kernel.without_quantifiers(mut k: Kernel, t: Term, domain: Option<Term>, last: Vec<Term>) -> Option<Term> fails { GivenUp } {
     if domain is .Some(d) && d != Term.of(REALS) && d != Term.of(COMPLEXES) && d != Term.of(BOOLEANS) && d != Term.of(INTEGERS) { return .None }
     if !k.has_quantifier(t) { return .Some(t) }
     if !k.is_quantifier(t) {
         // Each part by itself
         if !k.is_logic(t) { return .None }
         let all: Vec<Term> = []
-        for a in k.args(t) { let .Some(u) = k.without_quantifiers(a, domain)? else { return .None }; all.push(u) }
+        for a in k.args(t) { let .Some(u) = k.without_quantifiers(a, domain, last)? else { return .None }; all.push(u) }
         return .Some(k.evaluate(k.apply(k.head(t), all))?)
     }
-    let answer: Option<Term> = k.without_outer_quantifiers(t, domain) catch { e => { if e.why.starts_with(TOO_SLOW) { fail e }; k.say("Resolve: ${e.why}."); .None } }
-    answer
-}
-fn Kernel.without_outer_quantifiers(mut k: Kernel, t: Term, domain: Option<Term>) -> Option<Term> fails { GivenUp } {
     let front: Vec<AskedFor> = []
+    let answer: Option<Term> = k.without_outer_quantifiers(t, domain, last, mut front) catch { e => { if e.why.starts_with(TOO_SLOW) { fail e }; k.say("Resolve::nsmet: ${e.why}."); .None } }
+    // A letter that is asked for cannot be left: then something like `f(x)` was taken for a letter of its own.
+    if answer is .Some(u) && !k.letters_used([a.letter for a in front], [u]).is_empty() { .None } else { answer }
+}
+fn Kernel.without_outer_quantifiers(mut k: Kernel, t: Term, domain: Option<Term>, last: Vec<Term>, mut front: Vec<AskedFor>) -> Option<Term> fails { GivenUp } {
     let body = k.asked_in_front(t, true, mut front)?
-    front = [a for a in front if k.has_part(body, a.letter)]
+    let used = k.letters_used([a.letter for a in front], [body])
+    front.retain({ a => used.contains(a.letter) })
     if front.is_empty() { return .Some(body) }
-    if domain == .Some(Term.of(BOOLEANS)) || domain is .None && k.are_truths_in(body, [a.letter for a in front]) { return k.without_truths(body, front)? }
-    if domain == .Some(Term.of(INTEGERS)) { return k.over_whole(body, front)? }
+    // `p==q` says the same as `Equivalent(p, q)` there.
+    if domain == .Some(Term.of(BOOLEANS)) { return k.without_truths(k.with_equal_truths(body, k.letters_compared(body)?), front)? }
+    if domain is .None && k.are_truths_in(body, [a.letter for a in front]) { return k.without_truths(body, front)? }
+    if domain == .Some(Term.of(INTEGERS)) { return if k.over_whole(body, front)? is .Some(u) { .Some(u) } else { k.whole_by_trying(body, front)? } }
     let real: Option<bool> = if domain is .None { k.are_real_in(body, front)? } else if domain == .Some(Term.of(REALS)) { .Some(true) } else { .None }
-    match real { .Some(yes) => if yes { k.over_reals(body, front)? } else { .None }, .None => k.over_complex(body, front)? }
+    match real { .Some(yes) => if yes { k.over_reals(body, front, last)? } else { .None }, .None => k.over_complex(body, front)? }
 }
 /// Whether the letters stand for nothing but true and false.
 fn Kernel.are_truths_in(k: Kernel, t: Term, letters: [Term]) -> bool {
@@ -321,10 +347,12 @@ fn Kernel.without_truths(mut k: Kernel, t: Term, front: Vec<AskedFor>) -> Option
 
 /// Over the real numbers. Without other letters it is decided by the cells of all letters, or if nothing but numbers stands before these by the places for one after the other. With others the letters that are asked for go one by one, or if their powers are too high
 /// the cells of the others are told.
-fn Kernel.over_reals(mut k: Kernel, t: Term, front: Vec<AskedFor>) -> Option<Term> fails { GivenUp } {
-    if k.has_decimal(t) { let .Some(u) = k.over_reals(k.rationalized(t), front)? else { return .None }; return .Some(k.sides_in_decimals(u)?) }
+fn Kernel.over_reals(mut k: Kernel, t: Term, front: Vec<AskedFor>, last: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    if k.has_decimal(t) { let .Some(u) = k.over_reals(k.rationalized(t), front, last)? else { return .None }; return .Some(k.sides_in_decimals(u)?) }
     let asked = [a.letter for a in front]
-    let free = [x for x in k.letters_compared(t)? if !asked.contains(x)]
+    let all = k.letters_compared(t)?
+    let free = [x for x in all if !asked.contains(x) && !last.contains(x)]
+    for x in last { if all.contains(x) && !asked.contains(x) && !free.contains(x) { free.push(x) } }
     let letters = free.clone()
     letters.append_copy(asked)
     let .Some(c) = k.poly_conditions(t, letters)? else { return if free.is_empty() && front.len() == 1 { k.along_line_only(t, front[0])? } else { .None } }
@@ -348,7 +376,7 @@ fn Kernel.over_reals(mut k: Kernel, t: Term, front: Vec<AskedFor>) -> Option<Ter
 /// Whether something is compared in it.
 fn Kernel.has_comparison(mut k: Kernel, t: Term) -> bool { let atoms = LogicAtoms {}; k.add_atoms_of(t, mut atoms); atoms.list.any({ a => k.compares(a) }) }
 /// All letters on the sides of comparisons, in order.
-fn Kernel.letters_compared(mut k: Kernel, t: Term) -> Vec<Term> fails { GivenUp } { let atoms = LogicAtoms {}; k.add_atoms_of(t, mut atoms); k.all_unknowns(k.make(AND, atoms.list))? }
+fn Kernel.letters_compared(mut k: Kernel, t: Term) -> Vec<Term> fails { GivenUp } { let atoms = LogicAtoms {}; k.add_atoms_of(t, mut atoms); k.all_unknowns(k.make(AND, [if k.is_said_real(a) { k.arg(a, 0) } else { a } for a in atoms.list]))? }
 /// Without the letters that are asked for, from the last one on.
 fn Kernel.without_asked(mut k: Kernel, l: PolyLogic, bound: Vec<Option<bool>>) -> Option<PolyLogic> fails { GivenUp } {
     let m = l.clone()
@@ -370,12 +398,15 @@ fn Kernel.along_line_only(mut k: Kernel, t: Term, a: AskedFor) -> Option<Term> f
 /// Over the complex numbers: for one letter in a single equation or its opposite, or in some without other letters.
 fn Kernel.over_complex(mut k: Kernel, t: Term, front: Vec<AskedFor>) -> Option<Term> fails { GivenUp } {
     if front.any({ a => a.one != front[0].one }) { return .None }
-    let (one, letters) = (front[0].one, [a.letter for a in front])
+    let (one, letters, atoms) = (front[0].one, [a.letter for a in front], LogicAtoms {})
+    // `x^2>=0` holds for no number that is not real, and `x^2<0` for none either, so that one is not the opposite of the other.
+    k.add_atoms_of(t, mut atoms)
+    if !one && atoms.list.any({ a => k.has_order(a) }) { return .None }
     // For all of them is not for one of them the opposite.
     let u = if one { t } else { k.evaluate(k.not_so(t))? }
     if !k.can_be_true(u)? { return .Some(truth(!one)) }
     let .Some(so) = k.one_over_complex(u, letters)? else { return .None }
-    .Some(if one { so } else { k.evaluate(k.not_so(so))? })
+    .Some(if one { so } else { k.in_normal_form(k.not_so(so), false, NOBODY)? })
 }
 fn Kernel.one_over_complex(mut k: Kernel, t: Term, letters: Vec<Term>) -> Option<Term> fails { GivenUp } {
     if is_truth(t) || !letters.any({ x => k.has_part(t, x) }) { return .Some(t) }
