@@ -4,7 +4,7 @@ namespace symbloo
 
 /// Whether a function is asked about these numbers: for a complex one, and with `GaussianIntegers->True` behind it.
 fn Kernel.is_gaussian(k: Kernel, t: Term) -> bool { k.is_complex(k.arg(t, 0)) || k.wants_gaussian(k.arg(t, k.len(t) - 1)) }
-fn Kernel.wants_gaussian(k: Kernel, option: Term) -> bool { k.what(option) == RULE && k.text_of(k.arg(option, 0)) == "GaussianIntegers" && k.arg(option, 1) == Term.of(TRUE) }
+fn Kernel.wants_gaussian(k: Kernel, option: Term) -> bool { k.is_rule(option) && k.text_of(k.arg(option, 0)) == "GaussianIntegers" && k.arg(option, 1) == Term.of(TRUE) }
 
 /// For a prime number that leaves 1 when it is divided by 4 one of the two primes of this kind whose product it is: what it has in common with `x+I`, where it divides `x^2+1`.
 fn Whole.gaussian_prime(p: Whole) -> Number {
@@ -16,7 +16,7 @@ fn Whole.gaussian_prime(p: Whole) -> Number {
 /// The primes of this kind that an exact number is made of, and how often each, below 0 for those under the line.
 /// Each is turned until it is above 0 or lies between there and `I`. What is left over, 1, -1, `I` or `-I`, comes first. For 0 that is 0.
 fn Kernel.gaussian_factors(mut k: Kernel, z: Number) -> (Number, Vec<(Number, i64)>) fails { GivenUp } {
-    if z.is_zero() { return (z.clone(), []) }
+    if z.is_zero() || !z.is_exact() { return (z.clone(), []) }
     // z is n (a + b*I) / d, where a and b have no common divisor.
     let (re, im) = z.exact_sides()
     let d = re.denominator().mul(im.denominator().div(re.denominator().gcd(im.denominator())))
@@ -103,5 +103,5 @@ fn Kernel.gaussian_power_modulo(mut k: Kernel, a: Number, e: Whole, m: Number) -
     for i in 0..e.bits() { k.count_step()?; if words[i / 64] >> i % 64 & 1 == 1 { y = y.mul(square).rest_by(m) }; square = square.mul(square).rest_by(m) }
     .Some(k.number(y.rest_by(m)))
 }
-fn Number.is_gaussian(a: Number) -> bool { let (re, im) = a.exact_sides(); a.is_exact() && re.is_whole() && im.is_whole() }
+fn Number.is_gaussian(a: Number) -> bool { if !a.is_exact() { return false }; let (re, im) = a.exact_sides(); re.is_whole() && im.is_whole() }
 fn Number.rest_by(a: Number, m: Number) -> Number { a.add(m.mul(a.mul(m.inverse()).nearest_whole()).neg()) }

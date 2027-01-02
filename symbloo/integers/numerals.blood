@@ -132,33 +132,55 @@ fn terms_of_fraction(x: Fraction, off: Fraction, most: u64) -> Vec<Whole> {
     }
     all
 }
-/// The terms that the continued fractions of all numbers between two have in common.
-fn common_terms(low: Fraction, high: Fraction, most: u64) -> Vec<Whole> {
-    let (x, y) = (terms_of_fraction(low, Fraction.small(0), most), terms_of_fraction(high, Fraction.small(0), most))
-    let same = 0u64
-    while same < x.len() && same < y.len() && x[same] == y[same] { same += 1 }
-    x.truncate(same)
-    x
+/// The terms that the continued fractions of all numbers have in common that are no farther than `off` from `x`. Where a whole number lies between these, for a `rounded` x it is the last term if that is above it, as in Symja.
+fn terms_around(x: Fraction, off: Fraction, most: u64, rounded: bool) -> Vec<Whole> {
+    let (all, low, middle, high): (Vec<Whole>, Fraction, Fraction, Fraction) = ([], x.sub(off), x.clone(), x.add(off))
+    // 5.0 is 5.
+    if rounded && x.is_whole() && off < Fraction.small(1, 2) { return [x.floor()] }
+    while all.len() < most {
+        let (a, b) = (low.floor(), high.floor())
+        if a != b { if rounded && middle.floor() == b && !middle.is_whole() { all.push(b) }; return all }
+        let n = Fraction.whole(a.clone())
+        all.push(a)
+        let (rest, above) = (low.sub(n), high.sub(n))
+        middle = middle.sub(n)
+        if rest.sign() <= 0 || middle.is_zero() { return all }
+        low = above.inverse()
+        high = rest.inverse()
+        middle = middle.inverse()
+    }
+    all
 }
 /// `ContinuedFraction(x)` and `ContinuedFraction(x, n)`. Below 0 all terms are.
 fn Kernel.continued_fraction(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, most) = (k.arg(t, 0), if k.len(t) > 1 { k.small(k.arg(t, 1)) ?? 0 } else { std.i64.MAX })
     if most <= 0 || k.is_complex(x) || !k.notes[x.at.to_u64()].numeric { return .None }
+    if k.value_with(x, 1)? is .Some(z) && z.re.x.is_far_out() { return .None }
     let .Some(sign) = k.sign(x)? else { return .None }
     let size = if sign < 0 { k.negated(x)? } else { x }
     let sum = if k.is_number(size) { size } else { k.sum_of_roots(size)? }
     let (terms, again): (Vec<Whole>, Option<u64>) = if k.rational(sum) is .Some(q) { (terms_of_fraction(q, Fraction.small(0), most.to_u64()), .None) }
-        // A decimal stands for all numbers that are nearer to it than to the next one.
-        else if k.number_of(size) is .Some(.Double { x: y }) { (terms_of_fraction(Fraction.of_f64(y)?, Fraction.of_f64(std.f64.from_bits(y.to_bits() + 1) - y)?.div(Fraction.small(2)), most.to_u64()), .None) }
+        // A decimal stands for all numbers that are nearer to it than to the next one. If it is said how many terms, they go on up to a fraction that is one of these.
+        else if k.number_of(size) is .Some(.Double { x: y }) {
+            let (q, off) = (Fraction.of_f64(y)?, Fraction.of_f64(std.f64.from_bits(y.to_bits() + 1) - y)?.div(Fraction.small(2)))
+            (if k.len(t) > 1 { terms_of_fraction(q, off, most.to_u64()) } else { terms_around(q, off, most.to_u64(), true) }, .None)
+        }
+        else if k.number_of(size) is .Some(.Long { x: y }) && !y.x.is_zero() {
+            let bits = (y.p * 3.3219280948873626).ceil().to_i64()
+            let near = y.x.round(std.num.max(bits, 1))
+            (terms_around(near.to_fraction(), Real.small(1, near.size() - std.num.max(bits, 1) - 1).to_fraction(), most.to_u64(), true), .None)
+        }
         else if k.surd_of(sum) is .Some(s) { k.terms_of_surd(s, most.to_u64())? }
         else if most < 100_000 { (k.terms_of_value(size, most.to_u64())?, .None) }
         else { return .None }
     if terms.is_empty() { return .None }
     let all = [k.big(if sign < 0 { a.neg() } else { a.clone() }) for a in terms]
     let .Some(from) = again else { return .Some(k.make(LIST, all)) }
-    // What comes again from the beginning: `{{1}}` for (1+Sqrt(5))/2.
-    let period = k.make(LIST, all[from..])
-    all.truncate(from)
+    // Something stands before the period in any case: `{1,{1}}` for (1+Sqrt(5))/2.
+    let start = std.num.max(from, 1)
+    if from == 0 { all.push(all[0]) }
+    let period = k.make(LIST, all[start..])
+    all.truncate(start)
     all.push(period)
     .Some(k.make(LIST, all))
 }
@@ -177,7 +199,7 @@ fn Kernel.terms_of_value(mut k: Kernel, t: Term, most: u64) -> Vec<Whole> fails 
     for _ in 0..8u64 {
         let .Some(z) = k.value_with(t, bits)? else { return [] }
         let (x, off) = (z.re.x.to_fraction(), z.re.off.to_fraction())
-        let all = common_terms(x.sub(off), x.add(off), most)
+        let all = terms_around(x, off, most, false)
         if all.len() == most || !z.im.is_zero() { return all }
         bits *= 2
     }
