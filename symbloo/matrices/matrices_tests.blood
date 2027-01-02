@@ -1,0 +1,295 @@
+/// Matrices, tensors and filters: against Symja 3.2.0 (`reference.txt`, written by `tools/matrices_table.py`), against checks of its newest version (`newest.txt`), and against the laws that hold whoever says it: every product is multiplied out again, for exact matrices, for decimals with sixteen and with thirty digits, for letters, and for
+/// those that have fewer independent rows than it seems, or nearly so.
+namespace symbloo
+
+/// What comes out differently in every `of`th part of `reference.txt`, where an empty line begins anew.
+fn tensors_other_than_symja(part: u64, of: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    // An input, why it differs, and what is right here.
+    let others: Map<str, str> = Map.new()
+    for row in rows_of("../matrices/differs.txt")? { others.insert(row[0].clone(), row[2].clone()) }
+    let (k, wrong, rows) = (Kernel.new(), "", rows_of("../matrices/reference.txt")?)
+    for i in 0..rows.len() {
+        if i % of != part || rows[i].is_empty() { continue }
+        let (value, right) = (k.value_of(rows[i][0]), others.get_cloned(rows[i][0]) ?? rows[i][1].clone())
+        if value != right { wrong.push("${rows[i][0]} is $value, not $right\n") }
+    }
+    wrong
+}
+test "matrices and tensors give what Symja gives, but for what is listed with a reason, first half" { provide { std.sys.SystemFs } { assert tensors_other_than_symja(0, 2)? == "" } }
+test "matrices and tensors give what Symja gives, but for what is listed with a reason, second half" { provide { std.sys.SystemFs } { assert tensors_other_than_symja(1, 2)? == "" } }
+test "the newest Symja is answered letter by letter about matrices and tensors wherever that was so once" {
+    provide { std.sys.SystemFs } {
+        let (k, wrong, rows) = (Kernel.new(), "", rows_of("../matrices/newest.txt")?)
+        for row in rows { if row.is_empty() { k = Kernel.new(); continue }; let value = k.value_of(row[0]); if value != row[1] { wrong.push("${row[0]} is $value, not ${row[1]}\n") } }
+        assert wrong == "" && rows.len() > 500
+    }
+}
+test "each line about matrices and tensors that is listed with a reason is there, and is something else" {
+    provide { std.sys.SystemFs } {
+        let theirs: Map<str, str> = Map.new()
+        for row in rows_of("../matrices/reference.txt")? { if !row.is_empty() { theirs.insert(row[0].clone(), row[1].clone()) } }
+        for row in rows_of("../matrices/differs.txt")? { assert "${row[0]} ${row.len() == 3 && !row[1].is_empty() && theirs.get_cloned(row[0]) is .Some(x) && x != row[2]}" == "${row[0]} true" }
+    }
+}
+
+/// What is another number than that of mpmath or SymPy in every `of`th line of `values.txt`. All of them have at least 35 right digits, but for the doubles of a `GaussianMatrix`.
+fn numbers_other_than_known(part: u64, of: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let (k, wrong, rows) = (Kernel.new(), "", rows_of("../matrices/values.txt")?)
+    for i in 0..rows.len() {
+        if i % of != part { continue }
+        let (all, want) = (k.args(k.evaluate(k.make(FLATTEN, [k.make(LIST, [k.read(rows[i][0])?])]))?), [text.clone() for text in std.text.split(rows[i][1], " , ")])
+        let (good, short) = (all.len() == want.len(), std.text.contains(rows[i][0], "Gaussian"))
+        for j in 0..want.len() {
+            if !good { break }
+            let parts = [Real.parse(text, 200)? for text in std.text.split(want[j], " ")]
+            let .Some(y) = k.value_with(all[j], 200)? else { good = false; break }
+            let gap = y.middle().sub(Complex { re: parts[0].clone(), im: if parts.len() == 2 { parts[1].clone() } else { Real.small(0) } }, 200)
+            good = gap.is_zero() || gap.size() < std.num.max(parts[0].size(), 0) - (if short { 50 } else { 115 })
+        }
+        if !good { wrong.push("${rows[i][0]} is ${k.write(k.make(LIST, all))}, not ${rows[i][1]}\n") }
+    }
+    assert rows.len() > 400
+    wrong
+}
+test "the numbers are those of mpmath and SymPy, first half" { provide { std.sys.SystemFs } { assert numbers_other_than_known(0, 2)? == "" } }
+test "the numbers are those of mpmath and SymPy, second half" { provide { std.sys.SystemFs } { assert numbers_other_than_known(1, 2)? == "" } }
+
+/// Which entries a random matrix has.
+const WHOLE_ENTRIES: u64 = 0
+const FRACTION_ENTRIES: u64 = 1
+const COMPLEX_ENTRIES: u64 = 2
+const DOUBLE_ENTRIES: u64 = 3
+const COMPLEX_DOUBLE_ENTRIES: u64 = 4
+const LONG_ENTRIES: u64 = 5
+const LETTER_ENTRIES: u64 = 6
+fn random_entry(mut r: std.rand.Rng, kind: u64) -> str {
+    let (n, m) = (r.below(9).to_i64() - 4, r.below(7).to_i64() - 3)
+    match kind {
+        WHOLE_ENTRIES => "$n", FRACTION_ENTRIES => "$n/${r.below(5) + 1}", COMPLEX_ENTRIES => "($n+$m*I)"
+        DOUBLE_ENTRIES => "${n.to_f64() + r.below(100).to_f64() / 128.0}", COMPLEX_DOUBLE_ENTRIES => "($n.${r.below(90)}+I*$m.5)"
+        LONG_ENTRIES => "N(${10 * n + m}/7,30)", _ => ["a", "x", "0", "1", "2", "-1", "b", "a+1", "a*x", "1/x", "3"][r.below(11)].clone()
+    }
+}
+fn random_rows(mut r: std.rand.Rng, m: u64, n: u64, kind: u64) -> str {
+    let rows: Vec<str> = []
+    for _ in 0..m { let row: Vec<str> = []; for _ in 0..n { row.push(random_entry(mut r, kind)) }; rows.push("{${std.text.join(row, ",")}}") }
+    "{${std.text.join(rows, ",")}}"
+}
+/// A matrix of any kind: often with fewer independent rows than it could have, or nearly so.
+fn random_shape(mut r: std.rand.Rng, m: u64, n: u64, kind: u64) -> str {
+    let (least, how) = (std.num.min(m, n), r.below(6))
+    if how < 3 || kind == LETTER_ENTRIES && how > 3 || least < 2 { return random_rows(mut r, m, n, kind) }
+    let low = "${random_rows(mut r, m, least - 1, kind)}.${random_rows(mut r, least - 1, n, kind)}"
+    if how == 3 { "($low)" } else { "($low+10^-${r.below(7) + 5}*${random_rows(mut r, m, n, WHOLE_ENTRIES)})" }
+}
+/// An exact square matrix with equal eigenvalues that has not as many directions of its own as rows, more often than not.
+fn repeated_matrix(mut r: std.rand.Rng, n: u64) -> str {
+    let (low, turn): (Vec<str>, Vec<str>) = ([], [])
+    for i in 0..n {
+        let (a, b): (Vec<str>, Vec<str>) = ([], [])
+        for j in 0..n { a.push(if i == j { "${r.below(2) + 1}" } else if j > i { "${r.below(3).to_i64() - 1}" } else { "0" }); b.push(if i == j { "1" } else if j > i { "${r.below(5).to_i64() - 2}" } else { "0" }) }
+        low.push("{${std.text.join(a, ",")}}")
+        turn.push("{${std.text.join(b, ",")}}")
+    }
+    let (t, p) = ("{${std.text.join(low, ",")}}", "{${std.text.join(turn, ",")}}")
+    "($p.$t.Inverse($p))"
+}
+/// What of `laws` does not hold for random matrices `m` with `row` rows and `col` columns. `tiny` is true if nothing but what rounding leaves is there, for any numbers in the place of the letters, and `near` if two are as good as the same.
+fn laws_that_fail(seed: u64, many: u64, kinds: [u64], square: bool, most: u64, laws: [str]) -> str fails { Unreadable, GivenUp } {
+    let (r, wrong, k) = (std.rand.seeded(seed), "", Kernel.new())
+    for line in ["tiny(v_):=Max(0,Abs(N(Flatten({v})/.{a->3/7,b->-5/3,x->11/5},30)))<10^-8", "near(v_,w_):=Max(0,Abs(N(Flatten({v-w}),30)))<=10^-8*(1+Max(Abs(N(Flatten({w}),30))))"] { let _ = k.evaluate(k.read(line)?)? }
+    for i in 0..many {
+        let (m, n, kind) = (r.below(most) + 1, r.below(most) + 1, kinds[r.below(kinds.len)])
+        let rows = if square { n } else { m }
+        let text = if square && kind <= COMPLEX_ENTRIES && r.below(3) == 0 { repeated_matrix(mut r, n) } else { random_shape(mut r, rows, n, kind) }
+        let _ = k.evaluate(k.read("{row,col,m}={$rows,$n,$text}")?)?
+        let law = laws[i % laws.len].clone()
+        let value = k.value_of(law)
+        if value != "True" { wrong.push("m=$text;row=$rows;col=$n;$law: $value\n") }
+    }
+    wrong
+}
+const NUMBER_ENTRIES: [u64; 6] = [0, 1, 2, 3, 4, 5]
+test "a matrix is the product of its parts, whatever its shape" {
+    assert laws_that_fail(1, 120, NUMBER_ENTRIES, false, 4, [
+        "{q,t}=QRDecomposition(m);tiny(ConjugateTranspose(q).t-m)&&tiny(q.ConjugateTranspose(q)-IdentityMatrix(Length(q)))&&UpperTriangularMatrixQ(t)"
+        "{u,s,v}=SingularValueDecomposition(N(m));tiny(u.s.ConjugateTranspose(v)-m)&&tiny(ConjugateTranspose(u).u-IdentityMatrix(row))&&tiny(ConjugateTranspose(v).v-IdentityMatrix(col))&&DiagonalMatrixQ(s)&&OrderedQ(Diagonal(s),GreaterEqual)&&Min(Diagonal(s))>=0"
+        "o=Orthogonalize(m);tiny(m-m.ConjugateTranspose(o).o)&&tiny((o.ConjugateTranspose(o)).o-o)"
+        "s=SingularValueList(m);near(Total(s^2),Total(Flatten(Abs(m)^2)))"
+    ])? == ""
+}
+test "what stands for the inverse of a matrix that has none fulfils its four laws, and what comes nearest to a solution does so" {
+    assert laws_that_fail(2, 120, [0, 1, 2, 3, 4, 5, 6], false, 3, [
+        // The larger the inverse is, the more its last digits count.
+        "p=PseudoInverse(m);c=1+Max(Abs(Flatten(N(p/.{a->3/7,b->-5/3,x->11/5},30))));tiny((m.p.m-m)/c)"
+        "p=PseudoInverse(m);c=1+Max(Abs(Flatten(N(p/.{a->3/7,b->-5/3,x->11/5},30))));tiny((ConjugateTranspose(m.p)-m.p)/c)&&tiny((ConjugateTranspose(p.m)-p.m)/c)"
+        "c=Range(row);z=LeastSquares(m,c);tiny(ConjugateTranspose(m).(m.z-c))"
+    ])? == ""
+}
+test "a square matrix is the product of its parts" {
+    assert laws_that_fail(3, 120, NUMBER_ENTRIES, true, 4, [
+        "If(MatrixRank(m)<row,True,{l,u,p}=LUDecomposition(m);near(l.u,m[[p]])&&LowerTriangularMatrixQ(l)&&UpperTriangularMatrixQ(u))"
+        "{p,h}=HessenbergDecomposition(N(m));near(p.h.ConjugateTranspose(p),m)&&tiny(ConjugateTranspose(p).p-IdentityMatrix(row))&&UpperTriangularMatrixQ(h,-1)"
+        "{q,t}=SchurDecomposition(N(m));near(q.t.ConjugateTranspose(q),m)&&tiny(ConjugateTranspose(q).q-IdentityMatrix(row))&&UpperTriangularMatrixQ(t,-1)"
+        "p=m.ConjugateTranspose(m)+IdentityMatrix(row);u=CholeskyDecomposition(p);near(ConjugateTranspose(u).u,p)&&UpperTriangularMatrixQ(u)&&PositiveDefiniteMatrixQ(p)&&HermitianMatrixQ(p)"
+        "near(m.Adjugate(m),Det(m)*IdentityMatrix(row))"
+        "near(Permanent(m),Total(Map(Times@@MapThread(Part,{m,#})&,Permutations(Range(row)))))"
+        "p=m-Transpose(m);near(PfaffianDet(p)^2,Det(p))&&AntisymmetricMatrixQ(p)"
+    ])? == ""
+}
+test "the forms of Jordan and of Frobenius belong to the same matrix, and no shorter polynomial makes it 0" {
+    assert laws_that_fail(4, 120, [0, 1, 2], true, 3, [
+        "{z,j}=JordanDecomposition(m);tiny(N(m.z-z.j,40))&&Abs(N(Det(z),40))>10^-25&&UpperTriangularMatrixQ(j)"
+        "f=FrobeniusReduce(m);If(Head(f)===FrobeniusReduce,!FreeQ(m,_Complex),MatrixMinimalPolynomial(f,t)===MatrixMinimalPolynomial(m,t)&&Expand(CharacteristicPolynomial(f,t)-CharacteristicPolynomial(m,t))===0&&Table(MatrixRank(f-j*IdentityMatrix(row)),{j,-2,2})===Table(MatrixRank(m-j*IdentityMatrix(row)),{j,-2,2}))"
+        "p=MatrixMinimalPolynomial(m,t);d=Exponent(p,t);tiny(Sum(Coefficient(p,t,i)*MatrixPower(m,i),{i,0,d}))&&PolynomialRemainder(CharacteristicPolynomial(m,t),p,t)===0&&MatrixRank(Table(Flatten(MatrixPower(m,i)),{i,0,d-1}))==d"
+        "{w,e}=Eigensystem(m);near(Table(m.e[[i]],{i,row}),Table(w[[i]]*e[[i]],{i,row}))"
+        // With decimals nobody can tell how small a determinant has to be to be 0.
+        "If(0<Abs(Det(m))<1/1000,True,d=DrazinInverse(m);near(m.d,d.m)&&near(d.m.d,d)&&near(MatrixPower(m,row+1).d,MatrixPower(m,row))&&near(DrazinInverse(N(m)),d))"
+    ])? == ""
+}
+test "functions of matrices fulfil the laws that they fulfil for numbers" {
+    assert laws_that_fail(5, 100, NUMBER_ENTRIES, true, 3, [
+        "p=m/(3+Floor(Norm(N(Flatten(m)))/4));near(MatrixExp(p).MatrixExp(-p),IdentityMatrix(row))&&near(N(MatrixExp(p),30),Fold((IdentityMatrix(row)+N(p,40).#1/#2)&,IdentityMatrix(row),Range(70,1,-1)))"
+        "p=m/(1+Norm(N(Flatten(m)))/3);near(MatrixLog(N(MatrixExp(p))),p)"
+        "p=N(MatrixExp(m/(1+Norm(N(Flatten(m)))/3)));near(MatrixPower(p,1/3).MatrixPower(p,2/3),p)&&near(MatrixPower(p,-1/2).MatrixPower(p,1/2),IdentityMatrix(row))"
+        "p=N(m/5);near(MatrixFunction(Sin,p).MatrixFunction(Sin,p)+MatrixFunction(Cos,p).MatrixFunction(Cos,p),IdentityMatrix(row))"
+        "c=Table(i-2*j,{i,row},{j,row});z=LyapunovSolve(m,c);If(Head(z)===LyapunovSolve,True,Max(Abs(Flatten(N(m.z+z.ConjugateTranspose(m)-c,30))))<10^-9*(1+Max(Abs(Flatten(N(z,30))))))"
+    ])? == ""
+}
+test "matrices of decimals have the same functions as exact ones, however many equal eigenvalues they have" {
+    let (k, r, wrong) = (Kernel.new(), std.rand.seeded(11), "")
+    for i in 0..60u64 {
+        let m = repeated_matrix(mut r, r.below(3) + 2)
+        let f = ["MatrixExp(#)", "MatrixLog(#)", "MatrixPower(#,1/2)", "MatrixPower(#,-1/3)", "MatrixFunction(Sin,#)", "MatrixFunction((1/(#+5)&),#)"][i % 6].clone()
+        let (one, other) = (if i % 6 == 5 { "MatrixFunction((1/(#+5)&),N(m))" } else { f.replace("#", "N(m)") }, if i % 6 == 5 { "MatrixFunction((1/(#+5)&),m)" } else { f.replace("#", "m") })
+        let value = k.value_of("m=$m;Max(Abs(Flatten(N($one-$other,30))))<10^-9*(1+Max(Abs(Flatten(N($other)))))")
+        if value != "True" { wrong.push("$m $one: $value\n") }
+    }
+    assert wrong == ""
+}
+test "matrices of decimals whose eigenvalues are all the same have functions like others" {
+    let k = Kernel.new()
+    for (text, value) in [("MatrixExp(0.0*IdentityMatrix(4))", "{{1.0,0.0,0.0,0.0},{0.0,1.0,0.0,0.0},{0.0,0.0,1.0,0.0},{0.0,0.0,0.0,1.0}}"), ("MatrixLog(1.0*IdentityMatrix(3))", "{{0.0,0.0,0.0},{0.0,0.0,0.0},{0.0,0.0,0.0}}"), ("MatrixPower(4.0*IdentityMatrix(3),1/2)", "{{2.0,0.0,0.0},{0.0,2.0,0.0},{0.0,0.0,2.0}}")
+        ("MatrixLog({{1.0,1.0},{0,1}})", "{{0.0,1.0},{0.0,0.0}}"), ("MatrixLog({{2.0,1.0,0},{0,2,0},{0,0,3}})", "{{0.693147,0.5,0.0},{0.0,0.693147,0.0},{0.0,0.0,1.09861}}"), ("MatrixFunction((#^2&),{{1.0,1,0},{0,3,1},{0,0,1}})", "{{1.0,4.0,1.0},{0.0,9.0,4.0},{0.0,0.0,1.0}}")
+        ("MatrixPower({{0.0,1.0},{0,0}},1/2)", "MatrixPower({{0.0,1.0},{0,0}},1/2)"), ("MatrixExp({{2.0,1.0,1.0},{1.0,2.0,1.0},{1.0,1.0,2.0}})", "{{20.01157,17.29329,17.29329},{17.29329,20.01157,17.29329},{17.29329,17.29329,20.01157}}"), ("SchurDecomposition(0.0*IdentityMatrix(3))", "{{{1.0,0.0,0.0},{0.0,1.0,0.0},{0.0,0.0,1.0}},{{0.0,0.0,0.0},{0.0,0.0,0.0},{0.0,0.0,0.0}}}"), ("SingularValueList({{0.0,0.0},{0.0,0.0}})", "{0.0,0.0}"), ("DrazinInverse({{2.0,0.0},{0.0,0.0}})", "{{0.5,0.0},{0.0,0.0}}")
+        ("MatrixFunction(Sin,{{0.0,0.0,0.0},{0.0,0.0,0.0},{0.0,0.0,0.0}})", "{{0.0,0.0,0.0},{0.0,0.0,0.0},{0.0,0.0,0.0}}"), ("MatrixExp({{0.0,1.0,0.0},{0.0,0.0,1.0},{0.0,0.0,0.0}})", "{{1.0,1.0,0.5},{0.0,1.0,1.0},{0.0,0.0,1.0}}")] { assert "$text is ${k.value_of(text)}" == "$text is $value" }
+}
+test "products, adjugates and permanents of matrices with letters are right for all numbers" {
+    assert laws_that_fail(6, 60, [6], true, 3, [
+        "tiny(m.Adjugate(m)-Det(m)*IdentityMatrix(row))"
+        "tiny(Permanent(m)-Total(Map(Times@@MapThread(Part,{m,#})&,Permutations(Range(row)))))"
+        "If(MatrixRank(m)<row,True,{l,u,p}=LUDecomposition(m);tiny(l.u-m[[p]]))"
+        "{q,t}=QRDecomposition(m);tiny((ConjugateTranspose(q).t-m))"
+        "tiny(KroneckerProduct(m,m).KroneckerProduct(m,IdentityMatrix(row))-KroneckerProduct(m.m,m))&&tiny(Tr(KroneckerProduct(m,m))-Tr(m)^2)"
+    ])? == ""
+}
+
+test "tensors fulfil their laws, and a symmetry that was put in is found" {
+    let (k, r, wrong) = (Kernel.new(), std.rand.seeded(7), "")
+    for i in 0..60u64 {
+        let n = r.below(2) + 2
+        let _ = k.value_of("n=$n;{p,q,s}={${random_rows(mut r, n, n, WHOLE_ENTRIES)},${random_rows(mut r, n, n, LETTER_ENTRIES)},Array(Mod(#1^2*3+#2*5+#3*#1,7)&,{$n,$n,$n})};v=q[[1]];w=p[[2]]")
+        for law in ["Expand(Symmetrize(s+Transpose(s,{2,1,3}),Antisymmetric({1,2})))===0*s", "Expand(Symmetrize(Symmetrize(s))-Symmetrize(s))===0*s", "Expand(TensorContract(TensorProduct(p,q),{{2,3}})-p.q)===0*q", "Expand(TensorTranspose(TensorTranspose(s,{2,3,1}),{3,1,2})-s)===0*s"
+            "Expand(TensorWedge(v,w)+TensorWedge(w,v))===0*q", "TensorRank(TensorWedge(w,w+1))==2", "TensorSymmetry(Symmetrize(s))===Symmetric({1,2,3})||Length(Union(Flatten(Symmetrize(s))))==1", "TensorSymmetry(Symmetrize(s,Antisymmetric({1,2,3})))===Antisymmetric({1,2,3})||Union(Flatten(Symmetrize(s,Antisymmetric({1,2,3}))))==={0}"
+            "HodgeDual(HodgeDual(w))===(-1)^(n-1)*w", "Expand(HodgeDual(TensorWedge(Range(3),{1,-1,2}))-Cross(Range(3),{1,-1,2}))==={0,0,0}", "Total(Flatten(LeviCivitaTensor(n,List)^2))===n!", "TensorDimensions(TensorProduct(p,s))==={n,n,n,n,n}", "ArrayReduce(Total,s,1)===Total(s)", "ArrayFlatten({{p,q},{q,p}})[[1;;n,1;;n]]===p", "ArrayReshape(Flatten(s),{n,n,n})===s"] {
+            if i % 3 == 0 || law.len() > 60 { let value = k.value_of(law); if value != "True" { wrong.push("${k.write(k.read("{p,q,s}") ?? ZERO)} $law: $value\n") } }
+        }
+    }
+    assert wrong == ""
+}
+/// The sums of products as they are defined: what lies outside is `x` once more.
+test "correlation, convolution and filters are what their definitions say" {
+    let (k, r, wrong) = (Kernel.new(), std.rand.seeded(8), "")
+    for _ in 0..50u64 {
+        let (n, m) = (r.below(6) + 2, r.below(3) + 1)
+        let (a, x) = (random_rows(mut r, 1, m, if r.below(3) == 0 { LETTER_ENTRIES } else { WHOLE_ENTRIES }), random_rows(mut r, 1, n, r.below(4)))
+        let (from, to) = (r.below(m) + 1, r.below(m) + 1)
+        let _ = k.value_of("u=$a[[1]];v=$x[[1]];{n,m,l,r}={$n,$m,$from,$to};at(i_):=v[[Mod(i-1,n)+1]];inside(i_):=If(1<=i<=n,v[[i]],0)")
+        for law in ["Expand(ListCorrelate(u,v,{l,r})-Table(Sum(u[[j]]*at(i+j-l),{j,m}),{i,n-r+l}))", "Expand(ListConvolve(u,v,{l,r})-Table(Sum(u[[j]]*at(i+l-j),{j,m}),{i,n-l+r}))", "Expand(ListCorrelate(u,v,{l,r},0)-Table(Sum(u[[j]]*inside(i+j-l),{j,m}),{i,n-r+l}))", "If(m>n,{0},Expand(ListConvolve(u,v)-Table(Sum(u[[j]]*v[[i+m-j]],{j,m}),{i,n-m+1})))"
+            "MaxFilter(v,l)-Table(Max(v[[Max(1,i-l);;Min(n,i+l)]]),{i,n})", "MeanFilter(v,l)-Table(Mean(v[[Max(1,i-l);;Min(n,i+l)]]),{i,n})", "v[[Ordering(v)]]-Sort(v)", "GaussianFilter(v,l)-ListCorrelate(GaussianMatrix({{l}}),Join(Table(v[[1]],{l}),v,Table(v[[-1]],{l})))", "LaplacianFilter(v+5,l)-LaplacianFilter(v,l)"] {
+            let value = k.value_of("Max(0,Abs(Flatten({$law})))<10^-10")
+            if value != "True" { wrong.push("u=$a v=$x l=$from r=$to $law: $value\n") }
+        }
+    }
+    assert wrong == ""
+}
+test "turns keep lengths and angles, maps go back, and coordinates do as well" {
+    let (k, r, wrong) = (Kernel.new(), std.rand.seeded(9), "")
+    for _ in 0..40u64 {
+        let _ = k.value_of("{u,v,w}=N(${random_rows(mut r, 3, 3, FRACTION_ENTRIES)}+{{1/7,0,0},{0,1/9,0},{0,0,1/11}});t=${r.below(60)}/10.")
+        for law in ["o=RotationMatrix({u,v});near(o.u/Norm(u),v/Norm(v))&&near(Det(o),1)&&near(o.Transpose(o),IdentityMatrix(3))", "o=RotationMatrix(t,w);near(o.w,w)&&near(Tr(o),1+2*Cos(t))&&near(Det(o),1)", "o=RotationMatrix(t,{u,v});near(o.Cross(u,v),Cross(u,v))&&near(Tr(o),1+2*Cos(t))", "near(EulerMatrix(EulerAngles(RotationMatrix(t,w))),RotationMatrix(t,w))"
+            "near(ReflectionMatrix(u).u,-u)&&near(ReflectionMatrix(u).Cross(u,v),Cross(u,v))", "f=AffineTransform({{u,v,w},u});near(InverseFunction(f)[f[v]],v)", "f=RotationTransform(t,w,u);near(f[u],u)&&near(Norm(f[v]-u),Norm(v-u))", "near(FromSphericalCoordinates(ToSphericalCoordinates(u)),u)", "near(FromPolarCoordinates(ToPolarCoordinates(v)),v)"
+            "f=CoordinateTransformData(\"Spherical\"->\"Cartesian\",\"Mapping\");near(f[CoordinateTransformData(\"Cartesian\"->\"Spherical\",\"Mapping\",u)],u)"] {
+            let value = k.value_of("near(a_,b_):=Max(Abs(Flatten({a-b})))<10^-9;$law")
+            if value != "True" { wrong.push("${k.value_of("{u,v,w,t}")} $law: $value\n") }
+        }
+    }
+    assert wrong == ""
+}
+test "what is asked about a matrix is answered as its definition says" {
+    let (k, r, wrong) = (Kernel.new(), std.rand.seeded(10), "")
+    for i in 0..80u64 {
+        let (n, kind) = (r.below(3) + 1, r.below(3))
+        let m = random_rows(mut r, n, n, kind)
+        let text = match i % 5 { 0 => "($m+Transpose($m))", 1 => "($m-Transpose($m))", 2 => "($m+ConjugateTranspose($m))", 3 => "($m.ConjugateTranspose($m))", _ => m.clone() }
+        let _ = k.value_of("m=$text;n=$n;w=Eigenvalues(N(m,30));h=(m===ConjugateTranspose(m))")
+        for law in ["SymmetricMatrixQ(m)===(m===Transpose(m))", "AntisymmetricMatrixQ(m)===(m===-Transpose(m))", "HermitianMatrixQ(m)===h", "AntihermitianMatrixQ(m)===(m===-ConjugateTranspose(m))", "NormalMatrixQ(m)===(Expand(m.ConjugateTranspose(m))===Expand(ConjugateTranspose(m).m))", "UnitaryMatrixQ(m)===(Expand(m.ConjugateTranspose(m))===IdentityMatrix(n))", "UpperTriangularMatrixQ(m)===(m===UpperTriangularize(m))", "DiagonalMatrixQ(m)===(m===DiagonalMatrix(Diagonal(m)))"
+            "If(h,PositiveDefiniteMatrixQ(m)===(Min(Re(w))>10^-20),True)", "If(h,NegativeDefiniteMatrixQ(m)===(Max(Re(w))<-10^-20),True)", "If(h,PositiveSemidefiniteMatrixQ(m)===(Min(Re(w))>-10^-20),True)", "If(h,IndefiniteMatrixQ(m)===(Min(Re(w))<-10^-20&&Max(Re(w))>10^-20),True)"] { let value = k.value_of(law); if value != "True" { wrong.push("$text $law: $value\n") } }
+    }
+    assert wrong == ""
+}
+test "what would be too large is given up or stays, whatever numbers are typed" {
+    let k = Kernel.new()
+    k.set_limits(Limits.of_ms(2000))
+    for text in ["LeviCivitaTensor(9,List)", "LeviCivitaTensor(15)", "LeviCivitaTensor(10^9)", "GaussianFilter({1,2},10^9)", "GaussianMatrix(10^5)", "GaussianMatrix({{10^9}})", "SymmetrizedArray({{1,2}->a},10^12)", "SymmetrizedArray({{1,2}->a},{10^9,10^9})", "ArrayReshape({1},{10^9,10^9})", "HankelMatrix(10^9)", "ArrayResample({1,2},10^12)"
+        "HadamardMatrix(2^40)", "FourierMatrix(10^6)", "MeanFilter({1,2},2^63-1)", "ArrayFilter(f,{1,2},10^9)", "ListConvolve({1},{1,2},{2^40,-2^40})", "ListCorrelate({1,2},{1,2},10^18)", "Head(Permanent(Table(i+j,{i,70},{j,70})))", "KroneckerProduct(Table(1,{2000},{2000}),Table(1,{2000},{2000}))", "SavitzkyGolayMatrix(10^9,2)", "GaussianMatrix(1,10^9)"
+        "MatrixPower({{1,1},{0,1}},10^30)", "MatrixPower({{2,1},{1,1}},2^62)", "CoordinateTransformData({\"Cartesian\"->\"Cartesian\",\"Euclidean\",10^12},\"Mapping\")", "TotalVariationFilter({1.0,2.0},MaxIterations->10^9)", "EulerMatrix({1,2,3},{2^62,1,1})", "Indexed({1,2},{-2^63})", "RowReduce({{1,2}},Modulus->2^63)", "TensorTranspose({{1,2}},2^62)"] {
+        let value = k.value_of(text)
+        assert "$text ${value.len() < 2000}" == "$text true"
+    }
+}
+test "sparse arrays give what lists give, and stay sparse" {
+    assert laws_that_fail(7, 140, [WHOLE_ENTRIES, LETTER_ENTRIES, FRACTION_ENTRIES], true, 4, [
+        "s=SparseArray(m);And@@Table({UpperTriangularize(s,j),LowerTriangularize(s,j)}==={SparseArray(UpperTriangularize(m,j)),SparseArray(LowerTriangularize(m,j))},{j,-2,2})"
+        "s=SparseArray(m);And@@Table(Normal(Diagonal(s,j))===Diagonal(m,j),{j,-4,4})"
+        "s=SparseArray(m);And@@Table({DiagonalMatrixQ(s,j),UpperTriangularMatrixQ(s,j),LowerTriangularMatrixQ(s,j)}==={DiagonalMatrixQ(m,j),UpperTriangularMatrixQ(m,j),LowerTriangularMatrixQ(m,j)},{j,-2,2})&&SymmetricMatrixQ(s)===SymmetricMatrixQ(m)&&SymmetricMatrixQ(s+Transpose(s))"
+        "s=SparseArray(m);tiny({TensorContract(s,{{1,2}})-Tr(m),Normal(TensorContract(TensorProduct(s,s),{{2,3}}))-m.m,Normal(TensorContract(TensorProduct(s,{1,2}),{{1,2}}))-Table(Tr(m)*j,{j,2})})"
+        "s=SparseArray(m);tiny(Flatten({Normal(ArrayDot(s,s,1))-m.m,ArrayDot(s,s,2)-Total(m*m,2),Normal(ArrayDot(TensorProduct(s,s),s,2))-Total(m*m,2)*m}))"
+        "s=SparseArray(m);Normal(TensorProduct(s,{x,2}))===TensorProduct(m,{x,2})&&Normal(KroneckerProduct(s,s))===KroneckerProduct(m,m)&&Normal(TensorTranspose(s,{2,1}))===Transpose(m)"
+        "s=SparseArray(m);Map(Normal,{ArrayFlatten({{s,0},{m,s}}),BlockDiagonalMatrix({s,m}),ArrayFlatten({{0,{{1,2}}},{s,0}})})==={ArrayFlatten({{m,0},{m,m}}),BlockDiagonalMatrix({m,m}),ArrayFlatten({{0,{{1,2}}},{m,0}})}&&SparseArrayQ(ArrayFlatten({{s,0},{m,s}}))"
+    ])? == ""
+}
+test "the derivative by a whole array is made of the derivatives by its entries" {
+    // Each entry of `y` by each one of `v`, where the entries are what stands behind the names.
+    for (y, v) in [("v.v", "v"), ("v.s.v", "v"), ("s.v", "v"), ("v.s", "v"), ("(w-s.v).(w-s.v)", "v"), ("(w-s.v).r", "v"), ("2*v+w", "v"), ("v-Mean(v)", "v"), ("Total(v)", "v"), ("Mean(v)", "v"), ("(v.w)^3*Exp(v.v)", "v"), ("Sin(v.w)*v", "v"), ("(v.w)*(v.v)*v", "v"), ("(v.v)*s", "v"), ("2*(v.w)*(v.v)", "v"), ("w.w", "v"), ("Norm(v)", "v"), ("Variance(v)", "v"), ("StandardDeviation(v)", "v")
+        ("Tr(s)", "s"), ("Total(s)", "s"), ("Mean(s)", "s"), ("Det(s)", "s"), ("Transpose(s)", "s"), ("Inverse(s)", "s"), ("3*s+r", "s"), ("Norm(s,\"Frobenius\")", "s"), ("Tr(s)^2*s", "s"), ("Transpose(t,{2,3,1})", "t"), ("Transpose(t,2)", "t"), ("Total(t)", "t"), ("Tr(t)", "t")] {
+        let k = Kernel.new()
+        let _ = k.last_of("v=VectorSymbol(v,2,Reals);w=VectorSymbol(w,2,Reals);s=MatrixSymbol(s,{2,2},Reals);r=MatrixSymbol(r,{2,2},Reals);t=ArraySymbol(t,{2,2,2},Reals);\npieces(z_):=Flatten({ComponentExpand(z)})/.{Abs(c_)->Sqrt(c^2),Conjugate(c_)->c}\nworth(z_):=N(z/.{Indexed(_,{a_}):>1/(1+2*a),Indexed(_,{a_,b_}):>1/(1+2*a+5*b^2),Indexed(_,{a_,b_,c_}):>1/(1+2*a+5*b^2+7*c^3),x->3/7},30)")
+        let found = k.value_of("found=D($y,$v);Head(found)=!=D&&TensorDimensions(found)===Join(Replace(TensorDimensions($y),Except(_List)->{}),TensorDimensions($v))")
+        let same = k.value_of("Max(Abs(worth(pieces(found)-Flatten(Table(D(a,b),{a,pieces($y)},{b,pieces($v)})))))<10^-20")
+        assert "D($y,$v): $found $same" == "D($y,$v): True True"
+    }
+    for (y, wanted) in [("f(x).g(x)", "f(x).g'(x)+f'(x).g(x)"), ("Inverse(f(x))", "-Inverse(f(x)).f'(x).Inverse(f(x))"), ("MatrixPower(f(x),3)", "f'(x).MatrixPower(f(x),2)+f(x).f'(x).f(x)+MatrixPower(f(x),2).f'(x)"), ("Tr(f(x))", "Tr(f'(x))"), ("TensorProduct(f(x),g(x))", "TensorProduct(f(x),g'(x))+TensorProduct(f'(x),g(x))"), ("Transpose(f(x))", "Transpose(f'(x))")] {
+        let k = Kernel.new()
+        assert "D($y,x): ${k.value_of("D($y,x)")}" == "D($y,x): ${k.value_of(wanted)}"
+    }
+    // By the formula of Jacobi, for a matrix of functions
+    assert last_value("m={{p(x),q(x)},{r(x),t(x)}};\nTogether(ArrayDot(Transpose(Adjugate(m)),D(m,x),2)-D(Det(m),x))") == "0"
+}
+test "a matrix whose entries are not known is not taken for a number beside a list" {
+    for (text, wanted) in [("m={{4,-3,-4,-4},{2,3,-2,-1},{-4,4,1,0},{-2,3,4,1}}/9;Max(Abs(Flatten(N(MatrixExp(m).MatrixExp(-m)-IdentityMatrix(4),30))))<10^-25", "True"), ("Inverse(y)+{1,2}", "Inverse(y)+{1,2}"), ("2*Transpose(y)*{{1,2},{3,4}}+x+{{1,1},{1,1}}", "{{1+x,1+x},{1+x,1+x}}+{{2,4},{6,8}}*Transpose(y)")
+        ("x.y+{1,2}", "{1+x.y,2+x.y}"), ("VectorSymbol(u,n).VectorSymbol(v,n)+{1,2}", "VectorSymbol(u,n).VectorSymbol(v,n)+{1,2}"), ("Sin(MatrixExp(y))+Sin(z)+{1,2}", "{1+Sin(z),2+Sin(z)}+Sin(MatrixExp(y))"), ("{1,2}^Inverse(y)", "{1,2}^Inverse(y)")] {
+        assert "$text is ${last_value(text)}" == "$text is $wanted"
+    }
+}
+test "the digits that a function of a matrix has are right, also if the matrix is nearly singular" {
+    // Each entry is moved by up to half a unit of the last digit that is said to be right. What is left of the difference has to be a 0 that is off by something.
+    let law = "b=f(N(m,60));a=f(SetPrecision(N(m,60)*Table(1+10^-14*(Mod(7*i+11*j+i*j,5)-2)/4,{i,row},{j,row}),14));Dimensions(a)=!=Dimensions(b)||Max(Abs(Flatten({0,a-b})))==0"
+    assert laws_that_fail(8, 160, [WHOLE_ENTRIES, FRACTION_ENTRIES, COMPLEX_ENTRIES], true, 3, [
+        "f=MatrixExp;$law", "f=Adjugate;$law", "f=SingularValueList;$law", "f=MatrixFunction(Sin,#)&;$law", "f=(MatrixLog(#.ConjugateTranspose(#)+IdentityMatrix(row))&);$law"
+        "f=(MatrixPower(#.ConjugateTranspose(#)+IdentityMatrix(row),1/3)&);$law", "If(Det(m)==0,True,f=PseudoInverse;$law)", "If(Det(m)==0,True,f=(LeastSquares(#,Range(row))&);$law)"
+    ])? == ""
+    for (text, wanted) in [("PseudoInverse({{1`30,2`30},{2`30,4.00000000000000000001`30}})", "{{4.00000000*10^20,-2.00000000*10^20},{-2.00000000*10^20,1.00000000*10^20}}"), ("SingularValueList(N({{1,2},{2,4+10^-20}},30))", "{5.000000000000000000008,2.00000000*10^-21}"), ("PseudoInverse(N({{1,2},{2,4}},30))", "{{0.04,0.08},{0.08,0.16}}")] {
+        assert "$text is ${last_value(text)}" == "$text is $wanted"
+    }
+}

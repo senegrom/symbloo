@@ -2,7 +2,7 @@
 # In which table of built-in functions each of them stands is found out from the tables, so it has to run again when a function has come to one.
 import pathlib, re
 
-MARKS = ['Flat', 'Orderless', 'OneIdentity', 'Listable', 'NumericFunction', 'HoldFirst', 'HoldRest', 'HoldAllComplete', 'SequenceHold', 'NHoldFirst', 'NHoldRest', 'Constant', 'Protected', 'ReadProtected', 'Locked', 'Temporary']
+MARKS = ['Flat', 'Orderless', 'OneIdentity', 'Listable', 'NumericFunction', 'HoldFirst', 'HoldRest', 'HoldAllComplete', 'SequenceHold', 'NHoldFirst', 'NHoldRest', 'Constant', 'Protected', 'ReadProtected', 'Locked', 'Temporary', 'NonThreadable']
 BOTH = {'HoldAll': ['HoldFirst', 'HoldRest'], 'NHoldAll': ['NHoldFirst', 'NHoldRest']}
 
 def upper(name):

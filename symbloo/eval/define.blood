@@ -13,8 +13,8 @@ struct Meaning {
     delayed: Set<Term> = Set.new()
 }
 /// A name that the library knows, but that `Unprotect` has opened for definitions, and one that has got some.
-const IS_OPEN: u32 = 1 << 16
-const IS_EXTENDED: u32 = 1 << 17
+const IS_OPEN: u32 = 1 << 30
+const IS_EXTENDED: u32 = 1 << 31
 /// The names of the library that stand for what somebody can choose.
 fn is_setting(name: u32) -> bool { match name { THE_ASSUMPTIONS | THE_CONTEXT | THE_CONTEXT_PATH | THE_ITERATION_LIMIT | THE_MESSAGE_LIST | THE_RECURSION_LIMIT => true, _ => is_precision_setting(name) } }
 
@@ -320,10 +320,10 @@ fn Kernel.one_of(mut k: Kernel, p: Term) -> Term {
 }
 
 /// The names of the marks. How they are typed does not matter.
-const MARK_NAMES: [(str, u32); 18] = [
+const MARK_NAMES: [(str, u32); 19] = [
     ("Constant", IS_CONSTANT), ("Flat", IS_FLAT), ("HoldAll", IS_HOLD_FIRST | IS_HOLD_REST), ("HoldAllComplete", IS_HOLD_ALL_COMPLETE), ("HoldFirst", IS_HOLD_FIRST), ("HoldRest", IS_HOLD_REST), ("Listable", IS_LISTABLE)
     ("NHoldAll", IS_N_HOLD_FIRST | IS_N_HOLD_REST), ("NHoldFirst", IS_N_HOLD_FIRST), ("NHoldRest", IS_N_HOLD_REST), ("NumericFunction", IS_NUMERIC_FUNCTION), ("OneIdentity", IS_ONE_IDENTITY), ("Orderless", IS_ORDERLESS)
-    ("SequenceHold", IS_SEQUENCE_HOLD)
+    ("SequenceHold", IS_SEQUENCE_HOLD), ("NonThreadable", IS_NON_THREADABLE)
     ("Protected", IS_PROTECTED), ("ReadProtected", IS_READ_PROTECTED), ("Locked", IS_LOCKED), ("Temporary", IS_TEMPORARY)
 ]
 /// `{Flat, Listable}`: all marks of a name, where one that is a part of another one there is left out.

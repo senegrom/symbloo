@@ -141,6 +141,7 @@ fn is_curry(name: u32) -> bool { name == CURRY || name == CURRY_APPLIED || name 
 fn Kernel.indexed(mut k: Kernel, t: Term) -> Option<Term> {
     let (x, where) = (k.arg(t, 0), k.arg(t, 1))
     if k.what(where) != LIST { let list = k.make(LIST, [where]); return .Some(k.make(INDEXED, [x, list])) }
+    if is_constant_array(k.what(x)) { return k.indexed_entry(t) }
     let (places, used) = (k.args(where), 0u64)
     while used < places.len() && k.what(x) == LIST && k.is_number(places[used]) {
         let .Some(i) = k.place(k.len(x).to_i64(), places[used]) else { k.say("Indexed::ind: ${k.shown(places[used])} is no whole number."); return .None }

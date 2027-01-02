@@ -1,0 +1,101 @@
+/// The functions of matrices and tensors that are built in beside those of `lists`, see `eval/built_in.blood`.
+namespace symbloo
+
+fn Kernel.of_tensors(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        // Questions
+        SQUARE_MATRIX_Q | SYMMETRIC_MATRIX_Q | ANTISYMMETRIC_MATRIX_Q | HERMITIAN_MATRIX_Q | ANTIHERMITIAN_MATRIX_Q | NORMAL_MATRIX_Q | ORTHOGONAL_MATRIX_Q | UNITARY_MATRIX_Q if n > 0 => k.ask_matrix(t)?
+        UPPER_TRIANGULAR_MATRIX_Q | LOWER_TRIANGULAR_MATRIX_Q | DIAGONAL_MATRIX_Q if n > 0 => k.ask_matrix(t)?
+        POSITIVE_DEFINITE_MATRIX_Q | NEGATIVE_DEFINITE_MATRIX_Q | POSITIVE_SEMIDEFINITE_MATRIX_Q | NEGATIVE_SEMIDEFINITE_MATRIX_Q | INDEFINITE_MATRIX_Q if n > 0 => k.ask_matrix(t)?
+        ARRAY_Q if n > 0 && n <= 3 => k.ask_array(t)?
+        SPARSE_ARRAY_Q if n == 1 => .Some(truth(k.is_sparse(k.arg(t, 0))))
+        COMPOSITE_Q if n > 0 => k.is_composite(t)?
+        // Matrices by a rule, parts of matrices, and matrices made of others
+        UPPER_TRIANGULARIZE | LOWER_TRIANGULARIZE | HANKEL_MATRIX | TOEPLITZ_MATRIX | VANDERMONDE_MATRIX | COMPANION_MATRIX | ROTATION_MATRIX | EULER_MATRIX if n > 0 => k.built_matrix(t)?
+        DIAGONAL | PAULI_MATRIX | FOURIER_MATRIX | HADAMARD_MATRIX | CAUCHY_MATRIX | UPPER_TRIANGULAR_MATRIX | LOWER_TRIANGULAR_MATRIX | BLOCK_DIAGONAL_MATRIX | ARRAY_FLATTEN | COFACTOR | DESIGN_MATRIX | SAVITZKY_GOLAY_MATRIX if n > 0 => k.other_matrices(t, n)?
+        // Vectors at right angles, and singular values
+        ORTHOGONALIZE if n > 0 => k.orthogonalize(t)?
+        PROJECTION if n == 2 || n == 3 => k.projection(k.arg(t, 0), k.arg(t, 1), if n == 3 { Option.Some(k.arg(t, 2)) } else { Option.None })?
+        SINGULAR_VALUE_DECOMPOSITION if n == 1 => k.singular_values_and_vectors(k.arg(t, 0))?
+        SINGULAR_VALUE_LIST if n > 0 => k.singular_value_list(t)?
+        PSEUDO_INVERSE if n > 0 => k.pseudo_inverse(t)?
+        LEAST_SQUARES if n > 1 => k.least_squares(t)?
+        // A matrix as a product
+        QR_DECOMPOSITION if n == 1 || n == 2 => k.qr_decomposition(t)?
+        CHOLESKY_DECOMPOSITION | LDL_DECOMPOSITION | LU_DECOMPOSITION if n == 1 => k.by_guard(t)?
+        HESSENBERG_DECOMPOSITION | SCHUR_DECOMPOSITION if n == 1 => k.near_triangular(k.what(t), k.arg(t, 0))?
+        // By the eigenvalues
+        EIGENSYSTEM if n > 0 => if k.eigensystem(t)? is .Some(y) { .Some(y) } else { k.with_matrix_options(t)? }
+        MATRIX_EXP | MATRIX_LOG | MATRIX_FUNCTION if n > 0 => k.matrix_function(t)?
+        MATRIX_POWER if n == 2 || n == 3 => if k.of_array_symbols(t)? is .Some(y) { .Some(y) } else { k.any_matrix_power(t, n)? }
+        JORDAN_DECOMPOSITION if n == 1 => k.jordan(k.arg(t, 0))?
+        JORDAN_REDUCE if n == 1 => k.jordan_form(k.arg(t, 0))?
+        MATRIX_MINIMAL_POLYNOMIAL if n == 2 => k.minimal_polynomial_of(k.arg(t, 0), k.arg(t, 1))?
+        ADJUGATE | PERMANENT | PFAFFIAN_DET if n > 0 => k.by_guard(t)?
+        DRAZIN_INVERSE if n == 1 => k.drazin_inverse(k.arg(t, 0))?
+        FROBENIUS_REDUCE if n == 1 => k.frobenius_form(k.arg(t, 0))?
+        DIAGONALIZABLE_MATRIX_Q if n == 1 => k.is_diagonalizable(k.arg(t, 0))?
+        LYAPUNOV_SOLVE | DISCRETE_LYAPUNOV_SOLVE if n == 2 || n == 3 => k.lyapunov(t)?
+        RICCATI_SOLVE if n == 2 => k.riccati(t)?
+        // Products of arrays
+        TENSOR_PRODUCT => if k.of_array_symbols(t)? is .Some(y) { .Some(y) } else { k.tensor_product(t)? }
+        KRONECKER_PRODUCT if n > 1 => k.kronecker_product(t)?
+        ARRAY_DOT if n == 2 || n == 3 => k.array_dot(t, n)?
+        // Arrays and their indices
+        TENSOR_CONTRACT if n == 2 => k.tensor_contract(k.arg(t, 0), k.arg(t, 1))?
+        TENSOR_TRANSPOSE if n == 1 || n == 2 => k.tensor_transpose(t)?
+        TENSOR_WEDGE if n > 0 => k.tensor_wedge(t)?
+        TENSOR_SYMMETRY if n > 0 => k.tensor_symmetry(t)?
+        SYMMETRIZE if n == 1 || n == 2 => k.symmetrize(k.arg(t, 0), if n == 2 { k.arg(t, 1) } else { Term.of(SYMMETRIC) })?
+        SYMMETRIZED_ARRAY if n > 0 && n <= 3 => k.symmetrized_array(t, n)?
+        LEVI_CIVITA_TENSOR if n == 1 || n == 2 => k.levi_civita(t)?
+        HODGE_DUAL if n > 0 && n <= 3 => k.hodge_dual(t, n)?
+        ARRAY_REDUCE if n == 3 => k.array_reduce(k.arg(t, 0), k.arg(t, 1), k.arg(t, 2))?
+        TENSOR_DIMENSIONS | TENSOR_RANK if n > 0 => k.ask_sizes(t)?
+        ARRAY_RESHAPE if n == 2 || n == 3 => k.array_reshape(t, n)?
+        ORDERING if n > 0 && n <= 3 => k.ordering(t, n)?
+        // Windows on arrays
+        LIST_CORRELATE | LIST_CONVOLVE if n >= 2 && n <= 6 => k.correlate(t, n)?
+        MIN_FILTER | MAX_FILTER | MEAN_FILTER | MEDIAN_FILTER | RANGE_FILTER | ENTROPY_FILTER | GEOMETRIC_MEAN_FILTER | STANDARD_DEVIATION_FILTER if n == 2 => k.around_each(t)?
+        ARRAY_FILTER if n == 3 => k.array_filter(k.arg(t, 0), k.arg(t, 1), k.arg(t, 2))?
+        ARRAY_COMPONENTS if n > 0 && n <= 3 => k.numbered_entries(t, n)?
+        ARRAY_RESAMPLE => k.array_resample(t)?
+        MAX_DETECT | MIN_DETECT if n == 1 => k.peaks(t)?
+        GAUSSIAN_MATRIX if n == 1 || n == 2 => k.gaussian_matrix(t, n)?
+        GABOR_MATRIX if n == 2 || n == 3 => k.gabor_matrix(t, n)?
+        GAUSSIAN_FILTER | LAPLACIAN_FILTER | LAPLACIAN_GAUSSIAN_FILTER if n == 2 => k.by_weights(t)?
+        GRADIENT_ORIENTATION_FILTER if n == 2 => k.directions_of_rise(t)?
+        BILATERAL_FILTER | MEAN_SHIFT_FILTER if n == 3 => k.by_likeness(t)?
+        TOTAL_VARIATION_FILTER => k.with_few_steps(t)?
+        // Coordinates
+        TO_POLAR_COORDINATES | FROM_POLAR_COORDINATES | TO_SPHERICAL_COORDINATES | FROM_SPHERICAL_COORDINATES if n == 1 => k.other_coordinates(t)?
+        COORDINATE_TRANSFORM_DATA if n <= 3 => k.about_charts(t, n)?
+        DIFFUSION_PDE_TERM if n > 0 && n <= 3 => k.diffusion_term(t, n)?
+        // Maps of space
+        SCALING_MATRIX if n == 1 || n == 2 => k.matrix_of_map(k.what(t), k.args(t))?
+        REFLECTION_MATRIX if n == 1 => k.matrix_of_map(k.what(t), k.args(t))?
+        SHEARING_MATRIX if n == 3 => k.matrix_of_map(k.what(t), k.args(t))?
+        ROLL_PITCH_YAW_MATRIX if n == 1 || n == 2 => k.turns_about_axes(k.what(t), k.args(t))?
+        EULER_ANGLES if n == 1 || n == 2 => k.euler_angles(k.arg(t, 0), if n == 2 { Option.Some(k.arg(t, 1)) } else { Option.None })?
+        TRANSLATION_TRANSFORM | AFFINE_TRANSFORM | LINEAR_FRACTIONAL_TRANSFORM | RESCALING_TRANSFORM | ROTATION_TRANSFORM | SCALING_TRANSFORM | REFLECTION_TRANSFORM | SHEARING_TRANSFORM if n > 0 && n <= 4 => k.map_of_space(t, n)?
+        TRANSFORMATION_MATRIX if n == 1 && k.what(k.arg(t, 0)) == TRANSFORMATION_FUNCTION => .Some(k.arg(k.arg(t, 0), 0))
+        // With a decimal in it all numbers are decimals.
+        TRANSFORMATION_FUNCTION if n == 1 && k.has_decimal(t) && given_is_numeric(k, k.arg(t, 0)) => .Some(k.make(TRANSFORMATION_FUNCTION, [k.evaluate(k.make(NUMERIC, [k.arg(t, 0)]))?]))
+        GEOMETRIC_TRANSFORMATION if n == 2 => k.with_pairs_for_maps(t)
+        // Names for arrays
+        MATRICES | VECTORS | ARRAYS if n > 0 && n <= 3 => k.domain_of_arrays(t, n)
+        COMPONENT_EXPAND if n == 1 => .Some(k.component_expanded(k.arg(t, 0))?)
+        COMPONENT_EXPAND if n == 2 => { let a = k.arg(t, 1); let assumed = if k.is_rule(a) && k.arg(a, 0) == Term.of(ASSUMPTIONS) { k.arg(a, 1) } else { a }; .Some(k.while_assumed(assumed, k.make(COMPONENT_EXPAND, [k.arg(t, 0)]))?) }
+        TENSOR_EXPAND if n == 1 => .Some(k.tensor_expanded(k.arg(t, 0))?)
+        ARRAY_EXPAND if n == 1 => .Some(k.rewritten_arrays(k.arg(t, 0), true)?)
+        ARRAY_SIMPLIFY if n == 1 => { let (a, b) = (k.rewritten_arrays(k.arg(t, 0), false)?, k.rewritten_arrays(k.arg(t, 0), true)?); .Some(if k.notes[b.at.to_u64()].size < k.notes[a.at.to_u64()].size { b } else { a }) }
+        _ => .None
+    }
+}
+/// The name of an array is held, for it can have the array as its value.
+fn Kernel.held_tensors(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        MATRIX_SYMBOL | VECTOR_SYMBOL | ARRAY_SYMBOL => k.array_symbol(t, n)?
+        _ => .None
+    }
+}

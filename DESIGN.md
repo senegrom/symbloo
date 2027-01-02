@@ -21,6 +21,7 @@
 | `logic` | logic and its forms, functions of truth values, whether something can be true; quantifiers over real letters and the cells in which conditions on polynomials hold | `lists` |
 | `assume` | what follows from assumptions; functions in pieces; `FunctionExpand`; where functions are defined, jump and repeat themselves. `forms`, `lists` and `calculus` ask it in turn | `lists`, `calculus` |
 | `decimals` | the right digits of decimals in functions that know nothing of errors; integrals, sums and zeros with many digits; the digits of numbers and how they are shown; what is too large for a double | `lists`, `calculus` |
+| `matrices` | matrices as products of simpler ones, their singular values, functions of them, questions about them; tensors; correlation and filters; maps of space and coordinates | `lists` |
 
 `number`, `poly` and `digits` know nothing of expressions and are of use by themselves.
 
@@ -112,12 +113,13 @@ where it has none, as `ArcCos(x)` at 1, the change itself is taken. This holds t
 
 Beside such a number an exact one has as many digits as are needed, and beside a double only the double's digits count.
 
-Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with the simplest fractions that the numbers can be, in decimals with
-25 digits more than the best of them has, and then again with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. More than 12 parts of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken
-times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
+Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with its numbers in decimals with 25 digits more than the best of them has, and then again
+with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. In the place of a number stands the simple fraction that it seems to be, `1/3` for `0.33333`, but only if no more than one in ten thousand comes as near by chance. More than 12 parts
+of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted
+on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
 
-In a result with letters a moved number can change what both sides of a fraction are multiplied with, and then its numbers say nothing. So where one of them jumps, every sum is written with its last number taken out (`with_leads`), and compared again. Where the result has another form altogether, as where something cancels for the
-simplest numbers only, its numbers have no more right digits than the worst of those given.
+A double zero of a polynomial falls apart into two when a number is moved, and is found again in both (`beside`). In a result with letters a moved number can change what both sides of a fraction are multiplied with, so where one of its numbers jumps, every sum is written with its last number taken out (`with_leads`). Where the
+numbers cannot be compared even then, for a 1 is not written and 0.99999 is, numbers are put in the place of the letters, and the result gets so many digits that its value says to be off by as much as it changes (`by_values`).
 
 Whether a matrix can be singular within the errors of its entries is told by an elimination that carries an error along for every entry, and goes on with the number that is known best (`rank_by_digits`). Then `Inverse` and `LinearSolve` say so instead of a result without one right digit. `MatrixRank` and `NullSpace` take no
 entry for better known than to the last digit of the largest one, as with doubles.
@@ -267,6 +269,42 @@ Rules for an array are numbers, patterns and bands. In a pattern such as `{i_, i
 pattern before they try them together.
 
 **Distances** in `Nearest` are exact where the numbers are. Two decimals are only as far away as each other if that is so to the last digit.
+
+## Matrices and tensors
+
+All of it is in `matrices`; determinants, inverse matrices, ranks and eigenvalues are in `lists`.
+
+**A matrix as a product** comes in two ways. Of an exact one it is exact, by steps that only add, multiply and divide, with the square roots as late as possible (`orthogonal.blood`): `QRDecomposition` and `Orthogonalize` take from each vector its parts in the directions of those before it. The forms of Hessenberg and of Schur stay
+as they were typed for an exact matrix, for there is no formula in general. Of a matrix with decimals each double is the number that it is exactly, everything is worked out with 128 binary digits more than are wanted, and only the result is rounded (`digital.blood`). So no digit is lost on the way, however
+much cancels, and a matrix that is nearly singular is treated like any other. The form of Schur comes from J. G. F. Francis's steps with two shifts at once, which keep a real matrix real, and singular values from turning two columns at a time until all are at right angles, as C. G. J. Jacobi did it for eigenvalues. What the vectors look like is not
+determined: each can be multiplied by -1, and for equal values every other basis is as good. So a test multiplies the product out instead of looking at its parts.
+
+**How many digits are right** of a function of a matrix whose decimals know this of themselves is found out by asking again (`certain.blood`): each entry is moved by as much as it can be off, and what that changes in the result is not known. So `PseudoInverse` of a matrix that is nearly singular has as few digits as it deserves. The vectors of a
+decomposition are not asked about in this way: one of several that are as good is given, and it fits to the numbers in the middle.
+
+**A function of a matrix** (`spectral.blood`), as in `MatrixExp(m)`, `MatrixPower(m,1/2)` or `MatrixFunction(f,m)`, of an exact one is the sum of the residues of `f(z)*Inverse(z-m)` at the eigenvalues. Above the line of that inverse is a matrix of polynomials, which D. K. Faddeev's steps give without a division, so a hidden zero does no harm, and an
+eigenvalue that occurs several times only brings derivatives of `f`. Decimals go by the form of Schur and by B. N. Parlett's recurrence. Where two eigenvalues are so near to each other that it would lose all digits they are moved apart by a little, once to the one side and once to the other, and only the digits are told that
+both agree in.
+
+**The form of Jordan** needs the eigenvalues, that of Frobenius and the minimal polynomial only the steps of Gauss. Chains of vectors are built from above: one that `(m-w)^n` makes 0 and `(m-w)^(n-1)` does not starts a chain of `n`.
+
+**The inverse of Moore and Penrose** of an exact matrix is made from two factors with as many columns and rows as there are independent ones, and with decimals from the singular values, where what is smaller than `2.2*10^-14` of the largest one is 0. `LeastSquares` is that inverse times the right side with decimals; for an exact matrix it solves the equations `m'.m.x == m'.b`, and whatever is free is 0.
+
+**An array** of any depth is one row of entries with the lengths of its levels (`CellArray`, `arrays.blood`). Products, sums along two indices, exchanged indices and blocks that become one matrix all are one operation on these: new indices are made of old ones, and an old one that is in two of them means that both are the same. A symmetry is found without trying
+all orders of the indices: they are put to their places one after the other, and what has been placed has to fit already (`tensors.blood`).
+
+**Names for arrays** such as `MatrixSymbol(a,{m,n})` (`symbols.blood`) know their sizes, which can be letters, and so do sums and products of them. Only what follows from that is worked out, as that a product with `SymbolicIdentityArray({n})` changes nothing.
+The same is known of a plain name by what is assumed of it, `Element(a,Matrices({m,n}))`. The derivative by a whole array has the sizes of what is differentiated and behind them those of the array (`array_slopes.blood`). In a product only its first and its last factor can change, for what stands between two others goes along with both.
+What stands for a whole array, as `MatrixExp(m)` of a matrix whose eigenvalues have no formula, is no number: beside a list in a sum it stays by itself, and so `MatrixExp(m)-IdentityMatrix(4)` is not taken apart in the wrong way. The functions of which that is known have the mark `NonThreadable`.
+
+**What counts as 0** among exact numbers is proven. Of decimals it is what rounding leaves, or what `Tolerance` or `ZeroTest` say (`options.blood`). If the steps of Gauss lose the vectors of a null space, since the matrix is nearly singular, they are taken from the singular values.
+
+**Sparse arrays** (`sparse_tensors.blood`) go through products, sums along indices, blocks and the parts above and below a diagonal entry by entry; everything else writes them out as lists.
+
+**Filters** (`windows.blood`, `smoothing.blood`): with the bell curve of Gauss only for whole places, `e^-t*BesselI(k,t)`, the weights of several filters one after the other are those of a single one. They come from a recurrence that goes downwards, or from a series if the variance is large, and the differences of neighbours, which are nearly equal then, have so
+many digits more.
+
+**Maps of space** (`moving.blood`) are `TransformationFunction(m)` with a matrix that has one row and one column more, so one after the other is a product and the way back an inverse matrix, also if something is divided by the last entry.
 
 ## Derivatives, limits, integrals and sums
 

@@ -1,0 +1,128 @@
+/// Products of arrays whose entries nobody knows: sums in them multiplied out and put together again, and what becomes of a product that is turned over or inverted.
+// After SymbolicArrayFunctions.java and the class TensorExpand of AlgebraLogicFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The sum of `head(a, b, ..)` for each way to take one part of a sum from each of the first `many` arguments, with the numbers in front.
+fn Kernel.by_parts(mut k: Kernel, head: Term, args: Vec<Term>, many: u64) -> Term fails { GivenUp } {
+    let terms: Vec<(Term, Vec<Term>)> = [(ONE, [])]
+    for i in 0..args.len() {
+        let (parts, next): (Vec<Term>, Vec<(Term, Vec<Term>)>) = (if i < many && k.what(args[i]) == PLUS { k.args(args[i]) } else { [args[i]] }, [])
+        k.limits.check_terms(terms.len().saturating_mul(parts.len()))?
+        for (c, some) in terms { for p in parts {
+            k.count_step()?
+            let (by, rest) = if i < many && k.behind_number(p) is .Some(_) { (k.arg(p, 0), k.with_coefficient(ONE, p)) } else { (ONE, p) }
+            let all = some.clone()
+            all.push(rest)
+            next.push((k.evaluate(k.make(TIMES, [c, by]))?, all))
+        } }
+        terms = next
+    }
+    k.evaluate(k.make(PLUS, [k.make(TIMES, [c, k.apply(head, some)]) for (c, some) in terms]))?
+}
+/// `TensorExpand(x)`: products of all kinds multiplied out.
+fn Kernel.tensor_expanded(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    k.count_step()?
+    if !k.is_applied(t) { return t }
+    let args = [k.tensor_expanded(a)? for a in k.args(t)]
+    match k.what(t) {
+        TIMES => k.expanded(k.make(TIMES, args))?
+        DOT | TENSOR_PRODUCT | TENSOR_WEDGE => k.by_parts(k.head(t), args, args.len())?
+        TENSOR_CONTRACT | TENSOR_TRANSPOSE => k.by_parts(k.head(t), args, 1)?
+        _ => k.evaluate(k.apply(k.head(t), args))?
+    }
+}
+
+/// `ArrayExpand(x)`, or `ArraySimplify(x)`, which takes the shorter of both ways: the rules below again and again until nothing changes.
+fn Kernel.rewritten_arrays(mut k: Kernel, t: Term, expand: bool) -> Term fails { GivenUp } {
+    let now = t
+    for _ in 0..16u64 { let next = k.evaluate(k.rewritten_once(now, expand)?)?; if next == now { break }; now = next }
+    now
+}
+fn Kernel.rewritten_once(mut k: Kernel, t: Term, expand: bool) -> Term fails { GivenUp } {
+    k.count_step()?
+    if !k.is_applied(t) || k.symbol_parts(t) is .Some(_) { return t }
+    let u = k.apply(k.head(t), [k.rewritten_once(a, expand)? for a in k.args(t)])
+    k.rewritten_product(u, expand)? ?? u
+}
+/// The numbers of a product, and its arrays. Nothing if there are not both.
+fn Kernel.numbers_and_arrays(mut k: Kernel, t: Term) -> Option<(Term, Term)> fails { GivenUp } {
+    if k.what(t) != TIMES { return .None }
+    let (numbers, arrays): (Vec<Term>, Vec<Term>) = ([], [])
+    for a in k.args(t) { if k.symbolic_sizes(a)? is .Some(s) && s.is_empty() { numbers.push(a) } else { arrays.push(a) } }
+    if numbers.is_empty() || arrays.is_empty() { .None } else { .Some((k.make(TIMES, numbers), k.make(TIMES, arrays))) }
+}
+/// How many rows a square matrix has.
+fn Kernel.rows_of_square(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } { if k.symbolic_sizes(t)? is .Some(s) && s.len() == 2 && s[0] == s[1] { .Some(s[0]) } else { .None } }
+fn Kernel.rewritten_product(mut k: Kernel, t: Term, expand: bool) -> Option<Term> fails { GivenUp } {
+    let (name, args) = (k.what(t), k.args(t))
+    if name == DOT { return if args.len() < 2 { .None } else { k.rewritten_dot(args, expand)? } }
+    if name == PLUS { return if expand { .None } else { k.common_factor(args) } }
+    if args.len() != 1 { return .None }
+    let (x, head) = (args[0], k.head(t))
+    let (inner, parts) = (k.what(x), k.args(x))
+    let each: Vec<Term> = if inner == PLUS || inner == DOT { [k.apply(head, [a]) for a in parts] } else { [] }
+    match name {
+        TRANSPOSE | CONJUGATE_TRANSPOSE => {
+            if inner == name && parts.len() == 1 { return .Some(parts[0]) }
+            if inner == DOT { each.reverse() }
+            if inner == PLUS || inner == DOT { return .Some(k.make(inner, each)) }
+            let .Some((by, rest)) = k.numbers_and_arrays(x)? else { return .None }
+            .Some(k.make(TIMES, [if name == TRANSPOSE { by } else { k.make(CONJUGATE, [by]) }, k.apply(head, [rest])]))
+        }
+        INVERSE => {
+            if inner == INVERSE && parts.len() == 1 { return .Some(parts[0]) }
+            if inner == DOT { for p in parts { if k.rows_of_square(p)? is .None { return .None } }; each.reverse(); return .Some(k.make(DOT, each)) }
+            let .Some((by, rest)) = k.numbers_and_arrays(x)? else { return .None }
+            .Some(k.make(TIMES, [k.make(POWER, [by, MINUS_ONE]), k.make(INVERSE, [rest])]))
+        }
+        TR => {
+            if inner == TRANSPOSE && parts.len() == 1 { return .Some(k.make(TR, parts)) }
+            if inner == PLUS { return .Some(k.make(PLUS, each)) }
+            let .Some((by, rest)) = k.numbers_and_arrays(x)? else { return .None }
+            .Some(k.make(TIMES, [by, k.make(TR, [rest])]))
+        }
+        DET => {
+            if (inner == TRANSPOSE || inner == INVERSE) && parts.len() == 1 { let d = k.make(DET, parts); return .Some(if inner == TRANSPOSE { d } else { k.make(POWER, [d, MINUS_ONE]) }) }
+            if inner == DOT { for p in parts { if k.rows_of_square(p)? is .None { return .None } }; return .Some(k.make(TIMES, each)) }
+            let .Some((by, rest)) = k.numbers_and_arrays(x)? else { return .None }
+            let .Some(n) = k.rows_of_square(rest)? else { return .None }
+            .Some(k.make(TIMES, [k.make(POWER, [by, n]), k.make(DET, [rest])]))
+        }
+        _ => .None
+    }
+}
+/// Numbers go out of a product, a matrix beside its inverse becomes the identity, and a vector on the left goes to the right.
+fn Kernel.rewritten_dot(mut k: Kernel, given: Vec<Term>, expand: bool) -> Option<Term> fails { GivenUp } {
+    let (args, outside) = (given.clone(), Vec.new<Term>())
+    for i in 0..args.len() { if k.numbers_and_arrays(args[i])? is .Some(p) { let (by, rest) = p; outside.push(by); args[i] = rest } }
+    if !outside.is_empty() { outside.push(k.make(DOT, args)); return .Some(k.make(TIMES, outside)) }
+    for i in 0..args.len() - 1 {
+        if !(args[i] == k.make(INVERSE, [args[i + 1]]) || args[i + 1] == k.make(INVERSE, [args[i]])) { continue }
+        let .Some(n) = k.rows_of_square(args[i])? else { continue }
+        args[i] = k.make(SYMBOLIC_IDENTITY_ARRAY, [k.make(LIST, [n])])
+        let _ = args.try_remove(i + 1)
+        return .Some(k.make(DOT, args))
+    }
+    if expand { return if args.any({ a => k.what(a) == PLUS }) { .Some(k.by_parts(Term.of(DOT), args, args.len())?) } else { .None } }
+    if !(k.symbolic_sizes(args[0])? is .Some(s) && s.len() == 1) { return .None }
+    for a in args[1..] { if !(k.symbolic_sizes(a)? is .Some(s) && s.len() == 2) { return .None } }
+    let all = [if i == 0 { args[0] } else { k.make(TRANSPOSE, [args[i]]) } for i in 0..args.len()]
+    all.reverse()
+    .Some(k.make(DOT, all))
+}
+/// `a.b+2*a.c` is `a.(b+2*c)`, and the same for the last factor. Only if all parts of the sum have it.
+fn Kernel.common_factor(mut k: Kernel, terms: Vec<Term>) -> Option<Term> {
+    let parts: Vec<(Term, Vec<Term>)> = []
+    for t in terms {
+        let (by, rest) = if k.behind_number(t) is .Some(_) { (k.arg(t, 0), k.with_coefficient(ONE, t)) } else { (ONE, t) }
+        if k.what(rest) != DOT || k.len(rest) < 2 { return .None }
+        parts.push((by, k.args(rest)))
+    }
+    for left in [true, false] {
+        let same = if left { parts[0].1[0] } else { parts[0].1[parts[0].1.len() - 1] }
+        if !parts.all({ p => p.1[if left { 0 } else { p.1.len() - 1 }] == same }) { continue }
+        let sum = k.make(PLUS, [k.make(TIMES, [p.0, k.make(DOT, if left { p.1[1..] } else { p.1[..p.1.len() - 1] })]) for p in parts])
+        return .Some(k.make(DOT, if left { [same, sum] } else { [sum, same] }))
+    }
+    .None
+}
