@@ -7,7 +7,7 @@ fn Kernel.of_calculus(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Gi
         DERIVE | DT if n > 0 => k.derive(t)?
         CURL | DIV | DIVERGENCE | GRAD | HESSIAN_MATRIX | JACOBI_MATRIX | LAPLACIAN if n == 2 => k.derive_field(t)
         DIFF if n > 1 => .Some(k.make(DERIVE, k.args(t)))
-        INVERSE_FUNCTION if n == 1 => k.inverse_function(k.arg(t, 0))
+        INVERSE_FUNCTION if n == 1 => if k.what(k.arg(t, 0)) == TRANSFORMATION_FUNCTION { k.map_back(k.arg(t, 0))? } else { k.inverse_function(k.arg(t, 0)) }
         LIMIT | SERIES | TAYLOR | SERIES_COEFFICIENT if n > 1 => k.calculate(t)?
         NORMAL if n == 1 => .Some(k.normal(k.arg(t, 0))?)
         BIG_O if n == 1 => k.order_term(k.arg(t, 0))

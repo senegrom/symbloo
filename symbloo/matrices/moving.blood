@@ -1,0 +1,311 @@
+/// Maps of space: turning, scaling, reflecting and shearing as matrices, and with a shift as `TransformationFunction(m)`, whose matrix has one row and one column more.
+// After VectorAnalysisFunctions.java, TensorFunctions.java and MatrixConstructionFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The parts of a list that has some and no lists among them.
+fn Kernel.vector_in(k: Kernel, t: Term) -> Option<Vec<Term>> { if k.what(t) == LIST && k.len(t) > 0 && !k.args(t).any({ a => k.what(a) == LIST }) { .Some(k.args(t)) } else { .None } }
+/// The sum of the squares of all sizes.
+fn Kernel.square_of_length(mut k: Kernel, v: Vec<Term>) -> Term fails { GivenUp } { k.evaluate(k.make(PLUS, [k.make(POWER, [k.make(ABS, [a]), TWO]) for a in v]))? }
+/// `RotationMatrix(angle, {u, v})`: a turn in the plane of `u` and `v`, from the one towards the other, and without an angle by as much as lies between them.
+fn Kernel.turn_in_plane(mut k: Kernel, angle: Option<Term>, pair: Term) -> Option<Vec<Vec<Term>>> fails { GivenUp } {
+    if k.what(pair) != LIST || k.len(pair) != 2 { return .None }
+    let (.Some(u), .Some(v)) = (k.vector_in(k.arg(pair, 0)), k.vector_in(k.arg(pair, 1))) else { return .None }
+    let n = u.len()
+    if v.len() != n { k.say("RotationMatrix::length: ${k.shown(k.arg(pair, 0))} and ${k.shown(k.arg(pair, 1))} have different lengths."); return .None }
+    let (x, y) = (k.square_of_length(u)?, k.square_of_length(v)?)
+    if k.is_zero(x)? != .No || k.is_zero(y)? != .No { k.say("RotationMatrix::idir: A direction has the length 0."); return .None }
+    // `b` is what is left of `v` without its part in the direction of `u`. Without it there is no plane, and only two turns that need none.
+    let parts = k.without_earlier([k.arg(pair, 0), k.arg(pair, 1)], .None)?
+    let (b, rest) = (parts[1].0, parts[1].1)
+    let (cosine, other, sine): (Term, Term, Term) = if angle is .Some(t) { (k.make(COS, [t]), k.make(COS, [t]), k.make(SIN, [t])) } else {
+        let below = k.make(POWER, [k.make(TIMES, [x, y]), k.fraction(Fraction.small(-1, 2))])
+        let c = k.evaluate(k.make(TIMES, [k.product_by(.None, k.arg(pair, 1), k.arg(pair, 0))?, below]))?
+        (c, k.evaluate(k.make(CONJUGATE, [c]))?, k.make(TIMES, [k.make(POWER, [rest, HALF]), k.make(POWER, [y, k.fraction(Fraction.small(-1, 2))])]))
+    }
+    if k.is_zero(rest)? != .No { let c = k.evaluate(cosine)?; return if c == ONE || c == MINUS_ONE && n == 2 { .Some([[if i == j { c } else { ZERO } for j in 0..n] for i in 0..n]) } else { .None } }
+    let (a, c) = (k.over_length(k.arg(pair, 0), x)?, k.over_length(b, rest)?)
+    let (ac, cc) = ([k.evaluate(k.make(CONJUGATE, [z]))? for z in a], [k.evaluate(k.make(CONJUGATE, [z]))? for z in c])
+    let all: Vec<Vec<Term>> = []
+    for i in 0..n {
+        let row: Vec<Term> = []
+        for j in 0..n {
+            // `1+(cos-1)*a.a'+(cos'-1)*c.c'+sin*(c.a'-a.c')`
+            let (one, two, across) = (k.make(TIMES, [a[i], ac[j]]), k.make(TIMES, [c[i], cc[j]]), k.make(PLUS, [k.make(TIMES, [c[i], ac[j]]), k.make(TIMES, [MINUS_ONE, a[i], cc[j]])]))
+            let plane = if cosine == other { k.make(TIMES, [k.make(PLUS, [cosine, MINUS_ONE]), k.make(PLUS, [one, two])]) } else { k.make(PLUS, [k.make(TIMES, [k.make(PLUS, [cosine, MINUS_ONE]), one]), k.make(TIMES, [k.make(PLUS, [other, MINUS_ONE]), two])]) }
+            row.push(k.shorter(k.make(PLUS, [if i == j { ONE } else { ZERO }, plane, k.make(TIMES, [sine, across])]))?)
+        }
+        all.push(row)
+    }
+    .Some(all)
+}
+/// A turn about an axis in space, against the clock if the axis points to whoever looks, by the formula of Olinde Rodrigues.
+fn Kernel.turn_about_axis(mut k: Kernel, angle: Term, w: Vec<Term>) -> Option<Vec<Vec<Term>>> fails { GivenUp } {
+    let square = k.square_of_length(w)?
+    if k.is_zero(square)? != .No { k.say("RotationMatrix::idir: The axis has the length 0."); return .None }
+    let (cosine, sine, length, all) = (k.make(COS, [angle]), k.make(SIN, [angle]), k.make(POWER, [square, HALF]), Vec.new<Vec<Term>>())
+    for i in 0..3u64 {
+        let row: Vec<Term> = []
+        for j in 0..3u64 {
+            let above = if i == j {
+                let own = k.make(POWER, [k.make(ABS, [w[i]]), TWO])
+                k.make(PLUS, [own, k.make(TIMES, [k.evaluate(k.make(PLUS, [square, k.make(TIMES, [MINUS_ONE, own])]))?, cosine])])
+            } else {
+                let other = w[3 - i - j]
+                let across = k.make(TIMES, [if j == (i + 1) % 3 { MINUS_ONE } else { ONE }, sine, length, if i < j { other } else { k.make(CONJUGATE, [other]) }])
+                k.make(PLUS, [k.make(TIMES, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, cosine])]), w[i], k.make(CONJUGATE, [w[j]])]), across])
+            }
+            row.push(k.evaluate(k.make(TIMES, [above, k.make(POWER, [square, MINUS_ONE])]))?)
+        }
+        all.push(row)
+    }
+    .Some(all)
+}
+/// `1+(s-1)*v.v'/v'.v`: `s` times as long in the direction of `v`; -1 is a mirror.
+fn Kernel.scale_along(mut k: Kernel, s: Term, v: Vec<Term>) -> Option<Vec<Vec<Term>>> fails { GivenUp } {
+    let (square, all) = (k.square_of_length(v)?, Vec.new<Vec<Term>>())
+    if k.is_zero(square)? != .No { k.say("ScalingMatrix::idir: The direction has the length 0."); return .None }
+    for i in 0..v.len() {
+        let row: Vec<Term> = []
+        for j in 0..v.len() { let part = k.make(TIMES, [k.make(PLUS, [s, MINUS_ONE]), v[i], k.make(CONJUGATE, [v[j]])]); let sum = k.expanded(k.make(PLUS, [if i == j { square } else { ZERO }, part]))?; row.push(k.evaluate(k.make(TIMES, [sum, k.make(POWER, [square, MINUS_ONE])]))?) }
+        all.push(row)
+    }
+    .Some(all)
+}
+/// The matrix without a shift that one of these functions stands for, and how many of its arguments it took. What is left can be a point that stays where it is.
+fn Kernel.linear_part(mut k: Kernel, name: u32, args: Vec<Term>) -> Option<(Vec<Vec<Term>>, u64)> fails { GivenUp } {
+    let n = args.len()
+    let v = k.vector_in(args[0])
+    match name {
+        ROTATION_MATRIX | ROTATION_TRANSFORM => {
+            if k.what(args[0]) == LIST { let .Some(m) = k.turn_in_plane(.None, args[0])? else { return .None }; return .Some((m, 1)) }
+            if n > 1 && k.vector_in(args[1]) is .Some(w) { if w.len() == 3 { let .Some(m) = k.turn_about_axis(args[0], w)? else { return .None }; return .Some((m, 2)) } }
+            else if n > 1 && k.what(args[1]) == LIST { let .Some(m) = k.turn_in_plane(.Some(args[0]), args[1])? else { return .None }; return .Some((m, 2)) }
+            let m = k.evaluate(k.formula_of("{{Cos(a),-Sin(a)},{Sin(a),Cos(a)}}", [(k.name("a"), args[0])])?)?
+            .Some((k.rows_in(m) ?? [], 1))
+        }
+        SCALING_MATRIX | SCALING_TRANSFORM => {
+            if v is .Some(s) { return .Some(([[if i == j { s[i] } else { ZERO } for j in 0..s.len()] for i in 0..s.len()], 1)) }
+            if n < 2 || k.what(args[0]) == LIST { return .None }
+            let .Some(w) = k.vector_in(args[1]) else { return .None }
+            let .Some(m) = k.scale_along(args[0], w)? else { return .None }
+            .Some((m, 2))
+        }
+        REFLECTION_MATRIX | REFLECTION_TRANSFORM => { let .Some(w) = v else { return .None }; let .Some(m) = k.scale_along(MINUS_ONE, w)? else { return .None }; .Some((m, 1)) }
+        SHEARING_MATRIX | SHEARING_TRANSFORM if n >= 3 => {
+            let (.Some(u), .Some(w)) = (k.vector_in(args[1]), k.vector_in(args[2])) else { return .None }
+            let both = k.evaluate(k.make(TIMES, [k.square_of_length(u)?, k.square_of_length(w)?]))?
+            if u.len() != w.len() || k.is_zero(both)? != .No { return .None }
+            let (by, all) = (k.evaluate(k.make(TIMES, [k.make(TAN, [args[0]]), k.make(POWER, [both, k.fraction(Fraction.small(-1, 2))])]))?, Vec.new<Vec<Term>>())
+            if k.is_infinite(by) { return .None }
+            for i in 0..u.len() { let row: Vec<Term> = []; for j in 0..u.len() { row.push(k.evaluate(k.make(PLUS, [if i == j { ONE } else { ZERO }, k.make(TIMES, [by, u[i], k.make(CONJUGATE, [w[j]])])]))?) }; all.push(row) }
+            .Some((all, 3))
+        }
+        _ => .None
+    }
+}
+/// `RotationMatrix(..)`, `ScalingMatrix(..)` and their relatives
+fn Kernel.matrix_of_map(mut k: Kernel, name: u32, args: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    let .Some((m, taken)) = k.linear_part(name, args)? else { return .None }
+    if taken < args.len() { return .None }
+    .Some(k.matrix(m))
+}
+/// `TransformationFunction({{m, v}, {0, 1}})`, which takes `x` to `m.x+v`.
+fn Kernel.map_with(mut k: Kernel, m: Vec<Vec<Term>>, shift: Vec<Term>) -> Term {
+    let (rows, n) = (m.clone(), m.len())
+    for i in 0..n { rows[i].push(shift[i]) }
+    rows.push([if i == n { ONE } else { ZERO } for i in 0..=n])
+    k.make(TRANSFORMATION_FUNCTION, [k.matrix(rows)])
+}
+/// The functions that give such a map: see the cases.
+fn Kernel.map_of_space(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let (name, args, x) = (k.what(t), k.args(t), k.arg(t, 0))
+    match name {
+        TRANSLATION_TRANSFORM if n == 1 => { let .Some(v) = k.vector_in(x) else { return .None }; let m = v.len(); .Some(k.map_with([[if i == j { ONE } else { ZERO } for j in 0..m] for i in 0..m], v)) }
+        AFFINE_TRANSFORM if n == 1 => {
+            if k.square_in(x) is .Some(m) { return .Some(k.map_with(m, [ZERO for _ in m])) }
+            if k.what(x) != LIST || k.len(x) != 2 { return .None }
+            let (.Some(m), .Some(v)) = (k.square_in(k.arg(x, 0)), k.vector_in(k.arg(x, 1))) else { return .None }
+            if v.len() == m.len() { .Some(k.map_with(m, v)) } else { .None }
+        }
+        LINEAR_FRACTIONAL_TRANSFORM if n == 1 => {
+            if k.square_in(x) is .Some(m) && m.len() > 1 { return .Some(k.make(TRANSFORMATION_FUNCTION, [x])) }
+            if k.what(x) != LIST || k.len(x) != 4 { return .None }
+            let (.Some(m), .Some(v), .Some(w)) = (k.square_in(k.arg(x, 0)), k.vector_in(k.arg(x, 1)), k.vector_in(k.arg(x, 2))) else { return .None }
+            if v.len() != m.len() || w.len() != m.len() { return .None }
+            let rows = m.clone()
+            for i in 0..m.len() { rows[i].push(v[i]) }
+            w.push(k.arg(x, 3))
+            rows.push(w)
+            .Some(k.make(TRANSFORMATION_FUNCTION, [k.matrix(rows)]))
+        }
+        // Of one box onto another, or onto the one from 0 to 1.
+        RESCALING_TRANSFORM if n <= 2 => {
+            let unit: Vec<Vec<Term>> = [[if j == 0 { ZERO } else { ONE } for j in 0..2] for _ in k.args(x)]
+            let (.Some(from), .Some(to)) = (k.rows_in(x), if n == 2 { k.rows_in(args[1]) } else { Option.Some(unit) }) else { k.say("RescalingTransform::inpf: ${k.shown(t)} has no lists of pairs."); return .None }
+            if from[0].len() != 2 || to[0].len() != 2 || from.len() != to.len() { return .None }
+            let (m, shift, size) = ([[ZERO for _ in from] for _ in from], Vec.new<Term>(), from.len())
+            for i in 0..size {
+                m[i][i] = k.formula_of("(d-c)/(b-a)", [(k.name("a"), from[i][0]), (k.name("b"), from[i][1]), (k.name("c"), to[i][0]), (k.name("d"), to[i][1])])?
+                if k.is_infinite(m[i][i]) { return .None }
+                shift.push(k.shorter(k.make(PLUS, [to[i][0], k.make(TIMES, [MINUS_ONE, m[i][i], from[i][0]])]))?)
+            }
+            .Some(k.map_with(m, shift))
+        }
+        // Around a point `p`: `m.x+p-m.p`. A single point in the plane can also stand behind an angle.
+        _ => {
+            let .Some((m, taken)) = k.linear_part(name, args)? else { return .None }
+            let none = [ZERO for _ in m]
+            if taken == n { return .Some(k.map_with(m, none)) }
+            let .Some(p) = k.vector_in(args[taken]) else { return .None }
+            if n > taken + 1 || p.len() != m.len() { return .None }
+            let shift: Vec<Term> = []
+            for i in 0..m.len() { let sum: Vec<Term> = [p[i]]; for j in 0..m.len() { sum.push(k.make(TIMES, [MINUS_ONE, m[i][j], p[j]])) }; shift.push(k.shorter(k.make(PLUS, sum))?) }
+            .Some(k.map_with(m, shift))
+        }
+    }
+}
+/// The matrix of `TransformationFunction(m)`, as rows.
+fn Kernel.rows_of_map(k: Kernel, t: Term) -> Option<Vec<Vec<Term>>> { if k.what(t) == TRANSFORMATION_FUNCTION && k.len(t) == 1 { let m = k.square_in(k.arg(t, 0))?; if m.len() > 1 { .Some(m) } else { .None } } else { .None } }
+/// Whether the last row is `{0, .., 0, 1}`, so that nothing has to be divided.
+fn Kernel.is_affine(k: Kernel, m: Vec<Vec<Term>>) -> bool { let n = m.len() - 1; [j for j in 0..=n].all({ j => k.number_of(m[n][j]) is .Some(x) && (if j == n { x.is_one() } else { x.is_zero() }) }) }
+fn Kernel.moved_point(mut k: Kernel, m: Vec<Vec<Term>>, v: Vec<Term>) -> Vec<Term> fails { GivenUp } {
+    let (n, point) = (m.len() - 1, v.clone())
+    point.push(ONE)
+    let all = k.args(k.evaluate(k.make(DOT, [k.matrix(m), k.make(LIST, point)]))?)
+    let last = all[n]
+    all.truncate(n)
+    if !k.is_affine(m) { for i in 0..n { all[i] = k.evaluate(k.make(TIMES, [all[i], k.make(POWER, [last, MINUS_ONE])]))? } }
+    all
+}
+/// A point, or points in lists, at most so deep.
+fn Kernel.moved_points(mut k: Kernel, m: Vec<Vec<Term>>, x: Term, depth: u64) -> Option<Term> fails { GivenUp } {
+    if k.what(x) != LIST || k.len(x) == 0 || depth == 0 { return .None }
+    if k.vector_in(x) is .Some(v) { if v.len() + 1 != m.len() { return .None }; let y = k.moved_point(m, v)?; return .Some(k.make(LIST, y)) }
+    let all: Vec<Term> = []
+    for a in k.args(x) { let .Some(y) = k.moved_points(m, a, depth - 1)? else { return .None }; all.push(y) }
+    .Some(k.make(LIST, all))
+}
+/// The square of the factor by which a map makes everything longer, if it is the same in all directions.
+fn Kernel.square_of_factor(mut k: Kernel, m: Vec<Vec<Term>>) -> Option<Term> fails { GivenUp } {
+    let n = m.len() - 1
+    let linear = k.matrix([r[..n].to_vec() for r in m[..n]])
+    let .Some(square) = k.square_in(k.evaluate(k.make(DOT, [k.make(TRANSPOSE, [linear]), linear]))?) else { return .None }
+    let first = k.simplified(square[0][0])?
+    for i in 0..n { for j in 0..n { if k.is_zero(k.difference(square[i][j], if i == j { first } else { ZERO })?)? == .No { return .None } } }
+    if k.is_zero(first)? != .No { .None } else { .Some(first) }
+}
+/// `TransformationFunction(m)[x]` for a point, for a list of points, and for a body in space that stays one of its kind.
+fn Kernel.moved(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.len(t) != 1 { return .None }
+    let (x, .Some(m)) = (k.arg(t, 0), k.rows_of_map(k.head(t))) else { return .None }
+    let n = m.len() - 1
+    if k.what(x) == LIST { return k.moved_points(m, x, 2)? }
+    if !k.is_affine(m) || !k.is_applied(x) { return .None }
+    let (kind, parts) = (k.text_of(k.head(x)).lower(), k.args(x))
+    let plain = [i for i in 0..n].all({ i => [j for j in 0..n].all({ j => m[i][j] == (if i == j { ONE } else { ZERO }) }) })
+    if kind == "rectangle" {
+        if n != 2 || parts.len() > 2 { return .None }
+        if parts.is_empty() { parts.push(k.make(LIST, [ZERO, ZERO])) }
+        if parts.len() == 1 { parts.push(k.evaluate(k.make(PLUS, [parts[0], ONE]))?) }
+        let (.Some(p), .Some(q)) = (k.vector_in(parts[0]), k.vector_in(parts[1])) else { return .None }
+        if p.len() != 2 || q.len() != 2 { return .None }
+        if m[0][1] == ZERO && m[1][0] == ZERO && k.sure_sign(m[0][0])? is .Some(a) && k.sure_sign(m[1][1])? is .Some(b) && a * b != 0 {
+            // A factor below 0 exchanges two sides.
+            let (low, high) = ([if a < 0 { q[0] } else { p[0] }, if b < 0 { q[1] } else { p[1] }], [if a < 0 { p[0] } else { q[0] }, if b < 0 { p[1] } else { q[1] }])
+            let (u, v) = (k.moved_point(m, low.to_vec())?, k.moved_point(m, high.to_vec())?)
+            return .Some(k.apply(k.head(x), [k.make(LIST, u), k.make(LIST, v)]))
+        }
+        let corners = k.make(LIST, [k.make(LIST, [p[0], p[1]]), k.make(LIST, [p[0], q[1]]), k.make(LIST, [q[0], q[1]]), k.make(LIST, [q[0], p[1]])])
+        let .Some(y) = k.moved_points(m, corners, 2)? else { return .None }
+        return .Some(k.apply(k.name(if k.text_of(k.head(x)) == "Rectangle" { "Polygon" } else { "polygon" }), [y]))
+    }
+    if ["point", "line", "polygon", "triangle", "simplex", "tetrahedron", "hexahedron", "pyramid", "prism"].to_vec().any({ s => s == kind }) {
+        if parts.len() != 1 { return .None }
+        let .Some(y) = k.moved_points(m, parts[0], 3)? else { return .None }
+        return .Some(k.apply(k.head(x), [y]))
+    }
+    let (axis, filled) = (kind == "cylinder" || kind == "cone", kind == "disk" || kind == "ball")
+    if !axis && !filled && kind != "sphere" && kind != "circle" || parts.is_empty() || parts.len() > 2 || axis && k.len(parts[0]) != 2 { return .None }
+    let (radius, .Some(at)) = (if parts.len() == 2 { parts[1] } else { ONE }, k.moved_points(m, parts[0], if axis { 2 } else { 1 })?) else { return .None }
+    if plain { return .Some(k.apply(k.head(x), [at, radius])) }
+    let listed = k.what(radius) == LIST
+    // As round as before if all directions are treated alike.
+    if !listed && k.square_of_factor(m)? is .Some(square) {
+        if k.sure_sign(radius)? == .Some(1) { return .Some(k.apply(k.head(x), [at, k.evaluate(k.make(TIMES, [radius, k.make(POWER, [square, HALF])]))?])) }
+        if n == 2 && !k.notes[radius.at.to_u64()].numeric { return .Some(k.apply(k.head(x), [at, k.evaluate(k.make(POWER, [k.make(TIMES, [square, k.make(POWER, [radius, TWO])]), HALF]))?])) }
+    }
+    if !filled || listed && k.len(radius) != n { return .None }
+    let (linear, squares) = (k.matrix([r[..n].to_vec() for r in m[..n]]), k.matrix([[if i == j { k.make(POWER, [if listed { k.arg(radius, i) } else { radius }, TWO]) } else { ZERO } for j in 0..n] for i in 0..n]))
+    let y = k.evaluate(k.make(DOT, [linear, squares, k.make(TRANSPOSE, [linear])]))?
+    .Some(k.apply(k.name(if k.text_of(k.head(x)) == kind { "ellipsoid" } else { "Ellipsoid" }), [at, y]))
+}
+/// The map back. A matrix for a point may be multiplied by any number: the last entry is 1 where it can be.
+fn Kernel.map_back(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(m) = k.rows_of_map(t) else { return .None }
+    let .Some(back) = k.inverse(k.matrix(m))? else { return .None }
+    .Some(k.make(TRANSFORMATION_FUNCTION, [back]))
+}
+/// `a.b` and `Composition(a, b)` for two such maps are one map, `b` before `a`, and the other way round in `RightComposition(a, b)`; whatever else stands there stays.
+fn Kernel.joined_maps(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, i) = (k.args(t), 0u64)
+    while i + 1 < args.len() {
+        let .Some(a) = k.rows_of_map(args[i]) else { i += 1; continue }
+        let .Some(b) = k.rows_of_map(args[i + 1]) else { i += 1; continue }
+        if a.len() != b.len() { i += 1; continue }
+        let product = if k.what(t) == RIGHT_COMPOSITION { k.multiplied(k.arg(args[i + 1], 0), k.arg(args[i], 0))? } else { k.multiplied(k.arg(args[i], 0), k.arg(args[i + 1], 0))? }
+        args[i] = k.make(TRANSFORMATION_FUNCTION, [product])
+        let _ = args.try_remove(i + 1)
+    }
+    if args.len() == k.len(t) { .None } else if args.len() == 1 { .Some(args[0]) } else { .Some(k.apply(k.head(t), args)) }
+}
+/// `GeometricTransformation(x, map)` with the matrix and the shift of a map in its place.
+fn Kernel.with_pairs_for_maps(mut k: Kernel, t: Term) -> Option<Term> {
+    let y = k.pair_for_map(k.arg(t, 1))?
+    .Some(k.apply(k.head(t), [k.arg(t, 0), y]))
+}
+fn Kernel.pair_for_map(mut k: Kernel, t: Term) -> Option<Term> {
+    if k.rows_of_map(t) is .Some(m) && k.is_affine(m) { let n = m.len() - 1; return .Some(k.make(LIST, [k.matrix([r[..n].to_vec() for r in m[..n]]), k.make(LIST, [r[n] for r in m[..n]])])) }
+    if k.what(t) != LIST { return .None }
+    let (all, some) = (k.args(t), false)
+    for i in 0..all.len() { if k.pair_for_map(all[i]) is .Some(y) { all[i] = y; some = true } }
+    if some { .Some(k.make(LIST, all)) } else { .None }
+}
+
+/// `EulerMatrix({a, b, c}, {i, j, k})`: three turns about the axes of space one after the other, and `RollPitchYawMatrix` the other way round.
+fn Kernel.turns_about_axes(mut k: Kernel, name: u32, args: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    let .Some(angles) = k.vector_in(args[0]) else { return .None }
+    let usual: Vec<i64> = [3, 2, if name == EULER_MATRIX { 3 } else { 1 }]
+    let .Some(axes) = (if args.len() == 2 { k.whole_numbers_in(args[1]) } else { Option.Some(usual) }) else { return .None }
+    if angles.len() != 3 || axes.len() != 3 || axes.any({ a => a < 1 || a > 3 }) { return .None }
+    let all: Vec<Term> = []
+    for i in 0..3u64 { let .Some(m) = k.turn_about_axis(angles[i], [if j == axes[i] { ONE } else { ZERO } for j in 1..4i64])? else { return .None }; all.push(k.matrix(m)) }
+    if name != EULER_MATRIX { all.reverse() }
+    .Some(k.evaluate(k.make(DOT, all))?)
+}
+/// `EulerAngles(m, {i, j, k})`: the angles for which `EulerMatrix` gives `m`. If the first and the last turn cannot be told apart the last one is 0.
+fn Kernel.euler_angles(mut k: Kernel, x: Term, order: Option<Term>) -> Option<Term> fails { GivenUp } {
+    let usual: Vec<i64> = [3, 2, 3]
+    let (.Some(m), .Some(axes)) = (k.square_in(x), if order is .Some(o) { k.whole_numbers_in(o) } else { Option.Some(usual) }) else { return .None }
+    if m.len() != 3 || axes.len() != 3 || axes.any({ a => a < 1 || a > 3 }) || axes[0] == axes[1] || axes[1] == axes[2] || !given_is_numeric(k, x) { return .None }
+    let (a, b, c) = (axes[0].to_u64() - 1, axes[1].to_u64() - 1, axes[2].to_u64() - 1)
+    let next = (c + 3 - b) % 3 == 1
+    let (beta, flat, first, last): (Term, bool, (Term, Term), (Term, Term)) = if a == c {
+        let d = 3 - a - b
+        // Whether the third axis follows the first one, and the second one the other.
+        let (s, u): (i64, i64) = (if (a + 3 - b) % 3 == 1 { 1 } else { -1 }, if (d + 3 - a) % 3 == 1 { 1 } else { -1 })
+        let (beta, both) = (k.evaluate(k.make(ARC_COS, [m[a][a]]))?, s * u)
+        let flip: i64 = if k.sure_sign(m[a][a])? == .Some(-1) { -1 } else { 1 }
+        let flat = k.is_close_to_zero(k.make(SIN, [beta]))?
+        (beta, flat, if flat { (k.times_whole(m[d][d], flip), k.times_whole(m[b][d], flip * both * s)) } else { (k.times_whole(m[d][a], s), k.times_whole(m[b][a], both)) }, (k.times_whole(m[a][d], -s), k.times_whole(m[a][b], both)))
+    } else {
+        let s: i64 = if next { 1 } else { -1 }
+        let beta = k.evaluate(k.make(ARC_SIN, [k.times_whole(m[a][c], s)]))?
+        let flat = k.is_close_to_zero(k.make(COS, [beta]))?
+        (beta, flat, if flat { (m[b][b], k.times_whole(m[c][b], s)) } else { (m[c][c], k.times_whole(m[b][c], -s)) }, (m[a][a], k.times_whole(m[a][b], -s)))
+    }
+    let alpha = k.evaluate(k.make(ARC_TAN, [first.0, first.1]))?
+    let gamma = if flat { ZERO } else { k.evaluate(k.make(ARC_TAN, [last.0, last.1]))? }
+    .Some(k.make(LIST, [if k.is_decimal(v) && k.is_close_to_zero(v)? { ZERO } else { v } for v in [alpha, beta, gamma]]))
+}
+fn Kernel.times_whole(mut k: Kernel, t: Term, n: i64) -> Term { k.make(TIMES, [k.whole(n), t]) }
+fn Kernel.is_close_to_zero(mut k: Kernel, t: Term) -> bool fails { GivenUp } { k.near(k.evaluate(t)?)? is .Some(x) && x.size() < 1.0e-10 }

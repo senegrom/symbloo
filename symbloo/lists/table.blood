@@ -40,11 +40,11 @@ fn Kernel.of_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Given
         CONTINUE if n == 0 => k.leave(t)?
         RETURN if n < 2 => k.leave(t)?
         // sums, and what describes numbers
-        TOTAL if (n == 1 || n == 2) && k.is_applied(k.arg(t, 0)) => k.total(t)?
+        TOTAL if (n == 1 || n == 2) && k.is_applied(k.arg(t, 0)) && !k.is_symbolic_array(k.arg(t, 0)) => k.total(t)?
         ACCUMULATE if n == 1 && k.is_applied(k.arg(t, 0)) => .Some(k.make(FOLD_LIST, [Term.of(PLUS), k.arg(t, 0)]))
         DIFFERENCES if (n == 1 || n == 2) && k.is_applied(k.arg(t, 0)) => k.differences(t)?
-        MEAN | MEDIAN | VARIANCE | STANDARD_DEVIATION if n == 1 => k.describe(t)?
-        CONJUGATE_TRANSPOSE | ARRAY_DEPTH | GEOMETRIC_MEAN | HILBERT_MATRIX | VANDERMONDE_MATRIX | VECTOR_ANGLE | EUCLIDIAN_DISTANCE | SQUARED_EUCLIDIAN_DISTANCE | MANHATTAN_DISTANCE | CHESSBOARD_DISTANCE => k.by_formula(t)?
+        MEAN | MEDIAN | VARIANCE | STANDARD_DEVIATION if n == 1 && !k.is_symbolic_array(k.arg(t, 0)) => k.describe(t)?
+        CONJUGATE_TRANSPOSE | ARRAY_DEPTH | GEOMETRIC_MEAN | HILBERT_MATRIX | VECTOR_ANGLE | EUCLIDIAN_DISTANCE | SQUARED_EUCLIDIAN_DISTANCE | MANHATTAN_DISTANCE | CHESSBOARD_DISTANCE => k.by_formula(t)?
         EXTRACT | REPLACE_PART | PAD_LEFT | PAD_RIGHT | RIFFLE | UNIT_VECTOR | COMPOSE_LIST | SCAN if n > 0 => k.more_of_lists(t)?
         _ => .None
     }
@@ -56,7 +56,6 @@ fn Kernel.of_matrices(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Gi
         // Matrices, see `lists`
         DOT => k.dot(t)?
         INNER if n == 3 || n == 4 => k.inner(k.arg(t, 0), k.arg(t, 1), k.arg(t, 2), if n == 4 { k.arg(t, 3) } else { Term.of(PLUS) })?
-        MATRIX_POWER if n == 2 => if k.small(k.arg(t, 1)) is .Some(e) { k.matrix_power(k.arg(t, 0), e)? } else { .None }
         IDENTITY_MATRIX if n == 1 || n == 2 => k.identity_matrix(k.arg(t, 0), if n == 2 { k.arg(t, 1) } else { Term.of(LIST) })?
         DIAGONAL_MATRIX if n >= 1 && n <= 3 => k.diagonal_matrix(t)?
         TRANSPOSE if n == 1 || n == 2 => k.transpose(t)?
@@ -95,6 +94,7 @@ fn Kernel.held_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Giv
         NEST if n == 3 => k.nest(k.with_values(t)?)?
         ARRAY if n >= 2 && n <= 4 => k.array(k.args(k.with_values(t)?))?
         MATRIX_RANK if n == 1 => k.by_rows(t, k.evaluate(k.arg(t, 0))?)?
+        MATRIX_RANK if n > 1 => k.with_matrix_options(k.make(MATRIX_RANK, [k.evaluate(a)? for a in k.args(t)]))?
         CONSTANT_ARRAY if n == 2 => k.constant_array(k.evaluate(k.arg(t, 0))?, k.evaluate(k.arg(t, 1))?)?
         APPEND_TO | PREPEND_TO if n == 2 => k.change_value(t, k.arg(t, 1))?
         FIND_ROOT if n > 1 => k.root_from(t)?

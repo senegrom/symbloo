@@ -1,0 +1,221 @@
+/// Matrices that are built by a rule: Hankel, Toeplitz, Hadamard and their relatives, parts of matrices, and matrices put together from others.
+// After LinearAlgebra.java and MatrixConstructionFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The functions that take the option `TargetStructure`, which asks for a sparse array instead of lists.
+fn Kernel.built_matrix(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [TARGET_STRUCTURE]) else { return .None }
+    let structure = options[0] ?? Term.of(AUTOMATIC)
+    let sparse = k.text_of(structure) == "Sparse"
+    if !sparse && k.text_of(structure) != "Dense" && structure != Term.of(AUTOMATIC) { k.say("${k.text_of(k.head(t))}::unsupported: TargetStructure->${k.shown(structure)} is not supported."); return .None }
+    let .Some(m) = k.matrix_by_rule(k.what(t), args)? else { return .None }
+    .Some(if sparse { k.as_sparse_array(m) } else { m })
+}
+fn Kernel.as_sparse_array(mut k: Kernel, m: Term) -> Term { k.make(SPARSE_ARRAY, [m]) }
+/// The size of a square matrix, a whole number above 0.
+fn Kernel.size_from(k: Kernel, t: Term) -> Option<u64> fails { GivenUp } { let .Some(n) = k.small(t) else { return .None }; if n < 1 { return .None }; k.limits.check_terms(n.to_u64().saturating_mul(n.to_u64()))?; .Some(n.to_u64()) }
+fn Kernel.matrix_by_rule(mut k: Kernel, name: u32, args: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    let (x, n) = (args[0], args.len())
+    match name {
+        // The rest of a row or a column is 0 below or above a diagonal.
+        UPPER_TRIANGULARIZE | LOWER_TRIANGULARIZE if n <= 2 => {
+            let (.Some(rows), .Some(by)) = (k.rows_in(x), if n == 2 { k.place_of_diagonal(args[1]) } else { Option.Some(0i64) }) else { return .None }
+            .Some(k.matrix([[if (if name == UPPER_TRIANGULARIZE { j.to_i64() - i.to_i64() >= by } else { j.to_i64() - i.to_i64() <= by }) { rows[i][j] } else { ZERO } for j in 0..rows[i].len()] for i in 0..rows.len()]))
+        }
+        HANKEL_MATRIX | TOEPLITZ_MATRIX if n <= 2 => {
+            let first: Vec<Term> = []
+            if k.what(x) == LIST { first = k.args(x) } else if n == 1 && k.size_from(x)? is .Some(size) { first = [k.whole(i.to_i64() + 1) for i in 0..size] } else { return .None }
+            if first.is_empty() || n == 2 && (k.what(args[1]) != LIST || k.len(args[1]) == 0) { return .None }
+            let other = if n == 2 { k.args(args[1]) } else if name == TOEPLITZ_MATRIX { first.clone() } else { Vec.filled(first.len(), ZERO) }
+            let (rows, columns) = (first.len(), other.len())
+            let _ = k.count_cells([rows, columns])?
+            if name == TOEPLITZ_MATRIX { return .Some(k.matrix([[if i <= j { other[j - i] } else { first[i - j] } for j in 0..columns] for i in 0..rows])) }
+            if n == 2 && first[rows - 1] != other[0] { k.say("HankelMatrix::crs: The last entry ${k.shown(first[rows - 1])} of the column and the first one ${k.shown(other[0])} of the row are not the same. The one of the column is taken.") }
+            .Some(k.matrix([[if i + j < rows { first[i + j] } else { other[i + j + 1 - rows] } for j in 0..columns] for i in 0..rows]))
+        }
+        // The powers of each number, and for one that is there once more the derivatives of its row.
+        VANDERMONDE_MATRIX if n <= 2 => {
+            let columns = if n == 2 { k.small(args[1]) ?? 0 } else { k.len(x).to_i64() }
+            if k.what(x) != LIST || columns < 1 || k.len(x) == 0 { return .None }
+            let (_, all) = (k.count_cells([k.len(x), columns.to_u64()])?, Vec.new<Vec<Term>>())
+            for a in k.args(x) {
+                let (again, row) = (k.args(x)[..all.len()].to_vec().count({ b => b == a }), Vec.new<Term>())
+                for j in 0..columns.to_u64() {
+                    k.count_step()?
+                    let (times, power) = (Whole.product_of_steps(Whole.of(1), Whole.of(1), j), if j <= again { ONE } else { k.make(POWER, [a, k.whole((j - again).to_i64())]) })
+                    row.push(if j < again { ZERO } else { k.evaluate(k.make(TIMES, [k.number(.Whole { n: times.div(Whole.product_of_steps(Whole.of(1), Whole.of(1), j - again)) }), power]))? })
+                }
+                all.push(row)
+            }
+            .Some(k.matrix(all))
+        }
+        COMPANION_MATRIX => k.companion(args)?
+        ROTATION_MATRIX if n <= 2 => k.matrix_of_map(name, args)?
+        EULER_MATRIX if n <= 2 => k.turns_about_axes(name, args)?
+        _ => .None
+    }
+}
+/// A diagonal by its number, which can be too large for any matrix.
+fn Kernel.place_of_diagonal(k: Kernel, t: Term) -> Option<i64> { let .Some(n) = k.whole_number(t) else { return .None }; .Some(n.to_i64() ?? (if n.sign() < 0 { -ENDLESS } else { ENDLESS })) }
+
+/// `CompanionMatrix({c0, c1, ..})`, whose characteristic polynomial is `c0+c1*x+..+x^n`, or that of a polynomial. The last argument says where the coefficients stand.
+fn Kernel.companion(mut k: Kernel, args: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    let (listed, c) = (k.what(args[0]) == LIST, Vec.new<Term>())
+    if args.len() > (if listed { 2 } else { 3 }) || !listed && args.len() < 2 { return .None }
+    let side = if args.len() == (if listed { 2 } else { 3 }) { args[args.len() - 1] } else { Term.of(RIGHT) }
+    if listed { c = k.args(args[0]) } else {
+        let all = k.evaluate(k.make(COEFFICIENT_LIST, [args[0], args[1]]))?
+        if k.what(all) != LIST || k.len(all) < 2 { return .None }
+        let last = k.arg(all, k.len(all) - 1)
+        for a in k.args(all)[..k.len(all) - 1] { c.push(k.evaluate(k.make(DIVIDE, [a, last]))?) }
+    }
+    let (turned, over, n) = (side == Term.of(LEFT) || side == Term.of(TOP), side == Term.of(BOTTOM) || side == Term.of(TOP), c.len())
+    if !turned && !over && side != Term.of(RIGHT) || n == 0 { return .None }
+    for i in 0..n { c[i] = k.negated(c[i])? }
+    let rows: Vec<Vec<Term>> = []
+    for i in 0..n {
+        let row: Vec<Term> = []
+        for j in 0..n {
+            let (a, b) = (if over { j } else { i }, if over { i } else { j })
+            let (r, s) = if turned { (n - 1 - a, n - 1 - b) } else { (a, b) }
+            row.push(if s == n - 1 { c[r] } else if r == s + 1 { ONE } else { ZERO })
+        }
+        rows.push(row)
+    }
+    .Some(k.matrix(rows))
+}
+
+/// Matrices for whole numbers, and others that are put together: see the cases.
+fn Kernel.other_matrices(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    match k.what(t) {
+        // The parts of a row that stand `by` places to the right of the diagonal, up to the first row that is too short.
+        DIAGONAL if n <= 2 && k.what(x) == LIST => {
+            let (.Some(by), all) = (if n == 2 { k.place_of_diagonal(k.arg(t, 1)) } else { Option.Some(0i64) }, Vec.new<Term>()) else { return .None }
+            for i in std.num.max(-by, 0)..k.len(x).to_i64() { let row = k.arg(x, i.to_u64()); if k.what(row) != LIST || i + by >= k.len(row).to_i64() { break }; all.push(k.arg(row, (i + by).to_u64())) }
+            .Some(k.make(LIST, all))
+        }
+        PAULI_MATRIX if n == 1 => match k.small(x) { .Some(0) | .Some(4) => .Some(k.identity(2, 2)), .Some(1) => .Some(k.matrix([[ZERO, ONE], [ONE, ZERO]])), .Some(2) => .Some(k.matrix([[ZERO, k.negated(I)?], [I, ZERO]])), .Some(3) => .Some(k.matrix([[ONE, ZERO], [ZERO, MINUS_ONE]])), _ => .None }
+        // `e^(2*Pi*I*i*j/n)/Sqrt(n)`, of which only the rest of `i*j` after a division by `n` counts.
+        FOURIER_MATRIX if n == 1 => {
+            let .Some(size) = k.size_from(x)? else { return .None }
+            let units: Vec<Term> = []
+            for i in 0..size.to_i64() { units.push(k.expanded(k.make(TIMES, [k.make(POWER, [x, k.fraction(Fraction.small(-1, 2))]), k.formula_of("Cos(2*Pi*a)+I*Sin(2*Pi*a)", [(k.name("a"), k.fraction(Fraction.small(i, size.to_i64())))])?]))?) }
+            .Some(k.matrix([[units[i * j % size] for j in 0..size] for i in 0..size]))
+        }
+        HADAMARD_MATRIX => k.hadamard(t)?
+        CAUCHY_MATRIX if n <= 2 => {
+            let (xs, ys) = (k.args(x), k.args(k.arg(t, n - 1)))
+            if !k.args(t).all({ a => k.what(a) == LIST && k.len(a) > 0 && !k.args(a).any({ b => k.what(b) == LIST }) }) { return .None }
+            .Some(k.matrix([[k.make(POWER, [k.make(PLUS, [a, b]), MINUS_ONE]) for b in ys] for a in xs]))
+        }
+        UPPER_TRIANGULAR_MATRIX | LOWER_TRIANGULAR_MATRIX if n == 1 => {
+            let .Some(rows) = k.rows_in(x) else { return .None }
+            let upper = k.what(t) == UPPER_TRIANGULAR_MATRIX
+            if k.is_band(rows, if upper { 0 } else { std.i64.MIN }, if upper { std.i64.MAX } else { 0 }, Sameness { ask: .None, tolerance: .None })? { .Some(x) } else { k.say("${k.text_of(k.head(t))}::${if k.what(t) == UPPER_TRIANGULAR_MATRIX { "utmat" } else { "ltmat" }}: ${k.shown(x)} has entries on the other side of the diagonal."); .None }
+        }
+        BLOCK_DIAGONAL_MATRIX if n == 1 && k.what(x) == LIST && k.len(x) > 0 => {
+            let (blocks, size): (Vec<Vec<Vec<Term>>>, u64) = ([], 0)
+            if k.args(x).any({ b => k.is_sparse(b) }) { return k.sparse_from_blocks([[if i == j { k.arg(x, i) } else { ZERO } for j in 0..k.len(x)] for i in 0..k.len(x)])? }
+            for b in k.args(x) { let .Some(rows) = k.square_in(b) else { return .None }; size += rows.len(); blocks.push(rows) }
+            let (_, all, at) = (k.count_cells([size, size])?, [Vec.filled(size, ZERO) for _ in 0..size], 0u64)
+            for b in blocks { for i in 0..b.len() { for j in 0..b.len() { all[at + i][at + j] = b[i][j] } }; at += b.len() }
+            .Some(k.matrix(all))
+        }
+        ARRAY_FLATTEN if n == 1 || n == 2 && k.arg(t, 1) == TWO => k.blocks_as_one(x)?
+        // The determinant without one row and one column, with its sign.
+        COFACTOR if n == 2 => {
+            let (.Some(rows), .Some(at)) = (k.rows_in(x), k.whole_numbers_in(k.arg(t, 1))) else { return .None }
+            if at.len() != 2 || rows.len() != rows[0].len() || at[0] < 1 || at[1] < 1 || at[0] > rows.len().to_i64() || at[1] > rows.len().to_i64() { return .None }
+            let (r, c) = (at[0].to_u64() - 1, at[1].to_u64() - 1)
+            if rows.len() == 1 { return .Some(ONE) }
+            let left: Vec<Vec<Term>> = [[rows[i][j] for j in 0..rows.len() if j != c] for i in 0..rows.len() if i != r]
+            let .Some(d) = k.determinant(left)? else { return .None }
+            .Some(if (r + c) % 2 == 1 { k.expanded(k.negated(d)?)? } else { d })
+        }
+        DESIGN_MATRIX if n == 3 => k.design(x, k.args_of(k.arg(t, 1), LIST), k.args_of(k.arg(t, 2), LIST))?
+        SAVITZKY_GOLAY_MATRIX => k.savitzky_golay(t)?
+        _ => .None
+    }
+}
+/// `HadamardMatrix(n)` for a power of 2: entries `1/Sqrt(n)` and `-1/Sqrt(n)`, with one more change of sign in each row than in the one before. By the digits of the row and the column in the binary system, where the methods `"BitComplement"` and `"GrayCode"` take the rows in another order.
+fn Kernel.hadamard(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [METHOD, WORKING_PRECISION, TARGET_STRUCTURE]) else { return .None }
+    if args.len() != 1 { return .None }
+    let (.Some(n), way) = (k.size_from(args[0])?, if options[0] is .Some(m) { k.text_of(m).to_owned() } else { "Sequency" }) else { return .None }
+    if n & (n - 1) != 0 { k.say("HadamardMatrix::hdmpow2: $n is not a power of 2."); return .None }
+    let structure = if options[2] is .Some(s) { k.text_of(s).to_owned() } else { "Dense" }
+    if way != "Sequency" && way != "BitComplement" && way != "GrayCode" || structure != "Dense" && structure != "Sparse" { return .None }
+    let one = k.evaluate(k.make(POWER, [args[0], k.fraction(Fraction.small(-1, 2))]))?
+    if options[1] is .Some(p) && k.what(p) != DIRECTED_INFINITY { one = if p == Term.of(MACHINE_PRECISION) { k.evaluate(k.make(NUMERIC, [one]))? } else { k.evaluate(k.make(NUMERIC, [one, p]))? } }
+    let (other, bits) = (k.negated(one)?, n.trailing_zeros())
+    let rows = [if way == "BitComplement" { i } else { turned_bits(if way == "GrayCode" { i } else { i ^ i >> 1 }, bits) } for i in 0..n]
+    let m = k.matrix([[if (r & j).popcount() % 2 == 0 { one } else { other } for j in 0..n] for r in rows])
+    .Some(if structure == "Sparse" { k.as_sparse_array(m) } else { m })
+}
+/// The last `bits` binary digits the other way round.
+fn turned_bits(n: u64, bits: u64) -> u64 { let y = 0u64; for i in 0..bits { y = y << 1 | n >> i & 1 }; y }
+
+/// `ArrayFlatten({{a, b}, {c, d}})`: one matrix of several. What is no matrix fills its place as often as it takes.
+fn Kernel.blocks_as_one(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(x) != LIST || k.len(x) == 0 || !k.args(x).all({ r => k.what(r) == LIST && k.len(r) == k.len(k.arg(x, 0)) }) || k.len(k.arg(x, 0)) == 0 { return .None }
+    let blocks = [k.args(r) for r in k.args(x)]
+    if blocks.any({ r => r.any({ b => k.is_sparse(b) }) }) { return k.sparse_from_blocks(blocks)? }
+    let (heights, widths, inner) = (Vec.filled(blocks.len(), 0u64), Vec.filled(blocks[0].len(), 0u64), Vec.new<Term>())
+    for i in 0..blocks.len() { for j in 0..blocks[i].len() {
+        let sizes = if k.what(blocks[i][j]) == LIST { k.dimensions(blocks[i][j]) } else { [] }
+        if sizes.len() < 2 { continue }
+        if heights[i] != 0 && heights[i] != sizes[0] || widths[j] != 0 && widths[j] != sizes[1] { k.say("ArrayFlatten::match: The blocks of ${k.shown(x)} do not fit together."); return .None }
+        heights[i] = sizes[0]
+        widths[j] = sizes[1]
+    } }
+    let _ = k.count_cells([heights.fold(0u64, { a, b => a + std.num.max(b, 1) }), widths.fold(0u64, { a, b => a + std.num.max(b, 1) })])?
+    for i in 0..blocks.len() { for r in 0..std.num.max(heights[i], 1) {
+        let row: Vec<Term> = []
+        for j in 0..blocks[i].len() {
+            let b = blocks[i][j]
+            if k.what(b) == LIST && k.dimensions(b).len() >= 2 { row.append_move(k.args(k.arg(b, r))) } else { for _ in 0..std.num.max(widths[j], 1) { row.push(b) } }
+        }
+        inner.push(k.make(LIST, row))
+    } }
+    .Some(k.make(LIST, inner))
+}
+/// `DesignMatrix({{x1, y1}, ..}, {f1, f2, ..}, x)`: the values of 1 and of all functions at each place, one row for each of them. Of a single row of values the places are 1, 2 and so on.
+fn Kernel.design(mut k: Kernel, data: Term, given: Vec<Term>, letters: Vec<Term>) -> Option<Term> fails { GivenUp } {
+    if k.what(data) != LIST || k.len(data) == 0 { return .None }
+    let points: Vec<Vec<Term>> = if k.rows_in(data) is .Some(rows) { rows } else if k.args(data).any({ a => k.what(a) == LIST }) { return .None } else { [[k.whole(i.to_i64() + 1), k.arg(data, i)] for i in 0..k.len(data)] }
+    if points[0].len() != letters.len() + 1 { k.say("DesignMatrix::fitc: There are ${points[0].len() - 1} coordinates and ${letters.len()} letters for them."); return .None }
+    let (functions, all) = (given.clone(), Vec.new<Vec<Term>>())
+    if !functions.contains(ONE) { functions.insert(0, ONE) ?? () }
+    for p in points { let values = [(letters[i], p[i]) for i in 0..letters.len()]; let row: Vec<Term> = []; for f in functions { row.push(k.evaluate(k.fill(f, values))?) }; all.push(row) }
+    .Some(k.matrix(all))
+}
+/// `SavitzkyGolayMatrix(r, n, d)`: by what the `2*r+1` values around a place have to be multiplied to get the value there of the polynomial of degree `n` that comes nearest to them, or of its derivative of order `d`. For several directions the products of these, and for a number `r` two directions.
+fn Kernel.savitzky_golay(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let .Some((args, options)) = k.options_behind(t, [WORKING_PRECISION]) else { return .None }
+    if args.len() < 2 || args.len() > 3 { return .None }
+    let (many, sizes): (u64, Vec<Vec<i64>>) = (if k.what(args[0]) == LIST { k.len(args[0]) } else { 2 }, [])
+    if args.len() == 2 { args.push(ZERO) }
+    for a in args {
+        let .Some(given) = k.whole_numbers_in(a) else { return .None }
+        if given.len() != many && k.what(a) == LIST || given.any({ n => n < 0 || n > 1024 }) { return .None }
+        sizes.push(if k.what(a) == LIST { given } else { Vec.filled(many, given[0]) })
+    }
+    if many == 0 { return .None }
+    let rows: Vec<Term> = []
+    for i in 0..many { let .Some(row) = k.fitted_weights(sizes[0][i], sizes[1][i], sizes[2][i])? else { return .None }; rows.push(row) }
+    let exact = if many == 1 { rows[0] } else { let parts: Vec<Term> = [Term.of(TIMES)]; parts.append_move(rows); k.evaluate(k.make(OUTER, parts))? }
+    let wanted = options[0] ?? Term.of(MACHINE_PRECISION)
+    .Some(if k.what(wanted) == DIRECTED_INFINITY { exact } else if wanted == Term.of(MACHINE_PRECISION) { k.make(NUMERIC, [exact]) } else { k.make(NUMERIC, [exact, wanted]) })
+}
+fn Kernel.fitted_weights(mut k: Kernel, r: i64, degree: i64, order: i64) -> Option<Term> fails { GivenUp } {
+    let n = std.num.min(degree, 2 * r) + 1
+    if order >= n { return .Some(k.make(LIST, Vec.filled((2 * r + 1).to_u64(), ZERO))) }
+    let powers = [[Whole.of(x).pow(p.to_u32()) for p in 0..2 * n - 1] for x in -r..=r]
+    let sums = [powers.fold(Whole.of(0), { s, row => s.add(row[p]) }) for p in 0..(2 * n - 1).to_u64()]
+    let m = k.matrix([[k.number(.Whole { n: sums[i + j].clone() }) for j in 0..n.to_u64()] for i in 0..n.to_u64()])
+    let .Some(x) = k.linear_solve(m, k.make(LIST, [if i == order { ONE } else { ZERO } for i in 0..n]))? else { return .None }
+    let (c, times, all) = ([k.rational(a) ?? Fraction.small(0) for a in k.args(x)], Fraction.whole(Whole.product_of_steps(Whole.of(1), Whole.of(1), order.to_u64())), Vec.new<Term>())
+    for row in powers { let sum = Fraction.small(0); for p in 0..n.to_u64() { sum = sum.add(c[p].mul(Fraction.whole(row[p].clone()))) }; all.push(k.fraction(sum.mul(times))) }
+    .Some(k.make(LIST, all))
+}

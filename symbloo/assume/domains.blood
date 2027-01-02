@@ -6,6 +6,7 @@ namespace symbloo
 fn Kernel.element_of(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, domain, yes) = (k.arg(t, 0), k.arg(t, 1), k.what(t) == ELEMENT)
     if x == Term.of(UNDEFINED) { return .Some(x) }
+    if yes && k.element_of_arrays(x, domain)? is .Some(y) { return .Some(y) }
     let .Some((_, sign)) = domain_of(domain) else { return .None }
     if k.what(x) != LIST && k.what(x) != ALTERNATIVES { return if k.lies_in(x, domain, Facts {})? is .Some(is) { .Some(truth(is == yes)) } else { .None } }
     let left: Vec<Term> = []

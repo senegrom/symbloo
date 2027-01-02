@@ -161,11 +161,11 @@ fn Kernel.dot_of_sparse(mut k: Kernel, args: [Term]) -> Option<Term> fails { Giv
 }
 fn Kernel.dimensions_of(k: Kernel, t: Term) -> Vec<u64> { if k.sparse_in(t) is .Some(s) { s.sizes } else { k.dimensions(t) } }
 
-/// The levels of `Transpose(x, {2, 3, 1})`: where each direction goes. Two that go to the same one give a diagonal.
-fn Kernel.transposed_sparse(mut k: Kernel, s: Sparse, to: Vec<u64>) -> Option<Term> {
+/// The levels of `Transpose(x, {2, 3, 1})`: where each direction goes. Two that go to the same one give a diagonal. Nothing if they are not equally long, unless the longer one may be `cut`, as for `Tr`.
+fn Kernel.transposed_sparse(mut k: Kernel, s: Sparse, to: Vec<u64>, cut: bool = false) -> Option<Term> {
     let n = to.fold(0u64, { a, b => std.num.max(a, b + 1) })
     let sizes = Vec.filled(n, MOST_NUMBERED)
-    for d in 0..to.len() { sizes[to[d]] = std.num.min(sizes[to[d]], s.sizes[d]) }
+    for d in 0..to.len() { if !cut && sizes[to[d]] != MOST_NUMBERED && sizes[to[d]] != s.sizes[d] { return .None }; sizes[to[d]] = std.num.min(sizes[to[d]], s.sizes[d]) }
     if sizes.any({ m => m == MOST_NUMBERED }) { return .None }
     .Some(k.moved_entries(s, sizes.clone(), { index =>
         let (new, fits) = (Vec.filled(n, MOST_NUMBERED), true)
@@ -250,7 +250,14 @@ fn Kernel.of_sparse(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         return .Some(k.make(LIST, all))
     }
     if name == OUTER && n > 2 && x == Term.of(TIMES) { if k.products_of_all(k.args(t)[1..])? is .Some(y) { return .Some(y) } }
-    if name == KRONECKER_PRODUCT && n > 1 { if k.blocks_of_products(k.args(t))? is .Some(y) { return .Some(y) } }
+    if name == KRONECKER_PRODUCT && n > 1 {
+        if k.blocks_of_products(k.args(t))? is .Some(y) { return .Some(y) }
+        // With more entries than can be counted it stays.
+        let sizes: Vec<u64> = []
+        for a in k.args(t) { for m in k.dimensions_of(a) { sizes.push(m) } }
+        if cells_of(sizes) is .None { return .None }
+    }
+    if table_of(name) == OF_TENSORS { if k.tensors_of_sparse(t)? is .Some(y) { return .Some(y) } }
     if (name == MAP || name == APPLY) && n > 1 && k.sparse_in(k.arg(t, 1)) is .Some(s) { return k.map_sparse(t, x, s)? }
     let .Some(s) = k.sparse_in(x) else { return match name { APPEND | PREPEND | INSERT | REPLACE_PART | CONSTANT_ARRAY | NEST | NEST_LIST | NEST_WHILE | FIXED_POINT => .None, _ => k.densely(t)? } }
     let depth = s.sizes.len()
@@ -312,7 +319,7 @@ fn Kernel.of_sparse(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
             if from < 1 || to < from { .None } else { .Some(k.total_of_sparse(s, from.to_u64() - 1, to.to_u64())?) }
         }
         TR if n == 1 && depth == 1 => .Some(k.total_of_sparse(s, 0, 1)?)
-        TR if n == 1 => { let .Some(y) = k.transposed_sparse(s, Vec.filled(depth, 0)) else { return .None }; .Some(k.make(TOTAL, [y])) }
+        TR if n == 1 => { let .Some(y) = k.transposed_sparse(s, Vec.filled(depth, 0), true) else { return .None }; .Some(k.make(TOTAL, [y])) }
         DET if n == 1 => if k.sparse_determinant(s)? is .Some(d) { .Some(d) } else { k.densely(t)? }
         LINEAR_SOLVE if n == 2 => if k.sparse_solve(s, k.arg(t, 1))? is .Some(y) { .Some(y) } else if k.what(k.arg(t, 1)) == LIST || k.is_sparse(k.arg(t, 1)) { k.densely(t)? } else { .None }
         MATRIX_POWER if n == 2 => {
