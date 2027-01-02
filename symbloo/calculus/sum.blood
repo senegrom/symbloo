@@ -18,7 +18,7 @@ fn Kernel.add_or_multiply(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
     }
     let (r, sum) = (args[1], name == SUM)
     if k.is_number(r) { return k.add_or_multiply(k.make(name, [args[0], k.make(LIST, [r])]))? }
-    if k.what(r) != LIST { return if k.is_variable(r) { k.without_limits(args[0], r, sum)? } else { .None } }
+    if k.what(r) != LIST { return if k.is_name(r) && k.is_variable(r) { k.without_limits(args[0], r, sum)? } else { .None } }
     let parts = k.args(r)
     if parts.is_empty() || parts.len() > 4 { return .None }
     for i in (if parts.len() == 1 { 0u64 } else { 1 })..parts.len() { parts[i] = k.evaluate(parts[i])? }

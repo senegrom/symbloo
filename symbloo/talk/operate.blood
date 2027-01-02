@@ -93,9 +93,10 @@ fn Kernel.comapped(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (functions, x) = (args[0], args[1])
     if !k.is_applied(functions) { return .Some(functions) }
     if k.what(t) == COMAP_APPLY && !k.is_applied(x) { return .None }
-    let given: Vec<Term> = if k.what(t) == COMAP { [x] } else { k.args(x) }
+    let given: Vec<Term> = if k.what(t) == COMAP { [x] } else { k.entries(x) }
     let rows: Vec<Term> = []
-    for f in k.args(functions) { k.count_step()?; rows.push(k.apply(f, given)) }
+    for f in k.entries(functions) { k.count_step()?; rows.push(k.apply(f, given)) }
+    if k.is_association(functions) && heads is .None { return .Some(k.with_entries(functions, rows)) }
     let head = k.head(functions)
     .Some(k.apply(if heads == .Some(Term.of(TRUE)) { k.apply(head, given) } else { head }, rows))
 }

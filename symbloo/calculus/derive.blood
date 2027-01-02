@@ -50,6 +50,7 @@ fn Kernel.derive_by(mut k: Kernel, y: Term, what: Option<Term>, total: bool) -> 
         for a in k.args(y) { let .Some(d) = k.derive_by(a, what, total)? else { return .None }; all.push(d) }
         return .Some(k.evaluate(k.apply(k.head(y), all))?)
     }
+    if k.is_sealed(y) || k.is_association(y) { let call: Vec<Term> = [y]; if what is .Some(x) { call.push(x) }; return .Some(k.evaluate(k.for_entries(k.make(if total { DT } else { DERIVE }, call), y)?)?) }
     let .Some(by) = what else { return k.derivative(y, By { x: .None, total }, mut Map.new())? }
     if k.what(by) != LIST {
         if k.is_variable(by) { return k.derivative(y, By { x: .Some(by), total }, mut Map.new())? }
@@ -121,7 +122,7 @@ fn Kernel.derive_field(mut k: Kernel, t: Term) -> Option<Term> {
 }
 /// Whether something can be differentiated by it, or change towards a limit: a name without a value of its own, or a call that is taken for one, as `f(x)`.
 fn Kernel.is_variable(k: Kernel, t: Term) -> bool {
-    if k.is_name(t) { k.marks(t) & IS_CONSTANT == 0 && t != Term.of(INDETERMINATE) } else { k.is_applied(t) && (match k.what(t) { PLUS | TIMES | POWER | LIST | RULE | RULE_DELAYED | DIRECTED_INFINITY => false, _ => true }) }
+    if k.is_name(t) { k.marks(t) & IS_CONSTANT == 0 && t != Term.of(INDETERMINATE) } else { k.is_applied(t) && (match k.what(t) { PLUS | TIMES | POWER | LIST | ASSOCIATION | SPARSE_ARRAY | RULE | RULE_DELAYED | DIRECTED_INFINITY => false, _ => true }) }
 }
 
 /// The derivative of `t`, worked out. Nothing if there is none, as for `Hold(x)`. What occurs in several places is `known` after the first time.
@@ -142,8 +143,9 @@ fn Kernel.derivative(mut k: Kernel, t: Term, by: By, mut known: Map<Term, Term>)
 }
 fn Kernel.derivative_of_call(mut k: Kernel, t: Term, by: By, mut known: Map<Term, Term>) -> Option<Term> fails { GivenUp } {
     let args = k.args(t)
+    if k.is_sealed(t) { return .None }
     match k.what(t) {
-        HOLD | HOLD_FORM | HOLD_PATTERN | LIST | DT => return .None
+        HOLD | HOLD_FORM | HOLD_PATTERN | LIST | ASSOCIATION | DT => return .None
         INTEGRATE | SUM | PRODUCT if args.len() > 1 => return k.derivative_under(t, by, mut known)?
         SERIES_DATA if args.len() == 6 => return if by.x is .Some(x) && !by.total { k.series_changed(t, x, false)? } else { .None }
         FUNCTION if !args.is_empty() => {

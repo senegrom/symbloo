@@ -34,9 +34,13 @@ fn Kernel.associate(mut k: Kernel, rules: [Term]) -> Term {
 }
 /// The same for keys, and for each of them a value.
 fn Kernel.associate_pairs(mut k: Kernel, pairs: [(Term, Term)]) -> Term { k.associate([k.make(RULE, [p.0, p.1]) for p in pairs]) }
-/// Collects the rules in rules, and in lists and associations of them. False if there is something else.
+/// Collects the rules in rules, in lists and associations of them, and in `Splice({a->1})`. False if there is something else.
 fn Kernel.put_rules(k: Kernel, args: [Term], mut rules: Vec<Term>) -> bool {
-    for a in args { if k.is_any_rule(a) { rules.push(a) } else if (k.what(a) != LIST && k.what(a) != ASSOCIATION) || !k.put_rules(k.parts_of(a), mut rules) { return false } }
+    for a in args {
+        if k.is_any_rule(a) { rules.push(a); continue }
+        let lists = k.what(a) == LIST || k.what(a) == ASSOCIATION
+        if !lists && !(k.what(a) == SPLICE && (k.len(a) == 1 || k.len(a) == 2 && k.arg(a, 1) == Term.of(ASSOCIATION))) || !k.put_rules(if lists { k.parts_of(a) } else { k.parts_of(a)[0..1] }, mut rules) { return false }
+    }
     true
 }
 /// The rules of an association, of a list of rules, or a single one.
@@ -47,13 +51,13 @@ fn Kernel.rules_listed(k: Kernel, x: Term) -> Option<Vec<Term>> {
     if rules.all({ r => k.is_any_rule(r) }) { .Some(rules) } else { .None }
 }
 /// `Association(..)`, whose rules stand in a list as long as it is as it was typed. Then the keys are worked out as well as the values that stand behind `->`, and after that only the values: `a = <|a->1|>` still has the key `a` and not its own value.
-/// Nothing but the same with worked out arguments if there is something else than rules among them.
+/// Nothing but the same with worked out arguments if there is something else than rules among them. If that is for a pattern, as in `<|a->1,___|>`, they stand there as the rules of an association do.
 fn Kernel.make_association(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     let args: Vec<Term> = []
     let typed = k.len(t) == 1 && k.what(k.arg(t, 0)) == LIST
     for a in (if typed { k.args(k.arg(t, 0)) } else { k.args(t) }) { args.push(if typed || !k.is_any_rule(a) { k.evaluate(a)? } else if k.what(a) == RULE { k.rule_for(k.arg(a, 0), k.evaluate(k.arg(a, 1))?) } else { a }) }
     let rules: Vec<Term> = []
-    if k.put_rules(args, mut rules) { k.associate(rules) } else { k.call(Term.of(ASSOCIATION), args) }
+    if k.put_rules(args, mut rules) { k.associate(rules) } else if args.any({ a => k.notes[a.at.to_u64()].pattern }) { k.make(ASSOCIATION, args) } else { k.call(Term.of(ASSOCIATION), args) }
 }
 
 /// At which place the key stands. For a long association the places of all its keys are noted.
@@ -156,16 +160,17 @@ fn Kernel.set_keyed(mut k: Kernel, left: Term, value: Option<Term>, delayed: boo
 
 /// What a call makes of the values of the association that is its first argument, if it is one of the functions that do not look for it themselves.
 fn Kernel.of_association(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (x, args) = (k.arg(t, 0), k.args(t))
-    args[0] = k.as_list(x)
+    let x = k.arg(t, 0)
     match k.what(t) {
         // These have no keys for what they add, so they give a list.
-        RIFFLE | PAD_LEFT | PAD_RIGHT | TUPLES => .Some(k.apply(k.head(t), args))
-        UNION | INTERSECTION if args.len() == 1 => .Some(k.apply(k.head(t), args))
-        ACCUMULATE if args.len() == 1 => { let sums = k.evaluate(k.apply(k.head(t), args))?; .Some(k.with_entries(x, k.args(sums))) }
+        RIFFLE | PAD_LEFT | PAD_RIGHT | TUPLES => .Some(k.for_its_values(t))
+        UNION | INTERSECTION if k.len(t) == 1 => .Some(k.for_its_values(t))
+        ACCUMULATE if k.len(t) == 1 => { let sums = k.evaluate(k.for_its_values(t))?; .Some(k.with_entries(x, k.args(sums))) }
         _ => if goes_to_entries(k.what(t)) { .Some(k.for_entries(t, x)?) } else { .None }
     }
 }
+/// The call with the list of its values in the place of the association that is its first argument.
+fn Kernel.for_its_values(mut k: Kernel, t: Term) -> Term { let args = k.args(t); args[0] = k.as_list(args[0]); k.apply(k.head(t), args) }
 /// Whether two associations of the same length have the same keys in the same order.
 fn Kernel.have_same_keys(k: Kernel, x: Term, y: Term) -> bool { for i in 0..k.len(x) { if k.arg(k.arg(x, i), 0) != k.arg(k.arg(y, i), 0) { return false } }; true }
 /// `Sin(<|a->x|>)` is `<|a->Sin(x)|>`: a function with the mark `Listable` goes to the values. Several associations need the same keys in the same order. Nothing if they have not.

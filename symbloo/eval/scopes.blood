@@ -12,6 +12,7 @@ fn Kernel.fill(mut k: Kernel, t: Term, names: [(Term, Term)]) -> Term {
 fn Kernel.fill_in(mut k: Kernel, t: Term, names: [(Term, Term)], bits: u64) -> Term {
     if k.notes[t.at.to_u64()].names & bits == 0 && bits != std.u64.MAX { return t }
     for (n, x) in names { if n == t { return x } }
+    if k.sparse_in(t) is .Some(s) { let (usual, values) = (k.fill_in(s.usual, names, bits), [k.fill_in(v, names, bits) for v in s.values]); return k.sparse(Sparse { sizes: s.sizes, usual, places: s.places, values }) }
     if !k.is_applied(t) { return t }
     // `#1` in another function is an argument of that one.
     if k.what(t) == FUNCTION && k.len(t) == 1 && names.any({ x => k.is_applied(x.0) }) { return k.fill(t, [x for x in names if !k.is_applied(x.0)]) }
@@ -43,7 +44,7 @@ fn Kernel.fill_scope(mut k: Kernel, t: Term, own: [Term], names: [(Term, Term)])
     for i in 1..args.len() { args[i] = k.fill(k.fill(args[i], renamed), inner) }
     k.apply(k.head(t), args)
 }
-/// Whether `part` stands somewhere in `t`. Nothing in it is looked at twice, however often it occurs.
+/// Whether `part` stands somewhere in `t`, also among the entries of a sparse array. Nothing in it is looked at twice, however often it occurs.
 fn Kernel.has_part(k: Kernel, t: Term, part: Term) -> bool {
     let (wanted, todo, seen): (Note, Vec<Term>, Set<Term>) = (k.notes[part.at.to_u64()], [t], Set.new())
     while (try todo.pop()) is .Ok { value: u } {
@@ -52,6 +53,8 @@ fn Kernel.has_part(k: Kernel, t: Term, part: Term) -> bool {
         if wanted.names & all.names != wanted.names || wanted.depth >= all.depth || !seen.insert(u) { continue }
         todo.push(k.head(u))
         for a in k.parts_of(u) { todo.push(a) }
+        // The places in it are no parts.
+        if k.sealed_in(u, SPARSE_ARRAY) is .Some(all) { todo.push(k.arg(all, 1)); for a in k.parts_of(k.arg(all, 3)) { todo.push(a) } }
     }
     false
 }
@@ -118,6 +121,7 @@ fn Kernel.call_function(mut k: Kernel, t: Term) -> Option<Term> {
 /// Collects the `#1` and `##2` that stand somewhere in it.
 fn Kernel.find_slots(k: Kernel, t: Term, mut slots: Vec<Term>) {
     if k.what(t) == SLOT || k.what(t) == SLOT_SEQUENCE { if !slots.contains(t) { slots.push(t) } }
+    else if k.sparse_in(t) is .Some(s) { k.find_slots(s.usual, mut slots); for a in s.values { k.find_slots(a, mut slots) } }
     else if k.is_applied(t) { k.find_slots(k.head(t), mut slots); for a in k.parts_of(t) { k.find_slots(a, mut slots) } }
 }
 /// `#` and `#1` are the first argument, `##` all of them, `##2` those from the second on, `#0` the function itself, and `#a` the value of `"a"` in an association that is the first one. One for which there is no argument stays.

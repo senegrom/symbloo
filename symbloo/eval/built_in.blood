@@ -21,7 +21,7 @@ fn Kernel.built_in(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
             k.work.depth -= 1
             value?
         }
-        OF_MATRICES => k.of_matrices(t, n)?
+        OF_MATRICES => k.of_matrices(k.with_rows_as_lists(t)?, n)?
         OF_FORMS => k.of_forms(t, n)?
         OF_CALCULUS => k.of_calculus(t, n)?
         OF_ASSUMPTIONS => k.of_assumptions(t, n)?
@@ -38,12 +38,10 @@ fn Kernel.built_in(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         _ => .None
     }
 }
-/// The same for a function that holds its arguments and works them out itself, as far as it needs them.
+/// The same for a function that holds its arguments and works them out itself, as far as it needs them. Those of `CHOICES` do not come here but are called at once (`next_value`), for each of them stands on the stack as often as it calls itself.
 fn Kernel.built_in_held(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (n, table) = (k.len(t), table_of(k.what(t)))
     if k.parts_of(t).any({ a => k.is_sealed(a) }) && k.of_sparse(t)? is .Some(u) { return .Some(u) }
-    if k.what(t) == INTEGRATE && n > 1 && k.entries_held(k.arg(t, 0))? is .Some(x) { return .Some(k.for_entries(t, x)?) }
-    if table == CHOICES { return k.choices(t, n)? }
     if (k.what(t) == FIRST || k.what(t) == LAST) && k.has_bytes(t) { return k.list_function_of_bytes(t)? }
     k.go_down()?
     let value: Result<Option<Term>, GivenUp> = try { match table { HELD_LISTS => k.held_lists(t, n)?, HELD_SUMS => k.held_sums(t, n)?, HELD_TALK => k.held_talk(t, n)?, HELD_LOGIC => k.held_logic(t, n)?, HELD_ASSUMPTIONS => k.held_assumptions(t, n)?, HELD_STRUCTURES => k.held_structures(t, n)?, _ => .None } }
@@ -82,7 +80,8 @@ fn Kernel.basics(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp
         HEAD if n == 2 => .Some(k.apply(k.arg(t, 1), [k.head(k.arg(t, 0))]))
         ATOM_Q | NUMBER_Q | INTEGER_Q | EVEN_Q | ODD_Q | NUMERIC_Q | STRING_Q | LIST_Q | POSITIVE | NEGATIVE | NON_NEGATIVE | NON_POSITIVE if n == 1 => k.question(k.what(t), k.arg(t, 0))?
         MATCH_Q if n == 2 => .Some(truth(k.matches(k.arg(t, 1), k.arg(t, 0))?))
-        FREE_Q if n == 2 => .Some(truth(k.is_free_of(k.arg(t, 0), k.arg(t, 1))?))
+        // Whoever asks that sees an atom in a sparse array, though there can be letters in it.
+        FREE_Q if n == 2 => .Some(truth(if k.has_part(k.arg(t, 0), Term.of(SPARSE_ARRAY)) { k.is_free_at(k.arg(t, 0), k.arg(t, 1), Levels { from: 0, to: -1 }, 0)? } else { k.is_free_of(k.arg(t, 0), k.arg(t, 1))? }))
         FREE_Q if n == 3 => if k.levels(k.arg(t, 2)) is .Some(l) { .Some(truth(k.is_free_at(k.arg(t, 0), k.arg(t, 1), l, 0)?)) } else { .None }
         POSSIBLE_ZERO_Q if n == 1 => .Some(truth(k.is_zero(k.arg(t, 0))? != .No))
         POSSIBLE_ZERO_Q if n == 2 && k.is_rule(k.arg(t, 1)) => { let f = k.facts_in(k.assumed_in([k.arg(t, 1)], [])?)?; .Some(truth(k.is_zero(k.with_known(k.arg(t, 0), f)?)? != .No)) }

@@ -31,9 +31,9 @@ fn Kernel.of_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Given
         DEPTH | LEAF_COUNT if n == 1 || n == 2 => k.measure(t)?
         DIMENSIONS | VECTOR_Q | MATRIX_Q if n == 1 || n == 2 => k.shape(t)?
         // functions of their parts
-        THREAD if n >= 1 && n <= 3 => k.thread_call(t)
+        THREAD if n >= 1 && n <= 3 => k.thread_call(t)?
         THROUGH if n == 1 || n == 2 => .Some(k.through(t))
-        MAP_THREAD | MAP_INDEXED | MAP_ALL if n >= 2 => k.map_further(t)?
+        MAP_THREAD | MAP_INDEXED | MAP_ALL if n >= 2 => k.map_further(if k.what(t) == MAP_THREAD { k.with_rows_as_lists(t)? } else { t })?
         FOLD | FOLD_LIST if n == 2 || n == 3 => k.fold(t)?
         NEST_LIST | NEST_WHILE | NEST_WHILE_LIST | FIXED_POINT | FIXED_POINT_LIST if n >= 2 => k.nest(t)?
         OUTER if n >= 2 => k.outer_product(t)?
@@ -94,7 +94,7 @@ fn Kernel.held_lists(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Giv
         DELETE_CASES if n >= 2 => k.delete_cases(t)?
         NEST if n == 3 => k.nest(k.with_values(t)?)?
         ARRAY if n >= 2 && n <= 4 => k.array(k.args(k.with_values(t)?))?
-        MATRIX_RANK if n == 1 => k.by_rows(t, k.evaluate(k.arg(t, 0))?)?
+        MATRIX_RANK if n == 1 => k.by_rows(t, k.without_sparse(k.evaluate(k.arg(t, 0))?)?)?
         CONSTANT_ARRAY if n == 2 => k.constant_array(k.evaluate(k.arg(t, 0))?, k.evaluate(k.arg(t, 1))?)?
         APPEND_TO | PREPEND_TO if n == 2 => k.change_value(t, k.arg(t, 1))?
         FIND_ROOT if n > 1 => k.root_from(t)?

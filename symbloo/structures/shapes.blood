@@ -90,6 +90,7 @@ fn Kernel.every_nth(mut k: Kernel, x: Term, steps: [i64], firsts: [i64]) -> Term
 }
 fn Kernel.stretched(mut k: Kernel, x: Term, steps: [i64], firsts: [i64], beside: Term) -> Term fails { GivenUp } {
     if steps.len == 0 { return x }
+    k.count_step()?
     k.limits.check_terms(k.len(x).saturating_mul(steps[0].to_u64()))?
     let (all, between) = (Vec.new<Term>(), beside)
     for a in k.args(x) {
