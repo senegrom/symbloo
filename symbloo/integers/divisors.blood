@@ -49,7 +49,7 @@ fn Kernel.factor_integer(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp
     if !k.is_number(k.arg(t, 0)) { return .None }
     let z = k.coefficient(k.arg(t, 0))
     let (option, most) = (k.arg(t, k.len(t) - 1), std.i64.MAX)
-    if k.len(t) > 1 && k.what(option) != RULE && option != Term.of(AUTOMATIC) && option != Term.of(ALL) { most = k.small(option) ?? 0 }
+    if k.len(t) > 1 && k.what(option) != RULE && option != Term.of(AUTOMATIC) && option != Term.of(ALL) { most = if k.whole_number(option) is .Some(n) { n.to_i64() ?? (if n.sign() < 0 { 0i64 } else { most }) } else { 0 } }
     if !z.is_exact() || most < 1 { return .None }
     // 1, -1 or 0, or also `I` or `-I`, and the rest.
     let (unit, all) = if k.is_gaussian(t) { k.gaussian_factors(z)? } else { k.factors_of_fraction(z.to_fraction() ?? Fraction.small(0), most.to_u64())? }
@@ -116,7 +116,7 @@ fn Kernel.of_letters(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 fn Kernel.by_parts_of_number(mut k: Kernel, t: Term, x: Term) -> Option<Term> fails { GivenUp } {
     let (last, plain) = (k.arg(t, k.len(t) - 1), k.len(t) == if k.what(t) == DIVISOR_SIGMA { 2 } else { 1 })
     if k.is_number(x) && (k.is_complex(x) || k.wants_gaussian(last)) { return k.by_gaussian_factors(t, k.coefficient(x))? }
-    if k.whole_number(x) is .Some(n) && (plain || k.what(last) == RULE && k.text_of(k.arg(last, 0)) == "GaussianIntegers") { return k.by_factors(t, n)? }
+    if k.whole_number(x) is .Some(n) && (plain || k.is_rule(last) && k.text_of(k.arg(last, 0)) == "GaussianIntegers") { return k.by_factors(t, n)? }
     k.of_letters(t)?
 }
 /// How many numbers up to it have no common divisor with it.

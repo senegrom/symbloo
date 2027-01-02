@@ -1,0 +1,44 @@
+/// The functions of logic that are built in, see `eval/built_in.blood`.
+namespace symbloo
+
+/// Those whose arguments are worked out.
+fn Kernel.of_logic(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        XOR | XNOR => k.parity(t)
+        EQUIVALENT => k.equivalence(t)
+        MAJORITY => k.majority(t)
+        BOOLEAN_Q if n == 1 => .Some(truth(is_truth(k.arg(t, 0))))
+        // Forms of logic, and functions of truth values
+        BOOLEAN_CONVERT if n == 1 || n == 2 => k.boolean_convert(t)?
+        BOOLEAN_MINIMIZE if n == 1 || n == 2 => k.boolean_minimize(t)?
+        LOGICAL_EXPAND if n == 1 && k.what(k.arg(t, 0)) != LIST => .Some(k.logical_expanded(k.arg(t, 0))?)
+        BOOLEAN_FUNCTION if k.function_nodes(t) is .None => k.boolean_function(t)?
+        BOOLEAN_COUNTING_FUNCTION if n == 2 || n == 3 => k.counting_function(t)?
+        BOOLEAN_MINTERMS | BOOLEAN_MAXTERMS if n >= 1 && n <= 3 => k.by_terms(t)?
+        BOOLEAN_TABLE if n > 0 => k.boolean_table(t)?
+        SATISFIABLE_Q | TAUTOLOGY_Q | SATISFIABILITY_COUNT | SATISFIABILITY_INSTANCES if n > 0 => k.satisfiability(t)?
+        CONJUNCTION | DISJUNCTION if n == 2 => .Some(k.for_truth_values(k.arg(t, 0), k.args_of(k.arg(t, 1), LIST), k.what(t) == DISJUNCTION)?)
+        UNATE_Q if n == 1 || n == 2 => k.is_unate(k.arg(t, 0), if n == 2 { .Some(k.arg(t, 1)) } else { .None })?
+        // Quantifiers
+        RESOLVE if n > 0 => k.resolve(t)?
+        CYLINDRICAL_DECOMPOSITION if n == 2 => k.cylindrical_decomposition(t)?
+        // Questions to the parts of a list, or to two of them
+        ALL_TRUE | ANY_TRUE | NONE_TRUE if n == 2 => k.true_of_parts(t)?
+        CONTAINS_ALL | CONTAINS_ANY | CONTAINS_NONE | CONTAINS_ONLY | CONTAINS_EXACTLY | SUBSET_Q | INTERSECTING_Q | DISJOINT_Q if n >= 2 => k.as_sets(t)?
+        BETWEEN if n == 2 => k.between(k.arg(t, 0), k.arg(t, 1))
+        MIN_MAX if n == 1 || n == 2 => k.least_and_largest(t)?
+        _ => .None
+    }
+}
+/// Those that hold them.
+fn Kernel.held_logic(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        NAND | NOR => k.not_all_or_none(t)?
+        IMPLIES if n == 2 => k.implication(t)?
+        BOOLEAN_VARIABLES if n == 1 => k.boolean_variables(k.arg(t, 0))?
+        EXISTS | FOR_ALL if n == 2 || n == 3 => k.quantified(t)?
+        ADD_SIDES | SUBTRACT_SIDES | MULTIPLY_SIDES | DIVIDE_SIDES if n > 0 => k.both_sides_changed(t)?
+        APPLY_SIDES if n == 2 => k.both_sides_changed(t)?
+        _ => .None
+    }
+}

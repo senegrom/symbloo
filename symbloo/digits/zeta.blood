@@ -3,10 +3,15 @@
 namespace symbloo
 
 /// zeta (s, a), the sum of 1 / (a + n)^s for n from 0 on, by the formula of Euler and Maclaurin. For the `s` 1, where it is infinite, it is what is left without 1 / (s - 1): minus the digamma function of `a`.
-fn Complex.zeta(s: Complex, a: Complex, w: i64) -> Option<(Complex, i64)> {
-    if a.is_pole_of_gamma() || s.size() > 14 || a.size() > 5000 { return .None }
+fn Complex.zeta(s: Complex, a: Complex, w: i64, until: u64 = std.u64.MAX) -> Option<(Complex, i64)> {
+    if a.is_pole_of_gamma() || a.size() > 5000 { return .None }
+    // Far to the right the terms get small by themselves, and for some `s` sooner than those that are needed here are added.
+    let (x, left) = (s.re.to_f64(), std.f64.max(-a.re.to_f64(), 0.0))
+    let few = (a.to_size() + 1.0) * ((w.to_f64() + 32.0) / x).exp2() + left
+    if x > 1.5 && s.size() < 60 && few < 5000.0 && (few < 0.25 * w.to_f64() + s.to_size() + left || s.size() > 14) { return s.sum_of_powers(a, w, until) }
+    if s.size() > 14 { return .None }
     let (p, one) = (w + 24, Complex.small(1))
-    if s.re.sign() < 0 && a == one { return s.zeta_from_the_right(w) }
+    if s.re.sign() < 0 && a == one { return s.zeta_from_the_right(w, until) }
     // Farther to the left the terms are so large, and cancel each other so well, that it would take minutes.
     if s.re < Real.small(-300) { return .None }
     let at_one = s == one
@@ -14,7 +19,7 @@ fn Complex.zeta(s: Complex, a: Complex, w: i64) -> Option<(Complex, i64)> {
     let first = std.num.max((0.25 * w.to_f64() + s.to_size() + 2.0 - a.re.to_f64()).to_i64(), 1)
     if first > LONGEST_SERIES { return .None }
     let (sum, minus, most) = (Complex.small(0), s.neg(), 1i64)
-    for n in 0..first { let y = a.add(Complex.small(n), p).pow(minus, p)?; sum = sum.add(y, p); most = std.num.max(most, y.size()) }
+    for n in 0..first { if is_late(until) { return .None }; let y = a.add(Complex.small(n), p).pow(minus, p)?; sum = sum.add(y, p); most = std.num.max(most, y.size()) }
     let b = a.add(Complex.small(first), p)
     let power = b.pow(minus, p)?
     let tail = if at_one { b.ln(p)?.neg() } else { b.mul(power, p).div(s.sub(one, EXACT_BITS), p) }
@@ -29,7 +34,7 @@ fn Complex.zeta(s: Complex, a: Complex, w: i64) -> Option<(Complex, i64)> {
         sum = sum.add(term, p)
         if term.size() < sum.last_place(p) || term.size() < most - p { return .Some((sum, most + binary_length(first) + 8 - p)) }
         // Too few terms were added before for so many digits.
-        if term.size() > last || j > 2000 { return .None }
+        if term.size() > last || j > 2000 || is_late(until) { return .None }
         last = term.size()
         let (x, y) = (s.add(Complex.small(2 * j - 1), p), s.add(Complex.small(2 * j), p))
         c = c.mul(x, p).mul(y, p).mul(square, p).over(Complex.small((2 * j + 1) * (2 * j + 2)), p)
@@ -37,25 +42,43 @@ fn Complex.zeta(s: Complex, a: Complex, w: i64) -> Option<(Complex, i64)> {
     }
     .None
 }
+/// The same as it is defined, term by term, where some thousand of them are enough.
+fn Complex.sum_of_powers(s: Complex, a: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    let (p, sum, most, n, minus) = (w + 16, Complex.small(0), -EXACT_BITS, 0i64, s.neg())
+    while n < LONGEST_SERIES && !is_late(until) {
+        // What this is off by counts as often as `s` is large.
+        let b = a.add(Complex.small(n), p + std.num.max(s.size(), 0))
+        let y = b.pow(minus, p)?
+        sum = sum.add(y, p)
+        most = std.num.max(most, y.size())
+        n += 1
+        // All that follow are less than this one times 1 + b / (s - 1), and that is less than 2^16 here.
+        if b.re.sign() > 0 && y.size() < most - p - 16 { return .Some((sum, most + binary_length(n) + 4 - p)) }
+    }
+    .None
+}
 /// zeta s for an `s` left of 0, by its value on the other side: (2 pi)^s / pi sin (pi s / 2) gamma (1 - s) zeta (1 - s).
-fn Complex.zeta_from_the_right(s: Complex, w: i64) -> Option<(Complex, i64)> {
+fn Complex.zeta_from_the_right(s: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     let (p, one) = (w + 24, Complex.small(1))
     let t = one.sub(s, EXACT_BITS)
-    let (y, off) = t.zeta(one, p)?
-    let front = Complex.real(Real.pi(p).shift(1)).pow(s, p)?.mul(s.shift(-1).sin_pi(p)?, p).mul(t.gamma(p)?, p).over(Complex.real(Real.pi(p)), p)
+    let (y, off) = t.zeta(one, p, until)?
+    // What pi is off by counts as often as `s` is large.
+    let front = Complex.real(Real.pi(p + std.num.max(s.size(), 0)).shift(1)).pow(s, p)?.mul(s.shift(-1).sin_pi(p)?, p).mul(t.gamma(p)?, p).over(Complex.real(Real.pi(p)), p)
     let z = front.mul(y, p)
     .Some((z, std.num.max(front.size() + off, z.size() + 8 - p) + 2))
 }
+/// s zeta (s + 1), also at 0, where zeta is infinite and this is 1.
+fn Complex.times_zeta(s: Complex, w: i64, until: u64) -> Option<(Complex, i64)> { let one = Complex.small(1); if s.is_zero() { one.with_all(w) } else { s.times(s.add(one, EXACT_BITS).zeta(one, w, until)?, w + 8) } }
 /// The polygamma function of a whole order `m` from 0 on: the derivatives of ln gamma from the first one on.
-fn Complex.polygamma(z: Complex, m: i64, w: i64) -> Option<(Complex, i64)> {
+fn Complex.polygamma(z: Complex, m: i64, w: i64, until: u64) -> Option<(Complex, i64)> {
     if m == 0 && z.re < Real.small(-100) && z.im.size() < 30 {
         // Far to the left that of 1 - z and pi cot (pi z) are quicker than all the terms up to 0.
         let (sine, p) = (z.sin_pi(w + 8)?, w + 8)
         if sine.is_zero() { return .None }
         let turn = z.add(Complex.small(1, -1), EXACT_BITS).sin_pi(p)?.div(sine, p).mul(Complex.real(Real.pi(p)), p)
-        return difference_of(Complex.small(1).sub(z, EXACT_BITS).polygamma(0, p)?, turn.with_all(w)?, p)
+        return difference_of(Complex.small(1).sub(z, EXACT_BITS).polygamma(0, p, until)?, turn.with_all(w)?, p)
     }
-    let (y, off) = Complex.small(m + 1).zeta(z, w)?
+    let (y, off) = Complex.small(m + 1).zeta(z, w, until)?
     let many = Real.of(Whole.of(1).product_of_steps(Whole.of(1), m.to_u64()))
     .Some(((if m % 2 == 0 { y.neg() } else { y }).mul(Complex.real(many.clone()), w + 24), off + many.size()))
 }
@@ -64,10 +87,15 @@ fn Complex.polygamma(z: Complex, m: i64, w: i64) -> Option<(Complex, i64)> {
 fn Complex.product_log(z: Complex, branch: i64, w: i64) -> Option<(Complex, i64)> {
     if z.is_zero() { return if branch == 0 { z.clone().with_all(w) } else { .None } }
     let (p, one, starts) = (w + 24, Complex.small(1), Vec.new<Complex>())
-    // Two of them meet at -1 / e, where they are -1 + r - r^2 / 3 with r^2 = 2 (e z + 1), and the other sign for r.
-    let near = z.mul(Complex.real(Real.e(p)), p).add(one, p)
-    if near.size() < -w { return if branch == 0 || branch == -1 { .Some((one.neg(), near.size() / 2 + 4)) } else { .None } }
-    if near.size() < 3 && branch.abs() < 2 { let r = near.shift(1).sqrt(p); starts.push(one.neg().add(if branch == 0 { r } else { r.neg() }, p).sub(near.shift(1).over(Complex.small(3), p), p)) }
+    // Two of them meet at -1 / e, where they are -1 + r - r^2 / 3 with r^2 = 2 (e z + 1), and the other sign for r: that of 0 with that of -1, or below the real numbers with that of 1.
+    let (near, q) = (z.mul(Complex.real(Real.e(p)), p).add(one, p), p)
+    while near.size() < -q / 2 { q *= 2; if q > LONGEST_SERIES { return .None }; near = z.mul(Complex.real(Real.e(q)), q).add(one, q) }
+    if near.size() < 3 && (branch == 0 || branch == (if z.im.sign() < 0 { 1i64 } else { -1 })) {
+        let r = near.shift(1).sqrt(p)
+        let y = one.neg().add(if branch == 0 { r } else { r.neg() }, p).sub(near.shift(1).over(Complex.small(3), p), p)
+        if near.size() < -w { return .Some((y, std.num.max(near.size(), 1 - p))) }
+        starts.push(y)
+    }
     if branch == 0 && z.add(one, p).ln(p) is .Some(y) { starts.push(y) }
     if branch == -1 && z.im.is_zero() && z.re.sign() < 0 && near.re.sign() > 0 { let ln = z.re.neg().ln(p)?; starts.push(Complex.real(ln.sub(ln.neg().ln(p)?, p))) }
     let ln = z.ln(p)?.add(Complex { re: Real.small(0), im: Real.pi(p).mul(Real.small(2 * branch), p) }, p)

@@ -145,12 +145,14 @@ fn Kernel.expansion_of_series(mut k: Kernel, t: Term) -> Option<Expansion> fails
 
 /// `Normal(series)`: the sum without the rest. Of anything else it is that itself, with every series in it so.
 fn Kernel.normal(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    if k.is_association(t) { return k.make(LIST, k.args(t)) }
     if k.expansion_of_series(t)? is .Some(z) {
         let (base, terms): (Term, Vec<Term>) = (k.series_base(k.arg(t, 0), k.arg(t, 1))?, [])
         for p in z.terms { terms.push(k.make(TIMES, [k.normal(p.of)?, k.make(POWER, [base, p.power])])) }
         return k.sum_term(terms)?
     }
-    if !k.has_part(t, Term.of(SERIES_DATA)) { return t }
+    if k.what(t) == CONDITIONAL_EXPRESSION && k.len(t) == 2 { return k.normal(k.arg(t, 0))? }
+    if !k.has_part(t, Term.of(SERIES_DATA)) && !k.has_part(t, Term.of(CONDITIONAL_EXPRESSION)) { return t }
     let args = [k.normal(a)? for a in k.args(t)]
     k.evaluate(k.apply(k.head(t), args))?
 }
@@ -205,7 +207,7 @@ fn Kernel.order_term(mut k: Kernel, u: Term) -> Option<Term> {
 /// What a series becomes if something is put in the place of its letter: another series gives one again, and a number nothing that is known, as the rest is not. A constant such as `Pi` stays there, as a letter does.
 fn Kernel.series_at(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, .Some(z)) = (k.arg(t, 0), k.expansion_of_series(t)?) else { return .None }
-    if k.is_number(x) { k.say("SeriesData: Attempt to evaluate a series at the number ${k.shown(x)}."); return .Some(Term.of(INDETERMINATE)) }
+    if k.is_number(x) { k.say("SeriesData::ssdn: Attempt to evaluate a series at the number ${k.shown(x)}."); return .Some(Term.of(INDETERMINATE)) }
     let (.Some(inner), a) = (k.expansion_of_series(x)?, k.arg(t, 1)) else { return .None }
     let c = Approach { h: k.name(TINY), log: k.make(LOG, [k.series_base(k.arg(x, 0), k.arg(x, 1))?]), grows: k.arg(x, 0), many: 20 }
     let small = if k.what(a) == DIRECTED_INFINITY { k.power_of_expansion(inner, MINUS_ONE, mut c)? } else { Option.Some(k.add_expansions(inner, Expansion.constant(k.negated(a)?))?) }
@@ -248,38 +250,39 @@ fn Kernel.reckon_with_series(mut k: Kernel, t: Term) -> Option<Term> fails { Giv
 }
 
 /// A series as Symja writes it: `1+x-x^3/6+O(x)^5`, `E+E*(-1+x)+O(-1+x)^2`, `1/x-1/x^2+O(1/x)^3`. Nothing if it is not written down as it should be.
-fn Kernel.series_text(k: Kernel, t: Term) -> Option<Written> {
+fn Writer.series_text(w: Writer, t: Term) -> Option<Written> {
+    let k = w.k
     let (.Some((from, to, step)), x, a) = (k.powers_of(t), k.arg(t, 0), k.arg(t, 1)) else { return .None }
     let (s, infinite, coefs) = ("", k.what(a) == DIRECTED_INFINITY, k.parts_of(k.arg(t, 2)))
     for i in 0..coefs.len() {
         let e = Fraction.small(from + i.to_i64(), step)
         if coefs[i] == ZERO || from + i.to_i64() >= to { continue }
         let part = ""
-        if e.is_zero() { k.put(coefs[i], BIND_PLUS, mut part) }
+        if e.is_zero() { w.put(coefs[i], BIND_PLUS, mut part) }
         else {
             let under = infinite == (e.sign() > 0)
-            let w = k.power_text(x, a, e.abs())
-            part = if coefs[i] != ONE { (if under { k.product(coefs[i], false, .None, .Some(w)) } else { k.product(coefs[i], false, .Some(w)) }).text } else if under { "1/${w.text}" } else { w.text.clone() }
+            let p = w.power_text(x, a, e.abs())
+            part = if coefs[i] != ONE { (if under { w.product(coefs[i], false, .None, .Some(p)) } else { w.product(coefs[i], false, .Some(p)) }).text } else if under { "1/${p.text}" } else { p.text.clone() }
         }
         if !s.is_empty() && !part.starts_with("-") { s.push("+") }
         s.push(part)
     }
     if !s.is_empty() { s.push("+") }
-    let (base, end) = (if infinite { "1/${k.written(x).text}" } else { k.base_text(x, a, false) }, Fraction.small(to, step))
+    let (base, end) = (if infinite { "1/${w.written(x).text}" } else { w.base_text(x, a, false) }, Fraction.small(to, step))
     s.push("O($base)^${if end.is_whole() && end.sign() >= 0 { "$end" } else { "($end)" }}")
     .Some(Written { text: move s, bind: BIND_PLUS })
 }
 /// `x-a`, or `a-x`, with the smaller one of both before, as in a sum.
-fn Kernel.base_text(k: Kernel, x: Term, a: Term, flipped: bool) -> str {
-    let (own, other, s) = (k.written(x).text, if flipped { k.written(a).text } else { k.negative(a).text }, "")
+fn Writer.base_text(w: Writer, x: Term, a: Term, flipped: bool) -> str {
+    let (own, other, s) = (w.written(x).text, if flipped { w.written(a).text } else { w.negative(a).text }, "")
     if a == ZERO { return own }
     if flipped { return "$other-$own" }
-    if k.compare(a, x) is .Less { "$other+$own" } else { s.push(own); if !other.starts_with("-") { s.push("+") }; s.push(other); s }
+    if w.k.compare(a, x) is .Less { "$other+$own" } else { s.push(own); if !other.starts_with("-") { s.push("+") }; s.push(other); s }
 }
 /// `(x-a)^e`. An even power of a number before the `x` is that of `a-x`.
-fn Kernel.power_text(k: Kernel, x: Term, a: Term, e: Fraction) -> Written {
-    let even = e.is_whole() && e.numerator().is_even()
-    let base = k.base_text(x, if k.what(a) == DIRECTED_INFINITY { ZERO } else { a }, even && k.number_of(a) is .Some(n) && !n.is_zero() && !n.is_negative())
+fn Writer.power_text(w: Writer, x: Term, a: Term, e: Fraction) -> Written {
+    let (k, even) = (w.k, e.is_whole() && e.numerator().is_even())
+    let base = w.base_text(x, if k.what(a) == DIRECTED_INFINITY { ZERO } else { a }, even && k.number_of(a) is .Some(n) && !n.is_zero() && !n.is_negative())
     if e == Fraction.small(1, 2) { return whole_text("Sqrt($base)") }
     let plain = a == ZERO || k.what(a) == DIRECTED_INFINITY
     if !plain { base = "($base)" }

@@ -17,7 +17,12 @@ What is there:
 | Number theory, also for the numbers `n+m*I`; counting, digits, continued fractions; `Gamma`, `Beta`, `Zeta`, `Erf`, Bessel functions, elliptic integrals and their relatives; polynomials with names | `symbloo/integers` |
 | The search for a zero that does not look like one; a matrix of expressions, solved step by step as Gauss and Jordan do it | `symbloo/steps` |
 | Lists, tables and loops; matrices of numbers and letters; equations, systems of them, and inequalities with one unknown | `symbloo/lists` |
+| Associations such as `<\|a->1,b->2\|>`, sparse arrays, and what is found, chosen, grouped and padded in lists | `symbloo/structures` |
 | Derivatives, integrals, limits, series, sums and products | `symbloo/calculus` |
+| Talking with the kernel: texts of expressions, messages, options, definitions of all kinds, contexts, limits of time and memory, and functions about functions | `symbloo/talk` |
+| Texts: their pieces, patterns and regular expressions, alphabets, distances, bytes, hashes, templates, JSON and CSV, addresses | `symbloo/texts` |
+| Logic: its normal forms, functions of truth values, whether something can be true; quantifiers over real and whole numbers, and the cells in which conditions on polynomials hold | `symbloo/logic` |
+| What is assumed: `Refine`, `Assuming`, `Element`; functions in pieces, as `Piecewise`, `Ramp` and `UnitBox`; `FunctionExpand`; where functions are defined, where they jump, rise or repeat themselves, and which values they have | `symbloo/assume` |
 
 The first aim, a matrix whose entries are such expressions, solved step by step without missing a hidden zero, is reached. The next one is all that Symja can do, and that is a long way: see how far it is under [How it is proven](#how-it-is-proven). Names can still change until version 1.
 
@@ -78,6 +83,22 @@ Nothing is divided by something that is zero without looking like it, and every 
 value, as Symja does it, and `Reduce` tells them. Where there is
 no formula for the zeros of a polynomial the call stays as it was typed, for there are no objects that stand for such a zero; `NSolve` has the numbers.
 
+### Associations, sparse arrays, and what is found in lists
+
+| Typed | Written |
+| --- | --- |
+| `<\|a->1,b->2\|>[b]`, `<\|a->1,b->2\|>[c]`, `s=<\|a->1\|>;s[b]=2;s` | `2`, `Missing(KeyAbsent,c)`, `<\|a->1,b->2\|>` |
+| `Map(f,<\|a->1,b->2\|>)`, `Sort(<\|a->2,b->1\|>)`, `<\|a->1,b->2\|>^2` | `<\|a->f(1),b->f(2)\|>`, `<\|b->1,a->2\|>`, `<\|a->1,b->4\|>`: what takes a list takes an association as well, and the keys stay with their values |
+| `Counts({a,b,a})`, `GroupBy({1,2,3,4},EvenQ,Total)`, `Merge({<\|a->1\|>,<\|a->2,b->3\|>},Total)` | `<\|a->2,b->1\|>`, `<\|False->4,True->6\|>`, `<\|a->3,b->3\|>` |
+| `JoinAcross({<\|a->1,b->2\|>},{<\|a->1,c->3\|>},Key(a))`, `Query(Total,"a")[{<\|"a"->1\|>,<\|"a"->3\|>}]` | `{<\|a->1,b->2,c->3\|>}`, `4` |
+| `Normal(SparseArray({{i_,i_}->2,{1,_}->x},{3,3}))`, `Det(SparseArray({{i_,i_}->2},{3,3}))`, `SparseArray({{i_,i_}->2},{3,3}).{1,2,3}` | `{{2,x,x},{0,2,0},{0,0,2}}`, `8`, `{2,4,6}` |
+| `SparseArray({{1,10^6}->7,{10^6,1}->2},{10^6,10^6})` | a matrix with a million rows and columns, of which only two entries take room, and with which one can reckon |
+| `SequenceCases({a,b,1,a,2},{a,_Integer})`, `SequencePosition({1,2,1,2},{1,2})`, `SequenceReplace({a,b,a,b},{a,b}->c)` | `{{a,2}}`, `{{1,2},{3,4}}`, `{c,c}` |
+| `GatherBy({1,2,3,4},EvenQ)`, `TakeLargestBy({-7,3,5},Abs,2)`, `Nearest({1,5,9},6)`, `ArrayPad({1,2},1,"Periodic")` | `{{1,3},{2,4}}`, `{-7,5}`, `{5}`, `{2,1,2,1}` |
+| `Groupings({a,b,c},f->2)`, `Subsequences({a,b,c},{2})`, `SubsetCases({1,2,3,4},{x_,y_}/;x+y==5)` | `{f(f(a,b),c),f(a,f(b,c))}`, `{{a,b},{b,c}}`, `{{1,4},{2,3}}` |
+
+An association that grows key by key, and a list that grows with `AppendTo`, take as many steps as they have parts, and not their square. To change a part that is there takes as many as there are parts.
+
 ### Derivatives, integrals, limits, sums
 
 | Typed | Written |
@@ -107,17 +128,90 @@ above 0 stays. If a letter may be below 0 by what is assumed, as by `a!=0` or `E
 has a corner at a place with a letter, as in `Integrate(Abs(x-b),{x,0,3*b})`, the integral only has a value if that is the same above and below 0. So this one needs `Assumptions->b>0`. In the limits of a sum
 letters are whole numbers, so `Sum(k,{k,1,n/2})` is `1/2*Floor(n/2)*(1+Floor(n/2))`. There are no elliptic integrals, and no sums over the roots of a polynomial that has no simpler factors.
 
+### Talking with the kernel
+
+| Typed | Written |
+| --- | --- |
+| `InputForm({1/3+x/2-0.1,"a b"})`, `ToString(a+b<c,OutputForm)`, `ToExpression("1+2",InputForm,Hold)`, `FullForm(a-b)` | ``{0.2333333333333333` + x/2,"a b"}``, `a + b < c`, `Hold(1+2)`, `Plus(a, Times(-1, b))` |
+| `Check(1/0,failed)`, `Quiet(1/0,Power::infy)`, `f::a="no `1`"` and then `Message(f::a,x)` | `failed`, `ComplexInfinity`, `f: no x` |
+| `TimeConstrained(While(True),0.1,late)`, `MemoryConstrained(Range(10^6),10^4)`, `CheckAbort(Abort(),7)` | `late`, `$Aborted`, `7` |
+| `f/:g(f(x_)):=x+1`, `f(a) ^= 2`, `N(c)=2.5`, `DownValues(f)`, `Definition(f)`, `Protect(f)`, `Unique(x)` | definitions for a name inside of other calls, for its decimal, and what there is for it |
+| `Options(f)={a->1}`, then `f(x_,OptionsPattern()):=x^OptionValue(a)` and `f(y,a->3)` | `y^3` |
+| ``Begin("a`")``, ``a`b`x``, ``Names("a`*")`` | names with a context |
+| `Reap(Sow(1);Sow(2,t))`, `Trace(1+2*3)`, `Operate(p,f(a)[b])`, `Curry(f)[x][y]`, `Inactivate(2+2)` | `{2,{{1},{2}}}`, `{{2*3,6},1+6,7}`, `p(f(a))[b]`, `f(y,x)`, `Inactive(Plus)[2,2]` |
+| `{1,2,3}/.{x__,PatternSequence(y_,z_)}:>{x,z}`, `ReplaceList({1,2,3},{___,x_,___}:>x)`, `ReplaceAt({a,a},a->b,2)` | `{1,3}`, `{1,2,3}`, `{a,b}` |
+
+What goes wrong is said by a message, which begins with its name, as in `Power::infy: Infinite expression 1/0 encountered.`; `k.take_messages()` has them, and `k.take_printed()` what `Print` and its relatives have printed.
+
+### What is assumed, and functions in pieces
+
+| Typed | Written |
+| --- | --- |
+| `Refine(Sqrt(x^2*y),x<0&&y>0)`, `Refine(Floor(x/2),0<x<1)`, `Refine(x*y>1,x>1&&y>1)` | `-x*Sqrt(y)`, `0`, `True` |
+| `Refine(Cos(x+n*Pi),Element(n,Integers))`, `Refine(Mod(n^2,2),Element((n-1)/2,Integers))` | `(-1)^n*Cos(x)`, `1` |
+| `Assuming(a>0,Solve(x^2==a,x,Reals))`, `Simplify(Abs(x-y)+x,x<y)` | `{{x->-Sqrt(a)},{x->Sqrt(a)}}`, `y` |
+| `Element(Sqrt(2)+Pi,Algebraics)`, `Element(x+1/2,Integers)`, `Refine(Element(x+1/2,Integers),Element(x,Integers))` | `False`, `1/2+x∈Integers`, `False` |
+| `PiecewiseExpand(Max(x,1-x)+UnitStep(x-2))` | `Piecewise({{1-x,x<=1/2},{1+x,x>=2}},x)` |
+| `D(Piecewise({{x^2,x<0},{x^3,x>0}}),x)`, `D(Piecewise({{x^2,x<0}},x),x)` | `Piecewise({{2*x,x<0},{0,x==0}},3*x^2)`, `Piecewise({{2*x,x<0},{1,x>0}},Indeterminate)` |
+| `Integrate(x*UnitStep(x-a),{x,0,1})`, `Integrate(Boole(a<=x<=3),{x,-Infinity,Infinity})` | `1/2*(1-a^2)*UnitStep(1-a)+1/2*a^2*UnitStep(-a)`, `Piecewise({{3-a,a<3}},0)`, both for every real `a` |
+| `FunctionExpand(Gamma(x+2)/Gamma(x))`, `FunctionExpand(Cos(Pi/24))`, `FunctionExpand(BesselJ(3/2,x))` | `x*(1+x)`, `Sqrt(2+(1+Sqrt(3))/Sqrt(2))/2`, `(Sqrt(2/Pi)*(-x*Cos(x)+Sin(x)))/x^(3/2)` |
+| `FunctionDomain(Sqrt(x-1)/(x-3),x)`, `FunctionDomain(x^x,x)` | `1<=x<3||x>3`, `(x∈Integers&&x<=-1)||x>0` |
+| `FunctionRange(x/(x^2+1),x,y)`, `FunctionRange(E^Sin(x),x,y)`, `FunctionPeriod(Sin(2*x)+Cos(3*x),x)` | `-1/2<=y<=1/2`, `1/E<=y<=E`, `2*Pi` |
+| `FunctionContinuous({Floor(x),0<x<1},x)`, `FunctionMonotonicity({x^2,x>0},x)`, `FunctionDiscontinuities(Tan(x),x)` | `True`, `1`, `Cos(x)==0` |
+
+What is assumed by `Assuming` or by the option `Assumptions` counts in `Simplify`, `PowerExpand`, `Integrate`, `Limit`, `Series`, `Sum`, `Solve` and wherever else something is asked. Nothing is said that does not follow:
+what nobody can decide here stays as it was typed, and from assumptions that contradict each other nothing follows at all.
+
 ### Whole numbers, and functions with names of their own
 
 | Typed | Written |
 | --- | --- |
 | `FactorInteger(2^64+1)`, `FactorInteger(5+12*I)`, `DivisorSigma(2,60)` | `{{274177,1},{67280421310721,1}}`, `{{3+I*2,2}}`, `5460` |
 | `PowerMod(2,1/2,10^20+39)`, `ChineseRemainder({2,3},{5,7})`, `PrimePi(10^9)` | `10836537005096534152`, `17`, `50847534` |
-| `ContinuedFraction(3/(2-Sqrt(5)))`, `FromContinuedFraction({1,2,{3}})` | `{{-12,-1,-2,-2,-2,-1}}`, `1/6*(5+Sqrt(13))` |
+| `ContinuedFraction(3/(2-Sqrt(5)))`, `FromContinuedFraction({1,2,{3}})` | `{-12,{-1,-2,-2,-2,-1,-12}}`, `1/6*(5+Sqrt(13))` |
 | `Binomial(n,3)`, `HarmonicNumber(n,-3)`, `Tuples({a,b},2)` | `1/6*(-2+n)*(-1+n)*n`, `n^2/4+n^3/2+n^4/4`, `{{a,a},{a,b},{b,a},{b,b}}` |
 | `Gamma(5/2)`, `Gamma(x)*Gamma(1-x)`, `Zeta(6)`, `PolyGamma(3,3)` | `3/4*Sqrt(Pi)`, `Pi*Csc(Pi*x)`, `Pi^6/945`, `-51/8+Pi^4/15` |
 | `BesselJ(3/2,x)`, `EllipticE(2*Pi,m)`, `LegendreP(3,x)` | `(Sqrt(2/Pi)*(-x*Cos(x)+Sin(x)))/x^(3/2)`, `4*EllipticE(m)`, `-3/2*x+5/2*x^3` |
 | `N(Gamma(1/3+I))`, `BesselJ(2.5,1.0*10^10)`, `Beta(-1.5,2.5,0.5)` | `0.174709-I*0.494869`, `3.88974*10^-6`, `I*0.773789` |
+
+### Texts
+
+| Typed | Written |
+| --- | --- |
+| `StringTake("abcdef",{2,4})`, `StringJoin("a",{"b","c"})`, `StringPadLeft("7",3,"0")`, `StringRiffle({1,2,3},"-")` | `bcd`, `abc`, `007`, `1-2-3` |
+| `StringCases("a1 b22 c",LetterCharacter~~DigitCharacter..)`, `StringReplace("2+3",x_~~"+"~~y_:>y<>"+"<>x)` | `{a1,b22}`, `3+2` |
+| `StringCases("x=1, y=2",RegularExpression("(\\w)=(\\d)"):>"$2$1")`, `StringSplit("a--b-c","-"..)` | `{1x,2y}`, `{a,b,c}` |
+| `StringMatchQ("abab",x__~~x__)`, `StringPosition("banana","ana")`, `StringCount("Abba","a",IgnoreCase->True)` | `True`, `{{2,4},{4,6}}`, `2` |
+| `EditDistance("kitten","sitting")`, `LongestCommonSubsequence("AAGCT","CAGCG")`, `SequenceAlignment("abcd","abd")` | `3`, `AGC`, `{ab,{c,},d}` |
+| `Alphabet("Greek")`, `AlphabeticSort({"Zoe","Émile","eva"})`, `RomanNumeral(2027)`, `IntegerString(255,16)` | the letters from `α` to `ω`, `{Émile,eva,Zoe}`, `MMXXVII`, `ff` |
+| `Hash("abc","SHA256","HexString")`, `BaseEncode(StringToByteArray("abc"))`, `Uncompress(Compress(x^2+1))` | `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`, `YWJj`, `1+x^2` |
+| ``TemplateApply("`1` is <* 2*#1 *>/2",{3})``, `ExportString({1,"a",{"b"->True}},"JSON")`, `ImportString("1,2\n3,x","CSV")` | `3 is 6/2`, `[1,"a",{"b":true}]`, `{{1,2},{3,x}}` |
+| `ReadList(StringToStream("1 2 3"),Number)`, `URLParse("http://example.com/a/b?x=1","Path")`, `FileNameTake("/a/b.txt")` | `{1,2,3}`, `{,a,b}`, `b.txt` |
+
+Texts stand here without their quotation marks. No pattern needs exponential time, whatever it looks like, unless it asks for something that it has found before. A text has as many characters as Unicode counts, so one outside of the first 65,536 is one and not two as in Java.
+
+Symja 3.2.0 gives the same for 7 of 8 inputs. Where it does not its newest version counts, of whose own tests more than a thousand are held against this library as well (`newest.txt`).
+
+### Logic, quantifiers, and conditions on real numbers
+
+| Typed | Written |
+| --- | --- |
+| `Xor(a,b,True)`, `Implies(a,b)`, `AllTrue({2,x},#>1&)`, `SubsetQ({a,b,c},{c,a})` | `!(a⊻b)`, `a⇒b`, `x>1`, `True` |
+| `BooleanConvert(Xor(x,y),"CNF")`, `BooleanConvert(Implies(q,p),"IF")`, `BooleanMinimize(a&&b\|\|!a&&b)` | `(!x\|\|!y)&&(x\|\|y)`, `If(q,If(p,True,False),True)`, `b` |
+| `SatisfiableQ(a&&!(b\|\|!c))`, `SatisfiabilityInstances(Xor(a,b),{a,b},All)`, `SatisfiabilityCount(a\|\|b,{a,b,c})` | `True`, `{{True,False},{False,True}}`, `6` |
+| `BooleanFunction(30,{x,y,z})`, `BooleanTable(p\|\|q,{p,q})` | `(x&&!y&&!z)\|\|(!x&&y)\|\|(!x&&z)`, `{True,True,True,False}` |
+| `Resolve(ForAll({x,y},x^2*y^2*(x^2+y^2-3)+1>=0),Reals)` | `True`, in a thousandth of a second |
+| `Resolve(ForAll(ep,ep>0,Exists(dl,dl>0,ForAll(x,Abs(x-3)<dl,Abs(x^2-9)<ep))),Reals)` | `True`: the limit of `x^2` at 3 is 9 |
+| `Resolve(ForAll(x,x^2+b*x+c>0),Reals)`, `Reduce(Exists({x,y},x^2+y^2<a&&x+y>1),a,Reals)` | `b^2<4*c`, `a>1/2` |
+| `CylindricalDecomposition(x^2+y^2<4&&x>0,{x,y})` | `0<x<2&&-Sqrt(4-x^2)<y<Sqrt(4-x^2)` |
+| `Reduce(x*y>1&&y<x,{x,y},Reals)` | `(x<=-1&&y<x)\|\|(-1<x<0&&y<1/x)\|\|(x>1&&1/x<y<x)` |
+
+Logic with some hundred letters is decided by a search that learns from its dead ends, and anything else is asked of a decision diagram. `BooleanMinimize` gives the fewest alternatives there are, or demands with `"CNF"`; only if there are too many to choose from it takes some of which none can be left out. A function of truth values is an expression that can be read again: `BooleanFunction(6,2)` is
+`BooleanFunction("BDD"->{-2,0,2,-2,1,1,-1})`.
+
+Whether something holds for one real number or for all of them is decided for all conditions on polynomials, their quotients and their sizes, also with roots of numbers in them, and nothing in it is rounded. With three or four letters that takes far less than a second in most cases, with more of them, or with high powers, it can take very long, and is given up then. Other
+letters are told when it holds. A place that has no formula stands there as `Root(1+u*#1+#1^5&,1,0)`, the first real zero of that polynomial. Over the whole numbers the same is done for
+conditions without products of letters, also with `Mod`: `Resolve(Exists(y,x==2*y+1),Integers)` is `Mod(x,2)==1`. Over the complex numbers there is only little yet.
 
 ### Values and numbers
 
@@ -147,22 +241,33 @@ of it, whatever the numbers that it comes from are within their own bounds.
 | Whole numbers and fractions | Python | 1,579 | `tools/number_table.py` |
 | Polynomials | SymPy 1.14 | 1,475 | `tools/poly_table.py` |
 | Numbers with many digits | mpmath 1.3 | 3,391 | `tools/digits_table.py` |
-| Reading, writing, order | Symja 3.2.0 | 11,834 | `tools/term_table.py` |
+| Reading, writing, order | Symja 3.2.0 | 11,817 | `tools/term_table.py` |
 | Working out | Symja 3.2.0 | 10,123 | `tools/eval_table.py` |
 | Sines, logarithms, the parts of complex numbers, rounding | Symja 3.2.0 | 10,350 | `tools/functions_table.py` |
 | The value of an expression | mpmath 1.3 | 1,920 | `tools/values_table.py` |
 | `Expand`, `Together`, `Factor`, `Simplify` and their relatives | Symja 3.2.0 | 5,417 | `tools/forms_table.py` |
 | Number theory, counting, special functions, polynomials with names | Symja 3.2.0 | 7,698 | `tools/integers_table.py` |
+| The same, in the newest Symja | its own tests | 2,137 | taken from there |
 | The values of special functions, with 60 digits | mpmath 1.3 | 922 | `tools/special_table.py` |
+| How far off these can be at most | the same with many more digits | 1,200 random places | `symbloo/integers/values_tests.blood` |
 | Lists, matrices, equations | Symja 3.2.0 | 6,897 | `tools/lists_table.py` |
 | Determinants, inverse matrices, ranks, systems of equations | SymPy 1.14 | 1,246 | `tools/lists_matrices.py` |
 | The real solutions of an equation | the values at 40,000 places | 346 | `tools/lists_equations.py` |
+| Associations, sparse arrays, runs and groups in lists | Symja 3.2.0, and what the tests of the newest one expect | 2,733 and 1,999 | `tools/structures_table.py` |
+| Long associations that change | the dictionaries of Python | 1,931 | `tools/structures_model.py` |
 | Whether something is zero | Symja 3.2.0 | 504 | `tools/steps_table.py` |
 | The steps of matrices | mpmath 1.3, which reckons with numbers alone | 276 matrices | `tools/steps_table.py` |
 | Derivatives, integrals, limits, series, sums and products | Symja 3.2.0 | 6,619 | `tools/calculus_table.py` |
 | The values of slopes, areas, coefficients and infinite sums | mpmath 1.3 | 1,220 | `tools/calculus_table.py` |
+| Texts and patterns in them | Symja 3.2.0 | 3,540 | `tools/texts_table.py` |
+| Regular expressions, with what their groups have found | Python | 1,500 | `tools/texts_regular.py` |
+| Logic, and functions of truth values | Symja 3.2.0, and what the newest Symja is known to answer | 2,694 | `tools/logic_table.py` |
+| Quantifiers, and the cells of conditions on real numbers | the conditions themselves at many points and on all cuts, a second method, and for whole numbers by trying them | 450 | `symbloo/logic/logic_tests.blood` |
+| Assumptions, functions in pieces, where functions are defined | Symja 3.2.0, and 1,038 answers of its newest version | 3,105 | `tools/assume_table.py` |
+| Messages, definitions of all kinds, options, contexts, patterns for several arguments, and what ends early | Symja 3.2.0 | 6,413 | `tools/talk_table.py` |
+| The same, and how an expression is typed | what the tests of the newest Symja expect | 4,437 | see `symbloo/talk/newest.txt` |
 
-Of those of Symja more than 9 of 10 are the same letter by letter, of those of whole numbers and special functions, of which more is known here, 6 of 7, and of those of `Expand` and its relatives, of lists, matrices and equations, and of calculus, where there is more than one good form, 3 to 4 of 5. The others are listed in the `differs.txt` beside the table, each with its reason: mostly another form
+Of those of Symja more than 9 of 10 are the same letter by letter, of those of whole numbers and special functions, of which more is known here, 6 of 7, and of those of `Expand` and its relatives, of lists, matrices and equations, and of calculus, where there is more than one good form, 3 to 4 of 5. Of those about assumptions a little more than half are, for 3.2.0 leaves much as it was typed. The others are listed in the `differs.txt` beside the table, each with its reason: mostly another form
 of the same value, and some where Symja 3.2.0 is wrong. Whatever has another form has to keep its value as well, whatever numbers stand in the place of its letters.
 
 After each part was built, somebody else tried to break it, with some hundred thousand more random cases and with faults planted on purpose. What was found is repaired, each with a test. Number theory and the special functions still have that before them.

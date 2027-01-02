@@ -10,7 +10,7 @@ pub fn Kernel.value_with(mut k: Kernel, t: Term, bits: i64, letters: [(Term, Ter
     let last = if most > 0 { most } else { 4 * bits + 2000 }
     let w = std.num.min(bits + 24, last)
     while true {
-        let d = Digits { w }
+        let d = Digits { w, until: k.limits.until }
         for (x, y) in letters { let .Some(z) = k.close(y, mut d)? else { return .None }; d.known.insert(x, z) }
         let value = k.close(t, mut d)?
         if value is .None && !d.open { return .None }
@@ -32,7 +32,8 @@ fn Kernel.close(mut k: Kernel, t: Term, mut d: Digits) -> Option<Close> fails { 
     let value = try k.close_applied(t, mut d)
     k.work.depth -= 1
     let z = value?
-    if z is .Some(y) { d.known.insert(t, y.clone()) }
+    // There can also be none because the time was over.
+    if z is .Some(y) { d.known.insert(t, y.clone()) } else { k.limits.check()? }
     z
 }
 fn Kernel.close_applied(mut k: Kernel, t: Term, mut d: Digits) -> Option<Close> fails { GivenUp } {

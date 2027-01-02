@@ -1,0 +1,96 @@
+/// What is larger than any decimal, or nearer to 0 than any: `Overflow()` and `Underflow()`. Nobody knows more about them, neither how large they are nor on which side of 0. So something finite beside the first one counts nothing, and the second one counts nothing
+/// beside a decimal.
+// After Arithmetic.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+fn Kernel.is_out_of_range(k: Kernel, t: Term) -> bool { k.is_applied(t) && k.len(t) == 0 && (k.what(t) == OVERFLOW || k.what(t) == UNDERFLOW) }
+fn Kernel.has_out_of_range(k: Kernel, t: Term) -> bool { k.parts_of(t).any({ a => k.is_out_of_range(a) }) }
+
+/// A sum, a product or a power with one of them in it. Nothing if it stays.
+fn Kernel.reckon_beyond(mut k: Kernel, t: Term) -> Option<Term> {
+    let (args, over, under) = (k.args(t), k.make(OVERFLOW, []), k.make(UNDERFLOW, []))
+    if k.what(t) == POWER { return if args.len() == 2 { k.power_beyond(args[0], args[1]) } else { .None } }
+    let (infinite, decimal, large) = (args.any({ a => k.what(a) == DIRECTED_INFINITY }), args.any({ a => k.is_decimal(a) }), args.contains(over))
+    let others = [a for a in args if !k.is_out_of_range(a)]
+    if k.what(t) == PLUS {
+        // `-7+x+Overflow()` is `x+Overflow()`, `2.5+Underflow()` is 2.5, and of several only one stays.
+        let rest = if infinite || !large { others } else { [a for a in others if !k.notes[a.at.to_u64()].numeric] }
+        if !infinite && (large || !decimal) { rest.push(if large { over } else { under }) }
+        if rest.len() == args.len() { return .None }
+        return .Some(if rest.len() == 1 { rest[0] } else { k.make(PLUS, rest) })
+    }
+    if large && args.contains(under) || infinite && !large { return .Some(Term.of(INDETERMINATE)) }
+    if others.contains(ZERO) { return .Some(ZERO) }
+    let rest = if infinite { others.clone() } else { [a for a in others if !k.notes[a.at.to_u64()].numeric] }
+    if !infinite { rest.push(if large { over } else if decimal { k.nothing_beside(others) } else { under }) }
+    if rest.len() == args.len() { return .None }
+    .Some(if rest.len() == 1 { rest[0] } else { k.make(TIMES, rest) })
+}
+/// A 0 that is as near as the best of these decimals knows, or 0.0 if one of them is a double.
+fn Kernel.nothing_beside(mut k: Kernel, all: [Term]) -> Term {
+    let places = -std.f64.INFINITY
+    for a in all { if k.is_double(a) { return k.double(0.0) }; if k.number_of(a) is .Some(.Long { x }) { places = std.f64.max(places, x.accuracy()) } }
+    k.number(.Long { x: Sure { x: Real.small(0), p: places } })
+}
+fn Kernel.power_beyond(mut k: Kernel, x: Term, e: Term) -> Option<Term> {
+    let (over, under) = (k.make(OVERFLOW, []), k.make(UNDERFLOW, []))
+    if k.is_out_of_range(e) {
+        if x == ONE { return .Some(ONE) }
+        if !k.notes[x.at.to_u64()].numeric { return .None }
+        // Of a power of `E` the same is known as of `E` itself.
+        let size: f64 = if x == Term.of(EULER) || k.what(x) == POWER && k.arg(x, 0) == Term.of(EULER) && k.number_of(k.arg(x, 1)) is .Some(n) && n.sign() == .Some(1) { std.f64.E }
+            else if k.number_of(x) is .Some(n) && n.sign() == .Some(1) { n.to_f64s().0 } else { 1.0 }
+        if size == 1.0 { return .Some(Term.of(INDETERMINATE)) }
+        if e == under { return .Some(if k.is_decimal(x) { k.double(1.0) } else { k.make(PLUS, [ONE, under]) }) }
+        return .Some(if size > 1.0 { over } else { under })
+    }
+    if k.number_of(e) is .Some(n) && n.sign() is .Some(s) && s != 0 { .Some(if (x == over) == (s > 0) { over } else { under }) } else { .None }
+}
+/// A function of one of them, as far as anything is known. The logarithm of something nearly 0 can be any number below 0, so that stays.
+fn Kernel.of_beyond(mut k: Kernel, t: Term) -> Option<Term> {
+    let (x, large) = (k.arg(t, 0), k.what(k.arg(t, 0)) == OVERFLOW)
+    match k.what(t) {
+        ABS | RE | CONJUGATE => .Some(x)
+        IM | CHOP if !large || k.what(t) == IM => .Some(ZERO)
+        SIGN => .Some(if large { ONE } else { ZERO })
+        LOG if large => .Some(x)
+        GAMMA => .Some(k.make(OVERFLOW, []))
+        NUMERIC if !large => .Some(k.double(0.0))
+        NUMBER_Q | NUMERIC_Q | INEXACT_NUMBER_Q | REAL_VALUED_NUMBER_Q | REAL_VALUED_NUMERIC_Q => .Some(Term.of(TRUE))
+        _ => .None
+    }
+}
+/// Where a real value stands among all others: below, at or above 0, and beyond all decimals or infinite. Nothing if that is not known.
+fn Kernel.rank_of(mut k: Kernel, t: Term) -> Option<i64> fails { GivenUp } {
+    if k.is_out_of_range(t) { return .Some(if k.what(t) == OVERFLOW { 3 } else { 1 }) }
+    if k.what(t) == DIRECTED_INFINITY { return if k.side(t)? is .Some(s) { .Some(4 * s) } else { .None } }
+    if k.sign(t)? is .Some(s) { .Some(2 * s) } else { .None }
+}
+
+/// The same for a call without letters that has no value that can be given.
+fn Kernel.out_of_range(mut k: Kernel, t: Term, doubles: bool) -> Option<Term> fails { GivenUp } {
+    let args: Vec<Close> = []
+    for a in k.args(t) { let .Some(z) = k.value_with(a, 80)? else { return .None }; args.push(z) }
+    if args.is_empty() { .None } else if k.what(t) == POWER && k.arg(t, 0) == Term.of(EULER) { k.beyond_range(EXP, [args[1].clone()], doubles) } else { k.beyond_range(k.what(t), args, doubles) }
+}
+/// What a function of a decimal is whose value is too large or too small to be given: one of them, or 0.0 beside doubles. Nothing if that is not why it has no value.
+fn Kernel.beyond_range(mut k: Kernel, name: u32, args: [Close], doubles: bool) -> Option<Term> {
+    let (z, far) = (args[0].clone(), Real.small(FAR))
+    let (re, im) = (if z.re.x.abs() > far { z.re.x.sign() } else { 0 }, if z.im.x.abs() > far { 1i64 } else { 0 })
+    let side: i64 = match name {
+        EXP => re
+        SINH | COSH => re.abs()
+        SIN | COS => im
+        SECH | CSCH => -re.abs()
+        SEC | CSC => -im
+        ERFC => if re > 0 || z.re.x > Real.small(1 << 20) { -1 } else { 0 }
+        GAMMA | LOG_GAMMA | FACTORIAL => if name == LOG_GAMMA { 0 } else { re }
+        POWER if args.len == 2 => {
+            let d = Digits { w: 80 }
+            let y = d.ln(z)?.mul(args[1], 80).re.x
+            if y.abs() > far { y.sign() } else { 0 }
+        }
+        _ => 0
+    }
+    if side > 0 { .Some(k.make(OVERFLOW, [])) } else if side < 0 { .Some(if doubles { k.double(0.0) } else { k.make(UNDERFLOW, []) }) } else { .None }
+}

@@ -18,8 +18,9 @@ fn Kernel.returned(k: Kernel, t: Term) -> Term { if k.len(t) == 0 { Term.of(NULL
 /// What a whole input is worth in which nobody was there: the value of `Return`, and `Hold(Break())`.
 fn Kernel.landed(mut k: Kernel) -> Option<Term> {
     if k.arrived(RETURN) is .Some(t) { return .Some(k.returned(t)) }
+    if k.arrived(ABORT) is .Some(_) { return .Some(Term.of(THE_ABORTED)) }
     let .Some(t) = std.mem.take(mut k.work.leaving) else { return .None }
-    k.say("${k.text_of(k.head(t))}: There is nothing around it that it could leave.")
+    k.say("${k.text_of(k.head(t))}::nofunc: There is nothing around it that it could leave.")
     .Some(k.make(HOLD, [t]))
 }
 
@@ -43,20 +44,25 @@ fn Kernel.endless(mut k: Kernel, x: Term, t: Term) -> Option<(Term, Vec<Term>)> 
     if k.sign(step)? != .Some(1) { return .None }
     .Some((k.make(COMPOUND_EXPRESSION, [k.make(SET, [args[0], k.make(PLUS, [args[0], step])]), x]), [k.make(SET, [args[0], k.difference(from, step)?])]))
 }
-/// `Do(x, {i, 3}, ..)`, `While(test, x)` and `For(start, test, step, x)`: `Null`, or what `Return` says in it.
+/// `Do(x, {i, 3}, ..)`, `While(test, x)` and `For(start, test, step, x)`: `Null`, or what `Return` says in it, which goes on to what is around it for `Until`.
 fn Kernel.go_round(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let args = k.args(t)
     let done: Result<Option<Term>, GivenUp> = try { match k.what(t) {
         DO => if args.len() == 2 && k.endless(args[0], args[1])? is .Some((x, first)) { .Some(k.evaluate(k.make(BLOCK, [k.make(LIST, first), k.make(WHILE, [Term.of(TRUE), x])]))?) } else if k.table(args[0], args[1..], false)? is .Some(_) { .Some(Term.of(NULL)) } else { .None }
         WHILE => .Some(k.while_true(args[0], args[1..], [])?)
+        // `Until(test, x)` looks at the test behind `x`.
+        UNTIL => { for x in args[1..] { let _ = k.run(x)? }; .Some(k.while_true(k.make(NOT, [args[0]]), args[1..], [])?) }
         _ => { let _ = k.evaluate(args[0])?; .Some(k.while_true(args[1], args[3..], [args[2]])?) }
     } }
-    if done is .Err(_) { for name in [BREAK, RETURN] { if k.arrived(name) is .Some(u) { return .Some(k.returned(u)) } } }
+    if done is .Err(_) { for name in [BREAK, RETURN] { if !(name == RETURN && k.what(t) == UNTIL) && k.arrived(name) is .Some(u) { return .Some(k.returned(u)) } } }
     done?
 }
-/// `Catch(x)`: the value of `x`, or what is thrown in it. `Catch(x, form)` only takes what has a tag of this form.
+/// `Catch(x)`: the value of `x`, or what is thrown in it. `Catch(x, form)` only takes what has a tag of this form, and `Catch(x, form, f)` gives both to `f`.
 fn Kernel.catch_thrown(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
-    let value = try k.evaluate(k.arg(t, 0))
-    if value is .Err(_) && k.work.leaving is .Some(u) && k.what(u) == THROW && k.len(u) == k.len(t) && (k.len(t) == 1 || k.matches(k.arg(t, 1), k.arg(u, 1))?) { let _ = k.arrived(THROW); return k.arg(u, 0) }
+    let (form, value) = (if k.len(t) > 1 { k.evaluate(k.arg(t, 1))? } else { ZERO }, try k.evaluate(k.arg(t, 0)))
+    if value is .Err(_) && k.work.leaving is .Some(u) && k.what(u) == THROW && k.len(u) == std.num.min(k.len(t), 2) && (k.len(t) == 1 || k.matches(form, k.arg(u, 1))?) {
+        let _ = k.arrived(THROW)
+        return if k.len(t) == 3 { k.apply(k.arg(t, 2), k.args(u)) } else { k.arg(u, 0) }
+    }
     value?
 }

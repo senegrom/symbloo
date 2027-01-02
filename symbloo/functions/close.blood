@@ -6,8 +6,8 @@ namespace symbloo
 pub struct Span { pub x: Real, pub off: Real }
 /// `re + im*I`. What is real for certain has an `im` that is exactly 0.
 pub struct Close { pub re: Span, pub im: Span }
-/// One go at something with `w` binary digits: what is known so far, whether something was left open that more digits can decide, and whether a function with a name of its own had a part in it.
-struct Digits { w: i64, open: bool = false, named: bool = false, known: Map<Term, Close> = Map.new() }
+/// One go at something with `w` binary digits, that has to come to an end `until` some time: what is known so far, whether something was left open that more digits can decide, and whether a function with a name of its own had a part in it.
+struct Digits { w: i64, until: u64 = std.u64.MAX, open: bool = false, named: bool = false, known: Map<Term, Close> = Map.new() }
 
 /// `e^(-x)` is too small to be given from about twice this `x` on.
 const FAR: i64 = 1 << 40
@@ -17,6 +17,8 @@ const A_LITTLE_MORE: Real = Real.small((1 << 26) + 1, -26)
 
 /// Whether it has more digits before the point than any number may have, or more 0s behind it, so that nobody can write it down.
 fn Real.is_far_out(x: Real) -> bool { !x.is_zero() && x.size().abs() > LONGEST_NUMBER.to_i64() }
+/// Whether it is a decimal such as `1.5*10^1000000000`, for which no fraction is short enough.
+fn Number.is_far_out(a: Number) -> bool { match a { .Long { x } => x.x.is_far_out(), .LongComplex { re, im } => re.x.is_far_out() || im.x.is_far_out(), _ => false } }
 
 fn Span.exact(move x: Real) -> Span { Span { x: move x, off: Real.small(0) } }
 /// `x` with `w` digits, of which the last can be wrong by one, for something that is known up to `off`. A 0 is never the result of rounding.
@@ -61,6 +63,8 @@ fn Close.is_real(z: Close) -> bool { z.im.is_zero() }
 fn Close.is_zero(z: Close) -> bool { z.re.is_zero() && z.im.is_zero() }
 /// Whether it can be 0.
 pub fn Close.can_be_zero(z: Close) -> bool { z.re.x.abs() <= z.re.off && z.im.x.abs() <= z.im.off }
+/// Whether it is nearer to 0 than anything that can be written down, though it need not be 0.
+fn Close.is_too_small(z: Close) -> bool { z.can_be_zero() && !z.off().is_zero() && z.off().size() < -FAR / 2 }
 /// How far it is from its middle at most.
 fn Close.off(z: Close) -> Real { z.re.off.add(z.im.off, ROUGH) }
 /// How many binary digits are certain, counted from the first one of the larger part. Below 1 not even its size is, and it can be 0.

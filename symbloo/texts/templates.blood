@@ -1,0 +1,114 @@
+/// Texts and expressions with gaps: `StringTemplate("`` is <* 2*#1 *>")`, whose parts a `TemplateObject` keeps, and what fills them.
+// After StringTemplates.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `StringTemplate(text, options)` as a `TemplateObject`, whose list has texts, `TemplateSlot(key)` for a gap between two marks, and `TemplateExpression(x)` for what stands between `<*` and `*>`.
+fn Kernel.template_object(mut k: Kernel, t: Term) -> Option<Term> {
+    let args = k.args(t)
+    if k.for_each_text(t, false) is .Some(all) { return .Some(all) }
+    if !k.is_text(args[0]) { return .None }
+    let all: Vec<Term> = [if k.parts_of_template(k.text_of(args[0]).to_owned()) is .Some(parts) { k.make(LIST, parts) } else { k.say("${name_of(k.what(t))}::tmplexpr: There is something between <* and *> that cannot be read."); return .Some(Term.of(THE_FAILED)) }]
+    for a in args[1..] { if k.what(a) == LIST && k.args(a).all({ o => k.is_rule(o) }) { for o in k.args(a) { all.push(o) } } else { all.push(a) } }
+    let standard = [(COMBINER_FUNCTION, Term.of(STRING_JOIN)), (INSERTION_FUNCTION, if k.what(t) == XML_TEMPLATE { k.text("HTMLFragment") } else { Term.of(TEXT_STRING) }), (META_INFORMATION, k.make(ASSOCIATION, []))]
+    for (name, value) in standard { if !all.any({ o => k.is_rule(o) && k.arg(o, 0) == Term.of(name) }) { all.push(k.make(RULE, [Term.of(name), value])) } }
+    .Some(k.make(TEMPLATE_OBJECT, all))
+}
+fn Kernel.parts_of_template(mut k: Kernel, text: str) -> Option<Vec<Term>> {
+    let (parts, from, at, gaps): (Vec<Term>, u64, u64, i64) = ([], 0, 0, 0)
+    while at < text.len() {
+        let gap = text.byte(at) == '`'
+        if !gap && !text.matches_at(at, "<*") { at += 1; continue }
+        let inside = at + if gap { 1 } else { 2 }
+        let end = text.find_from(if gap { "`" } else { "*>" }, inside) catch { std.NotFound { .. } => { at = if gap { text.len() } else { at + 1 }; continue } }
+        let piece = text[inside..end].clone()
+        let part = if gap { gaps += 1; k.make(TEMPLATE_SLOT, [k.key_of_gap(piece, gaps)]) } else { let u = k.read(piece) catch { Unreadable { .. } => return .None }; if piece.trim().is_empty() { return .None }; k.make(TEMPLATE_EXPRESSION, [k.with_gaps(u)]) }
+        // Between two parts that are no texts stands an empty one.
+        if at > from || !parts.is_empty() { parts.push(k.text(text[from..at].clone())) }
+        parts.push(part)
+        at = end + if gap { 1 } else { 2 }
+        from = at
+    }
+    if from < text.len() || parts.is_empty() { parts.push(k.text(text[from..].clone())) }
+    .Some(parts)
+}
+/// A name, a number, or how many gaps there were so far if nothing stands in it.
+fn Kernel.key_of_gap(mut k: Kernel, name: str, gaps: i64) -> Term { let n = if name.len() < 10 { std.num.parse_i64(name) ?? -1 } else { -1 }; if name.trim().is_empty() { k.whole(gaps) } else if n >= 0 { k.whole(n) } else { k.text(name) } }
+/// `#1` and `#name` as gaps, but for those of a function in there.
+fn Kernel.with_gaps(mut k: Kernel, t: Term) -> Term {
+    if k.what(t) == SLOT && k.len(t) == 1 { return k.make(TEMPLATE_SLOT, [k.arg(t, 0)]) }
+    if !k.is_applied(t) || k.what(t) == FUNCTION { return t }
+    let args = [k.with_gaps(a) for a in k.args(t)]
+    k.apply(k.with_gaps(k.head(t)), args)
+}
+
+/// What fills the gaps: the arguments by their places, the values in associations among them by their names, and what is done with each of them first. If there is nothing but one association, a number can be a name in it.
+struct Filling { args: Vec<Term>, named: Vec<(Term, Term)>, keyed: bool, insert: Option<Term> }
+/// The rules in an `Association`.
+fn Kernel.rules_of(k: Kernel, t: Term) -> Vec<(Term, Term)> { if k.what(t) == ASSOCIATION { [(k.arg(r, 0), k.arg(r, 1)) for r in k.args(t) if k.len(r) == 2] } else { [] } }
+fn Kernel.filling(k: Kernel, values: Term, insert: Option<Term>) -> Filling {
+    let (args, named) = (k.args_of(values, LIST), Vec.new<(Term, Term)>())
+    for a in args { for r in k.rules_of(a) { named.push(r) } }
+    Filling { args, named, keyed: k.what(values) == ASSOCIATION, insert }
+}
+/// `TemplateApply(template, values, options)`, and `template(values)`.
+fn Kernel.apply_template(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, template) = (k.args(t), k.arg(t, 0))
+    let values = if args.len() > 1 { args[1] } else { k.make(LIST, []) }
+    let options = if args.len() > 2 { args[2..].to_vec() } else { Vec.new<Term>() }
+    if !options.all({ o => k.is_rule(o) }) { return .None }
+    if k.is_text(template) { let all: Vec<Term> = [template]; for o in options { all.push(o) }; template = k.evaluate(k.make(STRING_TEMPLATE, all))? }
+    let (body, own) = if k.what(template) == TEMPLATE_OBJECT && k.len(template) > 0 { (k.arg(template, 0), k.args(template)[1..].to_vec()) } else { (template, Vec.new<Term>()) }
+    // What stands behind the body and is no option are the values for when there are none.
+    let preset: Option<Term> = if !own.is_empty() && !k.is_rule(own[0]) { .Some(k.evaluate(own[0])?) } else { .None }
+    for o in options { own.push(o) }
+    let (combine, insert) = (k.template_option(own, COMBINER_FUNCTION), k.template_option(own, INSERTION_FUNCTION))
+    let f = k.filling(values, insert)
+    if preset is .Some(p) { let g = k.filling(p, insert); f.args = g.args; for r in f.named { g.named.push(r) }; f.named = g.named; f.keyed = false }
+    let filled = k.evaluate(k.fill_gaps(body, f)?)?
+    .Some(if combine is .Some(c) { k.evaluate(k.apply(c, [filled]))? } else { filled })
+}
+fn Kernel.template_option(k: Kernel, options: [Term], name: u32) -> Option<Term> { for o in options { if k.is_rule(o) && k.arg(o, 0) == Term.of(name) && k.arg(o, 1) != Term.of(AUTOMATIC) { return .Some(k.arg(o, 1)) } }; .None }
+fn Kernel.value_for_gap(k: Kernel, key: Term, f: Filling) -> Option<Term> {
+    let (place, named) = (k.small(key) ?? -1, f.named.find_index({ r => r.0 == key }))
+    if place == 0 { return .Some(Term.of(LIST)) }
+    if place > 0 && !(f.keyed && named is .Some(_)) { return if place <= f.args.len().to_i64() { .Some(f.args[place.to_u64() - 1]) } else { .None } }
+    if named is .Some(i) { .Some(f.named[i].1) } else { .None }
+}
+/// A value as it stands in the text: after the function that inserts it, if there is one.
+fn Kernel.inserted(mut k: Kernel, x: Term, insert: Option<Term>) -> Term fails { GivenUp } { let .Some(g) = insert else { return x }; if k.is_text(g) { if k.is_text(x) { return x }; return k.made_text(k.bare_text(x)?)? }; k.apply(g, [x]) }
+fn Kernel.fill_gaps(mut k: Kernel, t: Term, f: Filling) -> Term fails { GivenUp } {
+    k.count_step()?
+    if !k.is_applied(t) { return t }
+    let (args, plain) = (k.args(t), Filling { insert: .None, ..f.clone() })
+    match k.what(t) {
+        TEMPLATE_SLOT if args.len() > 0 => {
+            let (value, insert) = (k.value_for_gap(args[0], f), if k.template_option(args[1..], INSERTION_FUNCTION) is .Some(g) { Option.Some(g) } else { f.insert })
+            if value is .None { value = k.template_option(args[1..], DEFAULT_VALUE) }
+            // In XML what has no value is left out.
+            if value is .None && insert is .Some(g) && k.is_text(g) { return k.text("") }
+            return k.inserted(value ?? k.make(MISSING, [k.text("SlotAbsent"), args[0]]), insert)?
+        }
+        TEMPLATE_EXPRESSION if args.len() == 1 => return k.inserted(k.evaluate(k.fill_gaps(args[0], plain)?)?, f.insert)?
+        TEMPLATE_IF if args.len() > 1 => return if k.evaluate(k.fill_gaps(args[0], plain)?)? == Term.of(TRUE) { k.fill_gaps(args[1], f)? } else if args.len() > 2 { k.fill_gaps(args[2], f)? } else { k.make(SEQUENCE, []) }
+        TEMPLATE_SEQUENCE if args.len() == 2 || args.len() == 3 => {
+            // The template once for each element, with something between them.
+            let (each, all) = (k.evaluate(k.fill_gaps(args[1], plain)?)?, Vec.new<Term>())
+            if k.what(each) != LIST { return t }
+            let body = if k.what(args[0]) == TEMPLATE_OBJECT && k.len(args[0]) > 0 { k.arg(args[0], 0) } else { args[0] }
+            for x in k.args(each) { if !all.is_empty() && args.len() == 3 { all.push(args[2]) }; all.push(k.fill_gaps(body, k.filling(x, f.insert))?) }
+            return k.make(SEQUENCE, all)
+        }
+        _ => {}
+    }
+    let head = k.fill_gaps(k.head(t), f)?
+    for i in 0..args.len() { args[i] = k.fill_gaps(args[i], f)? }
+    k.apply(head, args)
+}
+/// `<wolfram:slot id="name"/>` in an `XMLTemplate` is a gap with that name.
+fn Kernel.gaps_of_xml(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let args = k.args(t)
+    if !k.is_text(args[0]) { return .None }
+    let rules = k.make(RULE_DELAYED, [k.make(REGULAR_EXPRESSION, [k.text("<wolfram:slot(?:\\s+id\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'))?\\s*(?:/>|>([^<]*)</wolfram:slot>)")]), k.text("`$$1$$2$$3`")])
+    args[0] = k.evaluate(k.make(STRING_REPLACE, [args[0], rules]))?
+    k.template_object(k.make(XML_TEMPLATE, args))
+}

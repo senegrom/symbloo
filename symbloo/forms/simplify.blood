@@ -5,7 +5,7 @@ namespace symbloo
 /// What is known about the letters, and what was found out on the way: how long an expression is, and its shortest form.
 struct Shortest {
     full: bool
-    known: Vec<Known>
+    known: Facts
     lengths: Map<Term, u64> = Map.new()
     forms: Map<Term, Term> = Map.new()
     /// Until when there is time for everything, and whether that for the search is over.
@@ -35,21 +35,20 @@ fn Fraction.digits(x: Fraction) -> u64 { if x.is_whole() { x.numerator().digits(
 
 /// `Simplify(t)`, or with `full` the longer search of `FullSimplify(t)`. What is assumed, such as `x>0 && y<1`, is made use of.
 pub fn Kernel.simplified(mut k: Kernel, t: Term, full: bool = false, assumed: Term = Term.of(TRUE)) -> Term fails { GivenUp } {
-    let known: Vec<Known> = []
-    k.add_known(assumed, mut known)?
+    let known = k.facts_in(assumed)?
     if known.is_empty() { return k.shortest_form(t, full, known)? }
     let x = k.with_known(t, known)?
     // With the powers of products taken apart, unless that is longer, and with what follows for the new forms.
-    let (best, apart, lengths): (Term, Term, Map<Term, u64>) = (k.shortest_form(x, full, known)?, k.shortest_form(k.power_expanded(x, .Some(known.clone()))?, full, known)?, Map.new())
+    let (best, apart, lengths): (Term, Term, Map<Term, u64>) = (k.shortest_form(x, full, known)?, k.shortest_form(k.power_expanded(x, known)?, full, known)?, Map.new())
     for u in [best, apart] { let v = k.with_known(u, known)?; if v != u { let w = k.shortest_form(v, full, known)?; if u == best { best = w } else { apart = w } } }
     if k.length_of(apart, mut lengths) <= k.length_of(best, mut lengths) { apart } else { best }
 }
-fn Kernel.shortest_form(mut k: Kernel, t: Term, full: bool, known: [Known]) -> Term fails { GivenUp } {
+fn Kernel.shortest_form(mut k: Kernel, t: Term, full: bool, known: Facts) -> Term fails { GivenUp } {
     let (limits, now) = (k.limits, std.perf.now_ns())
     k.limits.terms = std.num.min(limits.terms, MOST_TERMS)
     // Most of the time is for the search. What has been found by then is an answer in any case.
     if limits.until != std.u64.MAX && limits.until > now { k.limits.until = now + (limits.until - now) / 8 * 7 }
-    let u = try k.shortest(t, mut Shortest { full, known: known.to_vec(), until: limits.until })
+    let u = try k.shortest(t, mut Shortest { full, known: known.clone(), until: limits.until })
     k.limits = limits
     u?
 }
@@ -92,7 +91,7 @@ fn Kernel.offer(k: Kernel, mut best: Form, t: Term, tie: Tie, mut s: Shortest) {
 fn Kernel.try_forms(mut k: Kernel, mut best: Form, mut s: Shortest) fails { GivenUp } {
     let t = best.t
     match k.what(t) { PLUS | TIMES | POWER => {}, _ => return }
-    for way in 0..10u64 { if (try k.try_form(way, t, mut best, mut s)) is .Err(e) && e.why != TOO_LONG && e.why != TOO_HIGH { fail e } }
+    for way in 0..11u64 { if (try k.try_form(way, t, mut best, mut s)) is .Err(e) && e.why != TOO_LONG && e.why != TOO_HIGH { fail e } }
 }
 fn Kernel.try_form(mut k: Kernel, way: u64, t: Term, mut best: Form, mut s: Shortest) fails { GivenUp } {
     match way {
@@ -117,6 +116,12 @@ fn Kernel.try_form(mut k: Kernel, way: u64, t: Term, mut best: Form, mut s: Shor
         5 => { let now = best.t; k.try_fractions(now, mut best, mut s)? }
         6 => if k.length_of(t, mut s.lengths) < 200 { k.offer(mut best, k.apart(t, .None)?, .Old, mut s) }
         9 if k.what(t) == PLUS => { let u = k.with_one_angle(t)?; if u != t { k.offer(mut best, u, .Even, mut s) } }
+        // One function in pieces, each of them as short as it can be.
+        10 if k.has_cases(t) => {
+            let u = k.piecewise_expanded(t, s.known, false)?
+            if k.rows_of(u) is .Some((rows, rest)) { let short = [(k.shortest(r.0, mut s)?, r.1) for r in rows]; u = k.cases_of(short, k.shortest(rest, mut s)?) }
+            k.offer(mut best, k.evaluate(u)?, .Even, mut s)
+        }
         // What a sum has in common goes outside, also if that is as long, but for the root in `2*Sqrt(3)+3*Sqrt(6)` and the minus in `14-2*x`.
         7 => for sum in [best.t, t] {
             if k.what(sum) != PLUS { continue }
@@ -290,11 +295,11 @@ fn Kernel.with_part_outside(mut k: Kernel, sum: Term, part: Fraction) -> Term fa
     if part.is_zero() || part.is_one() { sum } else { k.evaluate(k.make(TIMES, [k.fraction(part.clone()), k.multiple(sum, part.inverse())]))? }
 }
 /// `2*Log(3)-Log(2)` as `Log(9/2)`: the logarithms in a sum of what is above 0 as one, in which one more can be that stands there once.
-fn Kernel.with_one_logarithm(mut k: Kernel, t: Term, known: Vec<Known>) -> Term fails { GivenUp } {
+fn Kernel.with_one_logarithm(mut k: Kernel, t: Term, known: Facts) -> Term fails { GivenUp } {
     let (product, rest, other): (Vec<Term>, Vec<Term>, Option<Term>) = ([], [], .None)
     for a in k.args_of(t, PLUS) {
         let (c, f) = if k.behind_number(a) is .Some(r) && r.len() == 1 { (k.arg(a, 0), r[0]) } else { (ONE, a) }
-        let fits = k.what(f) == LOG && k.len(f) == 1 && k.small(c) is .Some(n) && n.abs() < 100 && k.counts_as_above(k.arg(f, 0), .Some(known.clone()))?
+        let fits = k.what(f) == LOG && k.len(f) == 1 && k.small(c) is .Some(n) && n.abs() < 100 && k.counts_as_above(k.arg(f, 0), known)?
         if fits { product.push(k.make(POWER, [k.arg(f, 0), c])) } else if other is .None && k.what(a) == LOG && k.len(a) == 1 { other = .Some(a) } else { rest.push(a) }
     }
     if other is .Some(a) { if product.is_empty() { rest.push(a) } else { product.push(k.arg(a, 0)) } }
@@ -330,12 +335,12 @@ fn Kernel.with_one_angle(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     k.evaluate(k.make(PLUS, rest))?
 }
 /// `(2-a)^c*(2+a)^c` as `(4-a^2)^c`. That is right if the sum of both bases is a number above 0, for then their angles together are below half a turn, or if one of them is known to be above 0.
-fn Kernel.with_joined_powers(mut k: Kernel, product: Term, known: Vec<Known>) -> Term fails { GivenUp } {
+fn Kernel.with_joined_powers(mut k: Kernel, product: Term, known: Facts) -> Term fails { GivenUp } {
     let factors = k.args(product)
     for i in 0..factors.len() { for j in 0..i {
         let ((x, e), (y, f)) = (k.base_and_exponent(factors[i]), k.base_and_exponent(factors[j]))
         if e != f || k.what(x) != PLUS || k.what(y) != PLUS || k.whole_number(e) is .Some(_) { continue }
-        if !(k.rational(k.evaluate(k.make(PLUS, [x, y]))?) is .Some(q) && q.sign() > 0) && (known.is_empty() || !k.counts_as_above(x, .Some(known.clone()))? && !k.counts_as_above(y, .Some(known.clone()))?) { continue }
+        if !(k.rational(k.evaluate(k.make(PLUS, [x, y]))?) is .Some(q) && q.sign() > 0) && (known.is_empty() || !k.counts_as_above(x, known)? && !k.counts_as_above(y, known)?) { continue }
         factors[i] = k.make(POWER, [k.expanded(k.evaluate(k.make(TIMES, [x, y]))?)?, e])
         let _ = factors.try_remove(j)
         return k.evaluate(k.make(TIMES, factors))?
@@ -370,16 +375,11 @@ fn Kernel.with_smaller_numbers(mut k: Kernel, t: Term) -> Term fails { GivenUp }
     k.evaluate(k.make(if minus { mirrored(k.what(t)) } else { k.what(t) }, [k.multiple(a, q), k.multiple(b, q)]))?
 }
 
-/// Logic without what is there twice and what another part says already, in order: `a||(a&&b)` is `a`, and `a||(!a&&b)` is `a||b`. What all parts have in common goes outside: `(a||b)&&(a||c)` is `a||(b&&c)`. What is always true or never, as `a||b||!(a&&b)`, is seen in a table.
+/// Logic without what is there twice and what another part says already, in order: `a||(a&&b)` is `a`, and `a||(!a&&b)` is `a||b`. What all parts have in common goes outside: `(a||b)&&(a||c)` is `a||(b&&c)`. What is always true or never, as `a||b||!(a&&b)`, is asked of `logic`.
 fn Kernel.shorter_logic(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     let name = k.what(t)
     if name != AND && name != OR { return t }
-    let atoms: Vec<(Term, Term)> = []
-    k.add_atoms(t, mut atoms)?
-    if atoms.len() <= 10 {
-        let many = [row for row in 0..1u64 << atoms.len() if k.is_true_in(t, atoms, row)].len()
-        if many == 0 || many == 1 << atoms.len() { return truth(many > 0) }
-    }
+    for yes in [true, false] { if !k.can_be_true(t, yes)? { return truth(!yes) } }
     let (dual, all): (u32, Vec<Term>) = (if name == AND { OR } else { AND }, [])
     for a in k.args(t) { if !all.contains(a) { all.push(a) } }
     let no = [k.evaluate(k.make(NOT, [a]))? for a in all]
@@ -394,25 +394,12 @@ fn Kernel.shorter_logic(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
     common.push(k.make(name, rest))
     k.evaluate(k.make(dual, common))?
 }
-/// What logic is made of, each with its opposite: `x>0` and `x<=0` are one.
-fn Kernel.add_atoms(mut k: Kernel, t: Term, mut all: Vec<(Term, Term)>) fails { GivenUp } {
-    if k.what(t) == AND || k.what(t) == OR || k.what(t) == NOT { for a in k.args(t) { k.add_atoms(a, mut all)? }; return }
-    if !is_truth(t) && !all.any({ w => w.0 == t || w.1 == t }) { let no = k.evaluate(k.make(NOT, [t]))?; all.push((t, no)) }
-}
-/// Whether it is true if of each atom that has a bit in `row` it is true, and of each other one its opposite.
-fn Kernel.is_true_in(k: Kernel, t: Term, atoms: [(Term, Term)], row: u64) -> bool {
-    match k.what(t) {
-        AND => k.args(t).all({ a => k.is_true_in(a, atoms, row) })
-        OR => k.args(t).any({ a => k.is_true_in(a, atoms, row) })
-        NOT => !k.is_true_in(k.arg(t, 0), atoms, row)
-        _ => if is_truth(t) { t == Term.of(TRUE) } else if atoms.find_index({ w => w.0 == t || w.1 == t }) is .Some(i) { (row >> i & 1 == 1) == (atoms[i].0 == t) } else { false }
-    }
-}
 /// What is built in for `Simplify` and `FullSimplify`: they go to the parts of lists, equations, orders and logic. Behind it can stand what is assumed, as in `Simplify(Sqrt(x^2), x>0)`, also as `Assumptions->x>0`.
 fn Kernel.simplify(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (x, full, assumed, known): (Term, bool, Term, Vec<Known>) = (k.arg(t, 0), k.what(t) == FULL_SIMPLIFY, if k.len(t) == 2 { k.arg(t, 1) } else { Term.of(TRUE) }, [])
-    if k.what(assumed) == RULE && k.arg(assumed, 0) == Term.of(ASSUMPTIONS) { assumed = k.arg(assumed, 1) }
-    k.add_known(assumed, mut known)?
+    let (x, full, options) = (k.arg(t, 0), k.what(t) == FULL_SIMPLIFY, k.args(t)[1..].to_vec())
+    if options.len() > 1 && !options[1..].all({ a => k.is_rule(a) }) { return .None }
+    let assumed = k.both_assumed(if options.is_empty() || k.is_rule(options[0]) { Term.of(TRUE) } else { options[0] }, k.assumed_in(options, [])?)
+    let known = k.facts_in(assumed)?
     if !known.is_empty() { x = k.with_known(x, known)? }
     match k.what(x) {
         EQUAL | UNEQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL if k.len(x) == 2 => { let y = k.make(k.what(x), [k.simplified(a, full, assumed)? for a in k.args(x)]); return .Some(k.with_smaller_numbers(y)?) }
