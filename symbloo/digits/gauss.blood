@@ -25,55 +25,56 @@ fn quotient_of_gammas(above: [Complex], below: [Complex], w: i64) -> Option<Comp
 
 /// 2F1 (a, b; c; z), the sum of (a)_n (b)_n / (c)_n z^n / n!. Where its terms get small too slowly or not at all it is made of two of its kind in 1 - z or in 1 / z, or of one in z / (z - 1).
 /// Along the numbers above 1 it has the value of the side below.
-fn Complex.gauss(z: Complex, a: Complex, b: Complex, c: Complex, w: i64) -> Option<(Complex, i64)> {
+fn Complex.gauss(z: Complex, a: Complex, b: Complex, c: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     let (rest, p) = (Complex.small(1).sub(z, EXACT_BITS), w + 16)
     let (size, far, both) = (z.to_size(), rest.to_size(), [a.clone(), b.clone()])
-    if a.ends_series() || b.ends_series() || size < 0.7 { return z.series(both, [c.clone()], w) }
+    if a.ends_series() || b.ends_series() || size < 0.7 { return z.series(both, [c.clone()], w, until) }
     let (below_a, below_b) = (c.sub(a, EXACT_BITS), c.sub(b, EXACT_BITS))
     let between = below_a.sub(b, EXACT_BITS)
     if rest.is_zero() { return if between.re.sign() > 0 { quotient_of_gammas([c.clone(), between], [below_a, below_b], w)?.with_all(w) } else { .None } }
     let (near, turned) = (size.min(far).min(1.0 / size), (size / far).min(1.0 / far).min(far / size))
     // Above 1 that would be the value of the other side, and there one of the others is always good.
     if turned < 0.9 * near && !(z.im.is_zero() && rest.re.sign() < 0) {
-        // What is missing from z / (z - 1) to 1 needs all its digits as well.
-        return rest.pow(a.neg(), p)?.times(z.neg().div(rest, p + std.num.max(rest.size(), 0)).gauss(a, below_b, c, p)?, p)
+        // What is missing from z / (z - 1) to 1 needs all its digits as well, and it can have a power as high as these numbers are large.
+        let more = std.num.max(rest.size(), 0) + std.num.max(std.num.max(a.size(), b.size()), std.num.max(c.size(), 0)) + 2
+        return rest.pow(a.neg(), p)?.times(z.neg().div(rest, p + more).gauss(a, below_b, c, p, until)?, p)
     }
-    if size <= near { return z.series(both, [c.clone()], w) }
+    if size <= near { return z.series(both, [c.clone()], w, until) }
     let at_one = far <= near
-    if !(if at_one { between } else { a.sub(b, EXACT_BITS) }).is_whole() { return z.gauss_of_two(a, b, c, at_one, p) }
+    if !(if at_one { between } else { a.sub(b, EXACT_BITS) }).is_whole() { return z.gauss_of_two(a, b, c, at_one, p, until) }
     // Both parts are infinite then, but their sum is not, and it is nearly that for a `b` beside. How nearly is seen from another one, twice as far away.
     let step = Complex.small(1, -w)
-    let ((y, off), (other, _)) = (z.gauss_of_two(a, b.add(step, EXACT_BITS), c, at_one, 2 * w + 32)?, z.gauss_of_two(a, b.add(step.shift(1), EXACT_BITS), c, at_one, 2 * w + 32)?)
+    let ((y, off), (other, _)) = (z.gauss_of_two(a, b.add(step, EXACT_BITS), c, at_one, 2 * w + 32, until)?, z.gauss_of_two(a, b.add(step.shift(1), EXACT_BITS), c, at_one, 2 * w + 32, until)?)
     .Some((y, std.num.max(off, other.sub(y, w).size() + 2)))
 }
 /// By the series in 1 - z, or else by those in 1 / z, with c - a - b or b - a for s, and with a power before one or both:
 /// gamma c (gamma s / (gamma .. gamma ..) 2F1 (..; 1 - s; ..) + gamma (-s) / (gamma .. gamma ..) 2F1 (..; 1 + s; ..)).
-fn Complex.gauss_of_two(z: Complex, a: Complex, b: Complex, c: Complex, at_one: bool, w: i64) -> Option<(Complex, i64)> {
+fn Complex.gauss_of_two(z: Complex, a: Complex, b: Complex, c: Complex, at_one: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
     let (one, p) = (Complex.small(1), w + 8)
     let (below_a, below_b) = (c.sub(a, EXACT_BITS), c.sub(b, EXACT_BITS))
     let (y, s) = if at_one { (one.sub(z, EXACT_BITS), below_a.sub(b, EXACT_BITS)) } else { (one.over(z, p), b.sub(a, EXACT_BITS)) }
-    let first = y.series([a.clone(), if at_one { b.clone() } else { one.sub(below_a, EXACT_BITS) }], [one.sub(s, EXACT_BITS)], p)?
-    let second = y.series([if at_one { below_a.clone() } else { b.clone() }, if at_one { below_b.clone() } else { one.sub(below_b, EXACT_BITS) }], [one.add(s, EXACT_BITS)], p)?
+    let first = y.series([a.clone(), if at_one { b.clone() } else { one.sub(below_a, EXACT_BITS) }], [one.sub(s, EXACT_BITS)], p, until)?
+    let second = y.series([if at_one { below_a.clone() } else { b.clone() }, if at_one { below_b.clone() } else { one.sub(below_b, EXACT_BITS) }], [one.add(s, EXACT_BITS)], p, until)?
     let g = quotient_of_gammas([c.clone(), s.clone()], [below_a, if at_one { below_b.clone() } else { b.clone() }], p)?
     let h = quotient_of_gammas([c.clone(), s.neg()], [a.clone(), if at_one { b.clone() } else { below_b }], p)?
     if at_one { h = h.mul(y.pow(s, p)?, p) } else { g = g.mul(z.neg().pow(a.neg(), p)?, p); h = h.mul(z.neg().pow(b.neg(), p)?, p) }
     difference_of(g.times(first, p)?, h.neg().times(second, p)?, p)
 }
 /// 1F1 (a; b; z), the sum of (a)_n / (b)_n z^n / n!. Left of 0 these terms cancel, so there it is e^z 1F1 (b - a; b; -z).
-fn Complex.kummer(z: Complex, a: Complex, b: Complex, w: i64) -> Option<(Complex, i64)> {
-    if a.ends_series() { return z.series([a.clone()], [b.clone()], w) }
-    if z.is_far(w) && z.kummer_far(a, b, w) is .Some(y) { return .Some(y) }
-    if z.re.sign() < 0 { z.exp(w)?.times(z.neg().series([b.sub(a, EXACT_BITS)], [b.clone()], w)?, w) } else { z.series([a.clone()], [b.clone()], w) }
+fn Complex.kummer(z: Complex, a: Complex, b: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
+    if a.ends_series() { return z.series([a.clone()], [b.clone()], w, until) }
+    if z.is_far(w) && z.kummer_far(a, b, w, until) is .Some(y) { return .Some(y) }
+    if z.re.sign() < 0 { z.exp(w)?.times(z.neg().series([b.sub(a, EXACT_BITS)], [b.clone()], w, until)?, w) } else { z.series([a.clone()], [b.clone()], w, until) }
 }
 /// The same far out: gamma b / gamma a e^z z^(a - b) 2F0 (b - a, 1 - a; ; 1 / z) + gamma b / gamma (b - a) (-z)^-a 2F0 (a, a - b + 1; ; -1 / z).
 /// One is mostly much smaller than the other, but not if that has a factor near to 0.
-fn Complex.kummer_far(z: Complex, a: Complex, b: Complex, w: i64) -> Option<(Complex, i64)> {
+fn Complex.kummer_far(z: Complex, a: Complex, b: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     let (p, one, rest) = (w + 16, Complex.small(1), b.sub(a, EXACT_BITS))
     let up = one.over(z, p)
     let front = quotient_of_gammas([b.clone()], [a.clone()], p)?.mul(z.mean_pow(rest.neg(), p)?, p)
     // Where e^z is too small to be given it is smaller than 2^-2^39.
-    let right = if z.exp(p) is .Some(power) { front.mul(power, p).times(up.series([rest.clone(), one.sub(a, EXACT_BITS)], [], p)?, p)? } else if z.re.sign() < 0 { (Complex.small(0), -(1i64 << 39)) } else { return .None }
-    let left = quotient_of_gammas([b.clone()], [rest.clone()], p)?.neg().mul(z.neg().mean_pow(a.neg(), p)?, p).times(up.neg().series([a.clone(), one.sub(rest, EXACT_BITS)], [], p)?, p)?
+    let right = if z.exp(p) is .Some(power) { front.mul(power, p).times(up.series([rest.clone(), one.sub(a, EXACT_BITS)], [], p, until)?, p)? } else if z.re.sign() < 0 { (Complex.small(0), -(1i64 << 39)) } else { return .None }
+    let left = quotient_of_gammas([b.clone()], [rest.clone()], p)?.neg().mul(z.neg().mean_pow(a.neg(), p)?, p).times(up.neg().series([a.clone(), one.sub(rest, EXACT_BITS)], [], p, until)?, p)?
     difference_of(right, left, p)
 }
 /// z^s, but on its cut along the negative numbers the mean of the values on both sides.

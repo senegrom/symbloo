@@ -27,6 +27,8 @@ fn Kernel.taken_of(mut k: Kernel, all: Vec<Term>, which: Option<Term>) -> Option
     for a in k.args_of(w, LIST) { let .Some(n) = k.small(a) else { return .None }; places.push(if n < 0 { size + n + 1 } else { n }) }
     if k.what(w) != LIST { places = if (k.small(w) ?? 0) < 0 { [places[0], size] } else { [1i64, places[0]] } }
     if places.is_empty() || places.len() > 3 || places.len() == 3 && places[2] == 0 { return .None }
+    // There is no place 0 from which one could go on.
+    if places[0] == 0 { return .Some(k.make(LIST, [])) }
     let (last, step, some): (i64, i64, Vec<Term>) = (places[std.num.min(places.len() - 1, 1)], if places.len() == 3 { k.small(k.arg(w, 2)) ?? 1 } else { 1 }, [])
     for i in 1..size + 1 {
         let n = if step > 0 { i } else { size + 1 - i }
@@ -135,7 +137,7 @@ fn Kernel.integer_partitions(mut k: Kernel, t: Term) -> Option<Term> fails { Giv
     let parts: Vec<Fraction> = []
     if k.len(t) > 2 && k.what(k.arg(t, 2)) == LIST { for a in k.args(k.arg(t, 2)) { let .Some(q) = k.rational(a) else { return .None }; if !parts.contains(q) { parts.push(q) } } }
     else {
-        let most = if k.len(t) > 2 && k.small(k.arg(t, 2)) is .Some(m) { m } else if k.len(t) > 2 && k.arg(t, 2) != Term.of(ALL) && k.what(k.arg(t, 2)) != DIRECTED_INFINITY { return .None } else { std.i64.MAX }
+        let most = if k.len(t) > 2 && k.rational(k.arg(t, 2)) is .Some(q) { q.floor().to_i64() ?? std.i64.MAX } else if k.len(t) > 2 && k.arg(t, 2) != Term.of(ALL) && k.what(k.arg(t, 2)) != DIRECTED_INFINITY { return .None } else { std.i64.MAX }
         let .Some(size) = k.small(k.arg(t, 0)) else { return if n.is_whole() { .None } else { .Some(k.make(LIST, [])) } }
         k.limits.check_terms(std.num.max(std.num.min(size, most), 0).to_u64())?
         for i in 1..std.num.min(size, most) + 1 { parts.push(Fraction.small(i)) }

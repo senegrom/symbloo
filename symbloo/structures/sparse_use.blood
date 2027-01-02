@@ -1,0 +1,440 @@
+/// What functions do with sparse arrays: parts of them, arithmetic entry by entry, products of matrices. Whatever has no way of its own gets lists of lists, if the array is not too large for that.
+// After SparseArrayExpr.java, LinearAlgebra.java and EvalEngine.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// Which entries are taken in one direction: all of them, one, so that there is no such direction any more, or these, in this order.
+enum Picked { All, One { i: u64 }, These { at: Vec<u64> } }
+/// The array of the entries that are picked in each direction.
+fn Kernel.picked(mut k: Kernel, s: Sparse, by: Vec<Picked>) -> Term fails { GivenUp } {
+    k.count_step()?
+    // For each direction which entry goes where, in the order of the entries.
+    let (sizes, where): (Vec<u64>, Vec<Vec<(u64, u64)>>) = ([], [])
+    for d in 0..s.sizes.len() {
+        let new: Vec<(u64, u64)> = []
+        match by[d] {
+            .All => sizes.push(s.sizes[d])
+            .One { .. } => {}
+            .These { at } => { sizes.push(at.len()); for i in 0..at.len() { new.push((at[i], i)) }; new.sort_by({ a, b => a.0.cmp(b.0) }) }
+        }
+        where.push(move new)
+    }
+    if sizes.is_empty() { let index = [match p { .One { i } => i, _ => 0u64 } for p in by]; return s.at(place_of(index, s.sizes)) }
+    // Without any entry it is an empty list, or a list of them.
+    if sizes.any({ m => m == 0 }) { return k.from_sparse(Sparse { sizes, usual: s.usual, places: [], values: [] })? }
+    let (places, values): (Vec<u64>, Vec<Term>) = ([], [])
+    for j in 0..s.places.len() {
+        k.count_step()?
+        let (index, ways): (Vec<u64>, Vec<Vec<u64>>) = (index_of(s.places[j], s.sizes), [[]])
+        for d in 0..index.len() {
+            let to: Vec<u64> = match by[d] { .All => [index[d]], .One { i } => if i == index[d] { continue } else { [] }, .These { .. } => { let all: Vec<u64> = []; for (i, j) in where[d][where[d][0..].partition_point({ w => w.0 < index[d] })..] { if i != index[d] { break }; all.push(j) }; all } }
+            let next: Vec<Vec<u64>> = []
+            for w in ways { for i in to { let more = w.clone(); more.push(i); next.push(more) } }
+            ways = next
+        }
+        for w in ways { places.push(place_of(w, sizes)); values.push(s.values[j]) }
+    }
+    k.sparse(Sparse { sizes, usual: s.usual, places, values })
+}
+/// How many places are meant at most by `n`, `{m, n}`, `m;;n` and the like, so that it is known that there are too many before somebody counts them one by one.
+fn Kernel.most_meant(k: Kernel, size: u64, w: Term) -> u64 {
+    if w == Term.of(ALL) { return size }
+    if k.what(w) != LIST && k.what(w) != SPAN { return std.num.min(size, (k.small(if k.what(w) == UP_TO && k.len(w) == 1 { k.arg(w, 0) } else { w }) ?? 0).unsigned_abs()) }
+    if k.len(w) < 2 { return 1 }
+    let many = size.to_i64()
+    if k.end_of_span(many, k.arg(w, 0)) is .Some(a) && (if k.arg(w, 1) == Term.of(ALL) { Option.Some(many) } else { k.end_of_span(many, k.arg(w, 1)) }) is .Some(b) && std.num.min(a, b) >= 0 && std.num.max(a, b) <= many + 1 { (b - a).unsigned_abs() + 1 } else { 0 }
+}
+/// `x[[i, j]]` for a sparse array, without taking all of it apart. Nothing if that is not one entry, or if there is none.
+fn Kernel.single_entry(k: Kernel, x: Term, where: [Term]) -> Option<Term> {
+    let .Some(all) = k.sealed_in(x, SPARSE_ARRAY) else { return .None }
+    let (sizes, places, place) = (k.counts_in(k.arg(all, 0)), k.parts_of(k.arg(all, 2)), 0u64)
+    if where.len != sizes.len() { return .None }
+    for d in 0..sizes.len() { let many = sizes[d].to_i64(); let .Some(i) = k.place(many, where[d]) else { return .None }; if i < 1 || i > many { return .None }; place = place * sizes[d] + i.to_u64() - 1 }
+    let at = places.partition_point({ p => (k.small(p) ?? 0).to_u64() < place })
+    .Some(if at < places.len && k.small(places[at]) == .Some(place.to_i64()) { k.arg(k.arg(all, 3), at) } else { k.arg(all, 1) })
+}
+/// `s[[..]]`, where a direction that is not spoken of is there as a whole.
+fn Kernel.part_of_sparse(mut k: Kernel, s: Sparse, where: [Term]) -> Option<Term> fails { GivenUp } {
+    if where.len > s.sizes.len() { return .None }
+    let by: Vec<Picked> = []
+    for d in 0..s.sizes.len() {
+        let w = if d < where.len { where[d] } else { Term.of(ALL) }
+        if w == Term.of(ALL) { by.push(.All); continue }
+        if k.what(w) == SPAN { k.limits.check_terms(k.most_meant(s.sizes[d], w))? }
+        let .Some(all) = k.places_among(s.sizes[d].to_i64(), w) else { k.say("Part::partw: Part ${k.shown(w)} of the array does not exist."); return .None }
+        by.push(if k.is_number(w) { Picked.One { i: all[0] } } else { Picked.These { at: all } })
+    }
+    .Some(k.picked(s, by)?)
+}
+/// `s` with another part there. A single entry is put in its place, and for everything else the array becomes lists for a while.
+fn Kernel.sparse_with_part(mut k: Kernel, move s: Sparse, where: [Term], new: Term) -> Option<Term> fails { GivenUp } {
+    if where.len == s.sizes.len() && where.to_vec().all({ w => k.is_number(w) }) && !(k.what(new) == LIST) {
+        let index: Vec<u64> = []
+        for d in 0..where.len { let .Some(i) = k.place(s.sizes[d].to_i64(), where[d]) else { return .None }; if i < 1 || i > s.sizes[d].to_i64() { k.say("Part::partw: Part ${k.shown(where[d])} of the array does not exist."); return .None }; index.push(i.to_u64() - 1) }
+        let place = place_of(index, s.sizes)
+        let at = s.first_from(place)
+        if at < s.places.len() && s.places[at] == place { s.values[at] = new } else { s.places.insert(at, place) ?? (); s.values.insert(at, new) ?? () }
+        return .Some(k.sparse(move s))
+    }
+    let usual = s.usual
+    let .Some(y) = k.with_part(k.from_sparse(s)?, where, k.without_sparse(new)?)? else { return .None }
+    .Some(if k.to_sparse(y, usual)? is .Some(a) { k.sparse(move a) } else { y })
+}
+/// The same array with each entry somewhere else, or nowhere: `to` says where, in an array of these sizes.
+fn Kernel.moved_entries(mut k: Kernel, s: Sparse, move sizes: Vec<u64>, to: |Vec<u64>| -> Option<Vec<u64>>) -> Term {
+    let (places, values): (Vec<u64>, Vec<Term>) = ([], [])
+    for j in 0..s.places.len() { if to(index_of(s.places[j], s.sizes)) is .Some(index) { places.push(place_of(index, sizes)); values.push(s.values[j]) } }
+    k.sparse(Sparse { sizes, usual: s.usual, places, values })
+}
+/// `f` of every entry, also of the usual one.
+fn Kernel.of_entries(mut k: Kernel, move s: Sparse, f: Term, before: [Term], behind: [Term]) -> Term fails { GivenUp } {
+    let all = before.to_vec()
+    all.push(s.usual)
+    for b in behind { all.push(b) }
+    s.usual = k.evaluate(k.apply(f, all))?
+    for i in 0..s.values.len() { k.count_step()?; all[before.len] = s.values[i]; s.values[i] = k.evaluate(k.apply(f, all))? }
+    k.array_of_values(move s)?
+}
+
+/// Whether it is a list with decimals: a sum with one is a list as well.
+fn Kernel.is_inexact_list(k: Kernel, t: Term) -> bool { k.what(t) == LIST && k.has_decimal(t) }
+/// A function with the mark `Listable` of sparse arrays, numbers and lists: entry by entry. Nothing if their sizes do not go together.
+fn Kernel.thread_sparse(mut k: Kernel, head: Term, args: [Term]) -> Option<Term> fails { GivenUp } {
+    let all: Vec<Term> = args.to_vec()
+    let (arrays, places, lists): (Vec<Sparse>, Vec<u64>, Vec<Sparse>) = ([], [], [])
+    for a in args { if k.sparse_in(a) is .Some(s) { places.append_move(s.places.clone()); arrays.push(move s) } }
+    let sizes = arrays[0].sizes.clone()
+    if args.to_vec().any({ a => k.what(a) == LIST }) {
+        // Lists of the same sizes become arrays as well, but a sum with decimals is a list.
+        let same = arrays.all({ s => s.sizes == sizes }) && all.all({ a => k.what(a) != LIST || k.dimensions(a) == sizes })
+        if same && !(head.at == PLUS && all.any({ a => k.is_inexact_list(a) })) {
+            // What is multiplied with 0 need not be looked at, and is 0 even if it is infinite in a list.
+            let nothing = head.at == TIMES && arrays.any({ s => s.usual == ZERO })
+            arrays = []
+            for i in 0..all.len() {
+                if k.what(all[i]) == LIST { let .Some(s) = k.to_sparse(all[i], ZERO)? else { return k.thread_dense(head, all)? }; if !nothing { places.append_move(s.places.clone()) }; all[i] = k.sparse(s.clone()); lists.push(move s) }
+                if k.sparse_in(all[i]) is .Some(s) { arrays.push(move s) }
+            }
+            if head.at == TIMES { places = [p for p in places if !lists.any({ l => l.at(p) == ZERO })] }
+        } else { return k.thread_dense(head, all)? }
+    }
+    if !arrays.all({ s => s.sizes == sizes }) { return if arrays.all({ s => s.sizes[0] == sizes[0] }) { k.thread_dense(head, all)? } else { .None } }
+    // Every place that one of them keeps, and one for all others.
+    places.sort()
+    places.dedup()
+    let (values, usual) = (Vec.new<Term>(), k.evaluate(k.apply(head, k.entries_beside(all, arrays, .None)))?)
+    for p in places { k.count_step()?; values.push(k.evaluate(k.apply(head, k.entries_beside(all, arrays, .Some(p))))?) }
+    .Some(k.array_of_values(Sparse { sizes, usual, places, values })?)
+}
+/// The array, or lists if something in it is a list: an entry of an array is none.
+fn Kernel.array_of_values(mut k: Kernel, move s: Sparse) -> Term fails { GivenUp } { if k.what(s.usual) == LIST || s.values.any({ v => k.what(v) == LIST }) { k.from_sparse(s)? } else { k.sparse(move s) } }
+/// The arguments with the entry at a place, or the usual one, for each array.
+fn Kernel.entries_beside(k: Kernel, args: [Term], arrays: [Sparse], place: Option<u64>) -> Vec<Term> {
+    let (all, next): (Vec<Term>, u64) = ([], 0)
+    for a in args { if k.is_sparse(a) { all.push(if place is .Some(p) { arrays[next].at(p) } else { arrays[next].usual }); next += 1 } else { all.push(a) } }
+    all
+}
+fn Kernel.thread_dense(mut k: Kernel, head: Term, args: [Term]) -> Option<Term> fails { GivenUp } { let lists = [k.without_sparse(a)? for a in args]; k.thread(head, lists)? }
+
+/// The first of the kept entries whose place is not before this one.
+fn Sparse.first_from(s: Sparse, place: u64) -> u64 { s.places[0..].partition_point({ p => p < place }) }
+/// The product of two arrays over the last direction of the first and the first of the second one: that of matrices and vectors. Where nothing is kept there has to be 0.
+fn Kernel.sparse_dot(mut k: Kernel, a: Sparse, b: Sparse) -> Option<Term> fails { GivenUp } {
+    let (n, rest) = (b.sizes[0], cells_of(b.sizes[1..]) ?? 1)
+    if a.sizes[a.sizes.len() - 1] != n || a.usual != ZERO && !is_zero_double(k, a.usual) || b.usual != ZERO && !is_zero_double(k, b.usual) { return .None }
+    let sizes = a.sizes[0..a.sizes.len() - 1].to_vec()
+    for m in b.sizes[1..] { sizes.push(m) }
+    if cells_of(sizes) is .None { return .None }
+    let (found, sums): (Map<u64, u64>, Vec<(u64, Vec<Term>)>) = (Map.new(), [])
+    for i in 0..a.places.len() {
+        let (row, j) = (a.places[i] / n, a.places[i] % n)
+        for c in b.first_from(j * rest)..b.first_from((j + 1) * rest) {
+            k.count_step()?
+            let (place, product) = (row * rest + b.places[c] % rest, k.make(TIMES, [a.values[i], b.values[c]]))
+            if found.get_cloned(place) is .Some(at) { sums[at].1.push(product) } else { found.insert(place, sums.len()); sums.push((place, [product])) }
+        }
+    }
+    let values = [k.evaluate(if s.1.len() == 1 { s.1[0] } else { k.make(PLUS, s.1) })? for s in sums]
+    if sizes.is_empty() { return .Some(if values.is_empty() { ZERO } else { values[0] }) }
+    .Some(k.sparse(Sparse { sizes, usual: ZERO, places: [s.0 for s in sums], values }))
+}
+fn is_zero_double(k: Kernel, t: Term) -> bool { k.number_of(t) is .Some(.Double { x }) && x == 0.0 }
+/// `a.b.c` with sparse arrays among them. A matrix or a vector beside lists gives lists.
+fn Kernel.dot_of_sparse(mut k: Kernel, args: [Term]) -> Option<Term> fails { GivenUp } {
+    let (now, lists) = (args[0], k.what(args[0]) == LIST && k.dimensions(args[0]).len() < 3)
+    for b in args[1..] {
+        if k.what(b) == LIST && k.dimensions(b).len() < 3 && (!k.is_sparse(now) || k.dimensions_of(now).len() < 3) { lists = true }
+        let (.Some(x), .Some(y)) = (if k.sparse_in(now) is .Some(s) { Option.Some(s) } else { k.to_sparse(now, ZERO)? }, if k.sparse_in(b) is .Some(s) { Option.Some(s) } else { k.to_sparse(b, ZERO)? }) else { return .None }
+        let .Some(z) = k.sparse_dot(x, y)? else { return .None }
+        now = z
+    }
+    .Some(if lists { k.without_sparse(now)? } else { now })
+}
+fn Kernel.dimensions_of(k: Kernel, t: Term) -> Vec<u64> { if k.sparse_in(t) is .Some(s) { s.sizes } else { k.dimensions(t) } }
+
+/// The levels of `Transpose(x, {2, 3, 1})`: where each direction goes. Two that go to the same one give a diagonal.
+fn Kernel.transposed_sparse(mut k: Kernel, s: Sparse, to: Vec<u64>) -> Option<Term> {
+    let n = to.fold(0u64, { a, b => std.num.max(a, b + 1) })
+    let sizes = Vec.filled(n, MOST_NUMBERED)
+    for d in 0..to.len() { sizes[to[d]] = std.num.min(sizes[to[d]], s.sizes[d]) }
+    if sizes.any({ m => m == MOST_NUMBERED }) { return .None }
+    .Some(k.moved_entries(s, sizes.clone(), { index =>
+        let (new, fits) = (Vec.filled(n, MOST_NUMBERED), true)
+        for d in 0..to.len() { if new[to[d]] != MOST_NUMBERED && new[to[d]] != index[d] || index[d] >= sizes[to[d]] { fits = false }; new[to[d]] = index[d] }
+        if fits { Option.Some(new) } else { .None }
+    }))
+}
+/// Arrays one behind the other in the direction `d`.
+fn Kernel.joined_sparse(mut k: Kernel, arrays: Vec<Sparse>, d: u64) -> Option<Term> {
+    let (first, sizes) = (arrays[0].usual, arrays[0].sizes.clone())
+    if d >= sizes.len() { return .None }
+    for s in arrays[1..] { if s.usual != first || s.sizes.len() != sizes.len() || [i for i in 0..sizes.len() if i != d && s.sizes[i] != sizes[i]].len() > 0 { return .None }; sizes[d] = sizes[d].saturating_add(s.sizes[d]) }
+    if cells_of(sizes) is .None { return .None }
+    let (from, places, values): (u64, Vec<u64>, Vec<Term>) = (0, [], [])
+    for s in arrays { for j in 0..s.places.len() { let index = index_of(s.places[j], s.sizes); index[d] += from; places.push(place_of(index, sizes)); values.push(s.values[j]) }; from += s.sizes[d] }
+    .Some(k.sparse(Sparse { sizes, usual: first, places, values }))
+}
+/// The sum over the directions from `from` on, before `to`.
+fn Kernel.total_of_sparse(mut k: Kernel, s: Sparse, from: u64, to: u64) -> Term fails { GivenUp } {
+    let (sizes, found, sums): (Vec<u64>, Map<u64, u64>, Vec<Vec<Term>>) = ([s.sizes[d] for d in 0..s.sizes.len() if d < from || d >= to], Map.new(), [])
+    for j in 0..s.places.len() {
+        k.count_step()?
+        let index = index_of(s.places[j], s.sizes)
+        let place = place_of([index[d] for d in 0..index.len() if d < from || d >= to], sizes)
+        if found.get_cloned(place) is .Some(i) { sums[i].push(s.values[j]) } else { found.insert(place, sums.len()); sums.push([s.values[j]]) }
+    }
+    // What is not kept counts as often as it is there.
+    let many = cells_of([s.sizes[d] for d in from..to]) ?? 0
+    let values: Vec<Term> = []
+    for all in sums { let terms = all.clone(); if s.usual != ZERO { terms.push(k.make(TIMES, [k.whole(many.to_i64()), s.usual])) }; values.push(k.evaluate(k.make(PLUS, terms))?) }
+    let usual = k.evaluate(k.make(TIMES, [k.whole(many.to_i64()), s.usual]))?
+    if sizes.is_empty() { return if values.is_empty() { usual } else { values[0] } }
+    k.sparse(Sparse { sizes, usual, places: found.keys(), values })
+}
+/// Whether two arrays have the same entries: False as soon as one differs for certain, and nothing if it is not clear.
+fn Kernel.are_equal_arrays(mut k: Kernel, x: Term, y: Term) -> Option<bool> fails { GivenUp } {
+    if k.dimensions_of(x) != k.dimensions_of(y) { return if (k.is_sparse(x) || k.what(x) == LIST) && (k.is_sparse(y) || k.what(y) == LIST) { .Some(false) } else { .None } }
+    let (.Some(a), .Some(b)) = (if k.sparse_in(x) is .Some(s) { Option.Some(s) } else { k.to_sparse(x, ZERO)? }, if k.sparse_in(y) is .Some(s) { Option.Some(s) } else { k.to_sparse(y, ZERO)? }) else { return .None }
+    let (places, clear) = (a.places.clone(), true)
+    places.append_move(b.places.clone())
+    places.sort()
+    places.dedup()
+    for p in places { k.count_step()?; match k.is_equal(a.at(p), b.at(p))? { .Some(true) => {}, .Some(false) => return .Some(false), .None => clear = false } }
+    if places.len() < (cells_of(a.sizes) ?? 0) { match k.is_equal(a.usual, b.usual)? { .Some(true) => {}, .Some(false) => return .Some(false), .None => clear = false } }
+    if clear { .Some(true) } else { .None }
+}
+
+/// The kept entries in a list, and so many of the others, if there are so many: for functions to which the order and how often the usual one is there do not matter.
+fn Kernel.few_entries(mut k: Kernel, s: Sparse, most: u64) -> Term {
+    let all = s.values.clone()
+    for _ in 0..std.num.min(most, (cells_of(s.sizes) ?? 0) - s.places.len()) { all.push(s.usual) }
+    k.make(LIST, all)
+}
+/// The sparse array or the association that a held argument is or stands for.
+fn Kernel.entries_held(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
+    if !k.is_sealed(x) && k.what(x) != SPARSE_ARRAY && k.what(x) != ASSOCIATION && !(k.is_name(x) && k.owner(x) is .Some(_)) { return .None }
+    let y = k.evaluate(x)?
+    if k.is_sparse(y) || k.is_association(y) { .Some(y) } else { .None }
+}
+/// Functions that go to every entry of a sparse array or an association, though their names have no mark that says so.
+fn goes_to_entries(name: u32) -> bool {
+    match name {
+        DERIVE | DT | LIMIT | EXPAND | EXPAND_ALL | TOGETHER | CANCEL | FACTOR | APART | SIMPLIFY | FULL_SIMPLIFY | COLLECT | CHOP | RATIONALIZE | CLIP | TRIG_EXPAND | TRIG_REDUCE | COMPLEX_EXPAND | POWER_EXPAND => true
+        REFINE | PIECEWISE_EXPAND | FUNCTION_EXPAND | SET_PRECISION | SET_ACCURACY | EXPAND_NUMERATOR | EXPAND_DENOMINATOR | FACTOR_TERMS => true
+        _ => false
+    }
+}
+/// The call `t` for each entry of `x`, which is its first argument. If all of these calls stay, `t` stays.
+fn Kernel.for_entries(mut k: Kernel, t: Term, x: Term) -> Term fails { GivenUp } {
+    let y = if k.sparse_in(x) is .Some(s) { k.of_entries(s, k.head(t), [], k.args(t)[1..])? } else {
+        let all: Vec<Term> = []
+        for a in k.entries(x) { let args = k.args(t); args[0] = a; all.push(k.evaluate(k.apply(k.head(t), args))?) }
+        k.with_entries(x, all)
+    }
+    let entries = if k.sparse_in(y) is .Some(s) { s.values.push(s.usual); s.values } else { k.entries(y) }
+    if !entries.is_empty() && entries.all({ a => k.what(a) == k.what(t) }) { t } else { y }
+}
+/// A call with sparse arrays among its arguments. Nothing if it stays, or if it is one that only sees an atom in them.
+fn Kernel.of_sparse(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, n, x) = (k.what(t), k.len(t), k.arg(t, 0))
+    // These know sparse arrays themselves.
+    if (name == PART || name == ENTROPY) && k.is_sealed(k.arg(t, if name == PART { 0 } else { n - 1 })) { return .None }
+    if name == DOT && n > 1 { if k.dot_of_sparse(k.args(t))? is .Some(u) { return .Some(u) } }
+    if name == JOIN {
+        let (args, level) = (k.args(t), 1i64)
+        if k.small(args[n - 1]) is .Some(l) { level = l; args.truncate(n - 1) }
+        let arrays: Vec<Sparse> = []
+        let clear = level > 0
+        for a in args { if k.sparse_in(a) is .Some(s) { arrays.push(move s) } else if level > 1 && k.to_sparse(a, ZERO)? is .Some(s) { arrays.push(move s) } else { clear = false } }
+        if clear && k.joined_sparse(arrays, level.to_u64() - 1) is .Some(y) { return .Some(y) }
+        return if k.args(t).all({ a => k.what(a) == LIST || k.is_sparse(a) || k.is_number(a) }) { k.densely(t)? } else { k.say("Join::heads: The heads of ${k.shown(t)} are not the same."); .None }
+    }
+    if name == MAP_INDEXED && n == 2 && k.sparse_in(k.arg(t, 1)) is .Some(s) && s.sizes.len() > 1 {
+        k.limits.check_terms(s.sizes[0])?
+        let all: Vec<Term> = []
+        for i in 0..s.sizes[0] { let row = k.part_of_sparse(s, [k.whole(i.to_i64() + 1)])? ?? x; all.push(k.apply(x, [row, k.make(LIST, [k.whole(i.to_i64() + 1)])])) }
+        return .Some(k.make(LIST, all))
+    }
+    if name == MAX || name == MIN { return .Some(k.make(name, [if k.sparse_in(a) is .Some(s) { k.few_entries(s, 1) } else { a } for a in k.args(t)])) }
+    if name == OUTER && n > 2 && x == Term.of(TIMES) { if k.products_of_all(k.args(t)[1..])? is .Some(y) { return .Some(y) } }
+    if name == KRONECKER_PRODUCT && n > 1 { if k.blocks_of_products(k.args(t))? is .Some(y) { return .Some(y) } }
+    if (name == MAP || name == APPLY) && n > 1 && k.sparse_in(k.arg(t, 1)) is .Some(s) { return k.map_sparse(t, x, s)? }
+    let .Some(s) = k.sparse_in(x) else { return match name { APPEND | PREPEND | INSERT | REPLACE_PART | CONSTANT_ARRAY | NEST | NEST_LIST | NEST_WHILE | FIXED_POINT => .None, _ => k.densely(t)? } }
+    let depth = s.sizes.len()
+    match name {
+        LENGTH if n == 1 => .Some(k.whole(s.sizes[0].to_i64()))
+        DIMENSIONS if n == 1 => .Some(k.make(LIST, [k.whole(m.to_i64()) for m in s.sizes]))
+        ARRAY_DEPTH if n == 1 => .Some(k.whole(depth.to_i64()))
+        NORMAL if n == 1 => .Some(k.without_sparse(k.from_sparse(s)?)?)
+        UNION | COUNT_DISTINCT if n == 1 && depth == 1 => .Some(k.make(name, [k.few_entries(s, 1)]))
+        DUPLICATE_FREE_Q if n == 1 && depth == 1 => .Some(k.make(name, [k.few_entries(s, 2)]))
+        RANKED_MAX | RANKED_MIN | TAKE_LARGEST | TAKE_SMALLEST if n == 2 && depth == 1 && k.small(k.arg(t, 1)) is .Some(m) && m.unsigned_abs() <= s.sizes[0] => { let most = k.arg(t, 1); .Some(k.make(name, [k.few_entries(s, (k.small(most) ?? 0).unsigned_abs()), most])) }
+        MEAN if n == 1 && depth == 1 => .Some(k.make(TIMES, [k.total_of_sparse(s, 0, 1)?, k.fraction(Fraction.small(1, s.sizes[0].to_i64()))]))
+        FIRST | LAST if n < 3 && s.sizes[0] > 0 => k.part_of_sparse(s, [if name == FIRST { ONE } else { MINUS_ONE }])?
+        EXTRACT if n == 2 => {
+            let (where, all) = (k.arg(t, 1), Vec.new<Term>())
+            for w in k.ways_in(where) { let .Some(y) = k.part(x, w)? else { return .None }; all.push(y) }
+            .Some(if k.what(where) == LIST && k.len(where) > 0 && k.what(k.arg(where, 0)) == LIST { k.make(LIST, all) } else { all[0] })
+        }
+        REST | MOST if n == 1 && s.sizes[0] > 1 => { let sizes = s.sizes.clone(); sizes[0] -= 1; let gone = if name == REST { 0u64 } else { sizes[0] }; .Some(k.moved_entries(s, sizes, { index => if index[0] == gone { return .None }; let new = index.clone(); if name == REST { new[0] -= 1 }; Option.Some(new) })) }
+        TAKE | DROP if n > 1 && n <= depth + 1 => {
+            let by: Vec<Picked> = []
+            for d in 0..depth {
+                if d + 1 >= n { by.push(.All); continue }
+                k.limits.check_terms(if name == TAKE { k.most_meant(s.sizes[d], k.arg(t, d + 1)) } else { s.sizes[d] })?
+                let .Some(at) = k.places_to_take(s.sizes[d].to_i64(), k.arg(t, d + 1)) else { return .None }
+                if name == DROP { let gone: Set<u64> = Set.new(); for i in at { let _ = gone.insert(i) }; at = [i for i in 0..s.sizes[d] if !gone.contains(i)] }
+                // An array has no direction without an entry.
+                if at.is_empty() { return if k.what(k.arg(t, d + 1)) == LIST { .Some(k.make(LIST, [])) } else { .None } }
+                by.push(.These { at })
+            }
+            .Some(k.picked(s, by)?)
+        }
+        REVERSE if n == 1 || n == 2 => {
+            let .Some(levels) = k.whole_numbers_in(if n == 1 { ONE } else { k.arg(t, 1) }) else { return .None }
+            if levels.any({ l => l < 1 || l > depth.to_i64() }) { return .None }
+            .Some(k.moved_entries(s, s.sizes.clone(), { index => let new = index.clone(); for l in levels { let d = l.to_u64() - 1; new[d] = s.sizes[d] - 1 - new[d] }; Option.Some(new) }))
+        }
+        ROTATE_LEFT | ROTATE_RIGHT if n == 1 || n == 2 => {
+            let .Some(by) = k.whole_numbers_in(if n == 1 { ONE } else { k.arg(t, 1) }) else { return .None }
+            if by.len() > depth { return .None }
+            .Some(k.moved_entries(s, s.sizes.clone(), { index => let new = index.clone(); for d in 0..by.len() { let m = s.sizes[d].to_i64(); new[d] = (((new[d].to_i64() + (if name == ROTATE_LEFT { -by[d] } else { by[d] }) % m) % m + m) % m).to_u64() }; Option.Some(new) }))
+        }
+        TRANSPOSE | CONJUGATE_TRANSPOSE if n == 1 || n == 2 => {
+            if n == 1 && depth < 2 { return .Some(if name == TRANSPOSE { x } else { k.make(CONJUGATE, [x]) }) }
+            let .Some(levels) = (if n == 2 { k.whole_numbers_in(k.arg(t, 1)) } else { Option.Some(std.Vec.from_fn(depth, { i => if i == 0 { 2i64 } else if i == 1 { 1 } else { i.to_i64() + 1 } })) }) else { return .None }
+            if levels.len() != depth || levels.any({ l => l < 1 || l > depth.to_i64() }) { return .None }
+            let .Some(y) = k.transposed_sparse(s, [l.to_u64() - 1 for l in levels]) else { return .None }
+            .Some(if name == TRANSPOSE { y } else { k.make(CONJUGATE, [y]) })
+        }
+        FLATTEN if n == 1 => .Some(k.moved_entries(s, [cells_of(s.sizes) ?? 0], { index => Option.Some([place_of(index, s.sizes)]) }))
+        FLATTEN if n == 2 => {
+            let .Some(l) = k.count_in(k.arg(t, 1)) else { return .None }
+            let m = std.num.min(l.to_u64() + 1, depth)
+            let sizes: Vec<u64> = [cells_of(s.sizes[0..m]) ?? 0]
+            for d in m..depth { sizes.push(s.sizes[d]) }
+            .Some(k.sparse(Sparse { sizes, usual: s.usual, places: s.places, values: s.values }))
+        }
+        TOTAL if n == 1 => .Some(k.total_of_sparse(s, 0, 1)?)
+        TOTAL if n == 2 => {
+            let .Some(l) = k.levels(k.arg(t, 1)) else { return .None }
+            let (from, to) = (if l.from < 0 { l.from + depth.to_i64() + 1 } else { l.from }, if l.to < 0 { l.to + depth.to_i64() + 1 } else { std.num.min(l.to, depth.to_i64()) })
+            if from < 1 || to < from { .None } else { .Some(k.total_of_sparse(s, from.to_u64() - 1, to.to_u64())?) }
+        }
+        TR if n == 1 && depth == 1 => .Some(k.total_of_sparse(s, 0, 1)?)
+        TR if n == 1 => { let .Some(y) = k.transposed_sparse(s, Vec.filled(depth, 0)) else { return .None }; .Some(k.make(TOTAL, [y])) }
+        DET if n == 1 => if k.sparse_determinant(s)? is .Some(d) { .Some(d) } else { k.densely(t)? }
+        LINEAR_SOLVE if n == 2 => if k.sparse_solve(s, k.arg(t, 1))? is .Some(y) { .Some(y) } else if k.what(k.arg(t, 1)) == LIST || k.is_sparse(k.arg(t, 1)) { k.densely(t)? } else { .None }
+        MATRIX_POWER if n == 2 => {
+            let .Some(e) = k.small(k.arg(t, 1)) else { return .None }
+            if e < 1 || depth != 2 || s.sizes[0] != s.sizes[1] || s.usual != ZERO { return k.densely(t)? }
+            let (y, square, left): (Option<Term>, Term, i64) = (.None, x, e)
+            while left > 0 {
+                if left % 2 == 1 { y = if y is .Some(z) { k.dot_of_sparse([z, square])? } else { .Some(square) } }
+                left /= 2
+                if left > 0 { let .Some(z) = k.dot_of_sparse([square, square])? else { return .None }; square = z }
+            }
+            y
+        }
+        NORMALIZE if n == 1 && depth == 1 && s.usual == ZERO || n == 1 && depth == 1 && is_zero_double(k, s.usual) => { let size = k.evaluate(k.make(NORM, [x]))?; if k.number_of(size) is .Some(z) && z.is_zero() { .Some(x) } else { .Some(k.make(TIMES, [x, k.make(POWER, [size, MINUS_ONE])])) } }
+        DIAGONAL_MATRIX if n < 4 && depth == 1 => {
+            let .Some(off) = (if n > 1 { k.small(k.arg(t, 1)) } else { Option.Some(0i64) }) else { return .None }
+            if off > ENDLESS || off < -ENDLESS || n == 3 { return .None }
+            let (down, right, m) = (std.num.max(-off, 0).to_u64(), std.num.max(off, 0).to_u64(), s.sizes[0] + off.unsigned_abs())
+            if cells_of([m, m]) is .None || s.usual != ZERO { return k.densely(t)? }
+            .Some(k.moved_entries(s, [m, m], { index => Option.Some([index[0] + down, index[0] + right]) }))
+        }
+        NORM if (n == 1 && depth == 1 || n == 2 && (depth == 1 || k.is_text(k.arg(t, 1)))) && (s.usual == ZERO || is_zero_double(k, s.usual)) && !s.values.is_empty() => { let args = k.args(t); args[0] = k.make(LIST, s.values); .Some(k.make(NORM, args)) }
+        VECTOR_Q | MATRIX_Q if n == 1 || n == 2 => {
+            if depth != (if name == VECTOR_Q { 1 } else { 2 }) { return .Some(Term.of(FALSE)) }
+            if n == 2 { let all = s.values.clone(); if all.len() < (cells_of(s.sizes) ?? 0) { all.push(s.usual) }; for v in all { if k.evaluate(k.apply(k.arg(t, 1), [v]))? != Term.of(TRUE) { return .Some(Term.of(FALSE)) } } }
+            .Some(Term.of(TRUE))
+        }
+        APPEND | PREPEND if n == 2 => {
+            let new: Option<Sparse> = if depth == 1 { .Some(Sparse { sizes: [1], usual: s.usual, places: [0], values: [k.arg(t, 1)] }) } else if k.to_sparse(k.without_sparse(k.arg(t, 1))?, s.usual)? is .Some(row) { let sizes: Vec<u64> = [1]; for m in row.sizes { sizes.push(m) }; .Some(Sparse { sizes, usual: row.usual, places: row.places, values: row.values }) } else { .None }
+            let .Some(one) = new else { return k.densely(t)? }
+            if k.joined_sparse(if name == APPEND { [s, one] } else { [one, s] }, 0) is .Some(y) { .Some(y) } else { k.densely(t)? }
+        }
+        _ => if goes_to_entries(name) { .Some(k.for_entries(t, x)?) } else { k.densely(t)? }
+    }
+}
+/// `Map(f, s, levels)` for every entry, or for the rows, which are lists then, and `Apply(f, s)`, where they are sparse arrays.
+fn Kernel.map_sparse(mut k: Kernel, t: Term, f: Term, s: Sparse) -> Option<Term> fails { GivenUp } {
+    let depth = s.sizes.len().to_i64()
+    if k.what(t) == APPLY && k.len(t) == 2 {
+        if depth == 1 { return k.densely(t)? }
+        k.limits.check_terms(s.sizes[0])?
+        return .Some(k.apply(f, [k.picked(s, { let by: Vec<Picked> = [.One { i }]; for _ in 1..depth { by.push(.All) }; by })? for i in 0..s.sizes[0]]))
+    }
+    let whole = k.len(t) == 3 && k.what(k.arg(t, 2)) == LIST && k.len(k.arg(t, 2)) == 0
+    let .Some(l) = (if k.len(t) == 2 || whole { Option.Some(Levels { from: 1, to: 1 }) } else { k.levels(k.arg(t, 2)) }) else { return .None }
+    if k.what(t) == MAP && l.from == l.to && (l.from == depth || l.from == -1) { .Some(k.of_entries(s.clone(), f, [], [])?) } else { k.densely(t)? }
+}
+/// The products of every entry of one array with every entry of the next: `Outer(Times, a, b)`. Nothing if it is not 0 what stands where nothing is kept, or if one is no array.
+fn Kernel.products_of_all(mut k: Kernel, args: [Term]) -> Option<Term> fails { GivenUp } {
+    let now: Option<Sparse> = .None
+    for a in args {
+        let .Some(b) = (if k.sparse_in(a) is .Some(s) { Option.Some(s) } else { k.to_sparse(a, ZERO)? }) else { return .None }
+        if b.usual != ZERO { return .None }
+        let .Some(s) = now else { now = .Some(b); continue }
+        let (sizes, many) = (s.sizes.clone(), cells_of(b.sizes) ?? 0)
+        for m in b.sizes { sizes.push(m) }
+        if cells_of(sizes) is .None { return .None }
+        k.limits.check_terms(s.places.len() * b.places.len())?
+        let (places, values): (Vec<u64>, Vec<Term>) = ([], [])
+        for i in 0..s.places.len() { for j in 0..b.places.len() { k.count_step()?; places.push(s.places[i] * many + b.places[j]); values.push(k.evaluate(k.make(TIMES, [s.values[i], b.values[j]]))?) } }
+        now = .Some(Sparse { sizes, usual: ZERO, places, values })
+    }
+    if now is .Some(s) { .Some(k.sparse(s)) } else { .None }
+}
+/// `KroneckerProduct(a, b, ..)` of matrices: the blocks `a[i, j]*b`. A vector on the left stands for a column, and one on the right for a row.
+fn Kernel.blocks_of_products(mut k: Kernel, args: [Term]) -> Option<Term> fails { GivenUp } {
+    let now = args[0]
+    for b in args[1..] {
+        let (m, n, .Some(y)) = (k.dimensions_of(now).len(), k.dimensions_of(b).len(), k.products_of_all([now, b])?) else { return .None }
+        let .Some(s) = k.sparse_in(y) else { return .None }
+        if m > 2 || n > 2 { return .None }
+        let (wide, high, across) = (if m == 2 { s.sizes[1] } else { 1u64 }, if n == 2 { s.sizes[m] } else { 1u64 }, s.sizes[m + n - 1])
+        now = k.moved_entries(s, [s.sizes[0] * high, wide * across], { index => Option.Some([index[0] * high + (if n == 2 { index[m] } else { 0 }), (if m == 2 { index[1] } else { 0 }) * across + index[m + n - 1]]) })
+    }
+    .Some(now)
+}
+/// Whether the argument at `i` of such a call with `n` arguments is only handed on, so that a sparse array stays what it is.
+fn is_handed_on(name: u32, i: u64, n: u64) -> bool { match name { FOLD | FOLD_LIST => i == 1 && n == 3, LOOKUP | SELECT_FIRST => i == 2, FIRST | LAST => i == 1, CONSTANT_ARRAY => i == 0, _ => false } }
+/// The call with lists in the place of sparse arrays, for all functions but those that only see an atom in them or hand them on. Some give a sparse array again.
+/// What stays with lists stays with sparse arrays, for nobody may take one of them for a letter.
+fn Kernel.densely(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, args, dense) = (k.what(t), k.args(t), false)
+    let takes = match table_of(name) { 0 | BASICS | CHOICES | HELD_SUMS | HELD_TALK | HELD_LOGIC | HELD_ASSUMPTIONS => false, OF_TALK => name == MAP_APPLY || name == REPLACE_AT, HELD_STRUCTURES => name == SELECT_FIRST, _ => true }
+    let sees_an_atom = match name {
+        COUNT | MEMBER_Q | LEVEL | DEPTH | LEAF_COUNT | ORDER | LIST | CASES | POSITION | DELETE_CASES | SPARSE_ARRAY | ARRAY_RULES | TABLE | DO | WHILE | FOR | BREAK | THROW | CATCH | SCAN | RETURN | CONTINUE | APPEND_TO | PREPEND_TO => true
+        ELEMENT | CONDITIONAL_EXPRESSION | NUMERIC | COMPRESS | BINARY_SERIALIZE | STRING_FORM | TEXT_STRING => true
+        _ => false
+    }
+    if takes && !sees_an_atom { for i in 0..args.len() { if !is_handed_on(name, i, args.len()) && k.sparse_in(args[i]) is .Some(s) { args[i] = k.from_sparse(s)?; dense = true } } }
+    if !dense { return .None }
+    let (call, usual) = (k.make(name, args), if k.sparse_in(k.arg(t, 0)) is .Some(s) { s.usual } else { ZERO })
+    let y = k.evaluate(call)?
+    if y == call || k.what(y) == name && k.args(y) == args { return .Some(t) }
+    let again = match name { PARTITION | DELETE | INSERT | REPLACE_PART | PAD_LEFT | PAD_RIGHT | MATRIX_POWER | DIAGONAL_MATRIX | FLATTEN | APPEND | PREPEND | EXTRACT | ROTATE_LEFT | ARRAY_PAD | SUBSET_MAP => true, _ => false }
+    if again && k.to_sparse(y, usual)? is .Some(s) { .Some(k.sparse(move s)) } else { .Some(y) }
+}

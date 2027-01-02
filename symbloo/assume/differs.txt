@@ -1,0 +1,1539 @@
+Refine((a*b)^c,a>0)	the same in another form	(a*b)^c
+Refine((a*b)^(1/3),a<0)	more follows from what is assumed	(a*b)^(1/3)
+Refine((a^2*b)^(1/2),a<0)	more follows from what is assumed	-a*Sqrt(b)
+Refine((a^2)^(1/4),a<0)	3.2.0 does not find it	Sqrt(-a)
+Refine((a^b)^c,a>0&&Element(b,Reals))	3.2.0 does not find it	a^(b*c)
+Refine(Log(a^2),a<0)	3.2.0 does not find it	2*Log(-a)
+Refine(Max(a,b),a>b)	3.2.0 does not find it	a
+Refine(Min(a,b),a>b)	3.2.0 does not find it	b
+Refine(Max(a,b,c),a>b)	3.2.0 does not find it	Max(a,c)
+Refine(Max(x,1),x>=1)	3.2.0 does not find it	x
+Refine(Min(x,1),x>0)	3.2.0 does not find it	Min(1,x)
+Refine(Abs(x-1),x>1)	more follows from what is assumed	-1+x
+Refine(Abs(x-1),x<1)	more follows from what is assumed	1-x
+Refine(Abs(x-1),0<x<1)	more follows from what is assumed	1-x
+Refine(Abs(x-y),x>y)	3.2.0 does not find it	x-y
+Refine(Abs(x-y),x<y)	3.2.0 does not find it	-x+y
+Refine(Sign(x-y),x<y)	3.2.0 does not find it	-1
+Refine(UnitStep(x,y),x>0)	3.2.0 does not find it	UnitStep(y)
+Refine(HeavisideTheta(x,y),x>0)	3.2.0 does not find it	HeavisideTheta(y)
+Refine(Floor(x),2<=x<3)	3.2.0 does not find it	2
+Refine(Mod(n,2),Element(n/2,Integers))	3.2.0 does not find it	0
+Refine(Mod(n,2),Element((n-1)/2,Integers))	3.2.0 does not find it	1
+Refine(Sin(x)>0,0<x<Pi)	3.2.0 does not find it	True
+Refine(ArcSin(Sin(x)),-Pi/2<x<Pi/2)	3.2.0 does not find it	x
+Refine(ArcCos(Cos(x)),0<x<Pi)	3.2.0 does not find it	x
+Refine(ArcTan(Tan(x)),-Pi/2<x<Pi/2)	3.2.0 does not find it	x
+Refine(ArcTan(Tan(x)),-Pi/2<Re(x)<Pi/2)	3.2.0 does not find it	x
+Refine(ArcSinh(Sinh(x)),Element(x,Reals))	3.2.0 does not find it	x
+Refine(ArcCosh(Cosh(x)),x>0)	3.2.0 does not find it	x
+Refine(ArcSec(Sec(x)),0<x<Pi)	3.2.0 does not find it	x
+Refine(Im(x+I*y),Element({x,y},Reals))	more follows from what is assumed	y
+Refine(Conjugate(x+I*y),Element({x,y},Reals))	more follows from what is assumed	x-I*y
+Refine(Conjugate(x*y),x>0)	the same in another form	Conjugate(x*y)
+Refine(x^2+y^2>=0,Element({x,y},Reals))	3.2.0 does not find it	True
+Refine(a+b>1,a>0&&b>1)	3.2.0 does not find it	True
+Refine(x==3,x>3)	3.2.0 does not find it	False
+Refine(x!=3,x>3)	3.2.0 does not find it	True
+Refine(x==y,x>y)	more follows from what is assumed	False
+Refine(x>y,x>y)	more follows from what is assumed	True
+Refine(x^2-2*x+2>0,Element(x,Reals))	more follows from what is assumed	True
+Refine(Element(x+y,Integers),Element({x,y},Integers))	more follows from what is assumed	True
+Refine(Element(x*y,Integers),Element({x,y},Integers))	more follows from what is assumed	True
+Refine(Element(x^2,Integers),Element(x,Integers))	more follows from what is assumed	True
+Refine(Element(x+1/2,Integers),Element(x,Integers))	more follows from what is assumed	False
+Refine(Element(x+Pi,Reals),Element(x,Reals))	more follows from what is assumed	True
+Refine(Element(Sin(x),Reals),Element(x,Reals))	more follows from what is assumed	True
+Refine(Element(x+1,Rationals),Element(x,Rationals))	more follows from what is assumed	True
+Refine(Element(Sqrt(x),Reals),x>0)	more follows from what is assumed	True
+Refine(Element(Log(x),Reals),x>0)	more follows from what is assumed	True
+Refine(Element(x+Sqrt(2),Algebraics),Element(x,Integers))	more follows from what is assumed	True
+Refine(E^(2*Pi*I*n),Element(n,Integers))	more follows from what is assumed	1
+Refine((-1)^(2*n+1),Element(n,Integers))	more follows from what is assumed	-1
+Refine((-1)^(n^2),Element(n,Integers))	3.2.0 does not find it	(-1)^n
+Refine(KroneckerDelta(n,m),n>m)	more follows from what is assumed	0
+Refine((x^3)^(2/3),x<0)	3.2.0 does not find it	(-1)^(2/3)*(-x^3)^(2/3)
+Refine(x^2==4,x==2)	3.2.0 does not find it	True
+Refine(x+y,x==2)	3.2.0 does not find it	2+y
+Refine(1/x>0,x>0)	3.2.0 does not find it	True
+Refine(Sqrt(x-1)>0,x>1)	more follows from what is assumed	True
+Refine(Abs(x)<1,-1<x<1)	3.2.0 does not find it	True
+Refine(x^2<1,-1<x<1)	3.2.0 does not find it	True
+Refine(x<1,x^2<1)	3.2.0 does not find it	True
+Refine(a-b>0,a>1&&b<1)	3.2.0 does not find it	True
+Refine(a*b>1,a>1&&b>1)	3.2.0 does not find it	True
+Refine(a/b>0,a>0&&b>0)	3.2.0 does not find it	True
+Refine(a/b>1,a>b&&b>0)	3.2.0 does not find it	True
+Refine(x^y>0,x>0&&Element(y,Reals))	3.2.0 does not find it	True
+Refine(E^x>1,x>0)	3.2.0 does not find it	True
+Refine(Cosh(x)>=1,Element(x,Reals))	3.2.0 does not find it	True
+Refine(Tanh(x)<1,Element(x,Reals))	3.2.0 does not find it	True
+Refine(ArcTan(x)>0,x>0)	3.2.0 does not find it	True
+Refine(n!,n==3)	3.2.0 does not find it	6
+Refine(n!>0,Element(n,Integers)&&n>=0)	3.2.0 does not find it	True
+Refine(Abs(x^2-1),x>1)	more follows from what is assumed	-1+x^2
+Refine(Abs(x^2-1),0<x<1)	more follows from what is assumed	1-x^2
+Refine(Sqrt(x)*Sqrt(y),x<0&&y<0)	3.2.0 stops there	-Sqrt(x*y)
+Refine(Sqrt(-x),x<0)	3.2.0 stops there	Sqrt(-x)
+Refine((-x)^(1/3),x>0)	3.2.0 does not find it	(-1)^(1/3)*x^(1/3)
+Element(E+1,Algebraics)	more is known about this number	False
+Element(Sqrt(2)+2^(1/3),Algebraics)	more is known about this number	True
+Element({x,y},Reals)	more is known about this number	(x|y)∈Reals
+Element(-7,Primes)	prime numbers are above 0	False
+Element(E^(10^10),Integers)	more is known about this number	False
+Element(1/3,PositiveReals)	more is known about this number	True
+Element(-3,NegativeIntegers)	more is known about this number	True
+Element(0,NonNegativeIntegers)	more is known about this number	True
+Element(0,PositiveIntegers)	more is known about this number	False
+Assuming(x>0&&y<0,Refine(Sqrt(x^2*y^2)))	more follows from what is assumed	-x*y
+Assuming(x>0,$Assumptions)	told as one statement	x>0
+Assuming(x>0,Assuming(y>0,$Assumptions))	told as one statement	y>0&&x>0
+Assuming(n>2,Simplify(Sign(n-1)))	more follows from what is assumed	1
+Refine(x^(2^63-1)>0,x>0)	more follows from what is assumed	True
+Refine(Mod(10^30*n,2),Element(n,Integers))	more follows from what is assumed	0
+Refine(Floor(x/10^50),0<x<1)	more follows from what is assumed	0
+Refine(E^(10^10*x)>1,x>0)	more follows from what is assumed	True
+Piecewise({{a,x>0},{a,x<0}},b)	neighbours with the same value are one	Piecewise({{a,x>0||x<0}},b)
+PiecewiseExpand(Max(x,0))	3.2.0 does not find it	Piecewise({{0,x<=0}},x)
+PiecewiseExpand(Min(x,y))	3.2.0 does not find it	Piecewise({{x,x-y<=0}},y)
+PiecewiseExpand(Max(x,y,z))	3.2.0 does not find it	Piecewise({{x,x-y>=0&&x-z>=0},{y,x-y<0&&y-z>=0}},z)
+PiecewiseExpand(UnitTriangle(x))	3.2.0 does not find it	Piecewise({{1-Abs(x),-1<=x<=1}},0)
+PiecewiseExpand(x*UnitStep(x)-x*UnitStep(x-1))	the same cases in another order	Piecewise({{x,0<=x<1}},0)
+PiecewiseExpand(Ramp(x-1)^2)	the same cases in another order	Piecewise({{(1-x)^2,x>=1}},0)
+D(Piecewise({{x^2,x<0},{x,x>0}}),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{2*x,x<0},{1,x>0}},Indeterminate)
+D(Piecewise({{x^2,x<=0},{x^3,x>0}}),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{2*x,x<0},{0,x==0}},3*x^2)
+D(Ramp(x),x)	3.2.0 does not know this slope	Piecewise({{0,x<0},{1,x>0}},Indeterminate)
+D(Max(x,1),x)	the same in another order	Derivative(0,1)[Max][1,x]
+Integrate(Piecewise({{x,x<1}},2-x),{x,0,2})	what 3.2.0 says jumps where a case ends, and the area is that of all pieces	1
+Integrate(Piecewise({{1,x>0}},0),x)	the same in another form	Piecewise({{0,x<=0}},x)
+Integrate(Max(x,1-x),{x,0,1})	3.2.0 does not find it	3/4
+Integrate(Abs(x-1),{x,0,3})	3.2.0 does not find it	5/2
+Integrate(UnitStep(x-1),{x,0,3})	3.2.0 does not find it	2
+Integrate(UnitStep(x-a)*x,{x,0,1})	3.2.0 does not find it	1/2*(1-a^2)*UnitStep(1-a)+1/2*a^2*UnitStep(-a)
+Integrate(Ramp(x),{x,-1,2})	3.2.0 does not find it	2
+Integrate(UnitBox(x),{x,-Infinity,Infinity})	3.2.0 does not find it	1
+Integrate(UnitTriangle(x),{x,-Infinity,Infinity})	3.2.0 does not find it	1
+Integrate(Boole(x^2<2),{x,-3,3})	3.2.0 does not find it	2*Sqrt(2)
+Limit(UnitStep(x),x->0,Direction->1)	the limit comes from the side that is asked for, whatever the value at the place is	0
+UnitBox(1/2)	3.2.0 does not know this function	1
+UnitBox(0.6)	3.2.0 does not know this function	0.0
+UnitBox(1/3,1/4)	3.2.0 does not know this function	1
+UnitBox(x)	3.2.0 does not know this function	UnitBox(x)
+SquareWave(1/4)	3.2.0 does not know this function	1
+SquareWave(3/4)	3.2.0 does not know this function	-1
+SquareWave(0.3)	3.2.0 does not know this function	1
+TriangleWave(1/4)	3.2.0 does not know this function	1
+TriangleWave(1/3)	3.2.0 does not know this function	2/3
+TriangleWave(0.3)	3.2.0 does not know this function	0.8
+SquareWave(x)	3.2.0 does not know this function	SquareWave(x)
+FunctionExpand(Sin(24*Degree))	the same in another form	Sqrt(7+Sqrt(5)-Sqrt(30+6*Sqrt(5)))/4
+FunctionExpand(Sin(Pi/32))	the same in another form	Sqrt(1/2-Sqrt(1/2+Sqrt(1/2+1/(2*Sqrt(2)))/2)/2)
+FunctionExpand(Cos(ArcSin(x)))	the same in another form	Sqrt(1-x)*Sqrt(1+x)
+FunctionExpand(Sin(ArcCos(x)))	the same in another form	Sqrt(1-x)*Sqrt(1+x)
+FunctionExpand(Sqrt(1-x^2))	3.2.0 does not find it	Sqrt(1-x)*Sqrt(1+x)
+FunctionExpand(HarmonicNumber(1/2))	the same in another form	2-Log(4)
+FunctionExpand(BesselY(3/2,x))	the same in another form	(Sqrt(2/Pi)*(-Cos(x)-x*Sin(x)))/x^(3/2)
+FunctionExpand(JacobiP(2,a,b,x))	the same in another form	1/8*(1+b)*(2+b)*(1-x)^2+1/4*(2+a)*(2+b)*(-1+x)*(1+x)+1/8*(1+a)*(2+a)*(1+x)^2
+FunctionExpand(Hypergeometric1F1(1,2,z))	the same in another form	(2*E^(z/2)*Sinh(z/2))/z
+FunctionExpand(Fibonacci(n))	the same in another form	((1/2*(1+Sqrt(5)))^n-(2/(1+Sqrt(5)))^n*Cos(n*Pi))/Sqrt(5)
+FunctionExpand(LucasL(n))	the same in another form	(1/2*(1+Sqrt(5)))^n+(2/(1+Sqrt(5)))^n*Cos(n*Pi)
+FunctionDomain(Log(Log(x)),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x>1
+FunctionDomain(Sqrt(1-x^2),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	-1<=x<=1
+FunctionDomain(Sqrt(x-1)/(x-3),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	1<=x<3||x>3
+FunctionDomain(ArcSin(2*x),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	-1/2<=x<=1/2
+FunctionDomain(x^x,x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	(x∈Integers&&x<=-1)||x>0
+FunctionDomain(5,x)	3.2.0 does not find it	True
+FunctionRange(x^3,x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	True
+FunctionRange(E^x,x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>0
+FunctionRange(1/x,x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<0||y>0
+FunctionRange(Log(x),x,y)	3.2.0 does not find it	True
+FunctionRange(ArcTan(x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	-Pi/2<y<Pi/2
+FunctionRange(Sin(x)+Cos(x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	-Sqrt(2)<=y<=Sqrt(2)
+FunctionRange(5,x,y)	3.2.0 does not find it	y==5
+FunctionRange({x^2,x>1},x,y)	3.2.0 does not find it	y>1
+FunctionRange(Floor(x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y∈Integers
+FunctionRange(1/(1+x^2),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	0<y<=1
+FunctionRange(Tanh(x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	-1<y<1
+FunctionRange(x+1/x,x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<=-2||y>=2
+FunctionPeriod(Sin(x)^2,x)	the smallest step	Pi
+FunctionPeriod(Abs(Sin(x)),x)	the smallest step	Pi
+FunctionContinuous(1/x,x)	3.2.0 does not find it	False
+FunctionContinuous({1/x,x>0},x)	3.2.0 does not find it	True
+FunctionContinuous(Piecewise({{-x,x<0}},x),x)	3.2.0 does not find it	True
+FunctionContinuous(Piecewise({{1,x<0}},x),x)	3.2.0 does not find it	False
+FunctionContinuous({Floor(x),0<x<1},x)	3.2.0 does not find it	True
+FunctionContinuous({Floor(x),0<x<2},x)	3.2.0 does not find it	False
+FunctionContinuous(Abs(x),x)	3.2.0 does not find it	True
+FunctionContinuous(Tan(x),x)	3.2.0 does not find it	False
+FunctionContinuous({Tan(x),0<x<1},x)	3.2.0 does not find it	True
+FunctionContinuous(Sqrt(x^2+1),x)	3.2.0 does not find it	True
+FunctionMonotonicity(x^3,x)	3.2.0 does not know this function	1
+FunctionMonotonicity(x^2,x)	3.2.0 does not know this function	Indeterminate
+FunctionMonotonicity({x^2,x>0},x)	3.2.0 does not know this function	1
+FunctionMonotonicity(-E^x,x)	3.2.0 does not know this function	-1
+FunctionMonotonicity(5,x)	3.2.0 does not know this function	0
+FunctionMonotonicity(x+Sin(x),x)	3.2.0 does not know this function	1
+FunctionConvexity(x^2,x)	3.2.0 does not know this function	1
+FunctionConvexity(E^x,x)	3.2.0 does not know this function	1
+FunctionConvexity(x^3,x)	3.2.0 does not know this function	Indeterminate
+FunctionConvexity({Log(x),x>0},x)	3.2.0 does not know this function	-1
+Refine(((-a)^2)^(1/4),Element(a,Reals))	the same in another form	Sqrt(Abs(a))
+Refine(((-a+y)^2)^(1/4)+Log(Abs(y/a^2)),Element(a,Reals)&&-2<=y<=0&&a+y>0)	3.2.0 does not find it	Sqrt(a-y)+Log(-y/a^2)
+Refine(((-b-x)^2)^(1/4)+((x/b^2)^2)^(1/4),b==4/2&&x>=0)	more follows from what is assumed	Sqrt(x)/2+Sqrt(2+x)
+Refine(((-x-y)^2)^(1/4),x<-2&&y<-2&&x>y)	more follows from what is assumed	Sqrt(-x-y)
+Refine(((-y)^2)^(1/4)+Arg(a*y),a>0&&Element(y,Reals)&&y!=0&&a*y>0)	the same in another form	Sqrt(Abs(y))
+Refine(((a*b)^2)^(1/4)+Log(Abs(a^2-1)),-1<a<=2&&b>0)	more follows from what is assumed	(a^2*b^2)^(1/4)+Log(Abs(-1+a^2))
+Refine(((a+1)^2)^(1/4),b==3&&a<-2&&b>a)	more follows from what is assumed	Sqrt(-1-a)
+Refine(((a-2)^2)^(1/4),b>3&&a>0)	more follows from what is assumed	Sqrt(Abs(2-a))
+Refine(((a^2+1)^2)^(1/4)+Log(Abs(-a)),a<=0)	more follows from what is assumed	Sqrt(1+a^2)+Log(-a)
+Refine(((a^2-4)^2)^(1/4)*Max(y/y^2,1),a<=0&&Element(y,Reals)&&a+y>0)	more follows from what is assumed	Sqrt(Abs(4-a^2))*Max(1,1/y)
+Refine(((a^2-4)^2)^(1/4),a>0&&b<=0)	more follows from what is assumed	Sqrt(Abs(4-a^2))
+Refine(((a^2-4)^2)^(1/4),a>3&&y<0)	more follows from what is assumed	Sqrt(-4+a^2)
+Refine(((a^3)^2)^(1/4),-3<=a<=0)	more follows from what is assumed	(-a)^(3/2)
+Refine(((b)^2)^(1/4)*Min(b/b^2,2*b),b<-1)	more follows from what is assumed	2*Sqrt(-b)*b
+Refine(((b)^2)^(1/4)+Sign(b),Element(b,Reals)&&b!=0)	the same in another form	Sqrt(Abs(b))+Sign(b)
+Refine(((b)^2)^(1/4),Element(b,Reals)&&b!=0)	3.2.0 does not find it	Sqrt(Abs(b))
+Refine(((b)^2)^(1/4),b<=0)	3.2.0 does not find it	Sqrt(-b)
+Refine(((b+1)^2)^(1/4)*Sqrt(b^2*(b^2-4)),b>=0)	more follows from what is assumed	b*Sqrt(1+b)*Sqrt(-4+b^2)
+Refine(((b/a^2)^2)^(1/4)*Sqrt((2*b-1)^2),-3<=a<=0&&b>0)	more follows from what is assumed	(-Sqrt(b)*Abs(1-2*b))/a
+Refine(((b/a^2)^2)^(1/4),-3<b<-2&&a<-1)	more follows from what is assumed	-Sqrt(-b)/a
+Refine(((b^2)^2)^(1/4)+Abs(b^2),b==1)	more follows from what is assumed	2
+Refine(((b^2+1)^2)^(1/4)*((b/b^2)^2)^(1/4),b<=0)	more follows from what is assumed	Sqrt(1+b^2)/Sqrt(-b)
+Refine(((b^4)^2)^(1/4)*Sqrt((x*b)^2),Element(x,Reals)&&x!=0&&b<=0)	more follows from what is assumed	-b^3*Abs(x)
+Refine(((x)^2)^(1/4),Element(x,Reals))	3.2.0 does not find it	Sqrt(Abs(x))
+Refine(((x+3)^2)^(1/4),y>0&&Element(x,Reals)&&x!=0&&y+x>0)	more follows from what is assumed	Sqrt(Abs(3+x))
+Refine(((x+a)^2)^(1/4),x<-3&&Element(a,Reals)&&a!=0)	more follows from what is assumed	Sqrt(Abs(a+x))
+Refine(((x/x^2)^2)^(1/4)+Max(x^2,3),2<x<=5)	more follows from what is assumed	1/Sqrt(x)+x^2
+Refine(((x^2+1)^2)^(1/4),x<-3&&y>1&&x*y>0)	the same in another form	((1+x^2)^2)^(1/4)
+Refine(((x^2-1)^2)^(1/4)+Sqrt(x^2*(x-1)),2<x<=5)	more follows from what is assumed	Sqrt(-1+x)*x+Sqrt(-1+x^2)
+Refine(((x^2-1)^2)^(1/4),b<=0&&2<x<5)	more follows from what is assumed	Sqrt(-1+x^2)
+Refine(((y)^2)^(1/4)*Sqrt(y^2*(y^2-4)),y<-1)	more follows from what is assumed	-Sqrt(-y)*y*Sqrt(-4+y^2)
+Refine(((y/b^2)^2)^(1/4),-2<=b<1&&y<-3)	the same in another form	Sqrt(-y)/Abs(b)
+Refine(((y/y^2)^2)^(1/4),Element(y,Reals)&&y!=0)	more follows from what is assumed	1/Sqrt(Abs(y))
+Refine(Abs(-b)*((b^2-1)^2)^(1/4),1<b<2&&y<=0)	more follows from what is assumed	b*Sqrt(-1+b^2)
+Refine(Abs(-y),y<=0)	more follows from what is assumed	-y
+Refine(Abs(2*a-1)*Max(-x,4/3),x<=0&&0<a<=2)	the same in another form	Abs(-1+2*a)*Max(4/3,-x)
+Refine(Abs(a/a^2)*Min(a+2,a/y^2),y>3&&a>=0&&y>a)	more follows from what is assumed	1/y^2
+Refine(Abs(a^2-4),b>1&&a==-3)	more follows from what is assumed	5
+Refine(Abs(b+1),a<0&&b<-1)	more follows from what is assumed	-1-b
+Refine(Abs(b^2-1)*Sqrt(b^2*(y*b)),y>0&&1<b<3&&y*b>0)	more follows from what is assumed	(-1+b^2)*Sqrt(b^3*y)
+Refine(Abs(b^2-4)*Sqrt(x^2*(2*b+2*x)),Element(b,Reals)&&x<-1)	more follows from what is assumed	-x*Sqrt(2*b+2*x)*Abs(-4+b^2)
+Refine(Abs(b^4),b==3)	more follows from what is assumed	81
+Refine(Abs(x+b)+Im(x*b),Element(x,Reals)&&x!=0&&b==5/2)	the same in another form	Abs(5/2+x)
+Refine(Abs(y-1)*Sign(y^2-1),Element(y,Reals))	more follows from what is assumed	-Abs(-1+y)*Sign(1-y^2)
+Refine(Arg(b^2),a<=0&&b>=0)	3.2.0 does not find it	0
+Refine(Arg(x+b),x<=0&&b==1&&x+b>0)	more follows from what is assumed	0
+Refine(Arg(x/b^2),Element(x,Reals)&&b>2&&x*b>0)	3.2.0 does not find it	0
+Refine(Arg(y^2-1)*Min(y^2,y/y^2),y==5/3)	more follows from what is assumed	0
+Refine(Arg(y^4)+Conjugate(y^2),y>3&&b<0)	more follows from what is assumed	y^2
+Refine(Ceiling(a+2)+((2*a+2*b)^2)^(1/4),Element(a,Reals)&&b<0)	more follows from what is assumed	2+Sqrt(Abs(2*a+2*b))+Ceiling(a)
+Refine(Ceiling(b)+Min(b*y,b/y^2),b<-3&&y<-1)	3.2.0 does not find it	b/y^2+Ceiling(b)
+Refine(Ceiling(b)+Sqrt(x^2*(x)),-2<b<=-1&&2<x<5)	more follows from what is assumed	-1+x^(3/2)
+Refine(Conjugate(-a)*Sqrt((a*b)^2),a<=0&&Element(b,Reals)&&a>b)	more follows from what is assumed	-a^2*b
+Refine(Conjugate(-y)*((a+2)^2)^(1/4),Element(a,Reals)&&y<-3)	more follows from what is assumed	-y*Sqrt(Abs(2+a))
+Refine(Conjugate(2*y-1)*Min(-y,y+3),y==-5/2&&x==-1&&y+x>0)	the same in another form	(-1+2*Conjugate(y))*Min(-y,3+y)
+Refine(Conjugate(b^2-1)*Sqrt((b^3)^2),b<=0)	more follows from what is assumed	b^3*(1-b^2)
+Refine(Conjugate(y+2*a)*Conjugate(y+2*a),0<=y<3&&Element(a,Reals)&&y>a)	more follows from what is assumed	(2*a+y)^2
+Refine(Conjugate(y/y^2)+Log(Abs(y*a)),y>0&&a<0&&y*a>0)	the same in another form	1/Conjugate(y)+Log(Abs(a*y))
+Refine(Conjugate(y^2-1)+Ceiling(2*y),b<-2&&-2<y<=-1)	more follows from what is assumed	-1+y^2+Ceiling(2*y)
+Refine(Floor(2*b)+Sqrt(b^2*(b-2)),b>2)	more follows from what is assumed	Sqrt(-2+b)*b+Floor(2*b)
+Refine(Floor(2*x)*Min(x/x^2,2-x),x<-2)	more follows from what is assumed	Floor(2*x)/x
+Refine(Floor(2-a)+Max(-y,0),Element(a,Reals)&&y<=0&&a*y>0)	more follows from what is assumed	2-y-Ceiling(a)
+Refine(Floor(a)+Sign(a),a<=0)	more follows from what is assumed	Floor(a)+Sign(a)
+Refine(Floor(a),y>=0&&-2<a<-1)	3.2.0 does not find it	-2
+Refine(Floor(y-1)+((y)^2)^(1/4),y<-1)	more follows from what is assumed	-1+Sqrt(-y)+Floor(y)
+Refine(Im(3-x)+Max(x/x^2,-5/2),x>0)	more follows from what is assumed	1/x
+Refine(Im(a^2-1),1<x<=2&&a<0&&x*a>0)	the same in another form	Im(a^2)
+Refine(Im(x),Element(x,Reals)&&x!=0&&-2<=y<=0)	3.2.0 does not find it	0
+Refine(Log(Abs(-a))+((a^2-1)^2)^(1/4),a==-1)	more follows from what is assumed	0
+Refine(Log(Abs(-a)),a<=0)	more follows from what is assumed	Log(-a)
+Refine(Log(Abs(2*a)),1<x<=3&&a==-1)	more follows from what is assumed	Log(2)
+Refine(Log(Abs(2*x-y))+Min(-y,3-y),x>3&&y==3)	more follows from what is assumed	-3+Log(-3+2*x)
+Refine(Log(Abs(a)),0<=a<2)	3.2.0 does not find it	Log(a)
+Refine(Log(Abs(a-1)),a==3)	more follows from what is assumed	Log(2)
+Refine(Log(Abs(a/a^2))+Log(Abs(b-a)),b==-4&&-3<=a<-2)	more follows from what is assumed	-Log(-a)+Log(4+a)
+Refine(Log(Abs(b)),0<b<=3)	3.2.0 does not find it	Log(b)
+Refine(Log(Abs(b/b^2))+Abs(b),a<=0&&b<-1)	more follows from what is assumed	-b-Log(-b)
+Refine(Log(Abs(b^2+1))+Sqrt((2*b+a)^2),b==4&&-2<=a<0)	more follows from what is assumed	8+a+Log(17)
+Refine(Log(Abs(x))*UnitStep(x),-2<=x<-1)	3.2.0 does not find it	0
+Refine(Log(Abs(x)),0<x<=1)	3.2.0 does not find it	Log(x)
+Refine(Log(Abs(x^2)),Element(x,Reals)&&x!=0)	the same in another form	2*Log(Abs(x))
+Refine(Log(Abs(x^2)),x==2/3&&y<=0)	the same in another form	-2*Log(3/2)
+Refine(Log(Abs(x^2-1))*Re(y^2-1),x>=0&&2<=y<4&&x*y>0)	more follows from what is assumed	(-1+y^2)*Log(Abs(-1+x^2))
+Refine(Log(Abs(x^2-1)),x>2&&Element(y,Reals))	more follows from what is assumed	Log(-1+x^2)
+Refine(Log(Abs(y))*Log(Abs(y^2)),Element(y,Reals)&&y!=0)	more follows from what is assumed	2*Log(Abs(y))^2
+Refine(Log(Abs(y))+Floor(2*y-1),y<=0)	more follows from what is assumed	-1+Floor(2*y)+Log(-y)
+Refine(Log(Abs(y-1)),y>2)	more follows from what is assumed	Log(-1+y)
+Refine(Log(Abs(y/y^2))*Max(2*y-1,5/3),y>1)	the same in another form	-Log(y)*Max(5/3,-1+2*y)
+Refine(Log(Abs(y^2-4))*((y/y^2)^2)^(1/4),y<0)	more follows from what is assumed	Log(Abs(-4+y^2))/Sqrt(-y)
+Refine(Max(-a,3/2)+Re(2*a),a==-1)	more follows from what is assumed	-1/2
+Refine(Max(-a-b,-4),a<=0&&0<b<1)	3.2.0 does not find it	-a-b
+Refine(Max(-b+2*y,-3),b>=0&&-3<y<-2)	3.2.0 does not find it	-3
+Refine(Max(-b,5/2)*Max(b^2-1,-3/2),b==-4/2&&a<0)	more follows from what is assumed	15/2
+Refine(Max(-b-a,0),-2<=b<=1&&Element(a,Reals)&&a!=0)	the same in another form	Max(0,-a-b)
+Refine(Max(-x,-2),Element(x,Reals))	3.2.0 does not find it	Max(-2,-x)
+Refine(Max(-x,-5/2),x==4/3)	the same in another form	-4/3
+Refine(Max(2*a+2*b,-1),a>0&&b>0&&a*b>0)	the same in another form	2*a+2*b
+Refine(Max(2*a-x,1/3)+((2*a-x)^2)^(1/4),a>=0&&x<-3)	more follows from what is assumed	2*a+Sqrt(2*a-x)-x
+Refine(Max(2*b,-4)*Min(b^4,b/b^2),b<-1)	more follows from what is assumed	Max(-4,2*b)/b
+Refine(Max(2*x+2*b,-1),Element(x,Reals)&&x!=0&&b>0)	the same in another form	Max(-1,2*b+2*x)
+Refine(Max(2*x-1,1/2),x>=0)	the same in another form	Max(1/2,-1+2*x)
+Refine(Max(2*y,0)*Min(y,y),y<=0)	more follows from what is assumed	0
+Refine(Max(a,-2)*Max(a^4,-4),a>=0)	more follows from what is assumed	a^5
+Refine(Max(a,-4)+UnitStep(a),a<0)	the same in another form	Max(-4,a)
+Refine(Max(a^2,4),a<-2)	3.2.0 does not find it	a^2
+Refine(Max(a^2-4,-2)+Sqrt(a^2*(a)),-2<a<=1)	the same in another form	Sqrt(a^3)+Max(-2,-4+a^2)
+Refine(Max(a^3,3),Element(a,Reals)&&a!=0)	3.2.0 does not find it	Max(3,a^3)
+Refine(Max(a^4,3),b<=0&&Element(a,Reals))	3.2.0 does not find it	Max(3,a^4)
+Refine(Max(a^4,4)+Max(a/a^2,4),-3<=a<=-2&&b>1)	more follows from what is assumed	4+a^4
+Refine(Max(b+3,-1)*Log(Abs(b)),b==-1)	more follows from what is assumed	0
+Refine(Max(b+y,1),-1<b<2&&1<y<2)	3.2.0 does not find it	Max(1,b+y)
+Refine(Max(b/b^2,-2/3),b<-2)	more follows from what is assumed	1/b
+Refine(Max(b/b^2,-4),-3<a<-1&&1<b<2)	more follows from what is assumed	1/b
+Refine(Max(b^2-4,-2),b<=0)	the same in another form	Max(-2,-4+b^2)
+Refine(Max(x*a,5/3)+Max(x,-4),-2<x<1&&Element(a,Reals))	the same in another form	x+Max(5/3,a*x)
+Refine(Max(x,-4),x<=0)	3.2.0 does not find it	Max(-4,x)
+Refine(Max(x^2,3)+Conjugate(x+3),x<-3&&-3<=b<0)	more follows from what is assumed	3+x+x^2
+Refine(Max(y+2,2)*((a*y)^2)^(1/4),0<=a<1&&y>0)	more follows from what is assumed	(a^2*y^2)^(1/4)*(2+y)
+Refine(Max(y,3),y>0)	3.2.0 does not find it	Max(3,y)
+Refine(Max(y/y^2,-1/3)+Max(a^2-4,1/3),Element(a,Reals)&&Element(y,Reals))	the same in another form	Max(-1/3,1/y)+Max(1/3,-4+a^2)
+Refine(Max(y^2+1,-2)+Sqrt((2*a+y)^2),Element(a,Reals)&&a!=0&&-2<=y<-1&&a*y>0)	more follows from what is assumed	1+y^2+Abs(2*a+y)
+Refine(Max(y^2,0),y>0)	3.2.0 does not find it	y^2
+Refine(Max(y^2-1,1/2),0<y<=1)	more follows from what is assumed	1/2
+Refine(Max(y^2-4,1/3),1<y<2&&x>=0&&y>x)	more follows from what is assumed	1/3
+Refine(Max(y^3,-5/2)*Sign(2*y-1),b==2/3&&y==-3)	more follows from what is assumed	5/2
+Refine(Max(y^3,2)*Re(x/x^2),Element(x,Reals)&&y>3&&x>y)	more follows from what is assumed	y^3/x
+Refine(Min(-a+2*x,a-2)+Max(a*x,5/2),Element(a,Reals)&&x>0&&a*x>0)	the same in another form	Max(5/2,a*x)+Min(-2+a,-a+2*x)
+Refine(Min(-a+b,1-b),0<=a<2&&b<-1)	3.2.0 does not find it	-a+b
+Refine(Min(2*b-1,b),-3<=b<0)	more follows from what is assumed	-1+2*b
+Refine(Min(2*x,1-x)*Floor(-x),Element(x,Reals)&&x!=0)	the same in another form	-Ceiling(x)*Min(1-x,2*x)
+Refine(Min(2*y+b,y)+Abs(b),y<-2&&b<0)	more follows from what is assumed	2*y
+Refine(Min(a*x,-x),a>=0&&x<-3)	3.2.0 does not find it	a*x
+Refine(Min(a,2*a),-2<=a<0)	3.2.0 does not find it	2*a
+Refine(Min(a,a^2-4)*((a)^2)^(1/4),2<=a<4)	more follows from what is assumed	Sqrt(a)*Min(a,-4+a^2)
+Refine(Min(a/a^2,2*a-1)+Max(a+3,-1/2),Element(a,Reals)&&a!=0)	the same in another form	Max(-1/2,3+a)+Min(1/a,-1+2*a)
+Refine(Min(a/y^2,2*y-1)*Sqrt(a^2*(y^2+1)),y==2/3&&Element(a,Reals)&&a!=0)	more follows from what is assumed	1/3*Sqrt(13)*Abs(a)*Min(1/3,9/4*a)
+Refine(Min(a^2+1,a-3)+Min(a^2-1,a/a^2),a>=0)	more follows from what is assumed	-3+a+Min(1/a,-1+a^2)
+Refine(Min(a^3,a^2-4),a<-2)	more follows from what is assumed	a^3
+Refine(Min(b*a,a^2-4)*Sqrt((-b+a)^2),b<-3&&a>0&&b*a>0)	the same in another form	Sqrt((a-b)^2)*Min(-4+a^2,a*b)
+Refine(Min(b,b)*((b+3)^2)^(1/4),b<-2)	more follows from what is assumed	b*Sqrt(Abs(3+b))
+Refine(Min(b-3,b^2+1),b>0)	more follows from what is assumed	-3+b
+Refine(Min(b^2,b^2-1),b<0)	more follows from what is assumed	-1+b^2
+Refine(Min(x*b,b^4)+Sqrt((x*b)^2),x<=0&&-2<b<0)	more follows from what is assumed	b*x+Min(b^4,b*x)
+Refine(Min(x^2,1-x),x<-1&&a<-2)	3.2.0 does not find it	Min(1-x,x^2)
+Refine(Min(x^2-4,a*x),Element(a,Reals)&&a!=0&&Element(x,Reals))	the same in another form	Min(a*x,-4+x^2)
+Refine(Min(x^4,x^2-1)*Floor(2*x),1<x<4&&b==3)	more follows from what is assumed	(-1+x^2)*Floor(2*x)
+Refine(Min(y*b,y/b^2)+Max(y+b,-2),y>0&&b==-1&&y>b)	more follows from what is assumed	-1
+Refine(Min(y+2,x^3),y<=0&&x>0)	the same in another form	Min(x^3,2+y)
+Refine(Min(y,y^3)+Min(y^2,y),Element(y,Reals)&&y!=0)	the same in another form	Min(y,y^2)+Min(y,y^3)
+Refine(Min(y^2-1,y/b^2)*Arg(y+1),y>0&&b>=0)	more follows from what is assumed	0
+Refine(Min(y^3,y),y>0)	3.2.0 does not find it	Min(y,y^3)
+Refine(Re(b^2+1)*Sqrt(b^2*(b/b^2)),Element(b,Reals))	the same in another form	Sqrt(b)*(1+b^2)
+Refine(Re(y+a)+((y)^2)^(1/4),-3<=y<-2&&a>0&&y*a>0)	the same in another form	(y^2)^(1/4)+Re(a+y)
+Refine(Re(y-a)+Sqrt(y^2*(-y-a)),y<=0&&-2<=a<=1&&y*a>0)	more follows from what is assumed	-a+y-Sqrt(-a-y)*y
+Refine(Re(y^2+1)*Log(Abs(x-3)),Element(y,Reals)&&y!=0&&-3<=x<=-1)	more follows from what is assumed	(1+y^2)*Log(3-x)
+Refine(Round(-y),y==4)	more follows from what is assumed	-4
+Refine(Round(3-a)*Max(a^2-4,0),a>=0)	the same in another form	Max(0,-4+a^2)*Round(3-a)
+Refine(Round(a)*Sqrt(a^2*(a)),a==-3)	more follows from what is assumed	-I*9*Sqrt(3)
+Refine(Round(a+1)+Sqrt(a^2*(3-y)),a==4/3&&y>0)	more follows from what is assumed	2+4/3*Sqrt(3-y)
+Refine(Round(b+1)*Sqrt(b^2*(b^2-1)),1<b<4)	more follows from what is assumed	b*Sqrt(-1+b^2)*Round(1+b)
+Refine(Round(b+3)*((b)^2)^(1/4),b<-3)	more follows from what is assumed	Sqrt(-b)*Round(3+b)
+Refine(Round(x+1)+Max(x^2-1,-2),Element(x,Reals)&&b>0)	more follows from what is assumed	-1+x^2+Round(1+x)
+Refine(Round(y)*Log(Abs(x+2)),-1<x<0&&y==2)	more follows from what is assumed	2*Log(2+x)
+Refine(Sign(a*y)+Sqrt(y^2*(2*y-1)),a>=0&&y>=0)	what 3.2.0 says does not hold for all numbers that fulfil the assumption	y*Sqrt(-1+2*y)+Sign(a*y)
+Refine(Sign(a^4),a<=0)	what 3.2.0 says does not hold for all numbers that fulfil the assumption	Sign(a)^4
+Refine(Sign(b)+Sqrt((b)^2),Element(b,Reals))	more follows from what is assumed	Abs(b)+Sign(b)
+Refine(Sign(b),b<=0)	more follows from what is assumed	Sign(b)
+Refine(Sign(b-3)*Min(x^4,b^2-1),b>0&&-1<=x<=1&&b+x>0)	more follows from what is assumed	-Min(-1+b^2,x^4)*Sign(3-b)
+Refine(Sign(b^4)*Sqrt(b^2*(b/b^2)),-2<b<=0)	the same in another form	I*Sqrt(-b)*Sign(b)^4
+Refine(Sign(x),Element(x,Reals)&&x!=0)	more follows from what is assumed	Sign(x)
+Refine(Sign(x^2-1)*Min(x,x^2-1),x>0)	more follows from what is assumed	-Min(x,-1+x^2)*Sign(1-x^2)
+Refine(Sign(x^4)+UnitStep(x),x>=0)	what 3.2.0 says does not hold for all numbers that fulfil the assumption	1+Sign(x)^4
+Refine(Sqrt((1-y)^2)*Log(Abs(x+y)),-3<x<=-2&&2<y<=3)	3.2.0 does not find it	(-1+y)*Log(Abs(x+y))
+Refine(Sqrt((2*a+2*x)^2),Element(a,Reals)&&a!=0&&x<0)	the same in another form	Abs(2*a+2*x)
+Refine(Sqrt((2-b)^2),b==-5/3)	the same in another form	11/3
+Refine(Sqrt((2-y)^2),-1<a<1&&y<=0)	more follows from what is assumed	2-y
+Refine(Sqrt((3-a)^2)+Sqrt(a^2*(x/a^2)),1<=a<3&&x<=0)	more follows from what is assumed	3-a+I*Sqrt(-x)
+Refine(Sqrt((a*x)^2),a>0&&x<0&&a*x>0)	the same in another form	Sqrt(a^2*x^2)
+Refine(Sqrt((a+1)^2),x<=0&&a==-4)	more follows from what is assumed	3
+Refine(Sqrt((a-1)^2)+Round(x+2),1<a<=3&&Element(x,Reals)&&x!=0)	more follows from what is assumed	-1+a+Round(2+x)
+Refine(Sqrt((a/b^2)^2),0<=a<2&&Element(b,Reals)&&b!=0&&a>b)	more follows from what is assumed	a/b^2
+Refine(Sqrt((a^2-1)^2)+Sqrt(a^2*(a)),-1<a<=0)	more follows from what is assumed	1-a^2+I*Sqrt(-a^3)
+Refine(Sqrt((a^2-4)^2)+((-a)^2)^(1/4),Element(a,Reals))	the same in another form	Sqrt(Abs(a))+Abs(4-a^2)
+Refine(Sqrt((a^2-4)^2)+((-a)^2)^(1/4),a>2)	more follows from what is assumed	-4+Sqrt(a)+a^2
+Refine(Sqrt((b)^2)*Max(-b,-2/3),b>0)	the same in another form	b*Max(-2/3,-b)
+Refine(Sqrt((b*a)^2)+Abs(2*b-1),b==-2/3&&1<=a<=4&&b+a>0)	the same in another form	7/3+2/3*a
+Refine(Sqrt((b/b^2)^2)+Sqrt(b^2*(b^2-4)),b>0&&y==-1)	more follows from what is assumed	1/b+b*Sqrt(-4+b^2)
+Refine(Sqrt((b^2+1)^2)*Sqrt(b^2*(b)),2<b<=5)	more follows from what is assumed	b^(3/2)*(1+b^2)
+Refine(Sqrt((b^4)^2),b==2)	more follows from what is assumed	16
+Refine(Sqrt((x/x^2)^2),x==-4/2)	more follows from what is assumed	1/2
+Refine(Sqrt((x^2-4)^2),x<0)	more follows from what is assumed	Abs(4-x^2)
+Refine(Sqrt((y)^2),a==-2/3&&y==4)	the same in another form	4
+Refine(Sqrt((y+1)^2)+Min(-y-b,b+1),y<-2&&-2<b<-1)	more follows from what is assumed	b-y
+Refine(Sqrt((y/y^2)^2)*Max(y^2-1,-5/3),y>=0)	more follows from what is assumed	(-1+y^2)/y
+Refine(Sqrt((y/y^2)^2),y==-3)	more follows from what is assumed	1/3
+Refine(Sqrt((y^2+1)^2)*Sqrt((-y)^2),y>0)	the same in another form	y*(1+y^2)
+Refine(Sqrt(a^2*(-a)),a>0)	more follows from what is assumed	I*a^(3/2)
+Refine(Sqrt(a^2*(1-a))*Min(a,a-1),a<=0)	more follows from what is assumed	(1-a)^(3/2)*a
+Refine(Sqrt(a^2*(2*x)),Element(a,Reals)&&a!=0&&-2<=x<=0)	the same in another form	I*Sqrt(2)*Sqrt(-x)*Abs(a)
+Refine(Sqrt(a^2*(a)),a<=0)	the same in another form	I*Sqrt(-a^3)
+Refine(Sqrt(a^2*(a/b^2))+Min(b/a^2,a^2-4),a>0&&b>0)	more follows from what is assumed	a^(3/2)/b+Min(-4+a^2,b/a^2)
+Refine(Sqrt(a^2*(x)),x<0&&Element(a,Reals))	3.2.0 stops there	I*Sqrt(-x)*Abs(a)
+Refine(Sqrt(b^2*(-y+2*b))+Abs(y*b),y>3&&-2<b<0&&y>b)	the same in another form	-b*y-I*b*Sqrt(-2*b+y)
+Refine(Sqrt(b^2*(2*b-1))*Ceiling(2*b-1),-3<b<=0)	more follows from what is assumed	-I*Sqrt(1-2*b)*b*(-1+Ceiling(2*b))
+Refine(Sqrt(b^2*(b)),0<=b<1)	more follows from what is assumed	b^(3/2)
+Refine(Sqrt(b^2*(b+1)),b==0)	more follows from what is assumed	0
+Refine(Sqrt(b^2*(b/b^2))+Max(b^2,1/2),b<0)	3.2.0 stops there	I*Sqrt(-b)+Max(1/2,b^2)
+Refine(Sqrt(b^2*(b^2+1)),Element(b,Reals)&&b!=0&&a>0)	the same in another form	Sqrt(1+b^2)*Abs(b)
+Refine(Sqrt(b^2*(b^2-1))*Conjugate(2*a-1),Element(b,Reals)&&b!=0&&a>=0&&b+a>0)	the same in another form	(-1+2*a)*Sqrt(-1+b^2)*Abs(b)
+Refine(Sqrt(x^2*(2*x)),-1<=b<=2&&1<=x<=2)	more follows from what is assumed	Sqrt(2)*x^(3/2)
+Refine(Sqrt(x^2*(2*x)),x==5/3)	more follows from what is assumed	5/3*Sqrt(10/3)
+Refine(Sqrt(x^2*(b-1))*Sqrt(x^2*(b^3)),b>0&&x==4)	more follows from what is assumed	16*Sqrt(-1+b)*b^(3/2)
+Refine(Sqrt(x^2*(b^2-4))+Conjugate(x^3),b<0&&x<=0)	more follows from what is assumed	-Sqrt(-4+b^2)*x+x^3
+Refine(Sqrt(x^2*(x*a)),-1<x<=0&&Element(a,Reals)&&x*a>0)	what 3.2.0 says does not hold for all numbers that fulfil the assumption	Sqrt(a*x^3)
+Refine(Sqrt(x^2*(x/x^2))+Sqrt((x^3)^2),x==-5/2)	3.2.0 stops there	125/8+I*Sqrt(5/2)
+Refine(Sqrt(x^2*(x^2+1)),x>2&&y>=0)	the same in another form	x*Sqrt(1+x^2)
+Refine(Sqrt(x^2*(x^2-1))+Max(x,1/2),-2<=x<=-1)	more follows from what is assumed	1/2-x*Sqrt(-1+x^2)
+Refine(Sqrt(y^2*(-a))*Max(-y-a,2),y>0&&a>3)	more follows from what is assumed	I*2*Sqrt(a)*y
+Refine(Sqrt(y^2*(-y))*Sqrt(y^2*(y)),2<=y<5)	more follows from what is assumed	I*y^3
+Refine(Sqrt(y^2*(2*a-y))+Min(-a+y,-y),0<a<3&&Element(y,Reals))	the same in another form	Sqrt(2*a-y)*Abs(y)+Min(-y,-a+y)
+Refine(Sqrt(y^2*(2*y))*Max(y,1),y>0)	more follows from what is assumed	Sqrt(2)*y^(3/2)*Max(1,y)
+Refine(Sqrt(y^2*(b*y))*Log(Abs(2*y-1)),0<b<=1&&y==4/3&&b+y>0)	more follows from what is assumed	8/3*(Sqrt(b)*Log(5/3))/Sqrt(3)
+Refine(Sqrt(y^2*(y))*Min(y^2+1,y),y==-5/2)	more follows from what is assumed	-I*25/4*Sqrt(5/2)
+Refine(Sqrt(y^2*(y))*Sqrt(x^2*(y^3)),y<0&&x<=0)	more follows from what is assumed	-x*y^3
+Refine(Sqrt(y^2*(y)),-2<y<=-1)	the same in another form	I*Sqrt(-y^3)
+Refine(Sqrt(y^2*(y+a)),Element(y,Reals)&&y!=0&&Element(a,Reals))	the same in another form	Sqrt(a+y)*Abs(y)
+Refine(Sqrt(y^2*(y/y^2))*Sign(y/y^2),y<-1)	3.2.0 stops there	-I*Sqrt(-y)
+Refine(UnitStep(2*a+y),a==-2&&Element(y,Reals)&&a+y>0)	3.2.0 does not find it	UnitStep(-4+y)
+Refine(UnitStep(b),-3<b<-1)	3.2.0 does not find it	0
+Refine(UnitStep(x/x^2)+((2*x-1)^2)^(1/4),x==2)	more follows from what is assumed	1+Sqrt(3)
+Refine(UnitStep(x/x^2),-2<=x<=-1)	more follows from what is assumed	0
+Refine(UnitStep(x^4)+Round(3-x),0<=x<3&&y>0)	more follows from what is assumed	1+Round(3-x)
+Refine(-a+b<=2*b,a<=0&&b>=0)	the same in another form	-a+b<=2*b
+Refine(-a+x==0,-3<a<-2&&x>0&&a+x>0)	3.2.0 does not find it	False
+Refine(-a+y!=a,0<a<=3&&y>0)	more follows from what is assumed	-a+y!=a
+Refine(-a==0,a>0)	the same in another form	False
+Refine(-b==y+2,b<=0&&y>=0)	the same in another form	-b==2+y
+Refine(-x+b>=3-x,x==-3&&-1<=b<1&&x>b)	the same in another form	b-x>=3-x
+Refine(-x-b>-1,2<=x<=4&&b>0&&x+b>0)	more follows from what is assumed	False
+Refine(-x<0,x<=0)	the same in another form	False
+Refine(-x>0,-3<x<-1)	the same in another form	True
+Refine(-y<4,1<=y<2)	the same in another form	True
+Refine(-y==0,1<=y<3&&0<a<=3)	the same in another form	False
+Refine(2*a-1>=0,-3<a<=-1)	more follows from what is assumed	False
+Refine(2*a<-4/3,1<=a<3)	more follows from what is assumed	False
+Refine(2*a<-y,a==5/2&&y<=0)	more follows from what is assumed	y<-5
+Refine(2*a<0,a>=0)	the same in another form	False
+Refine(2*a==0,a<0)	the same in another form	False
+Refine(2*b!=0,-3<=b<-2)	the same in another form	True
+Refine(2*b!=0,0<=x<=2&&b>0)	the same in another form	True
+Refine(2*b+2*y>=0,-3<b<=-2&&y>0)	the same in another form	2*b+2*y>=0
+Refine(2*b-1<=1-b,Element(b,Reals)&&b!=0)	the same in another form	-1+2*b<=1-b
+Refine(2*b==0,b==2&&a>0)	the same in another form	False
+Refine(2*b>0,-2<b<=-1)	the same in another form	False
+Refine(2*b>=-a,-3<=a<-2&&0<b<2)	more follows from what is assumed	2*b>=-a
+Refine(2*x!=0,x>0)	the same in another form	True
+Refine(2*x+2*y<0,x<=0&&y<0)	more follows from what is assumed	True
+Refine(2*x<y+2,x>0&&y>2)	the same in another form	2*x<2+y
+Refine(2*y+2*x<=0,Element(y,Reals)&&x<0)	the same in another form	2*x+2*y<=0
+Refine(2*y-x==0,1<=y<=3&&x<-2&&y+x>0)	more follows from what is assumed	False
+Refine(2*y==y,Element(y,Reals)&&y!=0)	the same in another form	False
+Refine(2*y>-y,Element(y,Reals))	the same in another form	2*y>-y
+Refine(2-a!=a+2,a<=0)	the same in another form	2-a!=2+a
+Refine(3-x!=5/3,y<0&&2<x<5)	more follows from what is assumed	True
+Refine(a*b<0,a>=0&&b<0)	what 3.2.0 says does not hold for all numbers that fulfil the assumption	a*b<0
+Refine(a*x!=5/2,-2<=a<-1&&2<x<5)	3.2.0 does not find it	True
+Refine(a*y<3-y,1<=a<=4&&y<=0)	more follows from what is assumed	True
+Refine(a*y>0,0<a<3&&-3<y<0&&a*y>0)	the same in another form	a*y>0
+Refine(a/a^2!=0,x==4&&Element(a,Reals)&&a!=0)	more follows from what is assumed	True
+Refine(a/a^2<=0,a>0)	more follows from what is assumed	False
+Refine(a/a^2<=2-a,x>=0&&a<0&&x*a>0)	the same in another form	1/a<=2-a
+Refine(a/a^2>0,-1<=a<0&&x<0)	the same in another form	False
+Refine(a/a^2>=a,a<=0)	more follows from what is assumed	1/a>=a
+Refine(a/b^2!=0,a==-3&&-3<b<0&&a*b>0)	3.2.0 does not find it	True
+Refine(a/x^2<=0,a<=0&&x<-1&&a*x>0)	3.2.0 does not find it	True
+Refine(a/x^2==2*x,Element(a,Reals)&&a!=0&&Element(x,Reals)&&x!=0)	more follows from what is assumed	a/x^2==2*x
+Refine(a==-1/2,a>=0&&x>0)	3.2.0 does not find it	False
+Refine(a==0,a<0)	3.2.0 does not find it	False
+Refine(a^2+1==-2,a<=0)	more follows from what is assumed	False
+Refine(a^2-4<=2,-1<a<=2&&Element(b,Reals)&&b!=0)	more follows from what is assumed	True
+Refine(a^2-4>0,a>2)	more follows from what is assumed	True
+Refine(a^2-4>2*y-1,y<0&&a>=0)	the same in another form	-4+a^2>-1+2*y
+Refine(a^2-4>a,a<-2)	more follows from what is assumed	True
+Refine(a^2-4>a-2,a<0)	the same in another form	-4+a^2>-2+a
+Refine(a^2<0,a<=0)	3.2.0 does not find it	False
+Refine(a^3<x,Element(a,Reals)&&a!=0&&x<=0&&a>x)	more follows from what is assumed	a^3<x
+Refine(a^3>2*a-1,0<a<1)	more follows from what is assumed	a^3>-1+2*a
+Refine(a^3>=-2,a>1)	3.2.0 does not find it	True
+Refine(a^3>=0,-3<=a<-1&&x<0)	3.2.0 does not find it	False
+Refine(a^3>a,Element(a,Reals))	more follows from what is assumed	a^3>a
+Refine(a^4<0,b>0&&-3<=a<=0)	3.2.0 does not find it	False
+Refine(b!=0,a>2&&b<-1&&a+b>0)	3.2.0 does not find it	True
+Refine(b!=0,b>2)	3.2.0 does not find it	True
+Refine(b!=0,y>0&&b==-2/3&&y>b)	3.2.0 does not find it	True
+Refine(b*a==-a,b<-2&&a>=0)	more follows from what is assumed	a*b==-a
+Refine(b*x<=b+1,0<b<=1&&x>0)	more follows from what is assumed	b*x<=1+b
+Refine(b*x>x,Element(b,Reals)&&b!=0&&x<=0)	more follows from what is assumed	b*x>x
+Refine(b-1==2*b-1,b>=0)	the same in another form	-1+b==-1+2*b
+Refine(b/a^2!=-1,Element(b,Reals)&&b!=0&&a>0&&b>a)	3.2.0 does not find it	True
+Refine(b/b^2!=0,b>1)	more follows from what is assumed	True
+Refine(b/b^2!=1,x<0&&b<-1&&x>b)	more follows from what is assumed	True
+Refine(b/b^2<0,b>0&&y>2&&b*y>0)	the same in another form	False
+Refine(b/b^2<0,b>0)	the same in another form	False
+Refine(b/b^2<=0,b>0)	more follows from what is assumed	False
+Refine(b/b^2<=2*b,b>0)	more follows from what is assumed	1/b<=2*b
+Refine(b/b^2==0,x==-4/3&&1<=b<=2)	more follows from what is assumed	False
+Refine(b/b^2==b,b<=0)	more follows from what is assumed	1/b==b
+Refine(b/b^2==b,b==-2)	more follows from what is assumed	False
+Refine(b/b^2>0,b==4&&Element(y,Reals)&&y!=0&&b>y)	more follows from what is assumed	True
+Refine(b/b^2>0,b>0)	more follows from what is assumed	True
+Refine(b/x^2<=-3,x>2&&Element(b,Reals)&&b!=0&&x+b>0)	3.2.0 does not find it	False
+Refine(b==2-b,b>0)	the same in another form	b==2-b
+Refine(b>=0,0<=b<3)	3.2.0 does not find it	True
+Refine(b^2!=0,b>0)	3.2.0 does not find it	True
+Refine(b^2+1==0,1<=b<2)	more follows from what is assumed	False
+Refine(b^2-1>=b,b>0)	the same in another form	-1+b^2>=b
+Refine(b^2-4!=b,Element(b,Reals))	the same in another form	-4+b^2!=b
+Refine(b^2-4>=-b,b<=0&&-1<=x<=2&&b>x)	more follows from what is assumed	False
+Refine(b^3!=0,b<0&&-2<x<1)	3.2.0 does not find it	True
+Refine(b^3==1-b,b==-5/2)	more follows from what is assumed	False
+Refine(b^3>=-5/2,b>0)	3.2.0 does not find it	True
+Refine(b^3>=b-2,-3<y<-1&&b<0)	more follows from what is assumed	b^3>=-2+b
+Refine(b^4!=0,b<0)	3.2.0 does not find it	True
+Refine(b^4<=0,2<a<=4&&-3<b<-2)	3.2.0 does not find it	False
+Refine(b^4==3-b,2<=b<=5)	more follows from what is assumed	False
+Refine(x!=2*x,b<0&&-2<x<=1&&b*x>0)	the same in another form	True
+Refine(x*a<2-a,x>0&&Element(a,Reals)&&x>a)	the same in another form	a*x<2-a
+Refine(x*a<=-4/3,x<0&&a==3)	more follows from what is assumed	x<=-4/9
+Refine(x*a==-3,x==4/3&&a>0&&x*a>0)	more follows from what is assumed	False
+Refine(x*a==0,x==-1&&a>0)	more follows from what is assumed	False
+Refine(x*a>0,-3<x<=-1&&a>=0)	the same in another form	False
+Refine(x*a>x-1,x>0&&0<=a<=2&&x+a>0)	more follows from what is assumed	a*x>-1+x
+Refine(x*y<=3,Element(x,Reals)&&x!=0&&y==-4)	3.2.0 does not find it	x>=-3/4
+Refine(x+2*y<=-3/3,2<x<=3&&-1<y<0)	more follows from what is assumed	False
+Refine(x+2<0,2<x<=4)	the same in another form	False
+Refine(x+3==2*x,x>=0)	the same in another form	3+x==2*x
+Refine(x-1!=-3,x>0)	more follows from what is assumed	True
+Refine(x-1!=2*y,2<=y<3&&x>1)	the same in another form	-1+x!=2*y
+Refine(x-1==2*x-1,a>=0&&x>0)	the same in another form	False
+Refine(x-2<-1,-3<=x<=-2)	the same in another form	True
+Refine(x/a^2<x,a<=0&&Element(x,Reals)&&a*x>0)	more follows from what is assumed	x/a^2<x
+Refine(x/b^2>=4,x>0&&b==0)	3.2.0 does not find it	ComplexInfinity>=4
+Refine(x/x^2<0,x>0)	the same in another form	False
+Refine(x/x^2<=3,-3<x<=-1)	more follows from what is assumed	True
+Refine(x/x^2==0,x>0)	more follows from what is assumed	False
+Refine(x/x^2==2,x==-3&&b<-3)	more follows from what is assumed	False
+Refine(x/x^2==x-2,x<=0)	the same in another form	1/x==-2+x
+Refine(x/y^2==-2,y<-1&&2<x<4)	3.2.0 does not find it	False
+Refine(x<0,x>=0)	3.2.0 does not find it	False
+Refine(x<2*y,y<-3&&0<x<=2)	more follows from what is assumed	False
+Refine(x<=-4/2,2<x<=3)	the same in another form	False
+Refine(x==-1,x>0&&y>0)	3.2.0 does not find it	False
+Refine(x==-x,Element(x,Reals))	the same in another form	x==-x
+Refine(x==0,x>0)	3.2.0 does not find it	False
+Refine(x^2+1!=0,x>=0)	more follows from what is assumed	True
+Refine(x^2-1!=2-x,-3<=x<=-2)	the same in another form	-1+x^2!=2-x
+Refine(x^2-1!=x-2,x>1)	more follows from what is assumed	True
+Refine(x^2-1>=0,-3<b<=0&&x>3)	more follows from what is assumed	True
+Refine(x^2-1>=0,-3<x<=-1&&2<=b<=3)	more follows from what is assumed	True
+Refine(x^2-4>-3/2,b>=0&&2<=x<5)	more follows from what is assumed	True
+Refine(x^2-4>x,Element(x,Reals)&&x!=0)	the same in another form	-4+x^2>x
+Refine(x^2==0,-3<=a<=0&&x==1)	3.2.0 does not find it	False
+Refine(x^3<-5/3,x>=0)	3.2.0 does not find it	False
+Refine(x^3<=1-x,x>1)	more follows from what is assumed	False
+Refine(x^3==1,x==-4)	3.2.0 does not find it	False
+Refine(x^3==2*x,a<0&&x>0&&a+x>0)	more follows from what is assumed	x^3==2*x
+Refine(x^4!=-5/3,-1<y<0&&x<0&&y*x>0)	3.2.0 does not find it	True
+Refine(x^4!=0,a<0&&1<x<=4)	3.2.0 does not find it	True
+Refine(x^4!=0,x==4)	3.2.0 does not find it	True
+Refine(x^4!=1,x==3&&b<0)	3.2.0 does not find it	True
+Refine(x^4<b,x<=0&&b>2)	more follows from what is assumed	x^4<b
+Refine(x^4==-x,x<0)	more follows from what is assumed	x^4==-x
+Refine(x^4==0,x>=0&&a<=0&&x+a>0)	3.2.0 does not find it	False
+Refine(x^4==1/2,x==3&&Element(a,Reals)&&a!=0)	3.2.0 does not find it	False
+Refine(y!=2*y,Element(y,Reals)&&y!=0)	the same in another form	True
+Refine(y*a==0,-2<=y<1&&a==2)	more follows from what is assumed	y==0
+Refine(y*b!=-b,y<-1&&b<-1)	more follows from what is assumed	True
+Refine(y*b>0,1<=y<=2&&b<=0)	the same in another form	False
+Refine(y*x<=y-1,Element(y,Reals)&&1<=x<3&&y*x>0)	more follows from what is assumed	x*y<=-1+y
+Refine(y+2*a!=3-a,-2<=y<1&&a<=0)	more follows from what is assumed	True
+Refine(y+2==0,a>0&&y<-3)	the same in another form	False
+Refine(y+a>3/2,y==2&&a<0)	more follows from what is assumed	a>-1/2
+Refine(y+b!=2*b-1,y>0&&b<=0)	more follows from what is assumed	True
+Refine(y-x>0,y==4&&-2<=x<0)	more follows from what is assumed	True
+Refine(y/a^2!=2*y,y<0&&Element(a,Reals)&&a!=0)	more follows from what is assumed	y/a^2!=2*y
+Refine(y/a^2<2-a,y<0&&a<=0)	the same in another form	y/a^2<2-a
+Refine(y/a^2==1/2,a<0&&-3<=y<-1)	3.2.0 does not find it	False
+Refine(y/b^2>0,-3<b<=-1&&y<0)	3.2.0 does not find it	False
+Refine(y/y^2!=0,-2<y<0)	more follows from what is assumed	True
+Refine(y/y^2!=0,Element(y,Reals)&&y!=0)	more follows from what is assumed	True
+Refine(y/y^2!=0,y<-3&&b>0)	more follows from what is assumed	True
+Refine(y/y^2<=0,y>0)	more follows from what is assumed	False
+Refine(y/y^2==0,y<0)	more follows from what is assumed	False
+Refine(y/y^2==0,y==1/3)	more follows from what is assumed	False
+Refine(y/y^2>0,x<=0&&1<=y<2)	more follows from what is assumed	True
+Refine(y/y^2>=0,-2<y<=-1)	more follows from what is assumed	False
+Refine(y/y^2>=3-y,y>0&&b>0&&y+b>0)	the same in another form	1/y>=3-y
+Refine(y/y^2>=y-1,y>0&&Element(b,Reals))	the same in another form	1/y>=-1+y
+Refine(y/y^2>y,y>0)	more follows from what is assumed	1/y>y
+Refine(y<0,y>=0)	3.2.0 does not find it	False
+Refine(y<=0,-3<y<-2)	3.2.0 does not find it	True
+Refine(y<=0,1<=y<4)	3.2.0 does not find it	False
+Refine(y==0,y>2)	3.2.0 does not find it	False
+Refine(y>=0,-3<y<-2)	3.2.0 does not find it	False
+Refine(y>=3-y,Element(y,Reals))	the same in another form	y>=3-y
+Refine(y^2+1!=b-3,y<-3&&b==3)	more follows from what is assumed	True
+Refine(y^2-1!=0,y==3)	more follows from what is assumed	True
+Refine(y^2-1<=2*y-1,-1<y<1)	the same in another form	-1+y^2<=-1+2*y
+Refine(y^2-1>-x,y<=0&&x<-2&&y*x>0)	the same in another form	-1+y^2>-x
+Refine(y^2<=-y,y<=0)	more follows from what is assumed	y^2<=-y
+Refine(y^2<=y-2,y>0&&b>0)	more follows from what is assumed	False
+Refine(y^2<y+2,y>0&&Element(b,Reals))	more follows from what is assumed	y^2<2+y
+Refine(y^2==y,y>3)	more follows from what is assumed	False
+Refine(y^2>-3,1<y<=3)	3.2.0 does not find it	True
+Refine(y^3!=0,-1<y<0)	3.2.0 does not find it	True
+Refine(y^3==0,y<0)	3.2.0 does not find it	False
+Refine(y^3>=y,b>=0&&y<0)	more follows from what is assumed	y^3>=y
+Refine(y^4!=0,a>1&&1<y<=2)	3.2.0 does not find it	True
+Refine(y^4!=0,y>0)	3.2.0 does not find it	True
+Refine(y^4<0,y>=0)	3.2.0 does not find it	False
+Refine(y^4<=0,y<-2&&0<=x<2&&y+x>0)	the same in another form	y^4<=0
+Refine(y^4>=y,Element(y,Reals)&&y!=0)	more follows from what is assumed	y^4>=y
+Refine(y^4>y,a<=0&&-3<y<-1&&a*y>0)	more follows from what is assumed	True
+Refine((a*y)^(1/3),a<0&&y>0)	3.2.0 does not find it	(-1)^(1/3)*(-a*y)^(1/3)
+Refine((a^2)^(1/4),a<-2&&x<=0&&y>1)	3.2.0 does not find it	Sqrt(-a)
+Refine((a^2)^c,-3<a<0)	3.2.0 does not find it	(-a)^(2*c)
+Refine((a^2)^c,a>0&&-3<b<=0&&x<-2&&a+b>0)	3.2.0 does not find it	a^(2*c)
+Refine((a^2)^c,a>1&&x>0)	3.2.0 does not find it	a^(2*c)
+Refine((a^3)^(1/3),a<=0&&b<0)	3.2.0 does not find it	(-1)^(1/3)*(-a^3)^(1/3)
+Refine((a^3)^c,a>0)	3.2.0 does not find it	a^(3*c)
+Refine((a^4)^(1/3),Element(a,Reals)&&a!=0)	3.2.0 does not find it	Abs(a)^(4/3)
+Refine((a^4)^(1/3),a<0&&0<b<=1)	3.2.0 does not find it	(-a)^(4/3)
+Refine((b)^(1/3),b==1)	3.2.0 does not find it	1
+Refine((b*a)^(1/3),b<0&&2<=a<3)	the same in another form	(-1)^(1/3)*(-a*b)^(1/3)
+Refine((b*y)^(1/3),b<-3&&-2<y<-1&&b*y>0)	more follows from what is assumed	(b*y)^(1/3)
+Refine((b*y*x)^(1/3),-2<=b<-1&&Element(y,Reals)&&0<x<2)	more follows from what is assumed	(b*x*y)^(1/3)
+Refine((b^2)^(1/2),Element(b,Reals)&&b!=0&&y<0&&-3<a<0&&b*y>0)	more follows from what is assumed	Abs(b)
+Refine((b^2)^(1/3),Element(b,Reals)&&b!=0&&x<-1)	3.2.0 does not find it	Abs(b)^(2/3)
+Refine((b^2)^(1/4),b==5/2&&a>1&&b*a>0)	the same in another form	Sqrt(5/2)
+Refine((b^2)^c,Element(b,Reals)&&a>2&&-1<y<=2)	3.2.0 does not find it	Abs(b)^(2*c)
+Refine((b^2)^c,b<=0&&-2<a<=1&&x<0&&b>a)	3.2.0 does not find it	(-b)^(2*c)
+Refine((b^2)^c,b>0&&-3<y<=-2&&0<=x<=3)	3.2.0 does not find it	b^(2*c)
+Refine((b^4)^(1/3),-3<=b<0&&x>0)	3.2.0 does not find it	(-b)^(4/3)
+Refine((x)^(1/3),x==3)	3.2.0 does not find it	3^(1/3)
+Refine((x*a*y)^(1/3),-2<=x<1&&a<=0&&y<-1&&x>a)	what 3.2.0 says does not hold for all numbers that fulfil the assumption	(a*x*y)^(1/3)
+Refine((x*b)^(1/3),0<x<3&&-1<=b<0&&x>b)	the same in another form	(-1)^(1/3)*(-b*x)^(1/3)
+Refine((x*b)^(1/3),2<=x<4&&b>0)	more follows from what is assumed	(b*x)^(1/3)
+Refine((x*b*a)^(1/3),x>2&&1<=b<4&&a>0&&x*b>0)	more follows from what is assumed	(a*b*x)^(1/3)
+Refine((x*y)^(1/3),x<-3&&0<y<=1)	the same in another form	(-1)^(1/3)*(-x*y)^(1/3)
+Refine((x^2)^(1/2),x<=0&&-1<y<1)	more follows from what is assumed	-x
+Refine((x^2)^(1/4),x<=0)	3.2.0 does not find it	Sqrt(-x)
+Refine((x^2)^c,0<=x<1&&a<0&&x>a)	3.2.0 does not find it	x^(2*c)
+Refine((x^2)^c,x<-2&&y>=0)	3.2.0 does not find it	(-x)^(2*c)
+Refine((x^2)^c,x>0&&a==2&&-2<=y<0&&x+a>0)	3.2.0 does not find it	x^(2*c)
+Refine((x^3)^(1/2),x<=0&&Element(a,Reals)&&a!=0&&x>a)	the same in another form	I*Sqrt(-x^3)
+Refine((x^3)^(1/4),0<=x<2&&b>0&&-1<=y<=1)	3.2.0 does not find it	x^(3/4)
+Refine((x^3)^(1/4),x<-2)	3.2.0 does not find it	(-1)^(1/4)*(-x^3)^(1/4)
+Refine((x^3)^c,1<=x<=4&&a==-2/3)	3.2.0 does not find it	x^(3*c)
+Refine((x^3)^c,x>=0&&b<-2)	3.2.0 does not find it	x^(3*c)
+Refine((y)^(1/3),-1<y<0)	3.2.0 does not find it	(-1)^(1/3)*(-y)^(1/3)
+Refine((y*a*b)^(1/3),y<=0&&a<-2&&0<b<=1&&y*a>0)	more follows from what is assumed	(a*b*y)^(1/3)
+Refine((y*b)^(1/3),y==2/2&&b==-1/2)	the same in another form	(-1)^(1/3)/2^(1/3)
+Refine((y*x*a)^(1/3),y<0&&Element(x,Reals)&&x!=0&&-2<a<=-1&&y*x>0)	the same in another form	(-1)^(1/3)*(-a*x*y)^(1/3)
+Refine((y^2)^(1/3),y>1&&x<-3&&b==-2/3&&y*x>0)	the same in another form	(y^2)^(1/3)
+Refine((y^2)^c,Element(y,Reals)&&-3<a<-1)	3.2.0 does not find it	Abs(y)^(2*c)
+Refine((y^2)^c,Element(y,Reals))	3.2.0 does not find it	Abs(y)^(2*c)
+Refine((y^2)^c,y<-3)	3.2.0 does not find it	(-y)^(2*c)
+Refine((y^2)^c,y==-1&&-1<a<2)	3.2.0 does not find it	1
+Refine((y^2)^c,y==-2&&b>0)	3.2.0 does not find it	4^c
+Refine((y^2)^c,y>2&&Element(b,Reals)&&b!=0&&x<=0)	3.2.0 does not find it	y^(2*c)
+Refine((y^2)^c,y>3&&a>0&&y*a>0)	3.2.0 does not find it	y^(2*c)
+Refine((y^3)^c,y>0&&a>=0)	3.2.0 does not find it	y^(3*c)
+Refine((y^3)^c,y>0)	3.2.0 does not find it	y^(3*c)
+Refine(Log(a^2),-3<=a<=-1&&-3<=x<0&&b<-3)	3.2.0 does not find it	2*Log(-a)
+Refine(Log(a^2),a==-3)	3.2.0 does not find it	Log(9)
+Refine(Log(b^2),b<-3&&a==-3&&2<=y<=5)	3.2.0 does not find it	2*Log(-b)
+Refine(Log(b^3),b==2/2&&a<=0&&y<-3)	more follows from what is assumed	0
+Refine(Log(x^2),x<=0)	3.2.0 does not find it	2*Log(-x)
+Refine(Log(y^2),-3<y<-2&&b<=0&&Element(a,Reals)&&a!=0)	3.2.0 does not find it	2*Log(-y)
+Refine(Log(y^3),-3<y<=-2)	3.2.0 does not find it	I*Pi+Log(-y^3)
+Refine(Log(y^3),0<=y<2)	3.2.0 does not find it	3*Log(y)
+Refine(Log(y^3),y==4&&-3<=a<=0)	more follows from what is assumed	Log(64)
+Refine(Sqrt(a)*Sqrt(b),0<=a<3&&y>=0&&b<=0)	3.2.0 does not find it	I*Sqrt(-a*b)
+Refine(Sqrt(a)*Sqrt(b),a<-1&&0<=x<3&&b>=0&&a*x>0)	3.2.0 stops there	Sqrt(a)*Sqrt(b)
+Refine(Sqrt(a)*Sqrt(b),a<=0&&Element(x,Reals)&&b>0)	3.2.0 does not find it	I*Sqrt(-a*b)
+Refine(Sqrt(a)*Sqrt(x),a>0&&-1<=x<0)	3.2.0 does not find it	I*Sqrt(-a*x)
+Refine(Sqrt(a),a<-2)	3.2.0 stops there	I*Sqrt(-a)
+Refine(Sqrt(a*b*y),a>0&&b<-1&&y>=0)	3.2.0 stops there	I*Sqrt(-a*b*y)
+Refine(Sqrt(a*x*y),a>0&&x<-1&&-2<y<0&&a+x>0)	3.2.0 stops there	Sqrt(a*x*y)
+Refine(Sqrt(a*x*y),a>1&&x>0&&y==1)	3.2.0 does not find it	Sqrt(a*x)
+Refine(Sqrt(a*y),a<=0&&y==-5/3)	3.2.0 stops there	Sqrt(5/3)*Sqrt(-a)
+Refine(Sqrt(a*y*b),a<0&&y<-3&&Element(b,Reals)&&b!=0)	3.2.0 stops there	Sqrt(a*b*y)
+Refine(Sqrt(a^2*a),a==0)	more follows from what is assumed	0
+Refine(Sqrt(a^2*y),a<0&&y<=0)	the same in another form	-I*a*Sqrt(-y)
+Refine(Sqrt(a^2*y),a<=0&&y>0)	3.2.0 does not find it	-a*Sqrt(y)
+Refine(Sqrt(a^2*y),a>0&&-3<y<=-2)	the same in another form	I*a*Sqrt(-y)
+Refine(Sqrt(b)*Sqrt(a),-2<b<=-1&&x==-2&&a<-2)	3.2.0 stops there	-Sqrt(a*b)
+Refine(Sqrt(b)*Sqrt(b),b==3)	the same in another form	3
+Refine(Sqrt(b)*Sqrt(x),b<-3&&y<=0&&x>3)	3.2.0 stops there	I*Sqrt(-b*x)
+Refine(Sqrt(b)*Sqrt(y),b>0&&x<=0&&y<0)	3.2.0 stops there	I*Sqrt(-b*y)
+Refine(Sqrt(b*a),b<=0&&a<-1)	3.2.0 stops there	Sqrt(a*b)
+Refine(Sqrt(b*a*x),b>0&&a==-2&&-1<=x<=2)	what 3.2.0 says does not hold for all numbers that fulfil the assumption	Sqrt(2)*Sqrt(-b*x)
+Refine(Sqrt(b*x),1<=b<=4&&x<=0&&b+x>0)	3.2.0 does not find it	I*Sqrt(-b*x)
+Refine(Sqrt(b*y),b<-3&&y>0)	3.2.0 stops there	I*Sqrt(-b*y)
+Refine(Sqrt(b*y*a),0<=b<1&&y<=0&&Element(a,Reals)&&b>y)	more follows from what is assumed	Sqrt(a*b*y)
+Refine(Sqrt(b^2*a),b>0&&a==3)	more follows from what is assumed	Sqrt(3)*b
+Refine(Sqrt(b^2*b),b==4)	more follows from what is assumed	8
+Refine(Sqrt(b^2*y),Element(b,Reals)&&b!=0&&x<=0&&1<=y<=4&&b>x)	3.2.0 does not find it	Sqrt(y)*Abs(b)
+Refine(Sqrt(x)*Sqrt(a),-3<x<0&&Element(a,Reals))	3.2.0 stops there	I*Sqrt(a)*Sqrt(-x)
+Refine(Sqrt(x)*Sqrt(a),Element(x,Reals)&&x!=0&&b==4&&-3<a<-2)	the same in another form	I*Sqrt(-a)*Sqrt(x)
+Refine(Sqrt(x)*Sqrt(a),x>0&&-3<=a<-2&&x+a>0)	more follows from what is assumed	I*Sqrt(-a*x)
+Refine(Sqrt(x)*Sqrt(b),x>0&&2<y<4&&b<-3&&x>y)	3.2.0 stops there	I*Sqrt(-b*x)
+Refine(Sqrt(x)*Sqrt(y),x<-2&&b>0&&-2<=y<=-1)	3.2.0 does not find it	-Sqrt(x*y)
+Refine(Sqrt(x),x<-2)	3.2.0 stops there	I*Sqrt(-x)
+Refine(Sqrt(x),x<0)	3.2.0 stops there	I*Sqrt(-x)
+Refine(Sqrt(x*b),2<x<5&&b<-1)	3.2.0 stops there	I*Sqrt(-b*x)
+Refine(Sqrt(x*b),x<0&&Element(b,Reals)&&b!=0)	3.2.0 stops there	Sqrt(b*x)
+Refine(Sqrt(x*b*y),1<=x<4&&b>1&&Element(y,Reals))	more follows from what is assumed	Sqrt(b*x*y)
+Refine(Sqrt(x*y*a),2<=x<5&&y>0&&a>1)	more follows from what is assumed	Sqrt(a*x*y)
+Refine(Sqrt(x^2*a),Element(x,Reals)&&y>1&&a>0)	the same in another form	Sqrt(a)*Abs(x)
+Refine(Sqrt(x^2*b),2<x<3&&b<-1&&x+b>0)	3.2.0 stops there	I*Sqrt(-b)*x
+Refine(Sqrt(x^2*b),Element(x,Reals)&&1<=a<4&&b>2&&x+a>0)	the same in another form	Sqrt(b)*Abs(x)
+Refine(Sqrt(y)*Sqrt(a),y==-4/2&&Element(a,Reals)&&a!=0)	3.2.0 stops there	I*Sqrt(2)*Sqrt(a)
+Refine(Sqrt(y)*Sqrt(a),y>1&&-1<=b<=1&&a<-1)	3.2.0 stops there	I*Sqrt(-a*y)
+Refine(Sqrt(y)*Sqrt(b),y>3&&b==5/2)	the same in another form	Sqrt(5/2)*Sqrt(y)
+Refine(Sqrt(y)*Sqrt(x),Element(y,Reals)&&y!=0&&Element(a,Reals)&&a!=0&&x==2)	the same in another form	Sqrt(2)*Sqrt(y)
+Refine(Sqrt(y*a*x),y<-1&&a>0&&x==-3/3)	3.2.0 stops there	Sqrt(-a*y)
+Refine(Sqrt(y*b),y<=0&&b>0)	the same in another form	I*Sqrt(-b*y)
+Refine(Sqrt(y*b*a),Element(y,Reals)&&b<0&&a>3)	3.2.0 stops there	Sqrt(a*b*y)
+Refine(Sqrt(y*x),0<y<=1&&x<-1)	3.2.0 stops there	I*Sqrt(-x*y)
+Refine(Sqrt(y*x*a),y>0&&-2<=x<-1&&a<0)	3.2.0 stops there	Sqrt(a*x*y)
+Refine(Sqrt(y^2*b),y<0&&1<x<=3&&b<=0&&y*x>0)	the same in another form	Sqrt(b*y^2)
+Refine(Sqrt(y^2*x),-2<=y<=1&&a>=0&&x>=0)	the same in another form	Sqrt(x)*Abs(y)
+Refine((-1)^(2*k+2*m),Element((k+1)/2,Integers)&&Element(m,Integers)&&m>0)	more follows from what is assumed	1
+Refine((-1)^(2*k+2*m),Element(k,Integers)&&Element(m/2,Integers))	more follows from what is assumed	1
+Refine((-1)^(2*k+3*m),Element(k,Integers)&&k>0&&Element((m-1)/2,Integers))	3.2.0 does not find it	-1
+Refine((-1)^(2*m),Element((m+1)/2,Integers))	3.2.0 does not find it	1
+Refine((-1)^(2*m),Element((m-1)/2,Integers))	3.2.0 does not find it	1
+Refine((-1)^(2*m+3*k),Element(m,Integers)&&m>0&&Element(k,Integers)&&k>0)	more follows from what is assumed	(-1)^k
+Refine((-1)^(2*n),Element((n+1)/2,Integers))	3.2.0 does not find it	1
+Refine((-1)^(2*n),Element((n-1)/2,Integers))	3.2.0 does not find it	1
+Refine((-1)^(2*n+3*k),Element(n,Integers)&&n>0&&Element(k/2,Integers))	more follows from what is assumed	1
+Refine((-1)^(2*n+m),Element(n/2,Integers)&&Element((m-1)/2,Integers))	more follows from what is assumed	-1
+Refine((-1)^(3*k),Element((k-1)/2,Integers))	3.2.0 does not find it	-1
+Refine((-1)^(3*k+2*n),Element(k,Integers)&&k>0&&Element(n,Integers))	3.2.0 does not find it	(-1)^k
+Refine((-1)^(3*k+3*n),Element((k+1)/2,Integers)&&Element(n,Integers)&&n>0)	more follows from what is assumed	(-1)^(1+n)
+Refine((-1)^(3*k+3*n),Element(k,Integers)&&k>0&&Element((n-1)/2,Integers))	more follows from what is assumed	(-1)^(1+k)
+Refine((-1)^(3*k+n),Element((k+1)/2,Integers)&&Element((n-1)/2,Integers))	3.2.0 does not find it	1
+Refine((-1)^(3*m),Element((m-1)/2,Integers))	3.2.0 does not find it	-1
+Refine((-1)^(3*m+2*n),Element((m+1)/2,Integers)&&Element((n+1)/2,Integers))	3.2.0 does not find it	-1
+Refine((-1)^(3*n+2*m),Element(n/2,Integers)&&Element(m/2,Integers))	more follows from what is assumed	1
+Refine((-1)^(k),Element((k+1)/2,Integers))	3.2.0 does not find it	-1
+Refine((-1)^(k),Element((k-1)/2,Integers))	3.2.0 does not find it	-1
+Refine((-1)^(k+m),Element(k/2,Integers)&&Element(m,Integers))	3.2.0 does not find it	(-1)^m
+Refine((-1)^(k+n),Element((k+1)/2,Integers)&&Element((n+1)/2,Integers))	3.2.0 does not find it	1
+Refine((-1)^(m+2*k),Element(m/2,Integers)&&Element(k/2,Integers))	more follows from what is assumed	1
+Refine((-1)^(m+2*n),Element(m,Integers)&&m>0&&Element(n,Integers))	3.2.0 does not find it	(-1)^m
+Refine((-1)^(m+2*n),Element(m/2,Integers)&&Element(n/2,Integers))	3.2.0 does not find it	1
+Refine((-1)^(m+3*k),Element(m,Integers)&&Element(k,Integers)&&k>0)	more follows from what is assumed	(-1)^(k+m)
+Refine((-1)^(m+n),Element(m/2,Integers)&&Element(n,Integers)&&n>0)	3.2.0 does not find it	(-1)^n
+Refine(Cos(-k*Pi+Pi/2),Element((k+1)/2,Integers))	more follows from what is assumed	0
+Refine(Cos(-m*Pi+Pi/2),Element((m+1)/2,Integers))	more follows from what is assumed	0
+Refine(Cos(-m*Pi-k*Pi+Pi/4),Element(m,Integers)&&m>0&&Element((k+1)/2,Integers))	more follows from what is assumed	-(-1)^m/Sqrt(2)
+Refine(Cos(-n*Pi+3*m*Pi),Element((n-1)/2,Integers)&&Element(m,Integers)&&m>0)	more follows from what is assumed	(-1)^(1+m)
+Refine(Cos(1/2*k*Pi+3*m*Pi-x),Element(k,Integers)&&k>0&&Element((m+1)/2,Integers))	3.2.0 does not find it	-Cos(1/2*k*Pi-x)
+Refine(Cos(1/2*k*Pi+Pi/2),Element((k-1)/2,Integers))	more follows from what is assumed	I*(-1)^(k/2)
+Refine(Cos(1/2*k*Pi+m*Pi+x),Element((k+1)/2,Integers)&&Element(m,Integers))	more follows from what is assumed	I*(-1)^(k/2+m)*Sin(x)
+Refine(Cos(1/2*k*Pi-n*Pi+Pi/4),Element(k,Integers)&&k>0&&Element((n-1)/2,Integers))	more follows from what is assumed	-Cos(Pi/4+1/2*k*Pi)
+Refine(Cos(2*m*Pi+Pi/4),Element(m/2,Integers))	more follows from what is assumed	1/Sqrt(2)
+Refine(Cos(2*n*Pi+Pi/4),Element(n,Integers))	more follows from what is assumed	1/Sqrt(2)
+Refine(Cos(2*n*Pi+Pi/4),Element(n/2,Integers))	more follows from what is assumed	1/Sqrt(2)
+Refine(Cos(2*n*Pi-k*Pi+Pi/2),Element((n+1)/2,Integers)&&Element((k-1)/2,Integers))	more follows from what is assumed	0
+Refine(Cos(3*k*Pi),Element(k/2,Integers))	3.2.0 does not find it	1
+Refine(Cos(3*n*Pi+3*m*Pi+Pi),Element(n/2,Integers)&&Element(m,Integers))	more follows from what is assumed	-(-1)^m
+Refine(Cos(3*n*Pi+k*Pi-x),Element((n+1)/2,Integers)&&Element(k,Integers))	more follows from what is assumed	-(-1)^k*Cos(x)
+Refine(Cos(k*Pi+3*m*Pi),Element(k/2,Integers)&&Element((m-1)/2,Integers))	more follows from what is assumed	-1
+Refine(Cos(k*Pi+3*n*Pi+x),Element((k-1)/2,Integers)&&Element(n/2,Integers))	3.2.0 does not find it	-Cos(x)
+Refine(Cos(k*Pi+Pi),Element((k-1)/2,Integers))	more follows from what is assumed	1
+Refine(Cos(k*Pi+Pi/4),Element(k,Integers))	more follows from what is assumed	(-1)^k/Sqrt(2)
+Refine(Cos(k*Pi+m*Pi+Pi),Element(k,Integers)&&Element(m/2,Integers))	more follows from what is assumed	-(-1)^k
+Refine(Cos(k*Pi+x),Element((k-1)/2,Integers))	3.2.0 does not find it	-Cos(x)
+Refine(Cos(k*Pi-m*Pi-x),Element(k,Integers)&&Element((m-1)/2,Integers))	more follows from what is assumed	-(-1)^k*Cos(x)
+Refine(Cos(k*Pi-n*Pi-x),Element(k,Integers)&&Element((n-1)/2,Integers))	more follows from what is assumed	-(-1)^k*Cos(x)
+Refine(Cos(m*Pi),Element(m/2,Integers))	3.2.0 does not find it	1
+Refine(Cos(n*Pi),Element((n-1)/2,Integers))	3.2.0 does not find it	-1
+Refine(Cos(n*Pi-x),Element((n-1)/2,Integers))	3.2.0 does not find it	-Cos(x)
+Refine(Cot(1/2*k*Pi),Element((k+1)/2,Integers))	3.2.0 does not find it	0
+Refine(Cot(1/2*n*Pi+k*Pi),Element((n-1)/2,Integers)&&Element(k,Integers))	more follows from what is assumed	0
+Refine(Cot(2*n*Pi+1/2*m*Pi),Element((n-1)/2,Integers)&&Element(m,Integers)&&m>0)	more follows from what is assumed	Cot(1/2*m*Pi)
+Refine(Cot(3*n*Pi+m*Pi),Element((n+1)/2,Integers)&&Element(m,Integers)&&m>0)	what 3.2.0 says does not hold for all numbers that fulfil the assumption	ComplexInfinity
+Refine(Cot(k*Pi+2*n*Pi+x),Element(k/2,Integers)&&Element(n,Integers)&&n>0)	more follows from what is assumed	Cot(x)
+Refine(Cot(m*Pi+Pi/4),Element((m+1)/2,Integers))	more follows from what is assumed	1
+Refine(Cot(n*Pi+Pi/4),Element((n+1)/2,Integers))	more follows from what is assumed	1
+Refine(Cot(n*Pi+m*Pi),Element((n+1)/2,Integers)&&Element((m-1)/2,Integers))	the same in another form	ComplexInfinity
+Refine(E^(I*(-k*Pi)),Element(k,Integers))	more follows from what is assumed	(-1)^k
+Refine(E^(I*(-k*Pi+3*n*Pi)),Element(k,Integers)&&Element(n/2,Integers))	more follows from what is assumed	(-1)^k
+Refine(E^(I*(-k*Pi+Pi/2)),Element(k,Integers)&&k>0)	more follows from what is assumed	I*(-1)^k
+Refine(E^(I*(-k*Pi+x)),Element(k,Integers))	3.2.0 does not find it	(-1)^k*E^(I*x)
+Refine(E^(I*(-m*Pi+2*k*Pi+Pi)),Element(m,Integers)&&Element(k,Integers)&&k>0)	more follows from what is assumed	-(-1)^m
+Refine(E^(I*(-m*Pi+2*n*Pi+Pi/4)),Element(m/2,Integers)&&Element(n,Integers)&&n>0)	more follows from what is assumed	(1+I)/Sqrt(2)
+Refine(E^(I*(-m*Pi+Pi/4)),Element(m,Integers))	the same in another form	((1+I)*(-1)^m)/Sqrt(2)
+Refine(E^(I*(-m*Pi+k*Pi)),Element(m,Integers)&&Element((k+1)/2,Integers))	more follows from what is assumed	(-1)^(1+m)
+Refine(E^(I*(-m*Pi+n*Pi+Pi)),Element(m,Integers)&&Element(n/2,Integers))	more follows from what is assumed	-(-1)^m
+Refine(E^(I*(-n*Pi+Pi/4)),Element(n,Integers)&&n>0)	the same in another form	((1+I)*(-1)^n)/Sqrt(2)
+Refine(E^(I*(1/2*n*Pi+1/2*k*Pi+x)),Element(n/2,Integers)&&Element((k-1)/2,Integers))	the same in another form	-I*(-1)^(k/2+n/2)*E^(I*1/2*Pi+I*x)
+Refine(E^(I*(1/2*n*Pi+Pi/4)),Element((n+1)/2,Integers))	the same in another form	((1+I)*(-1)^(n/2))/Sqrt(2)
+Refine(E^(I*(1/2*n*Pi+Pi/4)),Element((n-1)/2,Integers))	the same in another form	((1+I)*(-1)^(n/2))/Sqrt(2)
+Refine(E^(I*(1/2*n*Pi+k*Pi+x)),Element((n-1)/2,Integers)&&Element(k,Integers))	the same in another form	-I*(-1)^(k+n/2)*E^(I*1/2*Pi+I*x)
+Refine(E^(I*(1/2*n*Pi-k*Pi+x)),Element(n,Integers)&&Element((k-1)/2,Integers))	more follows from what is assumed	-E^(I*1/2*n*Pi+I*x)
+Refine(E^(I*(2*m*Pi)),Element(m,Integers))	3.2.0 does not find it	1
+Refine(E^(I*(2*m*Pi+Pi)),Element(m/2,Integers))	more follows from what is assumed	-1
+Refine(E^(I*(2*m*Pi+x)),Element(m,Integers)&&m>0)	3.2.0 does not find it	E^(I*x)
+Refine(E^(I*(2*m*Pi-k*Pi+Pi/4)),Element(m,Integers)&&Element(k,Integers))	the same in another form	((1+I)*(-1)^k)/Sqrt(2)
+Refine(E^(I*(2*n*Pi)),Element(n,Integers))	3.2.0 does not find it	1
+Refine(E^(I*(2*n*Pi+2*k*Pi)),Element((n+1)/2,Integers)&&Element(k,Integers))	more follows from what is assumed	1
+Refine(E^(I*(3*k*Pi+3*n*Pi+x)),Element(k,Integers)&&Element(n,Integers))	3.2.0 does not find it	(-1)^(k+n)*E^(I*x)
+Refine(E^(I*(3*k*Pi+x)),Element(k,Integers))	3.2.0 does not find it	(-1)^k*E^(I*x)
+Refine(E^(I*(3*m*Pi)),Element(m,Integers))	3.2.0 does not find it	(-1)^m
+Refine(E^(I*(3*m*Pi+2*n*Pi+Pi/4)),Element(m,Integers)&&Element(n,Integers)&&n>0)	the same in another form	((1+I)*(-1)^m)/Sqrt(2)
+Refine(E^(I*(3*m*Pi+k*Pi+Pi/2)),Element((m+1)/2,Integers)&&Element(k,Integers)&&k>0)	more follows from what is assumed	-I*(-1)^k
+Refine(E^(I*(3*n*Pi+Pi/4)),Element(n/2,Integers))	more follows from what is assumed	(1+I)/Sqrt(2)
+Refine(E^(I*(3*n*Pi+m*Pi+Pi/2)),Element(n,Integers)&&n>0&&Element(m,Integers))	more follows from what is assumed	I*(-1)^(m+n)
+Refine(E^(I*(k*Pi+1/2*n*Pi)),Element((k-1)/2,Integers)&&Element(n/2,Integers))	more follows from what is assumed	(-1)^(1+n/2)
+Refine(E^(I*(k*Pi+Pi)),Element(k,Integers))	more follows from what is assumed	-(-1)^k
+Refine(E^(I*(k*Pi+n*Pi)),Element(k,Integers)&&Element((n-1)/2,Integers))	more follows from what is assumed	(-1)^(1+k)
+Refine(E^(I*(k*Pi-x)),Element(k,Integers))	3.2.0 does not find it	(-1)^k/E^(I*x)
+Refine(E^(I*(m*Pi+Pi)),Element((m+1)/2,Integers))	more follows from what is assumed	1
+Refine(E^(I*(m*Pi+n*Pi-x)),Element(m,Integers)&&m>0&&Element((n-1)/2,Integers))	3.2.0 does not find it	-(-1)^m/E^(I*x)
+Refine(E^(I*(n*Pi)),Element((n+1)/2,Integers))	3.2.0 does not find it	-1
+Refine(E^(I*(n*Pi+Pi)),Element(n/2,Integers))	more follows from what is assumed	-1
+Refine(E^(I*(n*Pi+Pi/2)),Element((n-1)/2,Integers))	more follows from what is assumed	-I
+Refine(E^(I*(n*Pi+k*Pi+Pi/2)),Element(n,Integers)&&n>0&&Element(k,Integers))	more follows from what is assumed	I*(-1)^(k+n)
+Refine(E^(I*(n*Pi-x)),Element((n+1)/2,Integers))	3.2.0 does not find it	-1/E^(I*x)
+Refine(Sec(-n*Pi+Pi/4),Element(n,Integers))	more follows from what is assumed	(-1)^n*Sqrt(2)
+Refine(Sec(-n*Pi-m*Pi+x),Element(n/2,Integers)&&Element((m+1)/2,Integers))	more follows from what is assumed	-Sec(x)
+Refine(Sec(1/2*n*Pi+3*m*Pi+Pi/2),Element((n+1)/2,Integers)&&Element(m,Integers))	more follows from what is assumed	I*(-1)^(m+n/2)
+Refine(Sec(1/2*n*Pi+Pi/2),Element((n+1)/2,Integers))	more follows from what is assumed	I*(-1)^(n/2)
+Refine(Sec(2*m*Pi+k*Pi+x),Element(m,Integers)&&Element(k/2,Integers))	more follows from what is assumed	Sec(x)
+Refine(Sec(2*n*Pi),Element((n-1)/2,Integers))	3.2.0 does not find it	1
+Refine(Sec(3*k*Pi+1/2*m*Pi+Pi/4),Element(k,Integers)&&Element(m,Integers))	the same in another form	(-1)^k*Sec(Pi/4+1/2*m*Pi)
+Refine(Sec(3*m*Pi),Element((m+1)/2,Integers))	3.2.0 does not find it	-1
+Refine(Sin(-k*Pi+3*m*Pi-x),Element((k+1)/2,Integers)&&Element(m/2,Integers))	more follows from what is assumed	Sin(x)
+Refine(Sin(-k*Pi+Pi/4),Element((k-1)/2,Integers))	more follows from what is assumed	-1/Sqrt(2)
+Refine(Sin(-k*Pi-m*Pi+Pi/2),Element(k,Integers)&&Element(m/2,Integers))	more follows from what is assumed	(-1)^k
+Refine(Sin(-m*Pi),Element(m/2,Integers))	more follows from what is assumed	0
+Refine(Sin(-m*Pi+1/2*k*Pi+Pi),Element(m/2,Integers)&&Element((k+1)/2,Integers))	more follows from what is assumed	I*(-1)^(k/2)
+Refine(Sin(-m*Pi+1/2*n*Pi+Pi/4),Element(m/2,Integers)&&Element(n,Integers))	the same in another form	(-1)^n*Cos(Pi/4+1/2*n*Pi)
+Refine(Sin(-n*Pi+Pi/2),Element(n/2,Integers))	more follows from what is assumed	1
+Refine(Sin(1/2*k*Pi-x),Element((k+1)/2,Integers))	3.2.0 does not find it	-I*(-1)^(k/2)*Cos(x)
+Refine(Sin(1/2*m*Pi+3*k*Pi+Pi),Element((m+1)/2,Integers)&&Element(k,Integers)&&k>0)	more follows from what is assumed	I*(-1)^(k+m/2)
+Refine(Sin(1/2*m*Pi+Pi/4),Element((m-1)/2,Integers))	the same in another form	(-I*(-1)^(m/2))/Sqrt(2)
+Refine(Sin(1/2*m*Pi-n*Pi+x),Element(m,Integers)&&Element((n-1)/2,Integers))	3.2.0 does not find it	-Sin(1/2*m*Pi+x)
+Refine(Sin(1/2*n*Pi),Element((n-1)/2,Integers))	3.2.0 does not find it	-I*(-1)^(n/2)
+Refine(Sin(2*k*Pi+n*Pi),Element(k,Integers)&&Element((n-1)/2,Integers))	more follows from what is assumed	0
+Refine(Sin(2*m*Pi+Pi/4),Element((m-1)/2,Integers))	more follows from what is assumed	1/Sqrt(2)
+Refine(Sin(2*m*Pi+x),Element((m+1)/2,Integers))	3.2.0 does not find it	Sin(x)
+Refine(Sin(2*m*Pi-k*Pi),Element((m-1)/2,Integers)&&Element(k,Integers))	more follows from what is assumed	0
+Refine(Sin(2*m*Pi-k*Pi+Pi/4),Element(m,Integers)&&Element(k,Integers))	more follows from what is assumed	(-1)^k/Sqrt(2)
+Refine(Sin(2*m*Pi-x),Element(m/2,Integers))	3.2.0 does not find it	-Sin(x)
+Refine(Sin(2*n*Pi+Pi/2),Element((n+1)/2,Integers))	more follows from what is assumed	1
+Refine(Sin(3*k*Pi+Pi/4),Element(k,Integers))	more follows from what is assumed	(-1)^k/Sqrt(2)
+Refine(Sin(3*k*Pi+n*Pi+x),Element((k+1)/2,Integers)&&Element(n/2,Integers))	3.2.0 does not find it	-Sin(x)
+Refine(Sin(3*k*Pi-m*Pi+Pi/4),Element(k,Integers)&&Element(m,Integers)&&m>0)	more follows from what is assumed	(-1)^(k+m)/Sqrt(2)
+Refine(Sin(3*m*Pi+Pi),Element((m-1)/2,Integers))	more follows from what is assumed	0
+Refine(Sin(3*m*Pi+k*Pi+Pi),Element((m-1)/2,Integers)&&Element(k,Integers))	more follows from what is assumed	0
+Refine(Sin(k*Pi+Pi/2),Element((k-1)/2,Integers))	more follows from what is assumed	-1
+Refine(Sin(k*Pi+m*Pi),Element((k+1)/2,Integers)&&Element(m,Integers))	more follows from what is assumed	0
+Refine(Sin(k*Pi+m*Pi+Pi/2),Element((k+1)/2,Integers)&&Element(m/2,Integers))	more follows from what is assumed	-1
+Refine(Sin(k*Pi-m*Pi),Element(k/2,Integers)&&Element((m-1)/2,Integers))	more follows from what is assumed	0
+Refine(Sin(m*Pi),Element((m+1)/2,Integers))	3.2.0 does not find it	0
+Refine(Sin(m*Pi),Element(m/2,Integers))	3.2.0 does not find it	0
+Refine(Sin(m*Pi+2*k*Pi+x),Element(m/2,Integers)&&Element((k+1)/2,Integers))	more follows from what is assumed	Sin(x)
+Refine(Sin(m*Pi+Pi/4),Element((m+1)/2,Integers))	more follows from what is assumed	-1/Sqrt(2)
+Refine(Sin(m*Pi+Pi/4),Element(m,Integers)&&m>0)	more follows from what is assumed	(-1)^m/Sqrt(2)
+Refine(Sin(n*Pi),Element((n-1)/2,Integers))	3.2.0 does not find it	0
+Refine(Sin(n*Pi-m*Pi),Element((n-1)/2,Integers)&&Element(m,Integers)&&m>0)	more follows from what is assumed	0
+Refine(Tan(1/2*n*Pi-k*Pi+Pi/2),Element(n/2,Integers)&&Element(k/2,Integers))	what 3.2.0 says does not hold for all numbers that fulfil the assumption	ComplexInfinity
+Refine(Tan(2*m*Pi-k*Pi-x),Element((m-1)/2,Integers)&&Element((k+1)/2,Integers))	more follows from what is assumed	-Tan(x)
+Refine(Tan(2*n*Pi+Pi),Element((n-1)/2,Integers))	more follows from what is assumed	0
+Refine(Tan(k*Pi),Element(k/2,Integers))	3.2.0 does not find it	0
+Refine(Element(((k+n)/2)/3,Rationals),Element(k/2,Integers)&&Element(n,Integers)&&n>0)	more follows from what is assumed	True
+Refine(Element(((m)/2)/3,Rationals),Element((m+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(((n)/2)/3,Rationals),Element((n-1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(((n)/2)/3,Rationals),Element(n,Integers)&&n>0)	more follows from what is assumed	True
+Refine(Element(((n+k)/2)/3,Rationals),Element(n/2,Integers)&&Element((k+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(((n+m)/2)/3,Rationals),Element(n/2,Integers)&&Element(m,Integers)&&m>0)	more follows from what is assumed	True
+Refine(Element((-k+3*m+0)/3,Rationals),Element(k,Integers)&&Element(m,Integers))	more follows from what is assumed	True
+Refine(Element((-m+2)/3,Rationals),Element(m/2,Integers))	more follows from what is assumed	True
+Refine(Element((2*k+2)/3,Rationals),Element(k,Integers)&&k>0)	more follows from what is assumed	True
+Refine(Element((2*n+0)/3,Rationals),Element(n,Integers))	more follows from what is assumed	True
+Refine(Element((k)/2,Integers),Element((k+1)/2,Integers))	more follows from what is assumed	False
+Refine(Element((k)/2,Integers),Element((k-1)/2,Integers))	more follows from what is assumed	False
+Refine(Element((k*(k+1)/2)/3,Rationals),Element(k,Integers)&&Element(n,Integers))	more follows from what is assumed	True
+Refine(Element((k*n)/3,Rationals),Element((k-1)/2,Integers)&&Element(n,Integers))	more follows from what is assumed	True
+Refine(Element((k+m)/2+Sqrt(2),Algebraics),Element((k-1)/2,Integers)&&Element((m-1)/2,Integers))	more follows from what is assumed	True
+Refine(Element((k^2)/3,Rationals),Element((k+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element((k^2)/3,Rationals),Element(k,Integers)&&Element((n-1)/2,Integers))	more follows from what is assumed	True
+Refine(Element((k^2)/3,Rationals),Element(k,Integers)&&k>0)	more follows from what is assumed	True
+Refine(Element((m)/2+Sqrt(2),Algebraics),Element(m,Integers)&&m>0)	more follows from what is assumed	True
+Refine(Element((m*(m+1)/2)/3,Rationals),Element((m+1)/2,Integers)&&Element(n,Integers)&&n>0)	more follows from what is assumed	True
+Refine(Element((m*(m+1)/2)/3,Rationals),Element((m+1)/2,Integers)&&Element(n,Integers))	more follows from what is assumed	True
+Refine(Element((m+3*k+0)/3,Rationals),Element(m,Integers)&&m>0&&Element((k+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element((m+n)/2,Integers),Element((m+1)/2,Integers)&&Element((n-1)/2,Integers))	more follows from what is assumed	True
+Refine(Element((m^2)/3,Rationals),Element((m+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element((m^2)/3,Rationals),Element(m,Integers)&&Element((k-1)/2,Integers))	more follows from what is assumed	True
+Refine(Element((m^2)/3,Rationals),Element(m,Integers))	more follows from what is assumed	True
+Refine(Element((n)/2+Sqrt(2),Reals),Element(n,Integers))	more follows from what is assumed	True
+Refine(Element((n)/2+Sqrt(2),Reals),Element(n/2,Integers))	more follows from what is assumed	True
+Refine(Element((n)/2,Integers),Element((n+1)/2,Integers))	more follows from what is assumed	False
+Refine(Element((n)/3,Rationals),Element(n,Integers)&&n>0)	more follows from what is assumed	True
+Refine(Element((n*(n+1)/2)/3,Rationals),Element(n,Integers)&&n>0)	more follows from what is assumed	True
+Refine(Element((n*k)/3,Rationals),Element((n+1)/2,Integers)&&Element(k/2,Integers))	more follows from what is assumed	True
+Refine(Element((n+k)/2+Sqrt(2),Algebraics),Element(n/2,Integers)&&Element(k/2,Integers))	more follows from what is assumed	True
+Refine(Element((n^2)/3,Rationals),Element((n-1)/2,Integers))	more follows from what is assumed	True
+Refine(Element((n^2)/3,Rationals),Element(n,Integers)&&n>0)	more follows from what is assumed	True
+Refine(Element((n^2)/3,Rationals),Element(n,Integers))	more follows from what is assumed	True
+Refine(Element(-m+1,Integers),Element(m,Integers))	more follows from what is assumed	True
+Refine(Element(-m-n+0,Integers),Element(m,Integers)&&Element((n+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(-n+1,Integers),Element(n/2,Integers))	more follows from what is assumed	True
+Refine(Element(-n+2*m+1,Integers),Element((n-1)/2,Integers)&&Element(m,Integers))	more follows from what is assumed	True
+Refine(Element(-n+2*m+1/2,Integers),Element((n+1)/2,Integers)&&Element(m,Integers))	more follows from what is assumed	False
+Refine(Element(2*k+1+Sqrt(2),Integers),Element((k+1)/2,Integers))	more follows from what is assumed	False
+Refine(Element(2*m+0,Integers),Element((m+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(2*m+1/2+Sqrt(2),Integers),Element(m/2,Integers))	more follows from what is assumed	False
+Refine(Element(2*m+3*n+1/2,Integers),Element(m,Integers)&&Element((n+1)/2,Integers))	more follows from what is assumed	False
+Refine(Element(3*k+3*n+2,Integers),Element((k+1)/2,Integers)&&Element(n,Integers))	more follows from what is assumed	True
+Refine(Element(3*m+1+Sqrt(2),Integers),Element((m-1)/2,Integers))	more follows from what is assumed	False
+Refine(Element(3*m+1/2+Sqrt(2),Algebraics),Element(m,Integers))	more follows from what is assumed	True
+Refine(Element(3*n+1+Sqrt(2),Integers),Element(n,Integers))	more follows from what is assumed	False
+Refine(Element(k*(k+1)/2+Sqrt(2),Algebraics),Element(k,Integers)&&k>0&&Element((n+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(k*(k+1)/2+Sqrt(2),Reals),Element(k,Integers))	more follows from what is assumed	True
+Refine(Element(k*(k+1)/2,Integers),Element((k+1)/2,Integers)&&Element(n,Integers))	more follows from what is assumed	True
+Refine(Element(k*m,Integers),Element((k-1)/2,Integers)&&Element(m,Integers))	more follows from what is assumed	True
+Refine(Element(k*n,Integers),Element(k,Integers)&&Element(n,Integers)&&n>0)	more follows from what is assumed	True
+Refine(Element(k^2+Sqrt(2),Algebraics),Element(k,Integers)&&Element(n,Integers))	more follows from what is assumed	True
+Refine(Element(k^2+Sqrt(2),Integers),Element(k,Integers))	more follows from what is assumed	False
+Refine(Element(k^2,Integers),Element((k+1)/2,Integers)&&Element(m,Integers)&&m>0)	more follows from what is assumed	True
+Refine(Element(k^2,Integers),Element((k-1)/2,Integers)&&Element(m,Integers))	more follows from what is assumed	True
+Refine(Element(k^2,Integers),Element(k,Integers)&&k>0)	more follows from what is assumed	True
+Refine(Element(k^2,Integers),Element(k,Integers))	more follows from what is assumed	True
+Refine(Element(m*(m+1)/2+Sqrt(2),Algebraics),Element((m-1)/2,Integers)&&Element(k,Integers))	more follows from what is assumed	True
+Refine(Element(m*k,Integers),Element(m,Integers)&&Element((k-1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(m*n+Sqrt(2),Reals),Element(m,Integers)&&Element((n+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(m*n,Integers),Element(m,Integers)&&m>0&&Element(n,Integers))	more follows from what is assumed	True
+Refine(Element(m*n,Integers),Element(m,Integers)&&m>0&&Element(n/2,Integers))	more follows from what is assumed	True
+Refine(Element(m+Sqrt(2),Integers),Element(m,Integers))	more follows from what is assumed	False
+Refine(Element(m-n+1/2,Integers),Element(m,Integers)&&Element(n,Integers))	more follows from what is assumed	False
+Refine(Element(m^2,Integers),Element((m+1)/2,Integers)&&Element(k/2,Integers))	more follows from what is assumed	True
+Refine(Element(m^2,Integers),Element(m,Integers)&&Element(k,Integers))	more follows from what is assumed	True
+Refine(Element(m^2,Integers),Element(m,Integers)&&m>0&&Element(k/2,Integers))	more follows from what is assumed	True
+Refine(Element(m^2,Integers),Element(m/2,Integers))	more follows from what is assumed	True
+Refine(Element(n*(n+1)/2+Sqrt(2),Algebraics),Element(n,Integers)&&Element((k+1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(n*(n+1)/2+Sqrt(2),Integers),Element(n,Integers)&&Element(m,Integers))	more follows from what is assumed	False
+Refine(Element(n*(n+1)/2,Integers),Element(n,Integers)&&Element((k-1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(n*(n+1)/2,Integers),Element(n,Integers)&&Element(m/2,Integers))	more follows from what is assumed	True
+Refine(Element(n*(n+1)/2,Integers),Element(n,Integers)&&n>0)	more follows from what is assumed	True
+Refine(Element(n*k,Integers),Element(n,Integers)&&Element((k-1)/2,Integers))	more follows from what is assumed	True
+Refine(Element(n*m,Integers),Element(n,Integers)&&n>0&&Element(m,Integers)&&m>0)	more follows from what is assumed	True
+Refine(Element(n*m,Integers),Element(n,Integers)&&n>0&&Element(m/2,Integers))	more follows from what is assumed	True
+Refine(Element(n+1+Sqrt(2),Integers),Element((n-1)/2,Integers))	more follows from what is assumed	False
+Refine(Element(n,Integers),Element(n/2,Integers))	more follows from what is assumed	True
+Refine(Element(n^2,Integers),Element((n-1)/2,Integers)&&Element(k,Integers))	more follows from what is assumed	True
+Refine(Element(n^2,Integers),Element(n/2,Integers))	more follows from what is assumed	True
+Refine(Floor((m)/2+1/3),Element((m+1)/2,Integers))	more follows from what is assumed	-1/2+m/2
+Refine(Floor((m)/2+1/3),Element((m-1)/2,Integers))	more follows from what is assumed	-1/2+m/2
+Refine(Floor((n)/2+1/3),Element((n+1)/2,Integers))	more follows from what is assumed	-1/2+n/2
+Refine(Floor((n+k)/2+1/3),Element(n/2,Integers)&&Element(k,Integers)&&k>0)	more follows from what is assumed	n/2+Floor(1/3+k/2)
+Refine(Floor((n+m)/2+1/3),Element((n-1)/2,Integers)&&Element(m,Integers))	the same in another form	-1/2+n/2+Floor(5/6+m/2)
+Refine(Floor(2*k+2+1/3),Element(k/2,Integers))	more follows from what is assumed	2+2*k
+Refine(Floor(2*m-n+1/2+1/3),Element((m-1)/2,Integers)&&Element((n-1)/2,Integers))	more follows from what is assumed	2*m-n
+Refine(Floor(2*n+1+1/3),Element((n+1)/2,Integers))	more follows from what is assumed	1+2*n
+Refine(Floor(k*(k+1)/2+1/3),Element((k+1)/2,Integers)&&Element((m+1)/2,Integers))	more follows from what is assumed	k/2+k^2/2
+Refine(Floor(k*(k+1)/2+1/3),Element((k+1)/2,Integers)&&Element(n/2,Integers))	more follows from what is assumed	k/2+k^2/2
+Refine(Floor(k*(k+1)/2+1/3),Element((k-1)/2,Integers)&&Element(m,Integers)&&m>0)	more follows from what is assumed	k/2+k^2/2
+Refine(Floor(k*m+1/3),Element((k+1)/2,Integers)&&Element(m,Integers))	more follows from what is assumed	k*m
+Refine(Floor(k*m+1/3),Element(k,Integers)&&Element((m+1)/2,Integers))	more follows from what is assumed	k*m
+Refine(Floor(k*n+1/3),Element(k/2,Integers)&&Element(n,Integers))	more follows from what is assumed	k*n
+Refine(Floor(k+1/3),Element((k-1)/2,Integers))	more follows from what is assumed	k
+Refine(Floor(k^2+1/3),Element(k,Integers)&&Element(n,Integers))	more follows from what is assumed	k^2
+Refine(Floor(m*(m+1)/2+1/3),Element(m/2,Integers))	more follows from what is assumed	m/2+m^2/2
+Refine(Floor(m-n+2+1/3),Element(m,Integers)&&Element(n,Integers)&&n>0)	more follows from what is assumed	2+m-n
+Refine(Floor(m^2+1/3),Element((m+1)/2,Integers))	more follows from what is assumed	m^2
+Refine(Floor(m^2+1/3),Element(m,Integers)&&Element(n,Integers))	more follows from what is assumed	m^2
+Refine(Floor(n*(n+1)/2+1/3),Element((n+1)/2,Integers))	more follows from what is assumed	n/2+n^2/2
+Refine(Floor(n*(n+1)/2+1/3),Element(n,Integers))	more follows from what is assumed	n/2+n^2/2
+Refine(Floor(n*k+1/3),Element((n+1)/2,Integers)&&Element(k,Integers)&&k>0)	more follows from what is assumed	k*n
+Refine(Floor(n+1/3),Element(n,Integers))	more follows from what is assumed	n
+Refine(Floor(n^2+1/3),Element(n,Integers)&&Element(k,Integers))	more follows from what is assumed	n^2
+Refine(Floor(n^2+1/3),Element(n,Integers))	more follows from what is assumed	n^2
+Refine(Mod(-k-m+1,2),Element(k,Integers)&&Element(m,Integers))	the same in another form	Mod(1+k+m,2)
+Refine(Mod(-m-k+2,2),Element(m,Integers)&&m>0&&Element((k-1)/2,Integers))	more follows from what is assumed	Mod(1+m,2)
+Refine(Mod(-n+0,2),Element((n+1)/2,Integers))	more follows from what is assumed	1
+Refine(Mod(2*m+0,2),Element((m-1)/2,Integers))	more follows from what is assumed	0
+Refine(Mod(2*m+0,2),Element(m,Integers))	more follows from what is assumed	0
+Refine(Mod(2*m+2,2),Element(m,Integers))	more follows from what is assumed	0
+Refine(Mod(2*m+3*n+1,2),Element(m,Integers)&&m>0&&Element(n,Integers))	more follows from what is assumed	Mod(1+n,2)
+Refine(Mod(2*n+2,2),Element((n-1)/2,Integers))	more follows from what is assumed	0
+Refine(Mod(3*k+m+0,2),Element(k,Integers)&&k>0&&Element((m-1)/2,Integers))	more follows from what is assumed	Mod(1+k,2)
+Refine(Mod(3*n+2,2),Element((n-1)/2,Integers))	more follows from what is assumed	1
+Refine(Mod(3*n+k+1/2,2),Element((n+1)/2,Integers)&&Element(k,Integers))	more follows from what is assumed	Mod(3/2+k,2)
+Refine(Mod(3*n-k+1,2),Element(n/2,Integers)&&Element(k,Integers))	more follows from what is assumed	Mod(1+k,2)
+Refine(Mod(k^2,2),Element(k,Integers))	3.2.0 does not find it	Mod(k,2)
+Refine(Mod(m^2,2),Element((m-1)/2,Integers))	3.2.0 does not find it	1
+Refine(Mod(m^2,2),Element(m/2,Integers))	3.2.0 does not find it	0
+Refine(Mod(n^2,2),Element((n+1)/2,Integers))	3.2.0 does not find it	1
+Refine(Mod(n^2,2),Element(n,Integers)&&n>0&&Element((k-1)/2,Integers))	3.2.0 does not find it	Mod(n,2)
+Refine(Mod(n^2,2),Element(n,Integers)&&n>0&&Element(m,Integers)&&m>0)	3.2.0 does not find it	Mod(n,2)
+Refine(Mod(n^2,2),Element(n,Integers)&&n>0&&Element(m/2,Integers))	3.2.0 does not find it	Mod(n,2)
+Element(-3,Primes)	prime numbers are above 0	False
+Element(2^(1/3)|1/3,Rationals)	more is known about this number	False
+Element(E^2,Rationals)	more is known about this number	False
+Element(E^2|1/3,Rationals)	more is known about this number	False
+Element(E^2|3,Algebraics)	more is known about this number	False
+Element(Log(2),Algebraics)	more is known about this number	False
+Element(Log(2),Rationals)	more is known about this number	False
+Element(Pi+1,Algebraics)	more is known about this number	False
+Element(Pi+1,Rationals)	more is known about this number	False
+Element(Pi/2,Rationals)	more is known about this number	False
+Element(Sqrt(2)+Sqrt(3),Rationals)	more is known about this number	False
+Element(Sqrt(3+2*Sqrt(2))-Sqrt(2),Algebraics)	more is known about this number	True
+Element(Sqrt(3+2*Sqrt(2))-Sqrt(2)|x,Primes)	more is known about this number	(-Sqrt(2)+Sqrt(3+2*Sqrt(2))|x)∈Primes
+NotElement((-8)^(1/3),Algebraics)	more is known about this number	False
+NotElement((-8)^(1/3)|x,Algebraics)	that not all of them lie in it, as it is the opposite of Element	x∉Algebraics
+NotElement(2^(1/3)|x,Algebraics)	that not all of them lie in it, as it is the opposite of Element	x∉Algebraics
+NotElement(2^(1/3)|x,Complexes)	that not all of them lie in it, as it is the opposite of Element	x∉Complexes
+NotElement(7|x,Integers)	that not all of them lie in it, as it is the opposite of Element	x∉Integers
+NotElement(E^2|3,Primes)	that not all of them lie in it, as it is the opposite of Element	True
+NotElement(E|x,Reals)	that not all of them lie in it, as it is the opposite of Element	x∉Reals
+NotElement(GoldenRatio|3,Rationals)	that not all of them lie in it, as it is the opposite of Element	GoldenRatio∉Rationals
+NotElement(Log(2),Rationals)	more is known about this number	True
+NotElement(Log(2)|3,Primes)	that not all of them lie in it, as it is the opposite of Element	True
+NotElement(Pi+1|3,Integers)	that not all of them lie in it, as it is the opposite of Element	True
+NotElement(Pi|x,Complexes)	that not all of them lie in it, as it is the opposite of Element	x∉Complexes
+NotElement(Sqrt(2)+Sqrt(3)|x,Booleans)	that not all of them lie in it, as it is the opposite of Element	True
+NotElement(Sqrt(2),Algebraics)	more is known about this number	False
+NotElement(Sqrt(3+2*Sqrt(2))-Sqrt(2),Algebraics)	more is known about this number	False
+NotElement(Sqrt(3+2*Sqrt(2))-Sqrt(2)|3,Primes)	that not all of them lie in it, as it is the opposite of Element	-Sqrt(2)+Sqrt(3+2*Sqrt(2))∉Primes
+D((Min(x-1,3/2))^2,x)	the same in another order	2*Min(3/2,-1+x)*Derivative(0,1)[Min][3/2,-1+x]
+D((Piecewise({{3,y>-2},{1,y<-2}},0))^2,y)	where a case ends there is a slope only if both sides have the same one	2*Piecewise({{0,y<-2||y>-2}},Indeterminate)*Piecewise({{3,y>-2},{1,y<-2}},0)
+D((Piecewise({{x,-2<=x<1}}))^2,x)	where a case ends there is a slope only if both sides have the same one	2*Piecewise({{x,-2<=x<1}},0)*Piecewise({{0,x<-2},{1,-2<x<1},{0,x>1}},Indeterminate)
+D((Piecewise({{x,x==-2},{0,x==2}}))^2,x)	where a case ends there is a slope only if both sides have the same one	2*Piecewise({{0,x!=-2}},Indeterminate)*Piecewise({{x,x==-2}},0)
+D((Piecewise({{x-1,-3<x<=-2}},2*x))^2,x)	where a case ends there is a slope only if both sides have the same one	2*Piecewise({{-1+x,-3<x<=-2}},2*x)*Piecewise({{2,x<-3},{1,-3<x<-2},{2,x>-2}},Indeterminate)
+D(Boole(y<=2)+UnitBox(y^2),y)	3.2.0 does not know this slope	2*y*Piecewise({{0,y^2!=-1/2&&y^2!=1/2}},Indeterminate)
+D(Clip(x+2)+UnitBox(2*x),x)	3.2.0 does not know this slope	2*Piecewise({{0,x!=-1/4&&x!=1/4}},Indeterminate)+Clip'(2+x)
+D(If(-3<=x<=-2,x^2,a),x)	the slope of each case, and not that of the condition	If(-3<=x<=-2,2*x,0)
+D(If(x>1,2*x,x-1)+Ramp(1-x),x)	3.2.0 does not know this slope	If(x>1,2,1)-Piecewise({{0,x>1},{1,x<1}},Indeterminate)
+D(If(y<=0,3,y)+Piecewise({{3,y==1},{a,y==2}}),y)	the slope of each case, and not that of the condition	If(y<=0,0,1)+Piecewise({{0,y<1||1<y<2||y>2}},Indeterminate)
+D(Max(2*x,1-x)+Piecewise({{x,x>-1},{x^2,1<x<4}},-x),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{-1,x<-1},{1,-1<x<1||x==1||1<x<4||x==4||x>4}},Indeterminate)+2*Derivative(0,1)[Max][1-x,2*x]-Derivative(1,0)[Max][1-x,2*x]
+D(Max(x+2,1-x)+Clip(1-x),x)	3.2.0 does not know this slope	-Clip'(1-x)+Derivative(0,1)[Max][1-x,2+x]-Derivative(1,0)[Max][1-x,2+x]
+D(Max(x+2,x-1),x)	the same in another order	Derivative(0,1)[Max][-1+x,2+x]+Derivative(1,0)[Max][-1+x,2+x]
+D(Max(x,x-1),x)	the same in another order	Derivative(0,1)[Max][-1+x,x]+Derivative(1,0)[Max][-1+x,x]
+D(Min(2*y,-3)+UnitBox(y-1),y)	3.2.0 does not know this slope	-Piecewise({{0,y!=3/2&&y!=1/2}},Indeterminate)+2*Derivative(0,1)[Min][-3,2*y]
+D(Min(2*y,4/3)*-y,y)	the same in another order	-Min(4/3,2*y)-2*y*Derivative(0,1)[Min][4/3,2*y]
+D(Min(x^2,-1)*-x,x)	the same in another order	-Min(-1,x^2)-2*x^2*Derivative(0,1)[Min][-1,x^2]
+D(Piecewise({{-y,-2<=y<=1}})*y^2,y)	where a case ends there is a slope only if both sides have the same one	2*y*Piecewise({{-y,-2<=y<=1}},0)+y^2*Piecewise({{0,y<-2},{-1,-2<y<1},{0,y>1}},Indeterminate)
+D(Piecewise({{0,-3<=y<=-1},{y,y==1}})+Piecewise({{1,y==1}}),y)	where a case ends there is a slope only if both sides have the same one	Piecewise({{0,y<-3||y==-3||-3<y<-1||y==-1||-1<y<1||y>1}},Indeterminate)+Piecewise({{0,y!=1}},Indeterminate)
+D(Piecewise({{3,x>2},{x,x<-2}},x)+Piecewise({{2*x,x<1},{1,x<=0}}),x)	where a case ends there is a slope only if both sides have the same one	Piecewise({{1,x<2},{0,x>2}},Indeterminate)+Piecewise({{2,x<0||x==0||0<x<1},{0,x>1}},Indeterminate)
+D(Piecewise({{x,x==1},{3,x==0}},a)*-x,x)	where a case ends there is a slope only if both sides have the same one	-x*Piecewise({{0,x<0||0<x<1||x>1}},Indeterminate)-Piecewise({{x,x==1},{3,x==0}},a)
+D(Piecewise({{y-1,y<1},{a,y==0}}),y)	where a case ends there is a slope only if both sides have the same one	Piecewise({{1,y<0||y==0||0<y<1},{0,y>1}},Indeterminate)
+D(Ramp(y+2),y)	3.2.0 does not know this slope	Piecewise({{0,y<-2},{1,y>-2}},Indeterminate)
+D(UnitBox(2*x),x)	3.2.0 does not know this slope	2*Piecewise({{0,x!=-1/4&&x!=1/4}},Indeterminate)
+D(UnitBox(y+2),y)	3.2.0 does not know this slope	Piecewise({{0,y!=-5/2&&y!=-3/2}},Indeterminate)
+D(UnitTriangle(x)*x,x)	3.2.0 does not know this slope	x*Piecewise({{1,-1<x<0},{-1,0<x<1},{0,x<-1||x>1}},Indeterminate)+UnitTriangle(x)
+D(UnitTriangle(x-1)*x,x)	3.2.0 does not know this slope	-x*Piecewise({{1,-1<1-x<0},{-1,0<1-x<1},{0,x>2||x<0}},Indeterminate)+UnitTriangle(1-x)
+Integrate(Boole(0<=x<=2),{x,-2,3})	3.2.0 does not find it	2
+Integrate(Boole(x<0),{x,-1,2})	3.2.0 does not find it	1
+Integrate(Boole(x<=-2),{x,-3,2})	3.2.0 does not find it	1
+Integrate(Boole(x<=1),{x,-2,2})	3.2.0 does not find it	3
+Integrate(Boole(x>-1),{x,-1,2})	3.2.0 does not find it	3
+Integrate(Boole(x>0),{x,-3,2})	3.2.0 does not find it	2
+Integrate(Boole(x>1),{x,-2,3})	3.2.0 does not find it	2
+Integrate(Boole(x>2),{x,-2,2})	3.2.0 does not find it	0
+Integrate(Boole(y<=0),{y,-2,3})	3.2.0 does not find it	2
+Integrate(Clip(x),{x,-3,2})	3.2.0 does not find it	-1
+Integrate(Clip(x+2),{x,-1,3})	3.2.0 does not find it	4
+Integrate(Clip(x+2),{x,-3,1})	3.2.0 does not find it	2
+Integrate(Clip(x+2),{x,-3,2})	3.2.0 does not find it	3
+Integrate(Clip(x-1),{x,-2,2})	3.2.0 does not find it	-2
+Integrate(Clip(x^2),{x,-1,2})	3.2.0 does not find it	5/3
+Integrate(Clip(x^2),{x,-2,3})	3.2.0 does not find it	11/3
+Integrate(Clip(y),{y,-1,3})	3.2.0 does not find it	2
+Integrate(Clip(y),{y,-3,3})	3.2.0 does not find it	0
+Integrate(Clip(y-1),{y,-3,1})	3.2.0 does not find it	-7/2
+Integrate(Clip(y^2),{y,-3,1})	3.2.0 does not find it	8/3
+Integrate(If(x<0,x^2,-x),{x,-2,1})	3.2.0 does not find it	13/6
+Integrate(If(x<=-2,3,x),{x,-3,3})	3.2.0 does not find it	11/2
+Integrate(If(x==0,-x,x^2),{x,-1,3})	3.2.0 does not find it	28/3
+Integrate(If(x==2,2*x,x-1),{x,-1,2})	3.2.0 does not find it	-3/2
+Integrate(If(y<1,3,a),{y,-1,3})	3.2.0 does not find it	6+2*a
+Integrate(If(y<=2,1,a),{y,-2,2})	3.2.0 does not find it	4
+Integrate(If(y==2,-y,1),{y,-3,1})	3.2.0 does not find it	4
+Integrate(If(y>2,3,0),{y,-2,1})	3.2.0 does not find it	0
+Integrate(Max(1-x,x),{x,-1,2})	3.2.0 does not find it	15/4
+Integrate(Max(1-x,x),{x,-2,3})	3.2.0 does not find it	35/4
+Integrate(Max(1-x,x^2),{x,-3,2})	3.2.0 does not find it	35/3+5/6*Sqrt(5)
+Integrate(Max(1-y,y),{y,-1,1})	3.2.0 does not find it	9/4
+Integrate(Max(x,x^2),{x,-3,1})	3.2.0 does not find it	19/2
+Integrate(Max(x-1,x),{x,-2,1})	3.2.0 does not find it	-3/2
+Integrate(Max(x^2,x+2),{x,-3,1})	3.2.0 does not find it	38/3
+Integrate(Min(2*x,0),{x,-1,3})	3.2.0 does not find it	-1
+Integrate(Min(x,-2),{x,-1,2})	3.2.0 does not find it	-6
+Integrate(Min(x,-3),{x,-2,2})	3.2.0 does not find it	-12
+Integrate(Min(x,4),{x,-3,1})	3.2.0 does not find it	-4
+Integrate(Min(x^2,-3),{x,-3,3})	3.2.0 does not find it	-18
+Integrate(Min(y+2,-1),{y,-3,1})	3.2.0 does not find it	-4
+Integrate(Min(y,-3),{y,-3,3})	3.2.0 does not find it	-18
+Integrate(Min(y,1),{y,-1,1})	3.2.0 does not find it	0
+Integrate(Piecewise({{-x,x<=-1},{x-1,2<=x<5}}),{x,-2,3})	what 3.2.0 says jumps where a case ends, and the area is that of all pieces	3
+Integrate(Piecewise({{-x,x>1},{-x,x>1}}),{x,-3,2})	what 3.2.0 says jumps where a case ends, and the area is that of all pieces	-3/2
+Integrate(Piecewise({{3,x<=-1},{a,-2<=x<=1}}),{x,-2,3})	3.2.0 does not find it	3+2*a
+Integrate(Piecewise({{a,y<=2}}),{y,-1,3})	what 3.2.0 says jumps where a case ends, and the area is that of all pieces	3*a
+Integrate(Piecewise({{x^2,x<=-1}}),{x,-1,2})	what 3.2.0 says jumps where a case ends, and the area is that of all pieces	0
+Integrate(Piecewise({{y-1,-3<=y<-2}}),{y,-3,3})	what 3.2.0 says jumps where a case ends, and the area is that of all pieces	-7/2
+Integrate(Ramp(1-x),{x,-1,1})	3.2.0 does not find it	2
+Integrate(UnitStep(y),{y,-2,3})	3.2.0 does not find it	3
+Limit(Piecewise({{3,x<=-1},{1,x>-2}}),x->-2,Direction->-1)	the limit comes from the side that is asked for, whatever the value at the place is	3
+Limit(Piecewise({{a,-1<x<1},{a,x==-1}}),x->-1,Direction->1)	the limit comes from the side that is asked for, whatever the value at the place is	0
+Limit(Piecewise({{a,-3<x<=-1}},x),x->0,Direction->1)	the limit comes from the side that is asked for, whatever the value at the place is	0
+Limit(Piecewise({{a,x<=1},{a,-3<x<=-1}},1),x->-1,Direction->-1)	the limit comes from the side that is asked for, whatever the value at the place is	a
+Limit(Piecewise({{a,x==0},{2*x,x<=-2}}),x->0,Direction->1)	the limit comes from the side that is asked for, whatever the value at the place is	0
+Limit(Piecewise({{a,x==2},{a,x==1}},-x),x->1,Direction->-1)	the limit comes from the side that is asked for, whatever the value at the place is	-1
+Limit(Piecewise({{x,x<2},{-x,x<-1}}),x->-2,Direction->-1)	the limit comes from the side that is asked for, whatever the value at the place is	-2
+Limit(Piecewise({{x-1,0<x<=1},{x^2,x==-2}}),x->0,Direction->-1)	the limit comes from the side that is asked for, whatever the value at the place is	-1
+Limit(Piecewise({{x^2,0<x<=2},{a,x<=0}}),x->2,Direction->-1)	the limit comes from the side that is asked for, whatever the value at the place is	0
+Limit(Piecewise({{y-1,y==2},{y-1,y<-2}},-y),y->2,Direction->-1)	the limit comes from the side that is asked for, whatever the value at the place is	-2
+Piecewise({{1,0<=x<=1},{1,x<2}})	neighbours with the same value are one	Piecewise({{1,0<=x<=1||x<2}},0)
+Piecewise({{x-1,x==-1},{x-1,x>-2}},2*x)	neighbours with the same value are one	Piecewise({{-1+x,x==-1||x>-2}},2*x)
+Piecewise({{x^2,x>1},{x^2,x==-1}},x)	neighbours with the same value are one	Piecewise({{x^2,x>1||x==-1}},x)
+PiecewiseExpand((Boole(-2<=x<=1))^2)	the same cases in another order	Piecewise({{1,-2<=x<=1}},0)
+PiecewiseExpand((Boole(x<-1))^2)	the same cases in another order	Piecewise({{1,x<-1}},0)
+PiecewiseExpand((Boole(x<=0))^2)	the same cases in another order	Piecewise({{1,x<=0}},0)
+PiecewiseExpand((Boole(x==1))^2)	the same cases in another order	Piecewise({{1,x==1}},0)
+PiecewiseExpand((Boole(y>-1))^2)	the same cases in another order	Piecewise({{1,y>-1}},0)
+PiecewiseExpand((Clip(x))^2)	the same cases in another order	Piecewise({{1,x<-1||x>1}},x^2)
+PiecewiseExpand((Clip(y+2))^2)	the same cases in another order	Piecewise({{1,y<-3||y>-1}},(2+y)^2)
+PiecewiseExpand((If(-2<y<=0,y,1))^2)	the same cases in another order	Piecewise({{y^2,-2<y<=0}},1)
+PiecewiseExpand((If(x==-1,2*x,x))^2)	the same cases in another order	Piecewise({{4*x^2,x==-1}},x^2)
+PiecewiseExpand((If(x>-1,a,3))^2)	the same cases in another order	Piecewise({{a^2,x>-1}},9)
+PiecewiseExpand((Max(x+2,x))^2)	the same cases in another order	(2+x)^2
+PiecewiseExpand((Max(y,y^2))^2)	the same cases in another order	Piecewise({{y^2,y-y^2>=0}},y^4)
+PiecewiseExpand((Piecewise({{x,-3<x<0}}))^2)	the same cases in another order	Piecewise({{x^2,-3<x<0}},0)
+PiecewiseExpand((Piecewise({{y^2,y<0}}))^2)	the same cases in another order	Piecewise({{y^4,y<0}},0)
+PiecewiseExpand((Ramp(y))^2)	the same cases in another order	Piecewise({{y^2,y>=0}},0)
+PiecewiseExpand(Boole(x==-1)+Clip(x+2))	the same cases in another order	Piecewise({{-1,x<-3},{1,x>-1},{2,x==-1}},2+x)
+PiecewiseExpand(Boole(x>0)+Unitize(x^2))	the same cases in another order	Piecewise({{2,x>0&&x^2!=0},{1,x>0||x^2!=0}},0)
+PiecewiseExpand(Clip(1-y)*-y)	the same cases in another order	Piecewise({{-y,y<0},{y,y>2}},(-1+y)*y)
+PiecewiseExpand(Clip(x-1)+Min(2*x,1/3))	the same cases in another order	Piecewise({{4/3,x>2},{-2/3+x,1/6<=x<=2},{-1+2*x,x<0}},-1+3*x)
+PiecewiseExpand(If(0<x<2,3,x^2)+Max(x,x^2))	the same cases in another order	Piecewise({{3+x,0<x<2&&x-x^2>=0},{3+x^2,0<x<2},{x+x^2,x-x^2>=0}},2*x^2)
+PiecewiseExpand(If(x<0,x-1,x-1)+Piecewise({{2*x,x==-2},{2*x,x<=0}}))	the same cases in another order	Piecewise({{-1+3*x,x<=0}},-1+x)
+PiecewiseExpand(If(x==2,x-1,x)+Boole(x<=0))	the same cases in another order	Piecewise({{1,x==2},{1+x,x<=0}},x)
+PiecewiseExpand(If(y<-2,0,1)+Piecewise({{-y,y>0},{y^2,-3<y<=-2}},y))	the same cases in another order	Piecewise({{1-y,y>0},{y,y<=-3},{y^2,-3<y<-2},{5,y==-2}},1+y)
+PiecewiseExpand(If(y>1,-y,1)+Max(y+2,2*y))	the same cases in another order	Piecewise({{2,1<y<2},{y,y>=2}},3+y)
+PiecewiseExpand(Max(1-x,2*x))	3.2.0 does not find it	Piecewise({{1-x,x<=1/3}},2*x)
+PiecewiseExpand(Max(1-x,x+2)*x^2)	the same cases in another order	Piecewise({{(1-x)*x^2,x<=-1/2}},x^2*(2+x))
+PiecewiseExpand(Max(x+2,x))	the same cases in another order	2+x
+PiecewiseExpand(Max(x+2,x-1))	the same cases in another order	2+x
+PiecewiseExpand(Max(x,1-x))	3.2.0 does not find it	Piecewise({{1-x,x<=1/2}},x)
+PiecewiseExpand(Max(x,x+2)+Max(x+2,x))	the same cases in another order	2*(2+x)
+PiecewiseExpand(Max(x,x-1))	the same cases in another order	x
+PiecewiseExpand(Max(x-1,1-x)+Min(x-1,-1/2))	the same cases in another order	Piecewise({{0,x<1/2},{1/2-x,1/2<=x<=1},{-3/2+x,x>1}},-2+2*x)
+PiecewiseExpand(Max(x^2,x+2)+Max(x,x))	the same cases in another order	Piecewise({{x+x^2,-x+x^2>=2}},2+2*x)
+PiecewiseExpand(Max(y-1,y+2)*3)	the same cases in another order	3*(2+y)
+PiecewiseExpand(Max(y-1,y+2)*y)	the same cases in another order	y*(2+y)
+PiecewiseExpand(Max(y^2,y-1)+Piecewise({{a,y==0},{2*y,y<-2}}))	the same cases in another order	Piecewise({{a,y==0},{2*y+y^2,y<-2}},y^2)
+PiecewiseExpand(Min(1-x,-4)+Piecewise({{a,-1<=x<=2},{x-1,x<-1}},3))	the same cases in another order	Piecewise({{-1,2<x<=5},{-4+a,-1<=x<=2},{-5+x,x<-1}},4-x)
+PiecewiseExpand(Min(2*y,-3)*3)	the same cases in another order	Piecewise({{-9,y>=-3/2}},6*y)
+PiecewiseExpand(Min(2*y,-4)+Max(y+2,1-y))	the same cases in another order	Piecewise({{-3-y,-2<=y<=-1/2},{-2+y,y>-1/2},{1+y,y<-2}},2+3*y)
+PiecewiseExpand(Min(2*y,5/3)*a)	the same cases in another order	Piecewise({{5/3*a,y>=5/6}},2*a*y)
+PiecewiseExpand(Min(x+2,-4))	the same cases in another order	Piecewise({{-4,x>=-6}},2+x)
+PiecewiseExpand(Min(x+2,4))	the same cases in another order	Piecewise({{4,x>=2}},2+x)
+PiecewiseExpand(Min(x+2,4/3))	the same cases in another order	Piecewise({{4/3,x>=-2/3}},2+x)
+PiecewiseExpand(Min(x-1,0)*a)	the same cases in another order	Piecewise({{0,x>=1}},a*(-1+x))
+PiecewiseExpand(Min(x^2,-1))	3.2.0 does not find it	Piecewise({{-1,x^2>=-1}},x^2)
+PiecewiseExpand(Min(x^2,-1)+Max(x-1,1-x))	the same cases in another order	Piecewise({{-x,x^2>=-1&&x<=1},{-2+x,x^2>=-1},{1-x+x^2,x<=1}},-1+x+x^2)
+PiecewiseExpand(Min(y-1,3))	the same cases in another order	Piecewise({{3,y>=4}},-1+y)
+PiecewiseExpand(Piecewise({{1,x>0},{0,x<=0}},-x))	3.2.0 does not find it	Piecewise({{1,x>0}},0)
+PiecewiseExpand(Piecewise({{1,x>0},{x^2,0<x<=3}})+Piecewise({{3,x<=-1}}))	the same cases in another order	Piecewise({{1,x>0},{3,x<=-1}},0)
+PiecewiseExpand(Piecewise({{1,y<-1}})+If(y<=-1,-y,y))	the same cases in another order	Piecewise({{1-y,y<-1},{1,y==-1}},y)
+PiecewiseExpand(Piecewise({{1,y<2},{y-1,0<=y<1}}))	the same cases in another order	Piecewise({{1,y<2}},0)
+PiecewiseExpand(Piecewise({{2*y,1<=y<=3},{a,y<-1}})+Max(y+2,2*y))	the same cases in another order	Piecewise({{2*y,y>3},{4*y,2<=y<=3},{2+a+y,y<-1},{2+3*y,1<=y<2}},2+y)
+PiecewiseExpand(Piecewise({{2*y,y<2},{-y,y<=2}},2*y))	3.2.0 does not find it	Piecewise({{2*y,y<2},{-2,y<=2}},2*y)
+PiecewiseExpand(Piecewise({{2*y,y==-1},{2*y,-2<=y<=0}})+Max(2*y,y-1))	the same cases in another order	Piecewise({{-1+y,y<-2},{4*y,-1<y<=0},{-1+3*y,-2<=y<=-1}},2*y)
+PiecewiseExpand(Piecewise({{3,y>-2},{2*y,y<2}},1)*y)	the same cases in another order	Piecewise({{3*y,y>-2}},2*y^2)
+PiecewiseExpand(Piecewise({{a,-1<y<1}},1)+Min(y+2,0))	the same cases in another order	Piecewise({{1,-2<=y<=-1||y>=1},{a,-1<y<1}},3+y)
+PiecewiseExpand(Piecewise({{x,0<x<=2},{-x,x==2}},0)*x-1)	the same cases in another order	Piecewise({{-1+x^2,0<x<=2}},-1)
+PiecewiseExpand(Piecewise({{x-1,x>-1},{x,x>1}},x-1))	the same cases in another order	-1+x
+PiecewiseExpand(Piecewise({{y,y<=1}})+Max(y,1-y))	the same cases in another order	Piecewise({{1,y<=1/2},{2*y,1/2<y<=1}},y)
+PiecewiseExpand(Ramp(x)+Unitize(x))	the same cases in another order	Piecewise({{1,x<0},{0,x==0}},1+x)
+PiecewiseExpand(RealAbs(x-1))	what 3.2.0 says does not hold for all numbers that fulfil the assumption	Piecewise({{1-x,x<1}},-1+x)
+PiecewiseExpand(RealSign(y))	the same cases in another order	Piecewise({{-1,y<0},{1,y>0}},0)
+PiecewiseExpand(RealSign(y-1)*y^2)	the same cases in another order	Piecewise({{-y^2,y<1},{y^2,y>1}},0)
+PiecewiseExpand(UnitBox(x))	the same cases in another order	Piecewise({{1,-1/2<=x<=1/2}},0)
+PiecewiseExpand(UnitBox(x-1)+If(x==-2,0,0))	the same cases in another order	Piecewise({{1,-1/2<=1-x<=1/2}},0)
+PiecewiseExpand(UnitTriangle(x)*x-1)	the same cases in another order	Piecewise({{-1+x*(1-Abs(x)),-1<=x<=1}},-1)
+PiecewiseExpand(UnitTriangle(y^2)+UnitTriangle(2*y))	the same cases in another order	Piecewise({{2-y^2-2*Abs(y),-1<=2*y<=1&&-1<=y^2<=1},{1-2*Abs(y),-1<=2*y<=1},{1-y^2,-1<=y^2<=1}},0)
+FunctionExpand(BesselI(-1/2,2*z))	the same in another form	Cosh(2*z)/(Sqrt(Pi)*Sqrt(z))
+FunctionExpand(BesselI(1/2,2*z))	the same in another form	Sinh(2*z)/(Sqrt(Pi)*Sqrt(z))
+FunctionExpand(BesselI(3/2,2*z))	the same in another form	(2*z*Cosh(2*z)-Sinh(2*z))/(2*Sqrt(Pi)*z^(3/2))
+FunctionExpand(BesselI(3/2,x+1))	the same in another form	(Sqrt(2/Pi)*((1+x)*Cosh(1+x)-Sinh(1+x)))/(1+x)^(3/2)
+FunctionExpand(BesselI(3/2,z))	the same in another form	(Sqrt(2/Pi)*(z*Cosh(z)-Sinh(z)))/z^(3/2)
+FunctionExpand(BesselJ(1/2,2*z))	the same in another form	Sin(2*z)/(Sqrt(Pi)*Sqrt(z))
+FunctionExpand(BesselJ(3/2,z))	the same in another form	(Sqrt(2/Pi)*(-z*Cos(z)+Sin(z)))/z^(3/2)
+FunctionExpand(BesselK(3/2,2*z))	the same in another form	(Sqrt(Pi)*(1+1/(2*z)))/(2*E^(2*z)*Sqrt(z))
+FunctionExpand(BesselK(3/2,x+1))	the same in another form	(Sqrt(Pi/2)*(1+1/(1+x)))/(E^(1+x)*Sqrt(1+x))
+FunctionExpand(BesselK(3/2,z))	the same in another form	(Sqrt(Pi/2)*(1+1/z))/(E^z*Sqrt(z))
+FunctionExpand(Beta(2*z,1))	the same in another form	1/(2*z)
+FunctionExpand(Beta(2*z,2))	the same in another form	1/(2*z*(1+2*z))
+FunctionExpand(Beta(2*z,4))	the same in another form	3/(z*(1+2*z)*(2+2*z)*(3+2*z))
+FunctionExpand(Beta(x+1,1))	the same in another form	1/(1+x)
+FunctionExpand(Beta(x+1,2))	the same in another form	1/((1+x)*(2+x))
+FunctionExpand(Beta(x+1,3))	the same in another form	2/((1+x)*(2+x)*(3+x))
+FunctionExpand(Beta(x+1,4))	the same in another form	6/((1+x)*(2+x)*(3+x)*(4+x))
+FunctionExpand(Beta(z,1))	the same in another form	1/z
+FunctionExpand(Beta(z,2))	the same in another form	1/(z*(1+z))
+FunctionExpand(Beta(z,3))	the same in another form	2/(z*(1+z)*(2+z))
+FunctionExpand(Beta(z,4))	the same in another form	6/(z*(1+z)*(2+z)*(3+z))
+FunctionExpand(CatalanNumber(2*z))	3.2.0 does not find it	(2^(4*z)*Gamma(1/2+2*z))/(Sqrt(Pi)*Gamma(2+2*z))
+FunctionExpand(Cos(1*Pi/10))	the same in another form	Sqrt(5/2+Sqrt(5)/2)/2
+FunctionExpand(Cos(1*Pi/24))	the same in another form	Sqrt(2+(1+Sqrt(3))/Sqrt(2))/2
+FunctionExpand(Cos(3*ArcCos(x)))	3.2.0 does not find it	-3*x+4*x^3
+FunctionExpand(Cos(3*Pi/10))	the same in another form	Sqrt(5/2-Sqrt(5)/2)/2
+FunctionExpand(Cos(4*ArcCos(x)))	3.2.0 does not find it	1-8*x^2+8*x^4
+FunctionExpand(Cos(5*ArcCos(x)))	3.2.0 does not find it	5*x-20*x^3+16*x^5
+FunctionExpand(Factorial2(2*z))	the same in another form	2^(z+1/4*(1-Cos(2*Pi*z)))*Pi^(1/4*(-1+Cos(2*Pi*z)))*Gamma(1+z)
+FunctionExpand(Fibonacci(2*z))	3.2.0 does not find it	((1/2*(1+Sqrt(5)))^(2*z)-(2/(1+Sqrt(5)))^(2*z)*Cos(2*Pi*z))/Sqrt(5)
+FunctionExpand(Fibonacci(x+1))	the same in another form	((1/2*(1+Sqrt(5)))^(1+x)-(2/(1+Sqrt(5)))^(1+x)*Cos(Pi*(1+x)))/Sqrt(5)
+FunctionExpand(Fibonacci(z))	the same in another form	((1/2*(1+Sqrt(5)))^z-(2/(1+Sqrt(5)))^z*Cos(Pi*z))/Sqrt(5)
+FunctionExpand(Gamma(2,2*z))	3.2.0 does not find it	(1+2*z)/E^(2*z)
+FunctionExpand(Gamma(2,x+1))	the same in another form	(2+x)/E^(1+x)
+FunctionExpand(Gamma(2,z))	3.2.0 does not find it	(1+z)/E^z
+FunctionExpand(Gamma(3,2*z))	3.2.0 does not find it	(2+4*z+4*z^2)/E^(2*z)
+FunctionExpand(Gamma(3,x+1))	the same in another form	(2+2*(1+x)+(1+x)^2)/E^(1+x)
+FunctionExpand(Gamma(3,z))	3.2.0 does not find it	(2+2*z+z^2)/E^z
+FunctionExpand(Gamma(4,x+1))	the same in another form	(6+6*(1+x)+3*(1+x)^2+(1+x)^3)/E^(1+x)
+FunctionExpand(Gamma(4,z))	3.2.0 does not find it	(6+6*z+3*z^2+z^3)/E^z
+FunctionExpand(Hypergeometric0F1(-1/2,2*z))	the same in another form	Cosh(2*Sqrt(2)*Sqrt(z))-2*Sqrt(2)*Sqrt(z)*Sinh(2*Sqrt(2)*Sqrt(z))
+FunctionExpand(Hypergeometric0F1(-1/2,x+1))	the same in another form	Cosh(2*Sqrt(1+x))-2*Sqrt(1+x)*Sinh(2*Sqrt(1+x))
+FunctionExpand(Hypergeometric0F1(-1/2,z))	the same in another form	Cosh(2*Sqrt(z))-2*Sqrt(z)*Sinh(2*Sqrt(z))
+FunctionExpand(PolyGamma(0,3/2))	3.2.0 does not find it	2-EulerGamma-Log(4)
+FunctionExpand(PolyGamma(0,4/3))	3.2.0 does not find it	3-EulerGamma-Pi/(2*Sqrt(3))-Log(6)-Log(Sqrt(3)/2)
+FunctionExpand(PolyLog(1,-1))	the same in another form	-Log(2)
+FunctionExpand(Sin(1*Pi/16))	the same in another form	Sqrt(1/2-Sqrt(1/2+1/(2*Sqrt(2)))/2)
+FunctionExpand(Sin(1*Pi/5))	the same in another form	Sqrt(5/2-Sqrt(5)/2)/2
+FunctionExpand(Sin(1*Pi/8))	the same in another form	Sqrt(1/2-1/(2*Sqrt(2)))
+FunctionExpand(Sin(2*Pi/16))	the same in another form	Sqrt(1/2-1/(2*Sqrt(2)))
+FunctionExpand(Sin(3*Pi/16))	the same in another form	Sqrt(1/2-Sqrt(1/2-1/(2*Sqrt(2)))/2)
+FunctionExpand(Sin(3*Pi/5))	the same in another form	Sqrt(5/2+Sqrt(5)/2)/2
+FunctionExpand(Sin(3*Pi/8))	the same in another form	Sqrt(1/2+1/(2*Sqrt(2)))
+FunctionExpand(Sin(4*ArcSin(x)))	the same in another form	x*(-4*Sqrt(1-x)*Sqrt(1+x)+8*(1-x^2)^(3/2))
+FunctionExpand(Sin(4*Pi/10))	the same in another form	Sqrt(5/2+Sqrt(5)/2)/2
+FunctionExpand(Sinc(2*z))	3.2.0 does not find it	Sin(2*z)/(2*z)
+FunctionExpand(Subfactorial(2*z))	3.2.0 does not find it	Gamma(1+2*z,-1)/E
+FunctionContinuous((1)/(x^2-4),x)	3.2.0 does not find it	False
+FunctionContinuous((1)/(x^2-x),x)	3.2.0 does not find it	False
+FunctionContinuous((2*x)^(-1),x)	3.2.0 does not find it	False
+FunctionContinuous((2*x)^2,x)	3.2.0 does not find it	True
+FunctionContinuous((x)/(x^2-x),x)	3.2.0 does not find it	False
+FunctionContinuous((x)^(-1),x)	3.2.0 does not find it	False
+FunctionContinuous((x)^3+E^(x),x)	3.2.0 does not find it	True
+FunctionContinuous((x+1)/(x^2+1),x)	3.2.0 does not find it	True
+FunctionContinuous((x-1)^(-1)*Sqrt(x+2),x)	3.2.0 does not find it	False
+FunctionContinuous(1/(1/(x^2)),x)	3.2.0 does not find it	True
+FunctionContinuous(1/(ArcSin(x^2-1)),x)	3.2.0 does not find it	False
+FunctionContinuous(1/(x^2),x)	3.2.0 does not find it	False
+FunctionContinuous(Abs(Sqrt(1-x)),x)	3.2.0 does not find it	True
+FunctionContinuous(E^((4-x^2)^(-1)),x)	3.2.0 does not find it	False
+FunctionContinuous(E^(4-x^2)*Sqrt(x^2-1),x)	3.2.0 does not find it	False
+FunctionContinuous(E^(x)+(x)^3,x)	3.2.0 does not find it	True
+FunctionContinuous(E^(x^2)+(x)^2,x)	3.2.0 does not find it	True
+FunctionContinuous(E^(x^2),x)	3.2.0 does not find it	True
+FunctionContinuous(Floor(x)*(x^2-1)^2,x)	3.2.0 does not find it	False
+FunctionContinuous(Log(x^2)*(x^2)^(1/3),x)	3.2.0 does not find it	False
+FunctionContinuous(Sign(x),x)	3.2.0 does not find it	False
+FunctionContinuous(Sin(x),x)	3.2.0 does not find it	True
+FunctionContinuous(Sqrt(2*x),x)	3.2.0 does not find it	False
+FunctionContinuous(Sqrt(4-x^2)*Sqrt(2*x),x)	3.2.0 does not find it	False
+FunctionContinuous(Sqrt(x),x)	3.2.0 does not find it	False
+FunctionContinuous(Sqrt(x+2),x)	3.2.0 does not find it	False
+FunctionContinuous({((x)^2)^(1/3),x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({((x-1)^3)^(1/3),x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({((x^2)^(1/3))^(-2),x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({((x^2)^(1/3))^2,x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({(1)/(x-3),x>0},x)	3.2.0 does not find it	False
+FunctionContinuous({(1)/(x^2+1),x>1},x)	3.2.0 does not find it	True
+FunctionContinuous({(1)/(x^2+1),x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({(1)/(x^2-x),x>1},x)	3.2.0 does not find it	True
+FunctionContinuous({(1-x)^(1/3),x>2},x)	3.2.0 does not find it	False
+FunctionContinuous({(2*x)^(1/3)*(x^2)^3,x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({(2*x)^3*(x)^(1/3),x>1},x)	3.2.0 does not find it	True
+FunctionContinuous({(4-x^2)^(-1),x>1},x)	3.2.0 does not find it	False
+FunctionContinuous({(4-x^2)^(-2),x>0},x)	3.2.0 does not find it	False
+FunctionContinuous({(4-x^2)^(1/3)+(x)^(1/3),x>2},x)	3.2.0 does not find it	False
+FunctionContinuous({(E^(x))^2,x>0},x)	3.2.0 does not find it	True
+FunctionContinuous({(x)/(x-3),x>1},x)	3.2.0 does not find it	False
+FunctionContinuous({(x)/(x^2-4),x>1},x)	3.2.0 does not find it	False
+FunctionContinuous({(x)^(-1)+Cos(2*x),x>1},x)	3.2.0 does not find it	True
+FunctionContinuous({(x)^2,x>0},x)	3.2.0 does not find it	True
+FunctionContinuous({(x+1)/(x^2-4),x>1},x)	3.2.0 does not find it	False
+FunctionContinuous({(x+1)/(x^2-4),x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({(x-1)^(-2)+(x+2)^(1/3),x>0},x)	3.2.0 does not find it	False
+FunctionContinuous({(x-1)^(1/3)*(2*x)^(1/3),x>0},x)	3.2.0 does not find it	False
+FunctionContinuous({(x^2-1)^(-1),x>0},x)	3.2.0 does not find it	False
+FunctionContinuous({(x^2-1)^(1/3),x>1},x)	3.2.0 does not find it	True
+FunctionContinuous({1/(1-x),x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({1/(x-1),x>0},x)	3.2.0 does not find it	False
+FunctionContinuous({1/(x^2)*Sqrt(2*x),x>1},x)	3.2.0 does not find it	True
+FunctionContinuous({ArcCos(x)*Sqrt(x),x>2},x)	3.2.0 does not find it	False
+FunctionContinuous({E^(1-x)*(x^2-1)^(-1),x>1},x)	3.2.0 does not find it	True
+FunctionContinuous({E^(2*x),x>1},x)	3.2.0 does not find it	True
+FunctionContinuous({E^(Sqrt(4-x^2)),x>1},x)	3.2.0 does not find it	False
+FunctionContinuous({E^(x-1)+E^(x),x>1},x)	3.2.0 does not find it	True
+FunctionContinuous({E^(x-1),x>0},x)	3.2.0 does not find it	True
+FunctionContinuous({Floor(1-x),x>0},x)	3.2.0 does not find it	False
+FunctionContinuous({Sqrt(1/(x-1)),x>0},x)	3.2.0 does not find it	False
+FunctionContinuous({Sqrt(2*x)+E^(x^2),x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({Sqrt(x^2)+E^(x),x>2},x)	3.2.0 does not find it	True
+FunctionContinuous({UnitStep(x-1),x>1},x)	3.2.0 does not find it	True
+FunctionConvexity(((x^2)^2)^(-1),x)	3.2.0 does not know this function	FunctionConvexity(1/x^4,x)
+FunctionConvexity((1)/(x-3),x)	3.2.0 does not know this function	FunctionConvexity(1/(-3+x),x)
+FunctionConvexity((1)/(x^2+1),x)	3.2.0 does not know this function	Indeterminate
+FunctionConvexity((1)/(x^2-x),x)	3.2.0 does not know this function	FunctionConvexity(1/(-x+x^2),x)
+FunctionConvexity((1-x)^3,x)	3.2.0 does not know this function	Indeterminate
+FunctionConvexity((2*x)^(-1)*(x^2)^(1/3),x)	3.2.0 does not know this function	FunctionConvexity((x^2)^(1/3)/(2*x),x)
+FunctionConvexity((x)/(x-3),x)	3.2.0 does not know this function	FunctionConvexity(x/(-3+x),x)
+FunctionConvexity((x)/(x^2-4),x)	3.2.0 does not know this function	FunctionConvexity(x/(-4+x^2),x)
+FunctionConvexity((x)^(1/3),x)	3.2.0 does not know this function	FunctionConvexity(x^(1/3),x)
+FunctionConvexity((x)^2,x)	3.2.0 does not know this function	1
+FunctionConvexity((x)^3+Sqrt(x-1),x)	3.2.0 does not know this function	FunctionConvexity(Sqrt(-1+x)+x^3,x)
+FunctionConvexity((x+1)/(x-3),x)	3.2.0 does not know this function	FunctionConvexity((1+x)/(-3+x),x)
+FunctionConvexity((x+1)/(x^2-4),x)	3.2.0 does not know this function	FunctionConvexity((1+x)/(-4+x^2),x)
+FunctionConvexity((x+1)/(x^2-x),x)	3.2.0 does not know this function	FunctionConvexity((1+x)/(-x+x^2),x)
+FunctionConvexity((x+2)^(1/3),x)	3.2.0 does not know this function	FunctionConvexity((2+x)^(1/3),x)
+FunctionConvexity((x-1)^(-2)+(1-x)^3,x)	3.2.0 does not know this function	FunctionConvexity(1/(1-x)^2+(1-x)^3,x)
+FunctionConvexity((x-1)^(-2)+(x+2)^2,x)	3.2.0 does not know this function	FunctionConvexity(1/(1-x)^2+(2+x)^2,x)
+FunctionConvexity((x-1)^(1/3),x)	3.2.0 does not know this function	FunctionConvexity((-1+x)^(1/3),x)
+FunctionConvexity((x^2)^(1/3)+Tan(x-1),x)	3.2.0 does not know this function	FunctionConvexity((x^2)^(1/3)-Tan(1-x),x)
+FunctionConvexity((x^2)^(1/3),x)	3.2.0 does not know this function	FunctionConvexity((x^2)^(1/3),x)
+FunctionConvexity((x^2-1)^(-1),x)	3.2.0 does not know this function	FunctionConvexity(1/(-1+x^2),x)
+FunctionConvexity(1/((x)^(1/3)),x)	3.2.0 does not know this function	FunctionConvexity(1/x^(1/3),x)
+FunctionConvexity(1/(Sqrt(x)),x)	3.2.0 does not know this function	FunctionConvexity(1/Sqrt(x),x)
+FunctionConvexity(1/(x),x)	3.2.0 does not know this function	FunctionConvexity(1/x,x)
+FunctionConvexity(1/(x^2-1)*Cos(1-x),x)	3.2.0 does not know this function	FunctionConvexity(Cos(1-x)/(-1+x^2),x)
+FunctionConvexity(Abs(2*x)+E^(4-x^2),x)	3.2.0 does not know this function	FunctionConvexity(E^(4-x^2)+2*Abs(x),x)
+FunctionConvexity(Cos(x)+E^(x),x)	3.2.0 does not know this function	FunctionConvexity(E^x+Cos(x),x)
+FunctionConvexity(E^(1-x)+1/(x+2),x)	3.2.0 does not know this function	FunctionConvexity(E^(1-x)+1/(2+x),x)
+FunctionConvexity(E^(E^(x^2)),x)	3.2.0 does not know this function	1
+FunctionConvexity(E^(x^2)*E^(x),x)	3.2.0 does not know this function	1
+FunctionConvexity(Floor(2*x)+E^(x^2),x)	3.2.0 does not know this function	FunctionConvexity(E^x^2+Floor(2*x),x)
+FunctionConvexity(Log(2*x),x)	3.2.0 does not know this function	FunctionConvexity(Log(2*x),x)
+FunctionConvexity(Sin(1/(x)),x)	3.2.0 does not know this function	FunctionConvexity(Sin(1/x),x)
+FunctionConvexity(Sqrt(1-x),x)	3.2.0 does not know this function	FunctionConvexity(Sqrt(1-x),x)
+FunctionConvexity(Sqrt(x)*1/(x^2),x)	3.2.0 does not know this function	FunctionConvexity(1/x^(3/2),x)
+FunctionConvexity(Sqrt(x),x)	3.2.0 does not know this function	FunctionConvexity(Sqrt(x),x)
+FunctionConvexity(Sqrt(x-1),x)	3.2.0 does not know this function	FunctionConvexity(Sqrt(-1+x),x)
+FunctionConvexity(Tan(x+2)*E^(x-1),x)	3.2.0 does not know this function	FunctionConvexity(Tan(2+x)/E^(1-x),x)
+FunctionDiscontinuities(ArcCos(4-x^2)+(x)^3,x)	where a function jumps, has a corner or ends it is not analytic	x^2>=5||x^2<=3
+FunctionDomain((1)/(x^2-4),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<-2||-2<x<2||x>2
+FunctionDomain((1-x)^2*ArcCos(4-x^2),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	-Sqrt(5)<=x<=-Sqrt(3)||Sqrt(3)<=x<=Sqrt(5)
+FunctionDomain((4-x^2)^(1/3)+Sqrt(x^2),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	-2<=x<=2
+FunctionDomain((Ceiling(4-x^2))^(1/3),x)	3.2.0 does not find it	Floor(x^2)<=4
+FunctionDomain((Sqrt(x^2))^(1/3),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	True
+FunctionDomain((UnitStep(x^2-1))^(1/3),x)	3.2.0 does not find it	True
+FunctionDomain((x)/(x-3),x,Complexes)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x!=3
+FunctionDomain((x)/(x^2-4),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<-2||-2<x<2||x>2
+FunctionDomain((x)/(x^2-x),x,Complexes)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	-x+x^2!=0
+FunctionDomain((x)^(-2)+1/(1-x),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<0||0<x<1||x>1
+FunctionDomain((x+1)/(x^2-x),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<0||0<x<1||x>1
+FunctionDomain((x+1)/(x^2-x),x,Complexes)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	-x+x^2!=0
+FunctionDomain((x-1)^(-2)*Sqrt(x^2-1),x,Complexes)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x!=1
+FunctionDomain((x^2)^(-2)*1/(4-x^2),x,Complexes)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x!=0&&x^2!=4
+FunctionDomain((x^2)^(-2)*Floor(1-x),x,Complexes)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x!=0
+FunctionDomain((x^2)^(1/3)+Sqrt(x^2-1),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<=-1||x>=1
+FunctionDomain((x^2-1)^(1/3),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<=-1||x>=1
+FunctionDomain(1/((x)^(-1)),x)	3.2.0 does not find it	True
+FunctionDomain(1/(x^2-1),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<-1||-1<x<1||x>1
+FunctionDomain(ArcCos(UnitStep(x-1)),x)	3.2.0 does not find it	True
+FunctionDomain(E^(x^2)*1/(x+2),x,Complexes)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x!=-2
+FunctionDomain(E^(x^2)+1/(4-x^2),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<-2||-2<x<2||x>2
+FunctionDomain(Log(Sign(1-x)),x)	3.2.0 does not find it	x<1
+FunctionDomain(Sqrt(4-x^2)+Sqrt(1-x),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	-2<=x<=1
+FunctionDomain(Sqrt(4-x^2),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	-2<=x<=2
+FunctionDomain(Sqrt(x^2)+(x)^(-1),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<0||x>0
+FunctionDomain(Sqrt(x^2),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	True
+FunctionDomain(Sqrt(x^2-1)*(4-x^2)^(-1),x,Complexes)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x^2!=4
+FunctionDomain(Sqrt(x^2-1),x)	the same numbers, as ranges that are written as chains, or 3.2.0 is wrong about roots	x<=-1||x>=1
+FunctionMonotonicity(((2*x)^3)^(-2),x)	3.2.0 does not know this function	FunctionMonotonicity(1/(64*x^6),x)
+FunctionMonotonicity(((4-x^2)^3)^(-1),x)	3.2.0 does not know this function	FunctionMonotonicity(1/(4-x^2)^3,x)
+FunctionMonotonicity(((x+2)^(-1))^2,x)	3.2.0 does not know this function	FunctionMonotonicity(1/(2+x)^2,x)
+FunctionMonotonicity((1)/(x^2-4),x)	3.2.0 does not know this function	FunctionMonotonicity(1/(-4+x^2),x)
+FunctionMonotonicity((1/(x^2))^2,x)	3.2.0 does not know this function	FunctionMonotonicity(1/x^4,x)
+FunctionMonotonicity((4-x^2)^(1/3)+1/(x^2),x)	3.2.0 does not know this function	FunctionMonotonicity(1/x^2+(4-x^2)^(1/3),x)
+FunctionMonotonicity((4-x^2)^2,x)	3.2.0 does not know this function	Indeterminate
+FunctionMonotonicity((Sqrt(x))^(-1),x)	3.2.0 does not know this function	FunctionMonotonicity(1/Sqrt(x),x)
+FunctionMonotonicity((x+1)/(x-3),x)	3.2.0 does not know this function	FunctionMonotonicity((1+x)/(-3+x),x)
+FunctionMonotonicity((x+1)/(x^2-4),x)	3.2.0 does not know this function	FunctionMonotonicity((1+x)/(-4+x^2),x)
+FunctionMonotonicity((x+1)/(x^2-x),x)	3.2.0 does not know this function	FunctionMonotonicity((1+x)/(-x+x^2),x)
+FunctionMonotonicity((x-1)^(-1),x)	3.2.0 does not know this function	FunctionMonotonicity(1/(-1+x),x)
+FunctionMonotonicity((x-1)^(1/3),x)	3.2.0 does not know this function	FunctionMonotonicity((-1+x)^(1/3),x)
+FunctionMonotonicity((x^2)^3,x)	3.2.0 does not know this function	Indeterminate
+FunctionMonotonicity((x^2-1)^(-2),x)	3.2.0 does not know this function	FunctionMonotonicity(1/(1-x^2)^2,x)
+FunctionMonotonicity(1/(2*x)*E^(x),x)	3.2.0 does not know this function	FunctionMonotonicity(E^x/(2*x),x)
+FunctionMonotonicity(1/(2*x),x)	3.2.0 does not know this function	FunctionMonotonicity(1/(2*x),x)
+FunctionMonotonicity(1/(4-x^2)*(x^2-1)^(1/3),x)	3.2.0 does not know this function	FunctionMonotonicity((-1+x^2)^(1/3)/(4-x^2),x)
+FunctionMonotonicity(1/(4-x^2)+(x)^(1/3),x)	3.2.0 does not know this function	FunctionMonotonicity(x^(1/3)+1/(4-x^2),x)
+FunctionMonotonicity(1/(x+2),x)	3.2.0 does not know this function	FunctionMonotonicity(1/(2+x),x)
+FunctionMonotonicity(1/(x-1)*(4-x^2)^3,x)	3.2.0 does not know this function	FunctionMonotonicity((4-x^2)^3/(-1+x),x)
+FunctionMonotonicity(1/(x-1),x)	3.2.0 does not know this function	FunctionMonotonicity(1/(-1+x),x)
+FunctionMonotonicity(ArcCos(x)*Sqrt(x),x)	3.2.0 does not know this function	FunctionMonotonicity(Sqrt(x)*ArcCos(x),x)
+FunctionMonotonicity(ArcTan(x^2),x)	3.2.0 does not know this function	Indeterminate
+FunctionMonotonicity(E^(1-x),x)	3.2.0 does not know this function	-1
+FunctionMonotonicity(E^(2*x)+E^(x^2),x)	3.2.0 does not know this function	FunctionMonotonicity(E^(2*x)+E^x^2,x)
+FunctionMonotonicity(E^(ArcTan(x^2-1)),x)	3.2.0 does not know this function	Indeterminate
+FunctionMonotonicity(E^(Sqrt(x)),x)	3.2.0 does not know this function	FunctionMonotonicity(E^Sqrt(x),x)
+FunctionMonotonicity(E^(x),x)	3.2.0 does not know this function	1
+FunctionMonotonicity(E^(x+2),x)	3.2.0 does not know this function	1
+FunctionMonotonicity(E^(x-1),x)	3.2.0 does not know this function	1
+FunctionMonotonicity(E^(x^2),x)	3.2.0 does not know this function	Indeterminate
+FunctionMonotonicity(Log(x)*1/(x^2-1),x)	3.2.0 does not know this function	FunctionMonotonicity(Log(x)/(-1+x^2),x)
+FunctionMonotonicity(Log(x)+(4-x^2)^(1/3),x)	3.2.0 does not know this function	FunctionMonotonicity((4-x^2)^(1/3)+Log(x),x)
+FunctionMonotonicity(Sqrt(1-x),x)	3.2.0 does not know this function	FunctionMonotonicity(Sqrt(1-x),x)
+FunctionMonotonicity(Sqrt(x^2)*(x)^(1/3),x)	3.2.0 does not know this function	FunctionMonotonicity(x^(1/3)*Sqrt(x^2),x)
+FunctionMonotonicity(Tan(4-x^2)*(x)^(1/3),x)	3.2.0 does not know this function	FunctionMonotonicity(x^(1/3)*Tan(4-x^2),x)
+FunctionPeriod(((x)^(-2))^(1/3),x)	the smallest step	FunctionPeriod((1/x^2)^(1/3),x)
+FunctionPeriod((E^(4-x^2))^3,x)	the smallest step	FunctionPeriod(E^(12-3*x^2),x)
+FunctionRange(((x^2)^(-1))^2,x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>0
+FunctionRange((1)/(x-3),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<0||y>0
+FunctionRange((1)/(x^2+1),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	0<y<=1
+FunctionRange((1)/(x^2-4),x,y)	3.2.0 does not find it	y<=-1/4||y>0
+FunctionRange((1)/(x^2-x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<=-4||y>0
+FunctionRange((1/(4-x^2))^(1/3),x,y)	3.2.0 does not find it	y>=1/2^(2/3)
+FunctionRange((4-x^2)^(-1),x,y)	3.2.0 does not find it	y<0||y>=1/4
+FunctionRange((E^(x))^(-2),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>0
+FunctionRange((Sqrt(x))^(-1),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>0
+FunctionRange((x)/(x-3),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<1||y>1
+FunctionRange((x)/(x^2-4),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	True
+FunctionRange((x)^(1/3)+1/(x^2),x,y)	3.2.0 does not find it	y>=1/6^(6/7)+6^(1/7)
+FunctionRange((x)^3,x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	True
+FunctionRange((x+1)/(x-3),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<1||y>1
+FunctionRange((x+1)/(x^2+1),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	-Sqrt(2)/(1+(1+Sqrt(2))^2)<=y<=Sqrt(2)/(1+(1-Sqrt(2))^2)
+FunctionRange((x+1)/(x^2-x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<=Sqrt(2)/(1-Sqrt(2)+(1-Sqrt(2))^2)||y>=-Sqrt(2)/(1+Sqrt(2)+(1+Sqrt(2))^2)
+FunctionRange((x+2)^(-1)*Sqrt(x^2-1),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<-1||y>=0
+FunctionRange((x+2)^3,x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	True
+FunctionRange((x-1)^2+(4-x^2)^(-2),x,y)	it stays, for not all places where it turns are found	FunctionRange((1-x)^2+1/(4-x^2)^2,x,y)
+FunctionRange((x^2-1)^(-2),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>0
+FunctionRange(1/((x-1)^(1/3)),x,y)	3.2.0 does not find it	y>0
+FunctionRange(1/(1-x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<0||y>0
+FunctionRange(1/(4-x^2)*(1-x)^(-1),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<0||y>0
+FunctionRange(1/(4-x^2)+ArcTan(x+2),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	True
+FunctionRange(1/(Sqrt(x+2)),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>0
+FunctionRange(1/(x)*E^(x+2),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<0||y>=E^3
+FunctionRange(1/(x)*Sqrt(1-x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	True
+FunctionRange(1/(x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<0||y>0
+FunctionRange(1/(x+2)+(4-x^2)^(1/3),x,y)	it stays, for not all places where it turns are found	FunctionRange(1/(2+x)+(4-x^2)^(1/3),x,y)
+FunctionRange(1/(x-1),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y<0||y>0
+FunctionRange(1/(x^2)*Sqrt(x^2-1),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	0<=y<=1/2
+FunctionRange(1/(x^2),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>0
+FunctionRange(ArcCos(x),x,y)	3.2.0 does not find it	0<=y<=Pi
+FunctionRange(Ceiling(4-x^2),x,y)	it stays, for not all places where it turns are found	FunctionRange(4-Floor(x^2),x,y)
+FunctionRange(Ceiling(Sqrt(x^2)),x,y)	it stays, for not all places where it turns are found	FunctionRange(Ceiling(Sqrt(x^2)),x,y)
+FunctionRange(E^(1-x)*Sqrt(x),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	0<=y<=Sqrt(E/2)
+FunctionRange(E^(E^(2*x)),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>1
+FunctionRange(E^(x+2)*E^(x-1),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>0
+FunctionRange(E^(x+2),x,y)	an end that is only come near to does not belong to it, and all ranges between the jumps count	y>0
+FunctionRange(Floor(E^(4-x^2)),x,y)	it stays, for not all places where it turns are found	FunctionRange(Floor(E^(4-x^2)),x,y)
+FunctionRange(Sqrt(1-x)*Ceiling(x^2-1),x,y)	it stays, for not all places where it turns are found	FunctionRange(Sqrt(1-x)*(-1+Ceiling(x^2)),x,y)
+FunctionRange(Sqrt(1-x)*Sqrt(4-x^2),x,y)	it stays, for not all places where it turns are found	FunctionRange(Sqrt(1-x)*Sqrt(4-x^2),x,y)
+FunctionRange(Sqrt(x-1)+E^(x),x,y)	it stays, for not all places where it turns are found	FunctionRange(E^x+Sqrt(-1+x),x,y)
+FunctionRange(Sqrt(x^2)+E^(x^2),x,y)	it stays, for not all places where it turns are found	FunctionRange(E^x^2+Sqrt(x^2),x,y)
+FunctionSingularities((x-1)^(1/3)+Floor(x-1),x)	where a function jumps, has a corner or ends it is not analytic	x==1||Sin(Pi*x)==0
+FunctionSingularities(ArcCos(x),x)	where a function jumps, has a corner or ends it is not analytic	x==-1||x==1
+FunctionSingularities(ArcCos(x^2),x)	where a function jumps, has a corner or ends it is not analytic	x^2==-1||x^2==1
+FunctionSingularities(Sqrt(2*x)+ArcCos(x^2),x)	where a function jumps, has a corner or ends it is not analytic	x==0||x^2==-1||x^2==1
+Refine((-1)^((-1)^x/2 + 1/2), Element(x,Integers))	the same value in another form	-(-1)^x
+Refine((-1)^((-1)^x/2 + 5/2), Element(x,Integers))	the same value in another form	-(-1)^x
+Refine((-1)^((-1)^x/2 - 7/2), Element(x,Integers))	the same value in another form	-(-1)^x
+Sum(q^n,{n,1,Infinity},Assumptions->0<q<1)	the same value in another form	q/(1-q)
+ContourIntegrate(f(z), Element(z, Circle()))	a name that the library does not know is written in small letters	contourintegrate(f(z),z∈circle())
+ContourIntegrate(1/z, Element(z, HalfLine({{0,0},{1,0}})))	a name that the library does not know is written in small letters	contourintegrate(1/z,z∈halfline({{0,0},{1,0}}))
+ContourIntegrate(1/(z-8*I), Element(z, Polygon({{0,10},{6,-8},{-10,3},{10,3},{-6,-8}})))	the same value in another form	contourintegrate(1/(-I*8+z),z∈polygon({{0,10},{6,-8},{-10,3},{10,3},{-6,-8}}))
+ContourIntegrate(1/z, Element(z, Polygon({{0,10},{6,-8},{-10,3},{10,3},{-6,-8}})))	a name that the library does not know is written in small letters	contourintegrate(1/z,z∈polygon({{0,10},{6,-8},{-10,3},{10,3},{-6,-8}}))
+ContourIntegrate(1/z, Element(z, ParametricRegion({s,t},{{s,0,1},{t,0,1}})))	a name that the library does not know is written in small letters	contourintegrate(1/z,z∈parametricregion({s,t},{{s,0,1},{t,0,1}}))
+ContourIntegrate(Log(z)/(z-1/2), Element(z, Circle()))	the same value in another form	contourintegrate(Log(z)/(-1/2+z),z∈circle())
+ContourIntegrate(1/(z-5/2-I*5/2), Element(z, Polygon({{0,0},{1,0},{1,1},{0,1}} -> {{2,2},{3,2},{3,3},{2,3}})))	the same value in another form	contourintegrate(1/(-5/2-I*5/2+z),z∈polygon({{0,0},{1,0},{1,1},{0,1}}->{{2,2},{3,2},{3,3},{2,3}}))
+ContourIntegrate(1/(z-3/2-I/2), Element(z, Polygon({{0,0},{3,0},{3,3},{0,3}} -> {{1,1},{4,1},{4,2},{1,2}})))	the same value in another form	contourintegrate(1/(-3/2-I*1/2+z),z∈polygon({{0,0},{3,0},{3,3},{0,3}}->{{1,1},{4,1},{4,2},{1,2}}))
+ContourIntegrate(1/(z-3/2-I/2), Element(z, Polygon({{0,0},{3,0},{3,3},{0,3}} -> {{{1,1},{2,1},{2,2},{1,2}},{{1,1},{2,1},{2,2},{1,2}}})))	the same value in another form	contourintegrate(1/(-3/2-I*1/2+z),z∈polygon({{0,0},{3,0},{3,3},{0,3}}->{{{1,1},{2,1},{2,2},{1,2}},{{1,1},{2,1},{2,2},{1,2}}}))
+ContourIntegrate(1/(z-3/2-I*3/2), Element(z, Polygon({{{0,0},{2,0},{2,2},{0,2}},{{1,1},{3,1},{3,3},{1,3}}})))	the same value in another form	contourintegrate(1/(-3/2-I*3/2+z),z∈polygon({{{0,0},{2,0},{2,2},{0,2}},{{1,1},{3,1},{3,3},{1,3}}}))
+ContourIntegrate(1/(z-1/2-I/2), Element(z, Polygon({{{0,0},{3,0},{3,3},{0,3}},{{1,1},{2,1},{2,2},{1,2}}})))	the same value in another form	contourintegrate(1/(-1/2-I*1/2+z),z∈polygon({{{0,0},{3,0},{3,3},{0,3}},{{1,1},{2,1},{2,2},{1,2}}}))
+Assuming(Element(m, Reals), Sum(y, {m}, {2}))	the same value in another form	2*m*y
+FunctionExpand(Cos(3*Degree))	the same value in another form	Sqrt(2+Sqrt(7+Sqrt(5)+Sqrt(30+6*Sqrt(5)))/2)/2
+FunctionExpand(ExpIntegralE(-1,z))	the same value in another form	(1+z)/(E^z*z^2)
+FunctionExpand(ExpIntegralE(1/2,z))	the same value in another form	(Sqrt(Pi)*(1-Erf(Sqrt(z))))/Sqrt(z)
+FunctionExpand(ExpIntegralE(-1/2,z))	the same value in another form	(E^(-z)+(Sqrt(Pi)*(1-Erf(Sqrt(z))))/(2*Sqrt(z)))/z
+FunctionExpand(Sin(3*Degree))	the same value in another form	Sqrt(2-Sqrt(7+Sqrt(5)+Sqrt(30+6*Sqrt(5)))/2)/2
+FunctionExpand(HarmonicNumber(1/3-1))	the same value in another form	-Pi/(2*Sqrt(3))-Log(6)-Log(Sqrt(3)/2)
+FunctionExpand(Cot(ArcCsc(x)/2))	the same value in another form	(1+Sqrt(1-1/x)*Sqrt(1+1/x))*x
+FunctionExpand(Sec(ArcCot(x)/2))	the same value in another form	Sqrt(2)/Sqrt(1+1/Sqrt(1+1/x^2))
+FunctionExpand(PolyGamma(0,1/3))	the same value in another form	-EulerGamma-Pi/(2*Sqrt(3))-Log(6)-Log(Sqrt(3)/2)
+FunctionExpand(PolyGamma(0,1/5))	the same value in another form	-EulerGamma-1/2*Sqrt(1+2/Sqrt(5))*Pi-Log(10)+1/2*(-1+Sqrt(5))*Log(Sqrt(5/2-Sqrt(5)/2)/2)+1/2*(-1-Sqrt(5))*Log(Sqrt(5/2+Sqrt(5)/2)/2)
+FunctionExpand(SphericalHankelH1(3,b))	the same value in another form	(Sqrt(Pi/2)*((Sqrt(2/Pi)*(-15*b*Cos(b)+b^3*Cos(b)+15*Sin(b)-6*b^2*Sin(b)))/b^(7/2)+(I*Sqrt(2/Pi)*(-15*Cos(b)+6*b^2*Cos(b)-15*b*Sin(b)+b^3*Sin(b)))/b^(7/2)))/Sqrt(b)
+FunctionExpand(SphericalHankelH1(a,b))	the same value in another form	(Sqrt(Pi/2)*(BesselJ(1/2*(1+2*a),b)+I*BesselY(1/2*(1+2*a),b)))/Sqrt(b)
+FunctionExpand(SphericalHankelH2(3,b))	the same value in another form	(Sqrt(Pi/2)*((Sqrt(2/Pi)*(-15*b*Cos(b)+b^3*Cos(b)+15*Sin(b)-6*b^2*Sin(b)))/b^(7/2)+(-I*Sqrt(2/Pi)*(-15*Cos(b)+6*b^2*Cos(b)-15*b*Sin(b)+b^3*Sin(b)))/b^(7/2)))/Sqrt(b)
+FunctionExpand(SphericalHankelH2(a,b))	the same value in another form	(Sqrt(Pi/2)*(BesselJ(1/2*(1+2*a),b)-I*BesselY(1/2*(1+2*a),b)))/Sqrt(b)
+FunctionExpand( PolyLog(2, E^( 4/5*Pi*I )) )	the same value in another form	-11/150*Pi^2+I*1/25*(1/2*Sqrt(5/2-Sqrt(5)/2)*PolyGamma(1,1/5)-1/2*Sqrt(5/2+Sqrt(5)/2)*PolyGamma(1,2/5)+1/2*Sqrt(5/2+Sqrt(5)/2)*PolyGamma(1,3/5)-1/2*Sqrt(5/2-Sqrt(5)/2)*PolyGamma(1,4/5))
+FunctionExpand(StruveH(a,I*b))	a name that the library does not know is written in small letters	((I*b)^(1+a)*struvel(a,b))/b^(1+a)
+FunctionExpand(StruveH(a,3/2*I))	a name that the library does not know is written in small letters	((I*3/2)^(1+a)*struvel(a,3/2))/(3/2)^(1+a)
+FunctionExpand(StruveL(a,I*b))	a name that the library does not know is written in small letters	((I*b)^(1+a)*struveh(a,b))/b^(1+a)
+FunctionExpand(StruveL(a,1/3*I))	the same value in another form	E^(I*1/2*Pi+I*1/2*a*Pi)*struveh(a,1/3)
+FunctionExpand(QPochhammer(b, r, 250000))	a name that the library does not know is written in small letters	qpochhammer(b,r,250000)
+FunctionExpand(QPochhammer(b, r, -250000))	a name that the library does not know is written in small letters	qpochhammer(b,r,-250000)
+FunctionExpand(Hypergeometric2F1(w, 3*w-1, 2*w, E^(I*Pi/3)))	the same value in another form	(((I*4/3)/Sqrt(3))^w*(-I+Sqrt(3))*Sqrt(Pi)*Gamma(1/2+w))/(2*Gamma(2/3)*Gamma(1/3+w))
+FunctionExpand(Hypergeometric2F1(w, 3*w-1, 2*w, E^(-I*Pi/3)))	the same value in another form	(((-I*4/3)/Sqrt(3))^w*(I+Sqrt(3))*Sqrt(Pi)*Gamma(1/2+w))/(2*Gamma(2/3)*Gamma(1/3+w))
+FunctionExpand(Hypergeometric2F1(w, 3*w-1, 2*w, 1/2+I*Sqrt(3)/2))	the same value in another form	(((I*4/3)/Sqrt(3))^w*(-I+Sqrt(3))*Sqrt(Pi)*Gamma(1/2+w))/(2*Gamma(2/3)*Gamma(1/3+w))
+FunctionExpand(Hypergeometric2F1(w, -w+1/2, 3*w, 1/2))	the same value in another form	(Sqrt(2+Sqrt(2))*Gamma(1/3+w)*Gamma(2/3+w))/(2^(5*w)*3^(1/2-3*w)*Gamma(3/8+w)*Gamma(5/8+w))
+FunctionExpand(Hypergeometric2F1(w+1/3, -w+7/6, 3*w, 1/2))	the same value in another form	(2^(11/6-5*w)*Gamma(2/3+w)*Gamma(w))/(3^(1/2-3*w)*Sqrt(2+Sqrt(2))*Gamma(5/24+w)*Gamma(11/24+w))
+FunctionExpand(HypergeometricPFQ({a,b},{},z))	a name that the library does not know is written in small letters	(-1/z)^a*hypergeometricu(a,1+a-b,-1/z)
+FunctionExpand(QBinomial(n, k, q))	a name that the library does not know is written in small letters	(qpochhammer(q^(1+k),q)*qpochhammer(q^(1-k+n),q))/(qpochhammer(q,q)*qpochhammer(q^(1+n),q))
+FunctionExpand(QFactorial(n, q))	a name that the library does not know is written in small letters	qpochhammer(q,q)/((1-q)^n*qpochhammer(q^(1+n),q))
+Integrate(Piecewise({{x^2, x<b}}, b^2), {x,0,3*b})	the same value in another form	7/3*b^3
+Integrate(Abs(x-b), {x,0,2}, Assumptions->b>3)	the same value in another form	-2+2*b
+Assuming(Element(a|b,Reals),1/IntervalData({a,LessEqual,LessEqual,b}))	a name that the library does not know is written in small letters	1/intervaldata({a,LessEqual,LessEqual,b})
+Assuming(Element(a|b,Reals),Cosh(IntervalData({a,LessEqual,LessEqual,b})))	a name that the library does not know is written in small letters	Cosh(intervaldata({a,LessEqual,LessEqual,b}))
+Assuming(Element(a|b,Reals),Sech(IntervalData({a,LessEqual,LessEqual,b})))	a name that the library does not know is written in small letters	Sech(intervaldata({a,LessEqual,LessEqual,b}))
+Assuming(Element(a|b,Reals),Cosh(Interval({a,b})))	a name that the library does not know is written in small letters	Cosh(interval({a,b}))
+Integrate(Exp(-x*y),{x,b,3*b},{y,0,Infinity},Assumptions->b>0)	the same value in another form	Log(3)
+Limit(UnitBox(x), x->1/2)	the same value in another form	Indeterminate
+Limit(Boole(x>0), x->0)	the same value in another form	Indeterminate
+Limit(ArcTan(x/b)/(b*(a^2-b^2))-ArcTan(x/a)/(a*(a^2-b^2)),x->Infinity,Assumptions->a>0&&b>0)	the same value in another form	-Pi/(2*a*(a^2-b^2))+Pi/(2*b*(a^2-b^2))
+$Assumptions = Element(m, Matrices({4, 4}, Reals, Symmetric({1, 2})))	a name that the library does not know is written in small letters	m∈matrices({4,4},Reals,symmetric({1,2}))
+FunctionExpand(HypergeometricPFQ({(3 + 3*k)/3, 1}, {1 + k, 2}, y))	the same value in another form	(2*E^(y/2)*Sinh(y/2))/y
+FunctionExpand(HeavisideLambda(x))	the same value in another form	(-1+x)*HeavisideTheta(-1+x)-2*x*HeavisideTheta(x)+(1+x)*HeavisideTheta(1+x)
+HeavisideLambda({1.6, 0.330000000000000000000000})	the same value in another form	{0.0,0.67}
+HeavisidePi({1.6, 0.330000000000000000000000})	the same value in another form	{0.0,1}
+Piecewise({{(-1)^(1+n)/n,n>=1},{0,n==0}},0)	the same value in another form	Piecewise({{-(-1)^n/n,n>=1}},0)
+UnitTriangle(1, Pi, 5.3)	the same value in another form	0.0
+Assuming(c>0, Maximize(c*Log(x)-x, x))	a name that the library does not know is written in small letters	maximize(-x+c*Log(x),x)
+FunctionDomain(Zeta(2*x), x, Complexes)	the same value in another form	x!=1/2
+Reduce(Element(x, Integers) && Element(y, Primes) && x + y == 5, {x, y})	the same value in another form	x==5-y&&5-y∈Integers&&y∈Primes
+Integrate(g(x,y), Element({x,y}, Disk()))	a name that the library does not know is written in small letters	Integrate(g(x,y),{x,y}∈disk())
+Integrate(x, Element({x,y,z}, Disk()))	a name that the library does not know is written in small letters	Integrate(x,{x,y,z}∈disk())
+Simplify((-2)^(2*x),Element(x,Integers))	the same value in another form	2^(2*x)
+Integrate(x^b/(1+x^2), {x,0,Infinity}, Assumptions->-1<b<1)	the same value in another form	1/2*Pi*Csc(1/2*(1+b)*Pi)
+NSolve(x^4==16&&NotElement(x,Reals),x)	the same value in another form	{{x->-I*2.0},{x->I*2.0}}
+Solve({y^2 == a, Element(a, Reals)}, y)	the same value in another form	{{y->ConditionalExpression(-Sqrt(a),a∈Reals)},{y->ConditionalExpression(Sqrt(a),a∈Reals)}}
+Solve({Tan(x+3*y)==2,x-y==4},{x,y})/.ConditionalExpression(a_,_):>a	the same value in another form	{{x->1/4*(12+ArcTan(2)+Pi*C(1)),y->-1+ArcTan(2)/4+1/4*Pi*C(1)}}
+FunctionExpand({JacobiCS(x,m),JacobiDS(x,m),JacobiNS(x,m)})	a name that the library does not know is written in small letters	{jacobicn(x,m)/jacobisn(x,m),jacobidn(x,m)/jacobisn(x,m),1/jacobisn(x,m)}
+NIntegrate(1, Element({x, y, z}, Sphere({0, 0}, 1)))	a name that the library does not know is written in small letters	NIntegrate(1,{x,y,z}∈sphere({0,0},1))
+NIntegrate(1, Element({x, y, z}, Ball({0, 0, 0}, -1)))	a name that the library does not know is written in small letters	NIntegrate(1,{x,y,z}∈ball({0,0,0},-1))
+NIntegrate(1, Element({x, y, z}, Ball({0, 0, 0}, r)))	a name that the library does not know is written in small letters	NIntegrate(1,{x,y,z}∈ball({0,0,0},r))
+NIntegrate(f(x), Element({x, y, z}, Sphere()))	a name that the library does not know is written in small letters	NIntegrate(f(x),{x,y,z}∈sphere())
+Refine(Sqrt(w^2), foo -> 1)	the same value in another form	Sqrt(w^2)
+FunctionExpand(HankelH1())	a name that the library does not know is written in small letters	hankelh1()
+FunctionExpand(HankelH2(n))	a name that the library does not know is written in small letters	hankelh2(n)
+FunctionExpand(SphericalBesselJ())	a name that the library does not know is written in small letters	sphericalbesselj()
+FunctionExpand(SphericalBesselY(n))	a name that the library does not know is written in small letters	sphericalbessely(n)
+FunctionExpand(KelvinBer())	a name that the library does not know is written in small letters	kelvinber()
+FunctionExpand(WeberE(a))	a name that the library does not know is written in small letters	webere(a)
+FunctionExpand(EllipticExp(u))	a name that the library does not know is written in small letters	ellipticexp(u)
+FunctionExpand(EllipticLog())	a name that the library does not know is written in small letters	ellipticlog()
+FunctionExpand(WeierstrassP(u))	a name that the library does not know is written in small letters	weierstrassp(u)
+FunctionExpand(WeierstrassPPrime(u))	a name that the library does not know is written in small letters	weierstrasspprime(u)

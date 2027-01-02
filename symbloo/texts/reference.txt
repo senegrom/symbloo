@@ -1,0 +1,3544 @@
+StringRiffle({"p", "q"}, {"<", "-", ">"})	"<p-q>"
+StringTake("abcdefgh", {{1, 3}, {5, 6}})	StringTake("abcdefgh", List(List(1, 3), List(5, 6)))
+StringTake("abcdefgh", {2, 4})	"bcd"
+StringLength("\!\(\*SubscriptBox[\(p\), \(0\)]\)")	18
+ByteArrayToString(BaseDecode("JBXXE3TFOI======","Base32"))	ByteArrayToString(BaseDecode("JBXXE3TFOI======", "Base32"))
+{ByteArrayToString(BaseDecode("48 6F","Base16")),ByteArrayToString(BaseDecode("486f","Base16"))}	List(ByteArrayToString(BaseDecode("48 6F", "Base16")), ByteArrayToString(BaseDecode("486f", "Base16")))
+BaseDecode("%%%%")	BaseDecode("%%%%")
+{SyntaxLength("2*(x+y)"),SyntaxLength("2*(x+"),SyntaxLength("4*7)+1"),SyntaxLength("\"open")}	List(7, 5, 3, 5)
+{SyntaxLength("a+(*b"),SyntaxLength("(*b")}	List(2, 0)
+TextString({False, True}, BooleanStrings -> {"yes", "no"})	TextString(List(False, True), Rule(booleanstrings, List("yes", "no")))
+TextString({4, 5}, ListFormat -> {"(", "|", ")"})	TextString(List(4, 5), Rule(listformat, List("(", "|", ")")))
+TextString({k(1), m(2)}, ElidedForms -> k)	TextString(List(k(1), m(2)), Rule(elidedforms, k))
+TextString({Missing("Gone"), 1}, MissingString -> "-")	TextString(List(Missing("Gone"), 1), Rule(missingstring, "-"))
+TextString({Missing("Gone"), 1}, MissingString -> Automatic)	TextString(List(Missing("Gone"), 1), Rule(missingstring, Automatic))
+SortBy({"pear","fig","plum","kiwi","date"},{StringLength,StringTake(#,1)&})	List("date", "fig", "kiwi", "pear", "plum")
+ByteArrayToString(ba2)	ByteArrayToString(ba2)
+CharacterRange(50, 50)	List("2")
+CharacterRange(" ", "~")	List(" ", "!", """, "#", "$", "%", "&", "'", "(", ")", "*", "+", ",", "-", ".", "/", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ":", ";", "<", "=", ">", "?", "@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[", "\", "]", "^", "_", "`", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "{", "|", "}", "~")
+CharacterRange(1000, 1020)	List("Ϩ", "ϩ", "Ϫ", "ϫ", "Ϭ", "ϭ", "Ϯ", "ϯ", "ϰ", "ϱ", "ϲ", "ϳ", "ϴ", "ϵ", "϶", "Ϸ", "ϸ", "Ϲ", "Ϻ", "ϻ", "ϼ")
+CharacterRange("a", "z")	List("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z")
+CharacterRange("0", "9")	List("0", "1", "2", "3", "4", "5", "6", "7", "8", "9")
+Partition(Characters("this is a string"), 3, 1)	List(List("t", "h", "i"), List("h", "i", "s"), List("i", "s", " "), List("s", " ", "i"), List(" ", "i", "s"), List("i", "s", " "), List("s", " ", "a"), List(" ", "a", " "), List("a", " ", "s"), List(" ", "s", "t"), List("s", "t", "r"), List("t", "r", "i"), List("r", "i", "n"), List("i", "n", "g"))
+StringLength("\[Fake]")	5
+ToCharacterCode({"\[Alpha]", "\\[Beta]x"})	List(List(945), List(120))
+StringLength("\[Alpha]\[Fake]")	5
+ToCharacterCode("\[Gamma]\:03b4\.41\[ShortUpArrow]\[Application]")	List(947, 948, 65, 83, 104, 111, 114, 116, 85, 112, 65, 114, 114, 111, 119, 65, 112, 112, 108, 105, 99, 97, 116, 105, 111, 110)
+DigitQ("1234")	True
+DigitQ(".")	False
+StringLength("\|013362")	2
+ToCharacterCode("\|013362")	List(55308, 57186)
+ToCharacterCode(FromCharacterCode(78690))	List(13154)
+ToCharacterCode(Characters("a\|01F600b"))	List(List(97), List(63), List(63), List(98))
+StringPosition("a\|01F600b", "b")	List(List(4, 4))
+ToCharacterCode({StringTake("a\|01F600b", 2), StringTake("a\|01F600b", -2), StringDrop("a\|01F600b", 1), StringPart("a\|01F600b", 2)})	List(List(97, 63), List(63, 98), List(55357, 56832, 98), List(63))
+ToCharacterCode(StringReverse("a\|01F600b"))	List(98, 55357, 56832, 97)
+{HammingDistance({}, {}), HammingDistance({1, 2}, {1, 3})}	List(HammingDistance(List(), List()), 1)
+StringCases("x*y", "x*")	List("x*y")
+StringReplace("p*q", "p*" -> "Z")	"Z"
+StringFreeQ("pqr", "p*")	False
+StringSplit("p*q*r", "*")	List()
+StringCount("a*b*", "*")	2
+StringTrim("**x**", "*")	""
+StringMatchQ("pqr", "p@")	True
+StringMatchQ("pQr", "p@")	False
+StringMatchQ("pq", "p\\*")	False
+StringMatchQ("p*", "p\\*")	True
+StringMatchQ("p\\q", "p\\q")	False
+LetterCounts("a-b a")	Association(Rule(" ", 1), Rule("a", 2), Rule("b", 1), Rule("-", 1))
+LetterCounts("aAb", IgnoreCase -> True)	LetterCounts("aAb", Rule(IgnoreCase, True))
+LetterCounts("aAb", IgnoreCase -> False)	LetterCounts("aAb", Rule(IgnoreCase, False))
+LetterCounts("ab-ab c", 2)	LetterCounts("ab-ab c", 2)
+LetterCounts({"zz", "y"})	LetterCounts(List("zz", "y"))
+StringTemplate("<`1`, `2`>", InsertionFunction -> ToUpperCase)["u", "v"]	StringTemplate("<`1`, `2`>", Rule(InsertionFunction, ToUpperCase))["u", "v"]
+StringTemplate("`` and ``", InsertionFunction -> (2*# &))[3, 4]	StringTemplate("`` and ``", Rule(InsertionFunction, Function(Times(2, Slot(1)))))[3, 4]
+StringTemplate("a `1`", CombinerFunction -> (ToUpperCase(StringJoin(#)) &))["b"]	StringTemplate("a `1`", Rule(combinerfunction, Function(ToUpperCase(StringJoin(Slot(1))))))["b"]
+StringTemplate("`1`-`2`", CombinerFunction -> Length)["u", "v"]	StringTemplate("`1`-`2`", Rule(combinerfunction, Length))["u", "v"]
+TemplateApply(StringTemplate("`1`?", InsertionFunction -> ToUpperCase), {"u"})	StringTemplate("`1`?", Rule(InsertionFunction, ToUpperCase))
+AlphabeticOrder("pear", "plum")	AlphabeticOrder("pear", "plum")
+AlphabeticOrder("plum", "pear")	AlphabeticOrder("plum", "pear")
+AlphabeticOrder("plum", "plum")	AlphabeticOrder("plum", "plum")
+AlphabeticOrder("Plum", "apple")	AlphabeticOrder("Plum", "apple")
+AlphabeticOrder("plum", "plumb")	AlphabeticOrder("plum", "plumb")
+AlphabeticOrder()["B", "a"]	AlphabeticOrder()["B", "a"]
+AlphabeticOrder("ñu", "oz", "Spanish")	AlphabeticOrder("ñu", "oz", "Spanish")
+AlphabeticOrder("ñ", "m", "Spanish")	AlphabeticOrder("ñ", "m", "Spanish")
+AlphabeticOrder("Spanish")["n", "ñ"]	AlphabeticOrder("Spanish")["n", "ñ"]
+AlphabeticOrder("u", "v", "UnknownLanguage")	AlphabeticOrder("u", "v", "UnknownLanguage")
+AlphabeticOrder(5, 6)	AlphabeticOrder(5, 6)
+RemoveDiacritics("àéö")	RemoveDiacritics("àéö")
+RemoveDiacritics({"ü", "x"})	RemoveDiacritics(List("ü", "x"))
+RemoveDiacritics("ñoñó", Language -> "Spanish")	RemoveDiacritics("ñoñó", Rule(language, "Spanish"))
+RemoveDiacritics("ñ", Language -> "English")	RemoveDiacritics("ñ", Rule(language, "English"))
+RemoveDiacritics("ñ", Language -> "UnknownLanguage")	RemoveDiacritics("ñ", Rule(language, "UnknownLanguage"))
+RemoveDiacritics(5)	RemoveDiacritics(5)
+RemoveDiacritics("Ñandú", Language -> "Spanish")	RemoveDiacritics("Ñandú", Rule(language, "Spanish"))
+FromCharacterCode({98, 255}, "UTF8")	FromCharacterCode(List(98, 255), "UTF8")
+{ToCharacterCode("zß", "UTF8"), FromCharacterCode(ToCharacterCode("zß€", "UTF8"), "UTF8")}	List(ToCharacterCode("zß", "UTF8"), FromCharacterCode(ToCharacterCode("zß€", "UTF8"), "UTF8"))
+{ToCharacterCode("qé€", "ASCII"), ToCharacterCode("qé€", "ISOLatin1"), ToCharacterCode("k m| z", "PrintableASCII")}	List(ToCharacterCode("qé€", "ASCII"), ToCharacterCode("qé€", "ISOLatin1"), ToCharacterCode("k m| z", "PrintableASCII"))
+{FromCharacterCode({{107, 33}, {126}}, "PrintableASCII"), ToCharacterCode(FromCharacterCode({107, 9}, "PrintableASCII"))}	List(FromCharacterCode(List(List(107, 33), List(126)), "PrintableASCII"), ToCharacterCode(FromCharacterCode(List(107, 9), "PrintableASCII")))
+FromCharacterCode({97,45,51})	"a-3"
+FromCharacterCode(-42)	FromCharacterCode(-42)
+FromCharacterCode({65,-10,67})	FromCharacterCode(List(65, -10, 67))
+FromCharacterCode({65,66,67,68,32,97,98,99,100})	"ABCD abcd"
+ToCharacterCode("ABCD abcd")	List(65, 66, 67, 68, 32, 97, 98, 99, 100)
+FromRomanNumeral(Times())	FromRomanNumeral(1)
+FromRomanNumeral("MDCLXVI")	1666
+FromRomanNumeral("MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM")	36000
+FromRomanNumeral("N")	0
+FromRomanNumeral("MCMXXXVII")	1937
+FromRomanNumeral("MMMDCCXLVIII")	3748
+{FromRomanNumeral("MIM"), FromRomanNumeral("XIIII"), FromRomanNumeral("dcix")}	List(FromRomanNumeral("MIM"), 14, 609)
+FromRomanNumeral("XVQ")	FromRomanNumeral("XVQ")
+FromRomanNumeral({"ci", "cii", "ciii", "civ", "cv", "cvi", "cvii", "cviii"})	List(101, 102, 103, 104, 105, 106, 107, 108)
+LetterCounts("The quick brown fox jumps over the lazy dog")	Association(Rule("T", 1), Rule(" ", 8), Rule("a", 1), Rule("b", 1), Rule("c", 1), Rule("d", 1), Rule("e", 3), Rule("f", 1), Rule("g", 1), Rule("h", 2), Rule("i", 1), Rule("j", 1), Rule("k", 1), Rule("l", 1), Rule("m", 1), Rule("n", 1), Rule("o", 4), Rule("p", 1), Rule("q", 1), Rule("r", 2), Rule("s", 1), Rule("t", 1), Rule("u", 2), Rule("v", 1), Rule("w", 1), Rule("x", 1), Rule("y", 1), Rule("z", 1))
+LetterQ("a")	True
+LetterQ("2")	False
+LetterQ("äü")	True
+PrintableASCIIQ(FromCharacterCode /@ Range(0, 127))	List(False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, False, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, True, False)
+PrintableASCIIQ("Symja")	True
+PrintableASCIIQ({"a", "b", "c", "Â¤", "d", "Ë©"})	List(True, True, True, False, True, False)
+PrintableASCIIQ("")	True
+PrintableASCIIQ(" ")	True
+PrintableASCIIQ("!")	True
+PrintableASCIIQ("~")	True
+PrintableASCIIQ("\"")	True
+PrintableASCIIQ(FromCharacterCode(32))	True
+RomanNumeral(0)	"N"
+RomanNumeral({4000,3267,3603,1929,2575,746,666,1457,3828})	List("MMMM", "MMMCCLXVII", "MMMDCIII", "MCMXXIX", "MMDLXXV", "DCCXLVI", "DCLXVI", "MCDLVII", "MMMDCCCXXVIII")
+RomanNumeral({1, 2, 3, 4, 5, 10, 50, 60, 100, 250, 500, 1000, 1500, 2600})	List("I", "II", "III", "IV", "V", "X", "L", "LX", "C", "CCL", "D", "M", "MD", "MMDC")
+Sort(StringJoin /@ Tuples({"a","A","b","B"},2))	List("aa", "aA", "Aa", "AA", "ab", "aB", "Ab", "AB", "ba", "bA", "Ba", "BA", "bb", "bB", "Bb", "BB")
+{SyntaxQ(""), SyntaxQ("\"xyz"), SyntaxQ("\"xyz\""), SyntaxQ(" "), SyntaxQ("(* only *)")}	List(True, True, True, True, True)
+SyntaxQ("Integrate(f(x),{x,0,10})")	True
+SyntaxQ("Integrate(f(x),{x,0,10)")	False
+Tally(Characters(str))	Tally(Characters(str))
+TextString(10)	"10"
+UpperCaseQ(abc)	UpperCaseQ(abc)
+UpperCaseQ("ABCDEFGHIJKLMNOPQRSTUVWXYZ")	True
+UpperCaseQ("ABCDEFGHIJKLMNopqRSTUVWXYZ")	False
+DigitQ("0123456789")	True
+LetterQ("abcJHFHG")	True
+LowerCaseQ("abc")	True
+UpperCaseQ("JHFHG")	True
+ToCharacterCode("123abcABC")	List(49, 50, 51, 97, 98, 99, 65, 66, 67)
+FromCharacterCode(55)	"7"
+FromCharacterCode({49,50,51,97,98,99,65,66,67})	"123abcABC"
+ToUnicode("123abcABC")	"\u0031\u0032\u0033\u0061\u0062\u0063\u0041\u0042\u0043"
+SyntaxQ("a+b)*3")	False
+SyntaxLength("a+b)*3")	3
+SyntaxLength("(a+b)*3")	7
+StringJoin("Hello", " World")	"Hello World"
+StringDrop("Hello", 2)	"llo"
+StringDrop("Hello", -2)	"Hel"
+RomanNumeral(-14)	RomanNumeral(-14)
+RomanNumeral(5012)	RomanNumeral(5012)
+StringSplit("p-q-r","-")[[2;;3]]	List("q", "r")
+StringJoin("u", {"v"}, 2)	StringJoin("u", List("v"), 2)
+StringJoin({}, y)	StringJoin(List(), y)
+Close(str)	Close(str)
+Close(strm)	Close(strm)
+StringReverse(f(x))	")x(f"
+EditDistance({a, b, c, d}, {a, c, d, e})	EditDistance(List(a, b, c, d), List(a, c, d, e))
+EditDistance({"A", "b"}, {"a", "B"}, IgnoreCase -> True)	EditDistance(List("A", "b"), List("a", "B"), Rule(IgnoreCase, True))
+EditDistance({}, {1, 2})	EditDistance(List(), List(1, 2))
+LetterCounts("ab-12-ba", 1, {"1", "2"})	LetterCounts("ab-12-ba", 1, List("1", "2"))
+LetterCounts("X9-Y9", 2, {"9"})	LetterCounts("X9-Y9", 2, List("9"))
+ToCharacterCode("p\bq\fr")	List(112, 113, 114)
+ToCharacterCode("x\001y\036z\177\[RawEscape]")	List(120, 48, 49, 121, 51, 54, 122, 55, 55, 27)
+ToCharacterCode("\!\(q\_3\)") // Length	2
+{TextString(4567890.), TextString(-2.5*^12), TextString(4567890.25), TextString(3.14159265*^19), TextString(87654.)}	List("4.56789*10^6", "-2.5*10^12", "4.56789*10^6", "3.14159*10^19", "87654.0")
+{TextString(2.75*^-9), TextString(-4.125*^-7), TextString(0.0)}	List("2.75*10^-9", "-4.125*10^-7", "0.0")
+EditDistance("kitten", "kitchen")	2
+EditDistance("abc", "ac")	1
+EditDistance("azbc", "abxyc")	3
+EditDistance("time", "Thyme" )	3
+EditDistance("time", "Thyme", IgnoreCase -> True)	2
+FromLetterNumber({1,4,10,17})	List("a", "d", "j", "q")
+FromLetterNumber(26, "Dutch")	"ij"
+FromLetterNumber(-2, "Dutch")	"ij"
+FromLetterNumber(-1, "Greek")	"ω"
+FromLetterNumber(10000)	Missing(NotApplicable)
+HammingDistance("time", "dime")	1
+HammingDistance("TIME", "dime", IgnoreCase -> True)	1
+HammingDistance({1, 0, 0, 1, 1}, {0, 0, 1, 0, 1})	3
+HammingDistance({0, 1,-1, 0, 0, 1, 0}, {1, 1, 0, 0, 1, 2, 0})	4
+HammingDistance({1.0, 0.0, 0, 1, 1 }, {0.0, 0.0, 1.0, 0.0, 1.0})	4
+Alphabet("Vietnamese")	List("a", "ă", "â", "b", "c", "d", "đ", "e", "ê", "f", "g", "h", "i", "k", "l", "m", "n", "o", "ô", "ơ", "p", "q", "r", "s", "t", "u", "ư", "v", "x", "y")
+Alphabet("Dutch")	List("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "ij", "z")
+Alphabet("Greek")	List("α", "β", "γ", "δ", "ε", "ζ", "η", "θ", "ι", "κ", "λ", "μ", "ν", "ξ", "ο", "π", "ρ", "σ", "τ", "υ", "φ", "χ", "ψ", "ω")
+Alphabet("German")	List("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z")
+Alphabet("Polish")	List("a", "ą", "b", "c", "ć", "d", "e", "ę", "f", "g", "h", "i", "j", "k", "l", "ł", "m", "n", "ń", "o", "ó", "p", "r", "s", "ś", "t", "u", "w", "y", "z", "ź", "ż")
+Alphabet( )	List("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z")
+LetterNumber({"P", "Pe", "P1", "eck"})	List(16, List(16, 5), List(16, 0), List(5, 3, 11))
+LetterNumber({"P", "Pe", "P1", "eck"},  "Dutch")	List(16, 0, 0, 0)
+LetterNumber("я",  "Russian")	33
+LetterNumber(Characters("Turtle"))	List(20, 21, 18, 20, 12, 5)
+LetterNumber("\[Gamma]", "Greek")	3
+LetterNumber("\[Lambda]", "Greek")	11
+LetterNumber("\[Alpha]")	0
+LetterNumber("a")	1
+LetterNumber("d")	4
+LetterNumber("A")	1
+LetterNumber("D")	4
+LetterNumber("a","French")	1
+LetterNumber("ij","Dutch")	26
+LetterNumber("dzs","Hungarian")	8
+StringCases("aabaaab", Longest("a" ~~ __ ~~ "b"))	List("aabaaab")
+StringCases("aabaaabaaabaaabaaab", Longest(RegularExpression("a+b")))	List("aab", "aaab", "aaab", "aaab", "aaab")
+StringCases("-(a)--(bb)--(c)-", "(" ~~ __ ~~ ")")	List("(a)--(bb)--(c)")
+StringCases("-(a)--(bb)--(c)-", Shortest("(" ~~ __ ~~ ")"))	List("(a)", "(bb)", "(c)")
+StringCases("aabaaab", Shortest("a" ~~ __ ~~ "b"))	List("aab", "aaab")
+StringCases("aabaaabaaabaaabaaab", Shortest(RegularExpression("a+b")))	List("aab", "aaab", "aaab", "aaab", "aaab")
+StringForm("Symbol `` is defined in the Rubi`.` context.", "FractionOrNegativeQ")	"Symbol FractionOrNegativeQ is defined in the Rubi' context."
+StringForm("Solution is x=`2`, y=`1`.", Cos(Pi/11), Sin(Pi/22))	"Solution is x=Sin(Pi/22), y=Cos(Pi/11)."
+StringForm("Solution is x=``, y=``, z=``.", a, b, c)	"Solution is x=a, y=b, z=c."
+StringForm("``  ``  ``  ``  ``", e1, e2, e3, e4, e5)	"e1  e2  e3  e4  e5"
+StringFormat("abcd 1234")	"Text"
+StringFreeQ(2^x,"a")	StringFreeQ(Power(2, x), "a")
+StringFreeQ("symja", "s" ~~__ ~~"a")	False
+StringFreeQ("symja", "y" ~~__~~"s")	True
+StringFreeQ("Symja", "SY" ,IgnoreCase -> True)	False
+StringFreeQ({"g", "a", "laxy", "universe", "sun"}, "u")	List(True, True, True, False, False)
+StringFreeQ("e" ~~___ ~~"u") /@ {"The Sun", "Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"}	List(False, False, False, True, True, True, True, True, False)
+StringFreeQ({"A", "Galaxy", "Far", "Far", "Away"}, {"F" ~~__ ~~"r", "aw" ~~___}, IgnoreCase ->True)	List(True, True, False, False, False)
+StringCount("https://github.com/axkr/symja_android_library", #) & /@ CharacterRange("a", "z")	List(4, 2, 1, 2, 0, 0, 1, 2, 3, 1, 1, 1, 2, 1, 2, 1, 0, 4, 2, 3, 1, 0, 0, 1, 2, 0)
+StringCount("a#ä_123", WordCharacter)	5
+StringCount("a#ä_123", LetterCharacter)	2
+StringCount("the cat in the hat", RegularExpression["(?<=the )"] ~~ WordCharacter ..)	2
+StringCount({"ability", "argument", "listable"}, "a" ~~ ___ ~~ "l")	List(1, 0, 1)
+StringCount("abAB", "a")	1
+StringCount("abAB", "a", IgnoreCase -> True)	2
+StringCount("abaababba", "a" ~~ ___ ~~ "b")	1
+StringCases("AaBBccDDeefG", CharacterRange("A", "Z") ..)	List("A", "BB", "DD", "G")
+StringCases("a#ä_123", WordCharacter)	List("a", "ä", "1", "2", "3")
+StringCases("a#ä_123", LetterCharacter)	List("a", "ä")
+StringCases("",  {})	List()
+StringCases("abcdabcdcd", "abc")	List("abc", "abc")
+StringCases("abcdabcdcd", "abc" | "cd")	List("abc", "abc", "cd")
+StringCases("12341235678", "123" | "78")	List("123", "123", "78")
+StringCases("a" ~~ _ ~~ "c")["abcadcacb"]	List("abc", "adc")
+StringCases("ab bac adaf", "a" ~~ LetterCharacter ..)	List("ab", "ac", "adaf")
+StringContainsQ( "BC" , IgnoreCase -> True)["abcd"]	True
+StringContainsQ({"the quick brown fox", "jumps", "over the lazy dog"}, "the")	List(True, False, True)
+StringContainsQ({"a", "b", "ab", "abcd", "bcde"}, "a")	List(True, False, True, True, False)
+StringContainsQ("C" ~~ _ ~~ "C")/@ {"CAC1", "CTG1", "ACT1", "CGA1", "CTC1"}	List(True, False, False, False, True)
+StringContainsQ("abcd", "BC" , IgnoreCase -> False)	False
+StringContainsQ("abcd", "BC" , IgnoreCase -> True)	True
+StringContainsQ("bcde", "c" ~~ __ ~~ "t")	False
+StringContainsQ("bcde", "c" ~~ __ ~~ "e")	True
+StringContainsQ("bcde", "b" ~~ _ ~~ "e")	False
+StringContainsQ("bcde", "b" ~~ __ ~~ "e")	True
+StringContainsQ("be", "b" ~~ __ ~~ "e")	False
+StringContainsQ("be", "b" ~~ ___ ~~ "e")	True
+StringDrop("abcdefghijklm", 4)	"efghijklm"
+StringDrop("abcdefghijklm", -4)	"abcdefghi"
+StringDrop("",-1)	StringDrop("", -1)
+StringDrop(x, 2)	StringDrop(x, 2)
+StringInsert({"", "Symja"}, "", {1, 1, -1})	List("", "Symja")
+StringInsert({"", "Symja"}, "X", {1, 1, -1})	List("XXX", "XXSymjaX")
+StringInsert({"abcdefghijklm", "Symja"}, "X", {0, 2})	List(StringInsert("abcdefghijklm", "X", List(0, 2)), StringInsert("Symja", "X", List(0, 2)))
+StringInsert("abcdefghijklm", "X", {1, -1, 14, -14})	"XXabcdefghijklmXX"
+StringInsert("adac", "he", {1, 5})	"headache"
+StringInsert("noting", "h", 4)	"nothing"
+StringInsert("abcdefghijklm", "XYZ", -4)	"abcdefghijXYZklm"
+StringInsert("abcdefghijklm", "XYZ", {2, 3, 7})	"aXYZbXYZcdefXYZghijklm"
+StringInsert("abcdefghijklm", "X", 15)	StringInsert("abcdefghijklm", "X", 15)
+StringInsert("1234567890123456", ".", Range(-16, -4, 3))	"1.234.567.890.123.456"
+NestList(# <> StringReverse(#) &, "AB", 5)	List("AB", "ABBA", "ABBAABBA", "ABBAABBAABBAABBA", "ABBAABBAABBAABBAABBAABBAABBAABBA", "ABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBAABBA")
+StringJoin({"a", "b"})	"ab"
+StringJoin("test")	"test"
+{StringJoin(), StringJoin({}), StringJoin @@ {}}	List(StringJoin(), "", StringJoin())
+StringLength("a\ b")	2
+ToCharacterCode("a\ b")	List(97, 98)
+StringLength("a\\ b")	4
+StringLength("symja")	5
+StringMatchQ("Q", Except("a"))	True
+StringMatchQ("\\", Except("a"))	True
+StringMatchQ(1/2,y___)	StringMatchQ(Rational(1,2), Pattern(y, BlankNullSequence()))
+StringMatchQ(#, StartOfString ~~"a" ~~__) &/@ {"apple", "banana", "artichoke"}	List(True, False, True)
+StringMatchQ("15a94xcZ6", (DigitCharacter | LetterCharacter)..)	True
+StringMatchQ("apppbb", "a" ~~ ___ ~~ "b")	True
+StringMatchQ("apppbb", "a*b")	True
+StringMatchQ("a*b")["apppbb"]	True
+StringMatchQ("acggtaagc", Characters("acgt") ..)	True
+StringMatchQ("tester", "t" ~~ __ ~~ "t")	False
+StringMatchQ("abc 123 a", RegularExpression("a.*") ~~ DigitCharacter ..)	False
+StringMatchQ("abc 123", RegularExpression("a.*") ~~ DigitCharacter ..)	True
+StringMatchQ("acggtATTCaagc", __ ~~ "aT" ~~ __, IgnoreCase -> True)	True
+StringMatchQ("acggtATTCaagc", __ ~~ "aT" ~~ __, IgnoreCase -> False)	False
+StringMatchQ("acggtaagc", RegularExpression("[acgt]+"))	True
+StringMatchQ({"ExpandAll", "listable", "test"}, RegularExpression("li(.+?)le"))	List(False, True, False)
+StringMatchQ("abaababbat", ___ ~~ "t" ~~ EndOfString)	True
+StringMatchQ("-1.23e-4", NumberString)	False
+StringMatchQ(".5", NumberString)	False
+StringMatchQ("+42", NumberString)	False
+StringMatchQ("123.4", NumberString)	True
+StringMatchQ("123.4567890123456789", NumberString)	True
+StringMatchQ("123.45678901234567890`", NumberString)	False
+StringMatchQ("123.456`200", NumberString)	False
+StringMatchQ("123.456``200", NumberString)	False
+StringMatchQ("1.234*^6", NumberString)	False
+StringMatchQ("1.234`200*^6", NumberString)	False
+StringMatchQ("2^^101.111`200", NumberString)	False
+StringMatchQ("2^^101.111`200*^6", NumberString)	False
+StringPart("abcdefghijlkm", 14)	StringPart("abcdefghijlkm", 14)
+StringPart("abcdefghijlkm", 13)	"m"
+StringPart("abcdefghijlkm", 12)	"k"
+StringPart("abcdefghijlkm", 6)	"f"
+StringPart("abcdefghijlkm", {1, 3, 5})	List("a", "c", "e")
+StringPart("1234567890",  {1, 3, 10})	List("1", "3", "0")
+StringPosition(1317624576693539401)[2^10007,{x__},1/0]	StringPosition(1317624576693539401)[2553680789607370732651189968234988907294075944814326342210571455811768170268409168885755095556632908531114384566170767906759230892724963983052004599308329466605533445989605699425951558562055666626630411125528743877441101882959117399745161582859471985675582706539265184504529057004879560743612659527284785672348812370415928453985263568254138012527172884696872419280594017643120737373725252491730108951546416826748091379124587642948642281096271542698674436675272403139917202263070076083242999592531386790114979797219277590090500020223257366989744415447521571844774769342368243306811466426195271414988981098741966814027281824908208610447267558505850590166328847751938401003049664349225445026650927846766898308022801054899407897045976393479861715755817553766559853586855066551295009230309920016767086110938667623373559336980642367012927520747688044039876702585790350624808334219487425818024168985975250042572347488769331948267720457221755246978113927925840768535862051316309875273549621485689844666375048736160051968962539809522951582351110968932873332018591046187420413786547772564784225388366468323674373094836889233087187791705672085751994305054947964519805861288243657200323170369261731448054583452364723184241492583471211243267538340195222051028169311332366373681885927790285750176421372776079385293334820091609276914965060001079569402862436368656407732004285011083352386694090352974825467134178575668101674314633711237032909389235836564042650710029556902515680361397189087410482907552954277185307175801257166176444777694819235070252582207787616888058322769743599944895907714121229273774647441384603431909298972541932268458808354683415404928649334751790662474065216140909182439985852662873541226796308327301626767230184338659734674383321437200826813924249866428797717997825457801117216115945832631836233916917941459675608028878707786611839035011664650436554663440653054422509597995972986292374479795308145603348818376787050690491356208293534732090399606176556851286787491051232688180061043025438852798900603739975302497164556831589104662818806522032804150010115622753204281466241878613553881343601438929448112178419631802342580177502960347015089180894655886103867932121162451390096703260463353307489672851899931863408153646435488988644014762446233191843941461693681561766226388578374609902148429094127559362297265311535289206155250466041371777030543401262783524885636574607535147314379744821597932865404194766581176267646924563795765419047892087811983647992060159901028061741826958318418505638289377046401049579422244430751984779386909727278358242767115053697979965959503658213485296079806279224388731215618427337091687982280641605547302818563724501587272775316160706141122419096848603051224339189271208341957632989267273368263353717802263719020430568744372137478824836923146756661985754100678481892992095085270041123955645180740265019951205871178270457883984527370335080902568697364175929382210363073242225667491164361560080844128052445710730303768378342837353849572754088456090967858113495267111013452378800128, List(Pattern(x, BlankSequence())), DirectedInfinity()]
+StringPosition("123ABCxyABCzzzABCABC", "ABC")	List(List(4, 6), List(9, 11), List(15, 17), List(18, 20))
+StringPosition("123ABCxyABCzzzABCABC", "ABC", 2)	List(List(4, 6), List(9, 11))
+StringTrim("ababaxababyaabab", RegularExpression("(ab)+"))	"axababya"
+StringTrim("   aaa bbb ccc   ")	"aaa bbb ccc"
+StringTrim("   aaa bbb ccc   ", RegularExpression("^ *"))	"aaa bbb ccc   "
+StringSplit("a bbb cccc aa d")	List("a", "bbb", "cccc", "aa", "d")
+StringSplit("a--bbb---ccc--dddd", "--")	List("a", "bbb", "-ccc", "dddd")
+StringSplit("the cat in the hat")	List("the", "cat", "in", "the", "hat")
+StringSplit("192.168.0.1",".")	List("192", "168", "0", "1")
+StringSplit("123 2.3 4 6",WhitespaceCharacter ..)	List("123", "2.3", "4", "6")
+StringSplit(StringSplit("11:12:13//21:22:23//31:32:33", "//"), ":" )	List(List("11", "12", "13"), List("21", "22", "23"), List("31", "32", "33"))
+StringSplit("A tree, an apple, four pears. And more: two sacks",RegularExpression("\\W+"))	List("A", "tree", "an", "apple", "four", "pears", "And", "more", "two", "sacks")
+StringSplit("primes: 2 two 3 three 5 five ...", Whitespace ~~ RegularExpression("\\d") ~~ Whitespace)	List("primes:", "two", "three", "five ...")
+StringSplit("a-b:c-d:e-f-g", ":" | "-" )	List("a", "b", "c", "d", "e", "f", "g")
+StringSplit("a-b:c-d:e-f-g", {":", "-"})	List("a", "b", "c", "d", "e", "f", "g")
+StringSplit({"a:b:c:d", "listable:element"}, ":" | "-" )	List(List("a", "b", "c", "d"), List("listable", "element"))
+StringSplit("cat Cat hat CAT", "c", IgnoreCase -> True)	List("", "at ", "at hat ", "AT")
+StringSplit("This is a sentence, which goes on.",  Except(WordCharacter) ..)	List("This", "is", "a", "sentence", "which", "goes", "on")
+StringSplit("x", "x")	List()
+StringSplit({"test,fdfd", "fhjagsjdg"},",")	List(List("test", "fdfd"), List("fhjagsjdg"))
+StringSplit(test, ",")	StringSplit(test, ",")
+StringSplit("a, ,c,d,", ",")	List("a", " ", "c", "d")
+StringSplit("13  a22    bbb", WhitespaceCharacter)	List("13", "", "a22", "", "", "", "bbb")
+StringSplit("13 a22 bbb", WhitespaceCharacter)	List("13", "a22", "bbb")
+StringSplit("13  a22    bbb", Whitespace)	List("13", "a22", "bbb")
+StringSplit("")	List()
+StringSplit("test")	List("test")
+StringSplit("128.0.0.1", ".")	List("128", "0", "0", "1")
+StringSplit("128.0.0.1", RegularExpression("\\W+"))	List("128", "0", "0", "1")
+StringSplit("a1b2.2c0.333d4444.0efghijlkm", NumberString)	List("a", "b", "c", "d", "efghijlkm")
+StringRepeat("abc", 3)	"abcabcabc"
+StringRepeat("abc", 10, 7)	"abcabca"
+StringReplace(x, "a" -> "b")	StringReplace(x, Rule("a", "b"))
+StringReplace({"abbaabbaa","abababa"}, "ab" -> "X")	List("XbaXbaa", "XXXa")
+StringReverse("Never odd or even")	"neve ro ddo reveN"
+StringRiffle({"a", "b", "c", "d", "e"})	"a b c d e"
+StringRiffle({"a", "b", "c", "d", "e"}, ", ")	"a, b, c, d, e"
+StringRiffle({"a", "b", "c", "d", "e"}, {"(", " ", ")"})	"(a b c d e)"
+StringRiffle({{"a", "b", "c"}, {"d", "e", "f"}}, "test",0)	StringRiffle(List(List("a", "b", "c"), List("d", "e", "f")), "test", 0)
+StringRiffle({{"a", "b", "c"}, {"d", "e", "f"}})	"a b cd e f"
+StringRiffle(Range(10), ", ")	"1, 2, 3, 4, 5, 6, 7, 8, 9, 10"
+StringTake("hello", 2;;4)	StringTake("hello", Span(2, 4))
+StringTake("hello", ;;-2)	StringTake("hello", Span(1, -2))
+StringTake("hello", 2;;)	StringTake("hello", Span(2, All))
+StringDrop("hello", 2;;4)	StringDrop("hello", Span(2, 4))
+StringDrop("hello", {2,4})	StringDrop("hello", List(2, 4))
+StringDrop("hello", {2})	StringDrop("hello", List(2))
+StringDrop("hello", {-2,-1})	StringDrop("hello", List(-2, -1))
+StringTake({"abcdef", "stuv", "xyzw"}, -2)	List("ef", "uv", "zw")
+StringTake("abc",{1,3,0,2,-1,4})	List("a", "abc", "", "ab", "c", StringTake("abc", 4))
+StringTake("abcde",{2,-3,0})	List("ab", "cde", "")
+StringTake("abcde", 2)	"ab"
+StringTake("abcde", 0)	""
+StringTake("abcde", -2)	"de"
+StringTake("abcde", {2})	"b"
+StringTake("abcd", {2,3})	"bc"
+StringTake("abcdefgh", {1, 5, 2})	"ace"
+StringTake("abcdef", All)	"abcdef"
+StringTake("abcdefghijklm", {1, -1, 2})	"acegikm"
+StringTake("abcdefghijklm", {1, -1, 3})	"adgjm"
+StringTake("abcdefghijklm", {1, 7, 2})	"aceg"
+StringTake("abcdefghijklm", {-6, 7, 2})	""
+StringTake("abcdefghijklm", {-7, 7, 2})	"g"
+StringTake("abcdefghijklm", {-100, 7, 2})	StringTake("abcdefghijklm", List(-100, 7, 2))
+StringTake("abcdefghijklm", {5})	"e"
+StringTake("abcdefghijklm", {-4})	"j"
+StringTake("abcdefghijklm", {0})	StringTake("abcdefghijklm", List(0))
+StringTake("abcdefghijklm", {5, 10})	"efghij"
+StringTake("abcdefghijklm", {5, -4})	"efghij"
+StringTake("abcdefghijklm", {-6, -4})	"hij"
+StringTake("abcdefghijklm", {5, 100})	StringTake("abcdefghijklm", List(5, 100))
+StringTake("abcdefghijklm", UpTo(-100))	StringTake("abcdefghijklm", UpTo(-100))
+StringTake("abcdefghijklm", UpTo(Infinity))	"abcdefghijklm"
+StringTake("abcdefghijklm", UpTo(20))	"abcdefghijklm"
+StringTake("abcdefghijklm", UpTo(11))	"abcdefghijk"
+StringTake("abcdefghijklm", UpTo(12))	"abcdefghijkl"
+StringTake("abcdefghijklm", UpTo(13))	"abcdefghijklm"
+StringTake("abcdefghijklm", UpTo(14))	"abcdefghijklm"
+StringTake("abcdefghijklm", UpTo(0))	""
+StringTake("", 1)	StringTake("", 1)
+StringTake("abc", 6)	StringTake("abc", 6)
+StringTake("abcdefghijklm", 6)	"abcdef"
+StringTake("abcdefghijklm", -4)	"jklm"
+ToLowerCase("This is a Test")	"this is a test"
+UpperCaseQ(7)	UpperCaseQ(7)
+{PrintableASCIIQ("x+1"), LowerCaseQ("xyz"), LowerCaseQ(5)}	List(True, True, LowerCaseQ(5))
+ToUpperCase("This is a Test")	"THIS IS A TEST"
+StringReplace("apple banana orange artichoke", "e" ~~ WordBoundary -> "E")	"applE banana orangE artichokE"
+StringMatchQ(#, WordCharacter) &/@ {"1", "a", "A", ",", " "}	List(True, True, True, False, False)
+StringMatchQ("abc123DEF", WordCharacter..)	True
+StringMatchQ("$b;123",WordCharacter..)	False
+StringCases("xy12z3\:0663", __?DigitQ)	StringCases("xy12z3٣", PatternTest(BlankSequence(), DigitQ))
+StringCases("Hello World", _?UpperCaseQ)	StringCases("Hello World", PatternTest(Blank(), UpperCaseQ))
+StringCases("aXbYc", x_?(# == "Y" &) :> x <> "!")	StringCases("aXbYc", RuleDelayed(PatternTest(Pattern(x, Blank()), Function(Equal(Slot(1), "Y"))), StringJoin(x, "!")))
+StringCases("pq7r88", x:DigitCharacter.. /; StringLength(x) == 2)	StringCases("pq7r88", Condition(Pattern(x, Repeated(DigitCharacter)), Equal(StringLength(x), 2)))
+StringCases("k1k22", (l:LetterCharacter) ~~ (d:DigitCharacter..) /; StringLength(d) == 2 :> d)	StringCases("k1k22", RuleDelayed(Condition(StringExpression(Pattern(l, LetterCharacter), Pattern(d, Repeated(DigitCharacter))), Equal(StringLength(d), 2)), d))
+StringReplace("a1b22", x:DigitCharacter.. /; StringLength(x) > 1 :> "#")	"a#b#"
+StringTrim("qrq", x_ /; x == "q")	StringTrim("qrq", Condition(Pattern(x, Blank()), Equal(x, "q")))
+StringMatchQ("xyzxyz", s__ ~~ s__)	StringMatchQ("xyzxyz", StringExpression(Pattern(s, BlankSequence()), Pattern(s, BlankSequence())))
+StringMatchQ("xyzxy", s__ ~~ s__)	StringMatchQ("xyzxy", StringExpression(Pattern(s, BlankSequence()), Pattern(s, BlankSequence())))
+StringCases("ppqqqr", (c:LetterCharacter)..)	List("ppqqqr")
+StringCases("ppqqqr", (c:LetterCharacter).. :> c)	StringCases("ppqqqr", RuleDelayed(Repeated(Pattern(c, LetterCharacter)), c))
+StringCases("pq", (u:"p") | (v:"q") :> {u, v})	StringCases("pq", RuleDelayed(Alternatives(Pattern(u, "p"), Pattern(v, "q")), List(u, v)))
+StringReplace("x7", "7" :> 7)	"x7"
+StringReplace("7", "7" :> 7)	"7"
+StringReplace("q", "q" :> Sequence())	"Sequence()"
+StringReplace("xyxy", "x" -> "-", 1)	"-y-y"
+StringReplace("xy", {"x" -> "y", "y" -> "x"})	"xx"
+StringReplace("qrs", "r" -> "$0")	"qrs"
+StringReplace("qrs", RegularExpression("(r)") -> "[$1$0]")	"q[rr]s"
+StringReplace("aaa", "" -> "-")	"-a-a-a-"
+StringSplit("p:q:r", ":" -> "|")	StringSplit("p:q:r", Rule(":", "|"))
+StringSplit(",p,,q,", ",")	List("", "p", "", "q")
+StringSplit(",p,,q,", ",", All)	List("", "p", "", "q")
+StringCount("bbbb", "bb", Overlaps -> True)	2
+StringCount("bbbb", "bb")	2
+StringPosition("bbb", "bb")	List(List(1, 2))
+StringPosition("bbbb", "bb", Overlaps -> False)	List(List(1, 2), List(3, 4))
+StringCases("xyz", __, Overlaps -> All)	List("xyz")
+StringCases("pppp", "pp", 1)	List("pp", "pp")
+StringCases("wxyz", {"wx", "xy", "yz"})	List("wx", "xy", "yz")
+StringMatchQ("hello", "h*o")	True
+StringContainsQ("h*o", "h*o")	True
+StringContainsQ("hello", "h*o")	True
+StringFreeQ("hello", "h*")	False
+StringTrim("--x--", "-")	"-x-"
+StringTrim("XYzxy", "xy", IgnoreCase -> True)	StringTrim("XYzxy", "xy", Rule(IgnoreCase, True))
+StringTrim({"a", 1})	List("a", StringTrim(1))
+StringTake("abcdefg", {1, -1, 3})	"adg"
+StringTake("abcdefg", {-1, 1, -3})	StringTake("abcdefg", List(-1, 1, -3))
+StringTake("abc", None)	StringTake("abc", None)
+StringTake("abcd", {{1, 2}, All, UpTo(9)})	StringTake("abcd", List(List(1, 2), All, UpTo(9)))
+StringDrop("abcdefg", {2, -1, 2})	StringDrop("abcdefg", List(2, -1, 2))
+StringDrop("abc", All)	StringDrop("abc", All)
+StringDrop("abc", None)	StringDrop("abc", None)
+StringPart("wxyz", All)	StringPart("wxyz", All)
+StringPart("wxyz", -1 ;; 1 ;; -2)	StringPart("wxyz", Span(-1, 1, -2))
+StringPart("wxyz", {1, -1})	List("w", StringPart("wxyz", -1))
+StringPart({"ab", "c"}, 1)	StringPart(List("ab", "c"), 1)
+StringJoin("p", {"q", {"r", {}}}, "s")	StringJoin("p", List("q", List("r", List())), "s")
+StringJoin({"x"}, {"y", "z"})	StringJoin(List("x"), List("y", "z"))
+{StringMatchQ("77", x_?DigitQ ~~ x_?DigitQ), StringMatchQ("78", x_?DigitQ ~~ x_?DigitQ)}	List(StringMatchQ("77", StringExpression(PatternTest(Pattern(x, Blank()), DigitQ), PatternTest(Pattern(x, Blank()), DigitQ))), StringMatchQ("78", StringExpression(PatternTest(Pattern(x, Blank()), DigitQ), PatternTest(Pattern(x, Blank()), DigitQ))))
+StringCases("xxy pqq rrs", c_?LetterQ ~~ c_?LetterQ)	StringCases("xxy pqq rrs", StringExpression(PatternTest(Pattern(c, Blank()), LetterQ), PatternTest(Pattern(c, Blank()), LetterQ)))
+StringSplit("a11b22c34d", x_?DigitQ ~~ x_?DigitQ)	StringSplit("a11b22c34d", StringExpression(PatternTest(Pattern(x, Blank()), DigitQ), PatternTest(Pattern(x, Blank()), DigitQ)))
+{StringMatchQ("q", x_?DigitQ | x_?LetterQ), StringMatchQ("q", (x:DigitCharacter) | (x:LetterCharacter))}	List(StringMatchQ("q", Alternatives(PatternTest(Pattern(x, Blank()), DigitQ), PatternTest(Pattern(x, Blank()), LetterQ))), StringMatchQ("q", Alternatives(Pattern(x, DigitCharacter), Pattern(x, LetterCharacter))))
+StringReplace("q7", x_?DigitQ | x_?LetterQ :> "["<>x<>"]")	StringReplace("q7", RuleDelayed(Alternatives(PatternTest(Pattern(x, Blank()), DigitQ), PatternTest(Pattern(x, Blank()), LetterQ)), StringJoin("[", x, "]")))
+StringJoin("p", "q", y, "r")	StringJoin("p", "q", y, "r")
+{StringContainsQ("a*b",Verbatim("*")),StringContainsQ("ab",Verbatim("*"))}	List(StringContainsQ("a*b", Verbatim("*")), StringContainsQ("ab", Verbatim("*")))
+{StringMatchQ("axb","a*b"),StringMatchQ("axb",Verbatim("a*b")),StringMatchQ("a*b",Verbatim("a*b"))}	List(True, StringMatchQ("axb", Verbatim("a*b")), StringMatchQ("a*b", Verbatim("a*b")))
+StringReplace("a*b*c",Verbatim("*")->"+")	StringReplace("a*b*c", Rule(Verbatim("*"), "+"))
+StringCases("a*xx",Verbatim("*")~~x_~~x_)	StringCases("a*xx", StringExpression(Verbatim("*"), Pattern(x, Blank()), Pattern(x, Blank())))
+{StringRepeat("a😋",3,5),StringLength(StringRepeat("a😋",3,5))}	List("a😋a?", 5)
+StringRepeat("abc",10^9,7)	StringRepeat("abc", Power(10, 9), 7)
+StringTemplate("a `` b")	StringTemplate("a `` b")
+StringTemplate("`x` and `2`")	StringTemplate("`x` and `2`")
+StringTemplate("`` is `` years old")["Eve", 34]	StringTemplate("`` is `` years old")["Eve", 34]
+StringTemplate("`2`-`1`")["left", "right"]	StringTemplate("`2`-`1`")["left", "right"]
+TemplateApply(StringTemplate("(`1`|`1`)"), {7/2})	"(7/2|7/2)"
+TemplateApply("2^10 is <* 2^10 *>.")	"2^10 is <* 2^10 *>."
+TemplateApply("<* StringLength(\"abcd\") *> letters")	"<* StringLength("abcd") *> letters"
+TextString(3/8)	"3/8"
+TextString({a,b^2,"c"})	"{a,b^2,c}"
+TextString(f(x+1,"y"))	"f(1+x,y)"
+TextString(ComplexInfinity)	"ComplexInfinity"
+StringMatchQ("a7F", HexadecimalCharacter ..)	StringMatchQ("a7F", Repeated(hexadecimalcharacter))
+StringCases("hi, you! ok?", PunctuationCharacter)	StringCases("hi, you! ok?", punctuationcharacter)
+SyntaxQ(7)	False
+{Normal(StringToByteArray("kü")), Normal(StringToByteArray("kü", "UTF8")), Normal(StringToByteArray("kü", "ISOLatin1")), Normal(StringToByteArray("kü…", "WindowsANSI")), Normal(StringToByteArray("kü•", "MacintoshRoman"))}	List(List(107, 195, 188), StringToByteArray("kü", "UTF8"), StringToByteArray("kü", "ISOLatin1"), StringToByteArray("kü…", "WindowsANSI"), StringToByteArray("kü•", "MacintoshRoman"))
+{Head(StringToByteArray("k…", "ISOLatin1")), Head(StringToByteArray("kü", "ASCII")), Head(StringToByteArray("k m", "PrintableASCII"))}	List(StringToByteArray, StringToByteArray, StringToByteArray)
+ByteArrayToString(StringToByteArray("kü•", "MacintoshRoman"), "MacintoshRoman")	ByteArrayToString(StringToByteArray("kü•", "MacintoshRoman"), "MacintoshRoman")
+{ToCharacterCode("kü…", "WindowsANSI"), ToCharacterCode("kü…", "MacintoshRoman"), ToCharacterCode("kü…", "ISOLatin1"), ToCharacterCode("kΔµμ", "MacintoshRoman")}	List(ToCharacterCode("kü…", "WindowsANSI"), ToCharacterCode("kü…", "MacintoshRoman"), ToCharacterCode("kü…", "ISOLatin1"), ToCharacterCode("kΔµμ", "MacintoshRoman"))
+{ToCharacterCode(FromCharacterCode(62093), "WindowsANSI"), ToCharacterCode(FromCharacterCode({62080, 90}), "ASCII")}	List(ToCharacterCode("", "WindowsANSI"), ToCharacterCode("Z", "ASCII"))
+{ToCharacterCode(FromCharacterCode({252, 133, 8230, 141}, "WindowsANSI")), ToCharacterCode(FromCharacterCode({252, 1000}, "ISOLatin1")), ToCharacterCode(FromCharacterCode({159, 219, 181}, "MacintoshRoman")), ToCharacterCode(FromCharacterCode({226, 130, 172, 1000, 195, 188}, "UTF8")), ToCharacterCode(FromCharacterCode({90, 200}, "ASCII"))}	List(ToCharacterCode(FromCharacterCode(List(252, 133, 8230, 141), "WindowsANSI")), ToCharacterCode(FromCharacterCode(List(252, 1000), "ISOLatin1")), ToCharacterCode(FromCharacterCode(List(159, 219, 181), "MacintoshRoman")), ToCharacterCode(FromCharacterCode(List(226, 130, 172, 1000, 195, 188), "UTF8")), ToCharacterCode(FromCharacterCode(List(90, 200), "ASCII")))
+ToCharacterCode(FromCharacterCode({{107, 252}, {133}}, "WindowsANSI"))	ToCharacterCode(FromCharacterCode(List(List(107, 252), List(133)), "WindowsANSI"))
+ToCharacterCode(FromCharacterCode(133, "WindowsANSI"))	ToCharacterCode(FromCharacterCode(133, "WindowsANSI"))
+StringMatchQ("a", Shortest())	StringMatchQ("a", Shortest())
+StringMatchQ("a", Except())	StringMatchQ("a", Except())
+StringMatchQ("a", CharacterRange("a"))	StringMatchQ("a", CharacterRange("a"))
+StringMatchQ("null", x:f())	True
+StringCases("anullb", x:f(1))	List("null")
+StringMatchQ("", Alternatives())	True
+StringCases("abc", Alternatives())	List("", "", "", "")
+StringCases("abc", {})	List()
+StringReplace("abc", Alternatives() -> "x")	"xaxbxcx"
+StringMatchQ("", StringExpression())	True
+StringMatchQ("b", Except("a", LetterCharacter))	False
+StringMatchQ("a", Except("a", LetterCharacter))	False
+StringCases("a1b2", Except("a", LetterCharacter))	List("1", "2")
+StringCases("a1b2", Except(LetterCharacter))	List("1", "2")
+StringMatchQ("|", Except({"a","b"}))	StringMatchQ("|", Except(List("a", "b")))
+StringMatchQ("a", Except({"a","b"}))	StringMatchQ("a", Except(List("a", "b")))
+StringCases("abcab", Except("a")..)	List("bc", "b")
+StringCases("a.b]c", Except("]")..)	List("a.b", "c")
+StringCases("a^b", Except("^")..)	List("a", "b")
+{StringTake("", {0}), StringDrop("xyz", {0, -1}), StringTake("xyz", {2})}	List(StringTake("", List(0)), StringDrop("xyz", List(0, -1)), "y")
+StringTake("xyz", {0})	StringTake("xyz", List(0))
+StringSplit("pq", "", All)	List("p", "q")
+StringSplit("pqr", "", 2)	List("p", "q", "r")
+StringSplit("pq", "")	List("p", "q")
+StringSplit("", "", All)	List()
+
+StringCases("   ",_)	List(" ", " ", " ")
+StringCases("   c,BBab","b")	List("b")
+StringCases("  1.b aB2",(LetterCharacter)..)	List("b", "aB")
+StringCases("  ca11B,, ",WordBoundary)	List("", "")
+StringCases(" ","b")	List()
+StringCases(" ",Except("a"))	List(" ")
+StringCases(" ",NumberString)	List()
+StringCases(" ",StartOfString)	List("")
+StringCases(" , ",LetterCharacter~~EndOfString~~Except(DigitCharacter))	List()
+StringCases(" ,,-ab2","b")	List("b")
+StringCases(" -a.a.b","-")	List("-")
+StringCases(" .abb.1-A, ,",___)	List(" .abb.1-A, ,", "")
+StringCases(" 1b,b2",Shortest(RegularExpression("[ab]+")~~EndOfString~~StartOfString))	List()
+StringCases(" 1baA,11",LetterCharacter)	List("b", "a", "A")
+StringCases(" 2 a a","1")	List()
+StringCases(" 2bbb21",{WhitespaceCharacter,(RegularExpression("\\d"))..})	List(" ", "2", "21")
+StringCases(" B2","a"~~Except("a"))	List()
+StringCases(" a",{CharacterRange("a","c"),Shortest(RegularExpression("[ab]+"))})	List("a", "a")
+StringCases(" a.",__)	List(" a.")
+StringCases(" aA",LetterCharacter~~"a")	List()
+StringCases(" bb1a a1AAcB","-")	List()
+StringCases(" bcc1ba2. aB",(LetterCharacter)..)	List("bcc", "ba", "aB")
+StringCases(" c. 2AB1",WordCharacter)	List("c", "2", "A", "B", "1")
+StringCases(" c1 a-b2",Except("a")~~"1")	List("c1")
+StringCases(" ca",Shortest(___))	List("", "", "", "")
+StringCases("","ab")	List()
+StringCases("",("-"|{CharacterRange("a","c"),WordBoundary}))	StringCases("", Alternatives("-", List(CharacterRange("a", "c"), WordBoundary)))
+StringCases("",(StartOfString|RegularExpression("[ab]+")))	List("")
+StringCases("",LetterCharacter)	List()
+StringCases("",Shortest("b"))	List()
+StringCases("",Shortest(NumberString))	List()
+StringCases("",StartOfString)	List("")
+StringCases("",Whitespace~~WordBoundary~~__)	List()
+StringCases("",WordCharacter)	List()
+StringCases("",_)	List()
+StringCases("",__)	List()
+StringCases("",___)	List("")
+StringCases(", a1 a2b",WhitespaceCharacter)	List(" ", " ")
+StringCases(",,c",(("a"|___))..)	List(",,c", "")
+StringCases(",-,c1.",CharacterRange("a","c"))	List("c")
+StringCases(",11abb","-")	List()
+StringCases(",1ab.,b .","1")	List("1")
+StringCases(",2B baab",Shortest(("ab")..))	List("ab")
+StringCases(",Aa1ab,,B,A-",Shortest(RegularExpression("[ab]+")))	List("a", "ab")
+StringCases(",B  -21.-,Bb",___)	List(",B  -21.-,Bb", "")
+StringCases(",a  2b-bbba",RegularExpression("[ab]+"))	List("a", "b", "bbba")
+StringCases(",a,-cBABcab",(StartOfString|StartOfString))	List("")
+StringCases(",aBa,2a2a ",Whitespace)	List(" ")
+StringCases(",aa,Bb",RegularExpression("\\d"))	List()
+StringCases(",ab b",Shortest(RegularExpression("[ab]+")))	List("ab", "b")
+StringCases(",acA","-")	List()
+StringCases(",baa",Except("a"))	List(",", "b")
+StringCases("- BcaB1,b2a ",EndOfString)	List("")
+StringCases("-",RegularExpression("[ab]+"))	List()
+StringCases("-,a2",Shortest(RegularExpression("[ab]+")))	List("a")
+StringCases("-,a2- a ba",{Except(DigitCharacter),"a"})	List("-", ",", "a", "-", " ", "a", " ", "b", "a", "a", "a", "a")
+StringCases("-.2 b",(Except(DigitCharacter)|LetterCharacter))	List("-", ".", " ", "b")
+StringCases("-.c",WhitespaceCharacter)	List()
+StringCases("-1",(("ab")..|(DigitCharacter)..))	List("1")
+StringCases("-Ab,B ",Except("a")~~WordCharacter~~Except(DigitCharacter))	List("-Ab", ",B ")
+StringCases("-BbBb2 ,",StartOfString)	List("")
+StringCases("-aa2 aa1A",Shortest({"b",___}))	StringCases("-aa2 aa1A", Shortest(List("b", BlankNullSequence())))
+StringCases("-acBa.ca",Except(DigitCharacter))	List("-", "a", "c", "B", "a", ".", "c", "a")
+StringCases("-b-1c.B..b",Shortest(WordBoundary))	List("", "", "", "", "", "", "", "")
+StringCases("-baBccb",NumberString~~"a")	List()
+StringCases(". ",DigitCharacter~~EndOfString)	List()
+StringCases(". ac,A-Aa1 ",Whitespace)	List(" ", " ")
+StringCases(".",(DigitCharacter)..)	List()
+StringCases("., a a",("ab")..)	List()
+StringCases("..ca -2A2 c ","b")	List()
+StringCases(".2a.Bab aaaA",WordCharacter)	List("2", "a", "B", "a", "b", "a", "a", "a", "A")
+StringCases(".2ba","1")	List()
+StringCases(".A.AA A.",{(LetterCharacter)..,{RegularExpression("[ab]+"),WhitespaceCharacter}})	StringCases(".A.AA A.", List(Repeated(LetterCharacter), List(RegularExpression("[ab]+"), WhitespaceCharacter)))
+StringCases(".BAbcc2-,",("b"|CharacterRange("a","c")~~"-"))	List("b")
+StringCases(".Bba  ",WhitespaceCharacter~~WhitespaceCharacter)	List("  ")
+StringCases(".a.B.",((WordCharacter)..)..)	List("a", "B")
+StringCases(".a1-bb",LetterCharacter)	List("a", "b", "b")
+StringCases(".aAA1.baa","ab")	List()
+StringCases(".aa2Aa Bb2Ba",LetterCharacter)	List("a", "a", "A", "a", "B", "b", "B", "a")
+StringCases("1  ac",WordCharacter)	List("1", "a", "c")
+StringCases("1 -cbcBb",(EndOfString|{WordCharacter,_}))	StringCases("1 -cbcBb", Alternatives(EndOfString, List(WordCharacter, Blank())))
+StringCases("1 b",__)	List("1 b")
+StringCases("1 c .-acb",(LetterCharacter)..)	List("c", "acb")
+StringCases("1-cb",(WordCharacter)..)	List("1", "cb")
+StringCases("1.Ba-",Whitespace)	List()
+StringCases("1b 1bb,ba21",RegularExpression("\\d"))	List("1", "1", "2", "1")
+StringCases("1bAA.1","b"~~Except("a")~~Whitespace)	List()
+StringCases("1bb--",__)	List("1bb--")
+StringCases("1c.",CharacterRange("a","c"))	List("c")
+StringCases("2 2b.aA-B. ",{CharacterRange("a","c"),_})	List("b", "a", "2", " ", "2", "b", ".", "a", "A", "-", "B", ".", " ")
+StringCases("2 AabB2c",(StartOfString|NumberString))	List("", "2")
+StringCases("2 Bbca b--",(__)..)	List("2 Bbca b--")
+StringCases("2","a")	List()
+StringCases("2",((LetterCharacter)..)..)	List()
+StringCases("2",(LetterCharacter)..)	List()
+StringCases("2",__)	List("2")
+StringCases("2,2a-b2,Ab ,",((NumberString|RegularExpression("\\d")))..)	List("2", "2", "2")
+StringCases("2-,-",Except("a"))	List("2", "-", ",", "-")
+StringCases("2Bb A 1",(LetterCharacter)..)	List("Bb", "A")
+StringCases("2a.Ba",Shortest(("-")..))	List()
+StringCases("2abAA1b c-.,",CharacterRange("a","c")~~Whitespace~~EndOfString)	List()
+StringCases("2b bb baAcB",CharacterRange("a","c"))	List("b", "b", "b", "b", "a", "c")
+StringCases("2b-",("a")..)	List()
+StringCases("A 11","-")	List()
+StringCases("A",(RegularExpression("\\d")|Except("a")~~___~~__))	List()
+StringCases("A",__)	List("A")
+StringCases("A",{Except(DigitCharacter),(Except(DigitCharacter))..})	List("A", "A")
+StringCases("A-1bbaa2aca1",LetterCharacter)	List("A", "b", "b", "a", "a", "a", "c", "a")
+StringCases("A2,aA A21 a",NumberString)	List("2", "21")
+StringCases("AB,aa1a--","b")	List()
+StringCases("AB1 A",((LetterCharacter)..)..)	List("AB", "A")
+StringCases("Aa.2bcca,c",{WordBoundary,"ab"})	List("", "", "", "", "", "")
+StringCases("AaA1 ",RegularExpression("[ab]+")~~"1")	List()
+StringCases("AaBa b,-B",___~~_~~CharacterRange("a","c"))	List("AaBa b")
+StringCases("Aaac,2.2",Shortest(("ab")..))	List()
+StringCases("Ab- .-Bb aa ",Shortest(Shortest("-")))	List("-", "-")
+StringCases("Aba. aac,",NumberString~~EndOfString)	List()
+StringCases("Abaca A1a. a","-")	List()
+StringCases("Abccc.,",Shortest("b"))	List("b")
+StringCases("Ac -.2",Whitespace)	List(" ")
+StringCases("Ac",("b"|Shortest(WhitespaceCharacter)))	List()
+StringCases("AcA",Shortest(Whitespace))	List()
+StringCases("B ,1b",("ab")..)	List()
+StringCases("B,B- baaac","ab"~~CharacterRange("a","c"))	List()
+StringCases("B,bA",WhitespaceCharacter)	List()
+StringCases("B-b",CharacterRange("a","c"))	List("b")
+StringCases("B-b2.",(("-")..|"b"~~Whitespace~~NumberString))	List("-")
+StringCases("B2b ba-",(LetterCharacter)..)	List("B", "b", "ba")
+StringCases("BA",WhitespaceCharacter)	List()
+StringCases("BABa",(___)..)	List("BABa", "")
+StringCases("BB Bbb  1c",((EndOfString|"a")|Except("a")))	List("B", "B", " ", "B", "b", "b", " ", " ", "1", "c", "")
+StringCases("BB2 .c",{{EndOfString,WordCharacter},(Except(DigitCharacter)|RegularExpression("\\d"))})	StringCases("BB2 .c", List(List(EndOfString, WordCharacter), Alternatives(Except(DigitCharacter), RegularExpression("\d"))))
+StringCases("BabBbaa",RegularExpression("[ab]+"))	List("ab", "baa")
+StringCases("Bb","a"~~WordCharacter)	List()
+StringCases("Bb",CharacterRange("a","c"))	List("b")
+StringCases("a  ",WordCharacter)	List("a")
+StringCases("a",("ab")..)	List()
+StringCases("a",NumberString~~DigitCharacter~~LetterCharacter)	List()
+StringCases("a",Shortest("ab"))	List()
+StringCases("a-.A",Except(DigitCharacter))	List("a", "-", ".", "A")
+StringCases("a-1b B,c",((WhitespaceCharacter|"1")|Shortest(__)))	List("a", "-", "1", "b", " ", "B", ",", "c")
+StringCases("a-2 aab2 cB",Except("a"))	List("-", "2", " ", "b", "2", " ", "c", "B")
+StringCases("a-a",Shortest({CharacterRange("a","c"),Except(DigitCharacter)}))	StringCases("a-a", Shortest(List(CharacterRange("a", "c"), Except(DigitCharacter))))
+StringCases("a.-A2,BBaA",(LetterCharacter)..)	List("a", "A", "BBaA")
+StringCases("a.aA.b,2B ",Except(DigitCharacter)~~"a"~~StartOfString)	List()
+StringCases("a.aba",___)	List("a.aba", "")
+StringCases("a.b,, . ab .",(Except(DigitCharacter)|(DigitCharacter)..))	List("a", ".", "b", ",", ",", " ", ".", " ", "a", "b", " ", ".")
+StringCases("a12 A ..",{StartOfString,RegularExpression("\\d")})	List("", "1", "2")
+StringCases("a1B,2",StartOfString)	List("")
+StringCases("aB2.b,bB",WordCharacter~~_)	List("aB", "2.", "b,", "bB")
+StringCases("aa Aaca",NumberString)	List()
+StringCases("aa",Except("a"))	List()
+StringCases("aa.cbbbbA2Ab",RegularExpression("\\d"))	List("2")
+StringCases("aa1aAb.baa",WordBoundary~~WordCharacter~~"-")	List()
+StringCases("aaa,a.",_)	List("a", "a", "a", ",", "a", ".")
+StringCases("aaa. 2",NumberString)	List("2")
+StringCases("aaa2",RegularExpression("[ab]+"))	List("aaa")
+StringCases("aaaa .a-2c, ","ab")	List()
+StringCases("aaaaaa2","-")	List()
+StringCases("aab2b,   b c",___)	List("aab2b,   b c", "")
+StringCases("ab aa,, ",("-"|("ab")..))	List("ab")
+StringCases("ab",StartOfString)	List("")
+StringCases("ab.ca1.2-b",(Except(DigitCharacter))..)	List("ab.ca", ".", "-b")
+StringCases("ab212ba.2  ",NumberString)	List("212", "2")
+StringCases("abaa1.2B,.2,",({DigitCharacter,Except(DigitCharacter)}|{__,CharacterRange("a","c")}))	StringCases("abaa1.2B,.2,", Alternatives(List(DigitCharacter, Except(DigitCharacter)), List(BlankSequence(), CharacterRange("a", "c"))))
+StringCases("abc1a",LetterCharacter~~EndOfString~~"b")	List()
+StringCases("ac a1a a,ba-",{LetterCharacter,(WordBoundary)..})	List("a", "c", "a", "a", "a", "b", "a", "", "", "", "", "", "", "", "")
+StringCases("acac.Ac-2",NumberString~~LetterCharacter~~"1")	List()
+StringCases("b",Except("a")~~EndOfString~~"b")	List()
+StringCases("b",WordBoundary)	List("", "")
+StringCases("b,1 Aaaa",Shortest(RegularExpression("[ab]+")))	List("b", "aaa")
+StringCases("b,b,22",(Except("a")|WordCharacter~~WordBoundary~~"b"))	List("b", ",", "b", ",", "2", "2")
+StringCases("b.ba1-2A",Except(DigitCharacter))	List("b", ".", "b", "a", "-", "A")
+StringCases("b.baAbAb  1-","-")	List("-")
+StringCases("b1--ccaaB1",RegularExpression("[ab]+"))	List("b", "aa")
+StringCases("b1.b",Except(DigitCharacter))	List("b", ".", "b")
+StringCases("b2 .ba  Ac2",{"-",Except("a")})	List("b", "2", " ", ".", "b", " ", " ", "A", "c", "2")
+StringCases("bA,,",(Except(DigitCharacter)|EndOfString))	List("b", "A", ",", ",", "")
+StringCases("bAc  bB  a2.",WhitespaceCharacter)	List(" ", " ", " ", " ")
+StringCases("ba-babb",({NumberString,"1"}|("b")..))	StringCases("ba-babb", Alternatives(List(NumberString, "1"), Repeated("b")))
+StringCases("ba2",_)	List("b", "a", "2")
+StringCases("baB a- c2Ac","1")	List()
+StringCases("baacAA2--B",({NumberString,"ab"}|Shortest(LetterCharacter)))	StringCases("baacAA2--B", Alternatives(List(NumberString, "ab"), Shortest(LetterCharacter)))
+StringCases("bb a, ","-")	List()
+StringCases("bba B ,",StartOfString~~"b")	List("b")
+StringCases("bba ac","-")	List()
+StringCases("bca--aA1bb",WordCharacter)	List("b", "c", "a", "a", "A", "1", "b", "b")
+StringCases("bcab",(Shortest(NumberString)|RegularExpression("[ab]+")))	List("b", "ab")
+StringCases("c -aaA",{"b"~~"b"~~WhitespaceCharacter,"-"})	List("-")
+StringCases("c . ,. ",NumberString)	List()
+StringCases("c",("ab")..)	List()
+StringCases("cBA2,21",{EndOfString,(RegularExpression("\\d")|WordCharacter)})	List("", "c", "B", "A", "2", "2", "1")
+StringCases("ca a AA21-2",{___,___})	List("ca a AA21-2", "", "ca a AA21-2", "")
+StringCases("cac- aA2A",WhitespaceCharacter)	List(" ")
+StringCases("cb,b, 2B1","b")	List("b", "b")
+StringCases("cbc.aa,- a",(("b")..|NumberString))	List("b")
+StringContainsQ("  bAa,.c -c",{"a"~~Whitespace~~LetterCharacter,EndOfString})	StringContainsQ("  bAa,.c -c", List(StringExpression("a", Whitespace, LetterCharacter), EndOfString))
+StringContainsQ(" ","1")	False
+StringContainsQ(" .12B2 a.b,",___~~Whitespace~~Except(DigitCharacter))	True
+StringContainsQ(" 1a2",{(LetterCharacter)..,WhitespaceCharacter})	StringContainsQ(" 1a2", List(Repeated(LetterCharacter), WhitespaceCharacter))
+StringContainsQ(" 2a -b.",{Shortest(RegularExpression("[ab]+")),LetterCharacter})	StringContainsQ(" 2a -b.", List(Shortest(RegularExpression("[ab]+")), LetterCharacter))
+StringContainsQ(" B-a2a2 a1a-",(DigitCharacter)..)	True
+StringContainsQ(" BAaaAaa12","a")	True
+StringContainsQ(" a,a1",("ab")..)	False
+StringContainsQ(" a1 11a","a")	True
+StringContainsQ(" aa.",(Whitespace|WordBoundary))	True
+StringContainsQ(" abaaca2cA  ",Shortest(Shortest(EndOfString)))	True
+StringContainsQ("","b")	False
+StringContainsQ("",("ab")..)	False
+StringContainsQ("",(("1")..)..)	False
+StringContainsQ("",((Whitespace|Except("a")))..)	False
+StringContainsQ("",RegularExpression("\\d"))	False
+StringContainsQ("",Whitespace)	False
+StringContainsQ(", .1bA",Except(DigitCharacter))	True
+StringContainsQ(", cbcA -  c",{{EndOfString,WhitespaceCharacter},"ab"})	StringContainsQ(", cbcA -  c", List(List(EndOfString, WhitespaceCharacter), "ab"))
+StringContainsQ(",.A1Ab.aab",Whitespace)	False
+StringContainsQ(",BbB,22","1"~~"b")	False
+StringContainsQ(",cccc-b","ab")	False
+StringContainsQ("- ",Shortest(Whitespace))	True
+StringContainsQ("-,a1 b2.2",DigitCharacter)	True
+StringContainsQ("-.",DigitCharacter)	False
+StringContainsQ("-..",WhitespaceCharacter~~RegularExpression("\\d")~~CharacterRange("a","c"))	False
+StringContainsQ("-cc1b2c ",({LetterCharacter,"a"}|(CharacterRange("a","c"))..))	StringContainsQ("-cc1b2c ", Alternatives(List(LetterCharacter, "a"), Repeated(CharacterRange("a", "c"))))
+StringContainsQ(".","b")	False
+StringContainsQ(".",({StartOfString,Whitespace})..)	StringContainsQ(".", Repeated(List(StartOfString, Whitespace)))
+StringContainsQ(".aB B B.2",("ab")..)	False
+StringContainsQ(".b aa",WordCharacter)	True
+StringContainsQ(".b-c -cb1",Shortest(("ab")..))	False
+StringContainsQ(".b11B. 2",WordBoundary)	True
+StringContainsQ(".b1ab-2",RegularExpression("[ab]+"))	True
+StringContainsQ(".b2  ..2A.a",(WordBoundary)..)	True
+StringContainsQ(".bbb.-c","ab")	False
+StringContainsQ("1,Ba a",Shortest(StartOfString))	True
+StringContainsQ("1.cB,2",Except(DigitCharacter))	True
+StringContainsQ("11 B  c1","ab")	False
+StringContainsQ("12a.aa,-c1A",{(WhitespaceCharacter)..,{__,CharacterRange("a","c")}})	StringContainsQ("12a.aa,-c1A", List(Repeated(WhitespaceCharacter), List(BlankSequence(), CharacterRange("a", "c"))))
+StringContainsQ("1Ba,",Whitespace~~WordCharacter~~"a")	False
+StringContainsQ("1a.B",WordCharacter)	True
+StringContainsQ("2  bb",Except(DigitCharacter))	True
+StringContainsQ("2a",Shortest(("1"|__)))	True
+StringContainsQ("2ba.acA",CharacterRange("a","c"))	True
+StringContainsQ("A  a1cAb.a ",LetterCharacter)	True
+StringContainsQ("A","-")	False
+StringContainsQ("A--aa -b 2",(DigitCharacter)..)	True
+StringContainsQ("A12a c",EndOfString)	True
+StringContainsQ("Ab 12abaa1b",Shortest(("ab")..))	True
+StringContainsQ("Ab, A","-")	False
+StringContainsQ("Ab,ab-c-abc",Whitespace)	False
+StringContainsQ("B  a1a2",RegularExpression("\\d"))	True
+StringContainsQ("BA","b")	False
+StringContainsQ("Ba",{"ab",("b"|WhitespaceCharacter)})	StringContainsQ("Ba", List("ab", Alternatives("b", WhitespaceCharacter)))
+StringContainsQ("Ba.",(("ab")..|"ab"~~"-"~~WhitespaceCharacter))	False
+StringContainsQ("a ",Shortest(DigitCharacter))	False
+StringContainsQ("a ab1c",StartOfString)	True
+StringContainsQ("a",DigitCharacter)	False
+StringContainsQ("a-  ,",(DigitCharacter)..)	False
+StringContainsQ("a-","a")	True
+StringContainsQ("a.b",StartOfString)	True
+StringContainsQ("a1 2bA,",NumberString)	True
+StringContainsQ("a1aca2 b",(StartOfString|_))	True
+StringContainsQ("a1baA.",((DigitCharacter|RegularExpression("[ab]+")))..)	True
+StringContainsQ("a2","a"~~StartOfString)	False
+StringContainsQ("aAB-2a-",WhitespaceCharacter)	False
+StringContainsQ("aa","a")	True
+StringContainsQ("aaBc1b",WhitespaceCharacter)	False
+StringContainsQ("aaaa B12 ",WhitespaceCharacter)	True
+StringContainsQ("aacB",Shortest(Except("a")))	True
+StringContainsQ("ab",Whitespace)	False
+StringContainsQ("ab-cb- a b,,",{(EndOfString)..,(_)..})	StringContainsQ("ab-cb- a b,,", List(Repeated(EndOfString), Repeated(Blank())))
+StringContainsQ("ababaa  caa",(LetterCharacter)..)	True
+StringContainsQ("b 1 ba",Shortest(RegularExpression("[ab]+")))	True
+StringContainsQ("b-",DigitCharacter)	False
+StringContainsQ("b-1BB",(LetterCharacter)..)	True
+StringContainsQ("b-aa a a11ab",NumberString)	True
+StringContainsQ("b2b",({StartOfString,"b"})..)	StringContainsQ("b2b", Repeated(List(StartOfString, "b")))
+StringContainsQ("bBbAcaA",___)	True
+StringContainsQ("bBc","a"~~RegularExpression("[ab]+")~~DigitCharacter)	False
+StringContainsQ("bBcAb.ac c,.",_~~"a"~~__)	True
+StringContainsQ("ba2,Aa-B -2",__)	True
+StringContainsQ("baBa2b.aAc",WordBoundary)	True
+StringContainsQ("bacbA1",WhitespaceCharacter~~StartOfString~~LetterCharacter)	False
+StringContainsQ("bb,aa,a",Shortest(WhitespaceCharacter))	False
+StringContainsQ("bbbcbb",{_~~CharacterRange("a","c"),Whitespace})	StringContainsQ("bbbcbb", List(StringExpression(Blank(), CharacterRange("a", "c")), Whitespace))
+StringContainsQ("bbc2cbb12- ",{(RegularExpression("\\d")|"1"),"a"})	StringContainsQ("bbc2cbb12- ", List(Alternatives(RegularExpression("\d"), "1"), "a"))
+StringContainsQ("bcBa 2a",StartOfString)	True
+StringContainsQ("c ,aa1bb ",Except("a"))	True
+StringContainsQ("c 1.  ",StartOfString)	True
+StringContainsQ("c.b.",("ab")..)	False
+StringContainsQ("c2 2,a.a2",{("ab")..,StartOfString~~Except(DigitCharacter)})	StringContainsQ("c2 2,a.a2", List(Repeated("ab"), StringExpression(StartOfString, Except(DigitCharacter))))
+StringContainsQ("ca",("ab")..)	False
+StringContainsQ("cc 2a1c","a")	True
+StringCount("  ",{(DigitCharacter)..,RegularExpression("[ab]+")})	0
+StringCount("  AaA ,, ",EndOfString)	1
+StringCount(" ",WordCharacter~~__~~EndOfString)	0
+StringCount(" ,-.",WhitespaceCharacter)	1
+StringCount(" ,A2-aB,",StartOfString)	1
+StringCount(" . .,baaB",__)	1
+StringCount(" .-c-AcA.",StartOfString)	1
+StringCount(" .22a",(LetterCharacter)..)	1
+StringCount(" .ac","ab")	0
+StringCount(" 1a bbA1aB-",StartOfString)	1
+StringCount(" 2a,ca ",CharacterRange("a","c"))	3
+StringCount(" baA",___)	2
+StringCount(" c,a","-")	0
+StringCount(" c2bbBA..- ",(Shortest(___)|Shortest("1")))	12
+StringCount(" cbbBAbA",(DigitCharacter)..)	0
+StringCount("",(Shortest(CharacterRange("a","c"))|(RegularExpression("\\d")|"-")))	0
+StringCount("",Except("a")~~Whitespace~~StartOfString)	0
+StringCount("",LetterCharacter)	0
+StringCount("",NumberString)	0
+StringCount("",StartOfString)	1
+StringCount(",AA,- 2-",LetterCharacter)	2
+StringCount(",B,a",LetterCharacter)	2
+StringCount(",Bbab1AA,.",{(LetterCharacter)..,WordCharacter~~"a"~~"a"})	2
+StringCount(",bab  c2. ",(StartOfString|(RegularExpression("[ab]+")|RegularExpression("[ab]+"))))	2
+StringCount("-  A ,-- 2Bc",EndOfString)	1
+StringCount("- ,Bbb -b",(CharacterRange("a","c"))..)	2
+StringCount("-,,,2b-",CharacterRange("a","c")~~Except(DigitCharacter))	1
+StringCount("--A,b.2212",WordCharacter)	6
+StringCount("-A,b11b1c2",_)	10
+StringCount("-B2a21-.A","a")	1
+StringCount("-a1a-. ",LetterCharacter~~RegularExpression("\\d")~~NumberString)	0
+StringCount("-b2B",_)	4
+StringCount(". ",("a")..)	0
+StringCount(". 2 a2a",DigitCharacter)	2
+StringCount(".-1,c ",__)	1
+StringCount(".a",(RegularExpression("\\d"))..)	0
+StringCount(".a-b",Except(DigitCharacter)~~Except(DigitCharacter))	2
+StringCount(".a1a",Shortest(_))	4
+StringCount(".aaaAa",Shortest(Shortest(WordCharacter)))	5
+StringCount(".ab1a,  ,bA2",{WordBoundary,(CharacterRange("a","c"))..})	7
+StringCount(".ca2bb Ba2a","ab"~~LetterCharacter)	0
+StringCount("1,ca a bb BB",Except("a"))	10
+StringCount("1-.b12-2a-b",___~~StartOfString~~"-")	0
+StringCount("1a A ",Shortest((__)..))	5
+StringCount("1ab,",NumberString)	1
+StringCount("2 B1BBb",(NumberString|Shortest(___)))	8
+StringCount("2a 2bb,B21",Shortest(WordBoundary))	6
+StringCount("2a-A .aaa Ab",{(DigitCharacter)..,RegularExpression("[ab]+")})	4
+StringCount("2a21B -a",(LetterCharacter)..)	3
+StringCount("2aa,",NumberString)	1
+StringCount("2ab c2-bA",Shortest(StartOfString))	1
+StringCount("2b1AB",RegularExpression("[ab]+"))	1
+StringCount("A  a a1Bb1c1",EndOfString)	1
+StringCount("A B a",LetterCharacter)	3
+StringCount("A",("1")..)	0
+StringCount("A,1bca,a",({_,"ab"})..)	StringCount("A,1bca,a", Repeated(List(Blank(), "ab")))
+StringCount("A-b,b 12 2.",(___|WordBoundary))	2
+StringCount("Aa","ab")	0
+StringCount("Ab 1a1ab2A",___)	2
+StringCount("B a a1 Aba",Except("a"))	7
+StringCount("BB aA1a","a")	2
+StringCount("BB",WhitespaceCharacter)	0
+StringCount("Ba.",("1"|Except(DigitCharacter)~~DigitCharacter~~Whitespace))	0
+StringCount("BcBaBab2 aaB",(LetterCharacter)..)	2
+StringCount("Bcb ,2 1 cb",(DigitCharacter)..)	2
+StringCount("a Ba-.b.caA-",Except(DigitCharacter))	12
+StringCount("a aAa  c2Ac-",Shortest(DigitCharacter))	1
+StringCount("a caBaa1-a,,",Except("a"))	7
+StringCount("a",({RegularExpression("\\d"),DigitCharacter}|__))	StringCount("a", Alternatives(List(RegularExpression("\d"), DigitCharacter), BlankSequence()))
+StringCount("a,1c","b")	0
+StringCount("a-1.2.2A,B--",___~~NumberString~~CharacterRange("a","c"))	0
+StringCount("a.-2 a -1aa","a"~~___~~_)	1
+StringCount("a.Bc-ba-b ",LetterCharacter~~WordBoundary)	4
+StringCount("a.a, -ca 2",(WordCharacter|{Except(DigitCharacter),DigitCharacter}))	StringCount("a.a, -ca 2", Alternatives(WordCharacter, List(Except(DigitCharacter), DigitCharacter)))
+StringCount("a2b,b",("ab")..)	0
+StringCount("aAaaA2c","b")	0
+StringCount("aAbbca",NumberString)	0
+StringCount("aa .-.",{WordBoundary,WordBoundary})	4
+StringCount("aa2-aa,B",EndOfString)	1
+StringCount("ab B212c",_)	8
+StringCount("acA1.2.B-",(LetterCharacter)..)	2
+StringCount("b .a",CharacterRange("a","c"))	2
+StringCount("b Aaa..b",((EndOfString|NumberString))..)	1
+StringCount("b",_~~WordBoundary~~EndOfString)	1
+StringCount("b, .,22b-b","a"~~StartOfString~~"b")	0
+StringCount("b1.aa aba ",LetterCharacter~~WhitespaceCharacter~~CharacterRange("a","c"))	1
+StringCount("bA1 Ab,",("1"~~"a"|(EndOfString|DigitCharacter)))	2
+StringCount("bA2",{WordCharacter,Shortest("a")})	3
+StringCount("ba,",((__|Except(DigitCharacter)))..)	1
+StringCount("bb,B ,ba1a,2",(DigitCharacter)..)	2
+StringCount("bbcbBa",((DigitCharacter)..|Except("a")))	5
+StringCount("bc,cba,a",WhitespaceCharacter)	0
+StringCount("bc2 A1B 1",("a"~~EndOfString~~DigitCharacter|(WordCharacter|___)))	5
+StringCount("bc2aa2. baaB",WhitespaceCharacter)	1
+StringCount("c ","a")	0
+StringCount("c",LetterCharacter)	1
+StringCount("c,Ba-",Shortest((DigitCharacter)..))	0
+StringCount("caa--12b1-",(WordBoundary|(StartOfString)..))	4
+StringCount("cc.B 2c",{Shortest(RegularExpression("\\d")),(_)..})	2
+StringFreeQ("  ",{("a"|"b"),{Except("a"),__}})	StringFreeQ("  ", List(Alternatives("a", "b"), List(Except("a"), BlankSequence())))
+StringFreeQ("  c.","ab")	True
+StringFreeQ("  cBa,1-,ca",LetterCharacter)	False
+StringFreeQ(" -1bb, -","-"~~"b")	True
+StringFreeQ(" -aA.",Whitespace)	False
+StringFreeQ(" ..b ,",Shortest(EndOfString))	False
+StringFreeQ(" 1ABa2B2 cbb",DigitCharacter)	False
+StringFreeQ(" a B",_)	False
+StringFreeQ(" a-a -ca1",((WordCharacter)..)..)	False
+StringFreeQ(" a1ab",(DigitCharacter)..)	False
+StringFreeQ("",("ab")..)	True
+StringFreeQ("",((DigitCharacter)..)..)	True
+StringFreeQ("",(LetterCharacter)..)	True
+StringFreeQ("",Except(DigitCharacter)~~Whitespace)	True
+StringFreeQ("",Shortest(RegularExpression("[ab]+")))	True
+StringFreeQ("",Whitespace)	True
+StringFreeQ(", bbBba . ab",WhitespaceCharacter)	False
+StringFreeQ(",,a--ba BA 2",EndOfString)	False
+StringFreeQ(",,bba1 a",(RegularExpression("\\d"))..)	False
+StringFreeQ(",. a.abbb",___)	False
+StringFreeQ(",B..Aacc",WordBoundary)	False
+StringFreeQ("- 2Ab,b2a2","-"~~__)	False
+StringFreeQ("-",NumberString~~"b")	True
+StringFreeQ("-,",(Except("a")|StartOfString))	False
+StringFreeQ("-.,bcc",(DigitCharacter)..)	True
+StringFreeQ("-.B",EndOfString)	False
+StringFreeQ("-b.","-")	False
+StringFreeQ("-baa1bab2a",((WordCharacter|WordBoundary))..)	False
+StringFreeQ("-cbcabB.b,c",___)	False
+StringFreeQ(". ,,b",(LetterCharacter)..)	False
+StringFreeQ(".,.A,",{__,Except(DigitCharacter)})	False
+StringFreeQ("..ab ",("ab")..)	False
+StringFreeQ(".Aca b ",WordBoundary)	False
+StringFreeQ(".a.b. b, bB","a")	False
+StringFreeQ(".b,.b.b, ",("ab")..)	True
+StringFreeQ("1.. bbB1ba",(DigitCharacter)..)	False
+StringFreeQ("1Aab",EndOfString~~EndOfString)	False
+StringFreeQ("1B B1  111a",Shortest(Shortest(WordBoundary)))	False
+StringFreeQ("1a",RegularExpression("[ab]+"))	False
+StringFreeQ("1aB c",Shortest(Except(DigitCharacter)))	False
+StringFreeQ("1aBBa ,A",(LetterCharacter)..)	False
+StringFreeQ("1aacb,b,.a",({LetterCharacter,Whitespace})..)	StringFreeQ("1aacb,b,.a", Repeated(List(LetterCharacter, Whitespace)))
+StringFreeQ("1bb ","1")	False
+StringFreeQ("2  2acc2,1",((DigitCharacter)..|WordBoundary))	False
+StringFreeQ("222acAa,,-a",LetterCharacter)	False
+StringFreeQ("2B- 1.aA ",LetterCharacter)	False
+StringFreeQ("2BBcca1 2a",(LetterCharacter|(RegularExpression("\\d"))..))	False
+StringFreeQ("2b1aa,aabb",(DigitCharacter)..)	False
+StringFreeQ("2ba2  ",("ab")..)	True
+StringFreeQ("A,",RegularExpression("[ab]+"))	True
+StringFreeQ("AabaB1B,-",{NumberString,("ab")..})	False
+StringFreeQ("AbB 12bb",((DigitCharacter)..|_))	False
+StringFreeQ("AbaB,.",(Shortest(WordBoundary)|RegularExpression("[ab]+")))	False
+StringFreeQ("Ac.",__)	False
+StringFreeQ("B-.2 ba2a ",WordBoundary)	False
+StringFreeQ("B.1.aa.2aa",Shortest("a"))	False
+StringFreeQ("BAbb  b2 1",{__,WordBoundary})	False
+StringFreeQ("Ba cBB",(Shortest(DigitCharacter))..)	True
+StringFreeQ("Ba",Except("a"))	False
+StringFreeQ("Bba2Ab1a,Ab",RegularExpression("[ab]+"))	False
+StringFreeQ("Bc2ab1-aBa","1")	False
+StringFreeQ("a a. B22b a",WhitespaceCharacter)	False
+StringFreeQ("a abb",RegularExpression("[ab]+")~~"a"~~"-")	True
+StringFreeQ("a",EndOfString)	False
+StringFreeQ("a,ac-A. b",{StartOfString,"a"~~EndOfString})	False
+StringFreeQ("a-1 2.",Whitespace)	False
+StringFreeQ("a-bB ,11.,",NumberString)	False
+StringFreeQ("a.. A  ac ",___)	False
+StringFreeQ("a.aB2 ,",Shortest((LetterCharacter)..))	False
+StringFreeQ("a1",NumberString)	False
+StringFreeQ("aA, .22bb",__)	False
+StringFreeQ("aA.",((LetterCharacter)..|(DigitCharacter)..))	False
+StringFreeQ("aBa-,B",NumberString)	True
+StringFreeQ("aa ",{Except("a"),"a"})	False
+StringFreeQ("aa c.1   ",RegularExpression("\\d"))	False
+StringFreeQ("aa1",Whitespace)	True
+StringFreeQ("aaa","b"~~___)	True
+StringFreeQ("aaa.-BaB1.aa",(LetterCharacter)..)	False
+StringFreeQ("ab-",WordCharacter)	False
+StringFreeQ("b Bba",(EndOfString|WhitespaceCharacter))	False
+StringFreeQ("b b  b1",(RegularExpression("\\d"))..)	False
+StringFreeQ("b,",((_|StartOfString))..)	False
+StringFreeQ("b,",RegularExpression("\\d"))	True
+StringFreeQ("b,",{Shortest(RegularExpression("\\d")),{Whitespace,"a"}})	StringFreeQ("b,", List(Shortest(RegularExpression("\d")), List(Whitespace, "a")))
+StringFreeQ("b.ba -B1",Shortest(Shortest("ab")))	True
+StringFreeQ("b1a-",Except(DigitCharacter))	False
+StringFreeQ("bAbbbaa,cbbc","b")	False
+StringFreeQ("bB.",{(StartOfString)..,LetterCharacter})	False
+StringFreeQ("ba  aa,",("ab")..)	True
+StringFreeQ("ba 1b  1.b1b",WordBoundary~~NumberString)	False
+StringFreeQ("ba b2B1.A.A1",_)	False
+StringFreeQ("baA,22aaaBb",(RegularExpression("\\d")|Except(DigitCharacter)))	False
+StringFreeQ("bb-2b-2A,a a","1"~~WordCharacter)	True
+StringFreeQ("bb.b.B 1A",(EndOfString|"-"))	False
+StringFreeQ("bb1c-c2 1A",(WordCharacter|CharacterRange("a","c")))	False
+StringFreeQ("bba.",(Shortest(WordBoundary)|(LetterCharacter|RegularExpression("\\d"))))	False
+StringFreeQ("bbaAA.A,, ",Shortest(CharacterRange("a","c")))	False
+StringFreeQ("c b-aBc ","a")	False
+StringFreeQ("c","-"~~_)	True
+StringFreeQ("c,aB.",Shortest(RegularExpression("\\d")))	True
+StringFreeQ("c2 a ",DigitCharacter)	False
+StringFreeQ("c2B",Except("a"))	False
+StringFreeQ("c2c a-A-",EndOfString)	False
+StringFreeQ("cB 2b12",StartOfString)	False
+StringFreeQ("ca  1-.1",(RegularExpression("\\d"))..)	False
+StringFreeQ("ca  bBab-,a","1")	True
+StringFreeQ("caa",Except(DigitCharacter))	False
+StringFreeQ("cb1",{StartOfString,(LetterCharacter)..})	False
+StringMatchQ(" ","*b*")	False
+StringMatchQ(" ,,  ba.2",{"a",Except(DigitCharacter)})	StringMatchQ(" ,,  ba.2", List("a", Except(DigitCharacter)))
+StringMatchQ(" ,-caa b,b",StartOfString)	False
+StringMatchQ(" .b",(LetterCharacter)..)	False
+StringMatchQ(" 1acb","a*")	False
+StringMatchQ(" 2,","@")	True
+StringMatchQ(" A","a*")	False
+StringMatchQ(" Aaaba2 ",Whitespace)	False
+StringMatchQ(" Ac","a*")	False
+StringMatchQ(" a .",LetterCharacter)	False
+StringMatchQ(" a","@")	True
+StringMatchQ(" a,b2","a*")	False
+StringMatchQ(" a.","*b*")	False
+StringMatchQ(" a1-,","a*")	False
+StringMatchQ(" a2Abaa","*b*")	True
+StringMatchQ(" aB1bb ",Shortest((Whitespace|"1")))	False
+StringMatchQ(" abbBc,c",RegularExpression("\\d")~~_~~Whitespace)	False
+StringMatchQ(" acc,2B2",Except(DigitCharacter))	False
+StringMatchQ(" b. b1  ","a*")	False
+StringMatchQ(" b1 ",___)	True
+StringMatchQ(" b1 b",Except(DigitCharacter)~~_)	False
+StringMatchQ(" b2 ac","*b*")	True
+StringMatchQ(" bba",Shortest(_~~__~~RegularExpression("\\d")))	False
+StringMatchQ(" ccb",{Shortest(Except("a")),("ab")..})	StringMatchQ(" ccb", List(Shortest(Except("a")), Repeated("ab")))
+StringMatchQ("","*b*")	False
+StringMatchQ("","-")	False
+StringMatchQ("","a"~~"a")	False
+StringMatchQ("","a*")	False
+StringMatchQ("","b")	False
+StringMatchQ("",DigitCharacter)	False
+StringMatchQ("",WordBoundary~~NumberString~~_)	False
+StringMatchQ("",__)	False
+StringMatchQ(",",((Except("a"))..|WordBoundary~~"a"~~Except("a")))	True
+StringMatchQ(",,B1 Bc. b","b")	False
+StringMatchQ(",. ","1")	False
+StringMatchQ(",2b  -","@")	True
+StringMatchQ(",a  a1,,",StartOfString)	False
+StringMatchQ(",a.aa.",RegularExpression("[ab]+"))	False
+StringMatchQ(",aa","a*")	False
+StringMatchQ(",b,aAa21,B","-")	False
+StringMatchQ(",b-","@")	True
+StringMatchQ(",b-",((_|WhitespaceCharacter))..)	True
+StringMatchQ(",baB2 c  -",RegularExpression("\\d"))	False
+StringMatchQ(",c.11A,-.","a*")	False
+StringMatchQ("-  bab2b-1B,",__)	True
+StringMatchQ("- ,-bba.","a*")	False
+StringMatchQ("- bc.2a,acb","@")	True
+StringMatchQ("-2. a -","*b*")	False
+StringMatchQ("-B a ab2b-a",WordBoundary)	False
+StringMatchQ("-B2b","*b*")	True
+StringMatchQ("-a- .bAcBb1",{Shortest(Except(DigitCharacter)),Whitespace})	StringMatchQ("-a- .bAcBb1", List(Shortest(Except(DigitCharacter)), Whitespace))
+StringMatchQ("-aa2Ab ","@")	False
+StringMatchQ("-abba1B,",(DigitCharacter)..)	False
+StringMatchQ("-baaba","*b*")	True
+StringMatchQ("-c.-AB","@")	False
+StringMatchQ("-cA-Ab",((LetterCharacter)..)..)	False
+StringMatchQ(". .a",CharacterRange("a","c"))	False
+StringMatchQ(".","a*")	False
+StringMatchQ("., ",CharacterRange("a","c"))	False
+StringMatchQ("..","@")	True
+StringMatchQ("..a-","*b*")	False
+StringMatchQ(".2 ","a*")	False
+StringMatchQ(".AbaA---.1",("-")..)	False
+StringMatchQ(".aaB2b,Ba a",{WordBoundary,(DigitCharacter|CharacterRange("a","c"))})	StringMatchQ(".aaB2b,Ba a", List(WordBoundary, Alternatives(DigitCharacter, CharacterRange("a", "c"))))
+StringMatchQ(".c  Ba.22 ","a*")	False
+StringMatchQ("1 c","a*")	False
+StringMatchQ("11 A",CharacterRange("a","c"))	False
+StringMatchQ("11bAa12c","a*")	False
+StringMatchQ("1A.bA","@")	False
+StringMatchQ("1B2 -A .2","*b*")	False
+StringMatchQ("1a- bbB.,a a","*b*")	True
+StringMatchQ("1a-a,BB 1-a ",RegularExpression("\\d"))	False
+StringMatchQ("1a12a.- 1 21","a*")	False
+StringMatchQ("1a1a","@")	True
+StringMatchQ("1aBb,,bAb ",("ab"~~__~~_|Shortest(StartOfString)))	False
+StringMatchQ("1b  ,ab11a","-")	False
+StringMatchQ("1b","*b*")	True
+StringMatchQ("1c",Shortest(DigitCharacter~~StartOfString))	False
+StringMatchQ("2 a acabB ","*b*")	True
+StringMatchQ("2 b1a-abb",__)	True
+StringMatchQ("2","*b*")	False
+StringMatchQ("2-  -bb A,","*b*")	True
+StringMatchQ("2-ABB1-1.","a*")	False
+StringMatchQ("2.abA.,a-","*b*")	True
+StringMatchQ("21","@")	True
+StringMatchQ("2A  1Baba ,","@")	False
+StringMatchQ("2BBa1.2","@")	False
+StringMatchQ("2Bc","a*")	False
+StringMatchQ("2a1 aa,2  1","a*")	False
+StringMatchQ("2b1a1b ",StartOfString)	False
+StringMatchQ("2bb1c","a*")	False
+StringMatchQ("2cB",__)	True
+StringMatchQ("2cBa ","a*")	False
+StringMatchQ("2caA  c-2","a")	False
+StringMatchQ("A","*b*")	False
+StringMatchQ("A. aB",(DigitCharacter)..)	False
+StringMatchQ("A.B.-,A1","a*")	False
+StringMatchQ("A.aa",StartOfString)	False
+StringMatchQ("Aab A","b")	False
+StringMatchQ("AbabBa11,AB",{(DigitCharacter)..,RegularExpression("[ab]+")})	StringMatchQ("AbabBa11,AB", List(Repeated(DigitCharacter), RegularExpression("[ab]+")))
+StringMatchQ("B A. b2.b-a.","*b*")	True
+StringMatchQ("B",("ab")..)	False
+StringMatchQ("B-","*b*")	False
+StringMatchQ("B.c A,a-B-c",Shortest(("-"|RegularExpression("[ab]+"))))	False
+StringMatchQ("BB21","ab")	False
+StringMatchQ("Ba- Ba2a.c a",("ab")..)	False
+StringMatchQ("Ba2b","*b*")	True
+StringMatchQ("Bb .A",_)	False
+StringMatchQ("BbbcA","*b*")	True
+StringMatchQ("a  - ","@")	True
+StringMatchQ("a  ..aca","@")	True
+StringMatchQ("a  1b.",NumberString)	False
+StringMatchQ("a","*b*")	False
+StringMatchQ("a","@")	True
+StringMatchQ("a","a*")	True
+StringMatchQ("a",WordCharacter)	True
+StringMatchQ("a,-bB","a"~~Whitespace~~"1")	False
+StringMatchQ("a,A acb","a*")	True
+StringMatchQ("a-b2","*b*")	True
+StringMatchQ("a.",WordBoundary)	False
+StringMatchQ("a.-A,aba,,","@")	False
+StringMatchQ("a.a-a  ",(LetterCharacter|(WhitespaceCharacter|CharacterRange("a","c"))))	False
+StringMatchQ("a.a2ab.b1.1","a")	False
+StringMatchQ("a.ac22 b ",RegularExpression("\\d"))	False
+StringMatchQ("a.c,-","b")	False
+StringMatchQ("a1-bBB A","@")	False
+StringMatchQ("a1ab",(LetterCharacter|(StartOfString|CharacterRange("a","c"))))	False
+StringMatchQ("a2AabBa  ","@")	False
+StringMatchQ("a2B",CharacterRange("a","c"))	False
+StringMatchQ("a2b,a,Baca,a","*b*")	True
+StringMatchQ("a2b2,-ab b",Except(DigitCharacter))	False
+StringMatchQ("aA",((DigitCharacter)..)..)	False
+StringMatchQ("aA-, -,","@")	False
+StringMatchQ("aA2 .1cAa",StartOfString)	False
+StringMatchQ("aA2.ca","*b*")	False
+StringMatchQ("aa","@")	True
+StringMatchQ("aa",Except("a"))	False
+StringMatchQ("aa,cba","*b*")	True
+StringMatchQ("aa-",LetterCharacter~~__~~DigitCharacter)	False
+StringMatchQ("aa-.","*b*")	False
+StringMatchQ("aa-2",StartOfString~~EndOfString)	False
+StringMatchQ("aa-2c",Shortest("ab"))	False
+StringMatchQ("aa.","a*")	True
+StringMatchQ("aa.a22BA","ab"~~___~~NumberString)	False
+StringMatchQ("aaB21a,Ab",(DigitCharacter)..)	False
+StringMatchQ("aaBAa.",_)	False
+StringMatchQ("aabcbcb","a*")	True
+StringMatchQ("aac 2","*b*")	False
+StringMatchQ("aaca 1","*b*")	False
+StringMatchQ("ab  ,2-A b","*b*")	True
+StringMatchQ("ab",("-")..)	False
+StringMatchQ("ab2-a b 2","@")	True
+StringMatchQ("abA-BaAa","*b*")	True
+StringMatchQ("abb A2A.a ",(_)..)	True
+StringMatchQ("abcb.-c ","*b*")	True
+StringMatchQ("abcc","@")	True
+StringMatchQ("acA 2,","b")	False
+StringMatchQ("acA Bc","ab"~~RegularExpression("\\d")~~"1")	False
+StringMatchQ("acbb 2 ,aA ","@")	False
+StringMatchQ("b ,a-aaBa",RegularExpression("[ab]+")~~Except("a")~~"ab")	False
+StringMatchQ("b .cb2","@")	True
+StringMatchQ("b a,2aca .B2","b")	False
+StringMatchQ("b b","a*")	False
+StringMatchQ("b","a*")	False
+StringMatchQ("b",(DigitCharacter)..)	False
+StringMatchQ("b",StartOfString)	False
+StringMatchQ("b,1b",WhitespaceCharacter)	False
+StringMatchQ("b,ac.Bb ","@")	False
+StringMatchQ("b- 1,",EndOfString)	False
+StringMatchQ("b.","@")	True
+StringMatchQ("b.-2 ","*b*")	True
+StringMatchQ("b.Bc  ba.",__)	True
+StringMatchQ("b1,..caA","*b*")	True
+StringMatchQ("b1,ca ,,","a*")	False
+StringMatchQ("b1bb, aB2",CharacterRange("a","c")~~"ab")	False
+StringMatchQ("b2","a*")	False
+StringMatchQ("b2cB--2ba22b",LetterCharacter)	False
+StringMatchQ("bA1A",Shortest("ab"))	False
+StringMatchQ("ba",(EndOfString)..)	False
+StringMatchQ("baAa.-acB,2","a*")	False
+StringMatchQ("babaBba ,ab1","*b*")	True
+StringMatchQ("bac a1 B","@")	False
+StringMatchQ("bb - .a,a a","a*")	False
+StringMatchQ("bb111","a*")	False
+StringMatchQ("bbaa.1","a*")	False
+StringMatchQ("bbaa.Ac",__)	True
+StringMatchQ("bbb. aca.","a*")	False
+StringMatchQ("bc aca,2aA","a*")	False
+StringMatchQ("bc",___)	True
+StringMatchQ("c ab.1.","@")	True
+StringMatchQ("c, .bbcaa1 ",___)	True
+StringMatchQ("c,1ABacbaB",((_|"-"))..)	True
+StringMatchQ("c-A",Except("a")~~EndOfString)	False
+StringMatchQ("c-a","@")	True
+StringMatchQ("c.  ..a-,.a2",{CharacterRange("a","c"),(DigitCharacter|WordCharacter)})	StringMatchQ("c.  ..a-,.a2", List(CharacterRange("a", "c"), Alternatives(DigitCharacter, WordCharacter)))
+StringMatchQ("cA- ,-A  bBa",RegularExpression("[ab]+"))	False
+StringMatchQ("cB","a")	False
+StringMatchQ("ca,a a b2ABa","*b*")	True
+StringMatchQ("cb -",WordBoundary)	False
+StringMatchQ("cb ----A","a*")	False
+StringMatchQ("cb bBa","*b*")	True
+StringMatchQ("cbB122a,","*b*")	True
+StringPosition("   Aab222",___~~WhitespaceCharacter~~NumberString)	List()
+StringPosition("  A. A","a")	List()
+StringPosition("  c. B ","a")	List()
+StringPosition(" ","a")	List()
+StringPosition(" ","b")	List()
+StringPosition(" ",(___|WordBoundary))	List(List(1, 1), List(2, 1))
+StringPosition(" 1",Except("a"))	List(List(1, 1), List(2, 2))
+StringPosition(" 2 12,",Whitespace)	List(List(1, 1), List(3, 3))
+StringPosition(" A ab","a")	List(List(4, 4))
+StringPosition(" A",({_,__}|{EndOfString,CharacterRange("a","c")}))	StringPosition(" A", Alternatives(List(Blank(), BlankSequence()), List(EndOfString, CharacterRange("a", "c"))))
+StringPosition(" BaBc,bAcb",_)	List(List(1, 1), List(2, 2), List(3, 3), List(4, 4), List(5, 5), List(6, 6), List(7, 7), List(8, 8), List(9, 9), List(10, 10))
+StringPosition(" b ,-bc ba",WordCharacter)	List(List(2, 2), List(6, 6), List(7, 7), List(9, 9), List(10, 10))
+StringPosition(" bc,ABc- -A",LetterCharacter)	List(List(2, 2), List(3, 3), List(5, 5), List(6, 6), List(7, 7), List(11, 11))
+StringPosition("","a")	List()
+StringPosition("","ab"~~WhitespaceCharacter)	List()
+StringPosition("",DigitCharacter~~EndOfString)	List()
+StringPosition("",Whitespace)	List()
+StringPosition("",WordCharacter)	List()
+StringPosition("",__)	List()
+StringPosition(", ,cB c-","a")	List()
+StringPosition(",2A Ba","a")	List(List(6, 6))
+StringPosition(",2Ba,ba ,","a")	List(List(4, 4), List(7, 7))
+StringPosition(",A",WhitespaceCharacter)	List()
+StringPosition(",aaAabA 2 ","a")	List(List(2, 2), List(3, 3), List(5, 5))
+StringPosition(",b",Shortest("1"))	List()
+StringPosition("-  A,- A",DigitCharacter)	List()
+StringPosition("- ","a")	List()
+StringPosition("- A--","a")	List()
+StringPosition("-","b")	List()
+StringPosition("-,","a")	List()
+StringPosition("-2  ","a")	List()
+StringPosition("-A,a.BB ","a")	List(List(4, 4))
+StringPosition("-B",WordCharacter)	List(List(2, 2))
+StringPosition("-ac","a")	List(List(2, 2))
+StringPosition("-ba","a")	List(List(3, 3))
+StringPosition(".A1a,2ABc","a")	List(List(4, 4))
+StringPosition(".cAA.","a")	List()
+StringPosition("1 aa",Shortest((DigitCharacter)..))	List(List(1, 1))
+StringPosition("1",(Except(DigitCharacter))..)	List()
+StringPosition("1-ba. ","a")	List(List(4, 4))
+StringPosition("1.22 A ba,A ","a")	List(List(9, 9))
+StringPosition("11-1","a")	List()
+StringPosition("1a2-a",("ab")..)	List()
+StringPosition("1ac",(CharacterRange("a","c")|StartOfString))	List(List(1, 0), List(2, 2), List(3, 3))
+StringPosition("1b","a")	List()
+StringPosition("1c  ba,BBab","a")	List(List(6, 6), List(10, 10))
+StringPosition("2 abAa2,a121","a")	List(List(3, 3), List(6, 6), List(9, 9))
+StringPosition("2 b B","a")	List()
+StringPosition("22aaaa","a")	List(List(3, 3), List(4, 4), List(5, 5), List(6, 6))
+StringPosition("2A1, aB-a",{"-"~~"a",_})	List(List(8, 9), List(1, 1), List(2, 2), List(3, 3), List(4, 4), List(5, 5), List(6, 6), List(7, 7), List(8, 8), List(9, 9))
+StringPosition("2Bba1,b","a")	List(List(4, 4))
+StringPosition("2aa",Whitespace~~Whitespace)	List()
+StringPosition("A","a")	List()
+StringPosition("A2Bb.a.B. -","a")	List(List(6, 6))
+StringPosition("Aba22bb2 2",{"ab",WhitespaceCharacter})	List(List(9, 9))
+StringPosition("B Bb-2Bb1",_)	List(List(1, 1), List(2, 2), List(3, 3), List(4, 4), List(5, 5), List(6, 6), List(7, 7), List(8, 8), List(9, 9))
+StringPosition("B2 -ABA2a","a")	List(List(9, 9))
+StringPosition("B2b.,,Ba.b ",EndOfString)	List(List(12, 11))
+StringPosition("BB, ,aaaB","a")	List(List(6, 6), List(7, 7), List(8, 8))
+StringPosition("Baa",Shortest(WordBoundary~~DigitCharacter))	List()
+StringPosition("Baabaa-A.","a")	List(List(2, 2), List(3, 3), List(5, 5), List(6, 6))
+StringPosition("Baba.",(DigitCharacter)..)	List()
+StringPosition("a","a")	List(List(1, 1))
+StringPosition("a",Shortest(Except(DigitCharacter)))	List(List(1, 1))
+StringPosition("a-AbabB",("ab")..)	List(List(5, 6))
+StringPosition("a1 ","a")	List(List(1, 1))
+StringPosition("aB.a-.a","a")	List(List(1, 1), List(4, 4), List(7, 7))
+StringPosition("aBbbAB",Shortest({CharacterRange("a","c"),__}))	StringPosition("aBbbAB", Shortest(List(CharacterRange("a", "c"), BlankSequence())))
+StringPosition("aa .A,1 B",EndOfString)	List(List(10, 9))
+StringPosition("aa","a")	List(List(1, 1), List(2, 2))
+StringPosition("aa",WordCharacter)	List(List(1, 1), List(2, 2))
+StringPosition("aaB ,,b2a","a")	List(List(1, 1), List(2, 2), List(9, 9))
+StringPosition("aac- aa-A2 ","a")	List(List(1, 1), List(2, 2), List(6, 6), List(7, 7))
+StringPosition("ab2 -. ac ",Whitespace)	List(List(4, 4), List(7, 7), List(10, 10))
+StringPosition("aba","ab")	List(List(1, 2))
+StringPosition("aba,c.cAaBc","1")	List()
+StringPosition("abcB","a")	List(List(1, 1))
+StringPosition("ac-B, c","a")	List(List(1, 1))
+StringPosition("aca2aBaa","a")	List(List(1, 1), List(3, 3), List(5, 5), List(7, 7), List(8, 8))
+StringPosition("b 22-B",___)	List(List(1, 6), List(7, 6))
+StringPosition("b c","a")	List()
+StringPosition("b",(EndOfString|"1"))	List(List(2, 1))
+StringPosition("b,a","a")	List(List(3, 3))
+StringPosition("b.",{Shortest(WordCharacter),{"1","b"}})	StringPosition("b.", List(Shortest(WordCharacter), List("1", "b")))
+StringPosition("b1BA a.-,A","a")	List(List(6, 6))
+StringPosition("b2-2,bc2","a")	List()
+StringPosition("bA 2.b",DigitCharacter)	List(List(4, 4))
+StringPosition("bBbbB","a")	List()
+StringPosition("bbBbB c2",CharacterRange("a","c"))	List(List(1, 1), List(2, 2), List(4, 4), List(7, 7))
+StringPosition("bbaca.",(___)..)	List(List(1, 6), List(7, 6))
+StringPosition("c 1a.A a 1,a","a")	List(List(4, 4), List(8, 8), List(12, 12))
+StringPosition("c aA,A b1",Shortest(LetterCharacter))	List(List(1, 1), List(3, 3), List(4, 4), List(6, 6), List(8, 8))
+StringPosition("c1 - bc",StartOfString)	List(List(1, 0))
+StringPosition("c1",CharacterRange("a","c")~~"-"~~"b")	List()
+StringPosition("cb","a")	List()
+StringPosition("cbaA-, ab2","a")	List(List(3, 3), List(8, 8))
+StringReplace("   2-a ",{(("ab")..)->"X",(RegularExpression("\\d"))->""})	"   -a "
+StringReplace("  B,B1bcab",({DigitCharacter,Shortest(Except(DigitCharacter))}):>"X")	StringReplace("  B,B1bcab", RuleDelayed(List(DigitCharacter, Shortest(Except(DigitCharacter))), "X"))
+StringReplace("  b--.Ba.,",(Except("a")):>"X")	"XXXXXXXaXX"
+StringReplace(" ",{(x_):>"["<>x<>"]",({"1","b"}):>"<>"})	StringReplace(" ", List(RuleDelayed(Pattern(x, Blank()), StringJoin("[", x, "]")), RuleDelayed(List("1", "b"), "<>")))
+StringReplace(" ",{({WordBoundary,(DigitCharacter)..})->"<>",(_)->"<>"})	StringReplace(" ", List(Rule(List(WordBoundary, Repeated(DigitCharacter)), "<>"), Rule(Blank(), "<>")))
+StringReplace(" -  -Ba- b",(Except(DigitCharacter)):>"")	""
+StringReplace(" -",(WordCharacter):>"<>")	" -"
+StringReplace(" -.a A aa1 ,",{(DigitCharacter)->"",(EndOfString)->"X"})	" -.a A aa ,X"
+StringReplace(" -2, , AbBAb",{(Except("a"))->"X",("b"):>""})	"XXXXXXXXXXXX"
+StringReplace(" -c ",(Shortest(__)):>"<>")	"<><><><>"
+StringReplace(" -cA.",({"a",{_,RegularExpression("\\d")}}):>"")	StringReplace(" -cA.", RuleDelayed(List("a", List(Blank(), RegularExpression("\d"))), ""))
+StringReplace(" .  2aa2 bBc",{(RegularExpression("[ab]+")~~__~~"1"):>"",("ab"):>"<>"})	" .  2aa2 bBc"
+StringReplace(" .Ab A1,-11",{(RegularExpression("\\d")~~__):>"X",((_|RegularExpression("[ab]+"))):>""})	""
+StringReplace(" .B",((DigitCharacter)..):>"X")	" .B"
+StringReplace(" 1 ,aaabaab",("1")->"")	"  ,aaabaab"
+StringReplace(" 1",{(Shortest(EndOfString)):>"X",("b")->""})	" 1X"
+StringReplace(" 1B-a2.a ",((DigitCharacter)..)->"")	" B-a.a "
+StringReplace(" 1a., .",(EndOfString~~_~~WordBoundary):>"")	" 1a., ."
+StringReplace(" 1bc,Aa 1 ",(((LetterCharacter)..|EndOfString)):>"<>")	" 1<>,<> 1 <>"
+StringReplace(" 2 aA,B, 2bc",({(Whitespace|Except("a")),LetterCharacter}):>"<>")	StringReplace(" 2 aA,B, 2bc", RuleDelayed(List(Alternatives(Whitespace, Except("a")), LetterCharacter), "<>"))
+StringReplace(" 2-,a-a.a",((Shortest(_))..):>"<>")	"<>"
+StringReplace(" 2-a B",(_)->"<>")	"<><><><><><>"
+StringReplace(" 22 2bAc.21,",{(x:("a"|"b")):>"["<>x<>"]",((DigitCharacter)..)->"<>"})	" <> <>[b]Ac.<>,"
+StringReplace(" 2a b",{(x_):>"["<>x<>"]",(x:("a"|"b")):>"X"})	"[ ][2][X][ ][X]"
+StringReplace(" 2b,b1a",((WhitespaceCharacter~~RegularExpression("[ab]+")~~CharacterRange("a","c"))..):>"")	" 2b,b1a"
+StringReplace(" A, 22-bbb",{("1")->"X",("ab")->"<>"})	" A, 22-bbb"
+StringReplace(" A,-.ab1",{(StartOfString):>"<>",(WhitespaceCharacter)->"X"})	"<>XA,-.ab1"
+StringReplace(" A2 ",({EndOfString,RegularExpression("\\d")}):>"<>")	StringReplace(" A2 ", RuleDelayed(List(EndOfString, RegularExpression("\d")), "<>"))
+StringReplace(" AAacab ",{("a"~~"a"~~"-")->"X",(("ab")..):>"X"})	" AAacX "
+StringReplace(" Abb2,",{((RegularExpression("[ab]+"))..):>"X",(__)->""})	""
+StringReplace(" B,2.a 2,,BB",(Shortest(WhitespaceCharacter)):>"X")	"XB,2.aX2,,BB"
+StringReplace(" a ,a1. A ",(Shortest(WordBoundary)):>"<>")	" <>a<> ,<>a1<>. <>A<> "
+StringReplace(" a,",({"b",StartOfString}):>"<>")	StringReplace(" a,", RuleDelayed(List("b", StartOfString), "<>"))
+StringReplace(" a.a bBa-2",(x:DigitCharacter):>"["<>x<>"]")	" a.a bBa-[2]"
+StringReplace(" a1",{(WhitespaceCharacter)->"",(x:LetterCharacter..):>"["<>x<>"]"})	"[a]1"
+StringReplace(" a1a",{((("b"|"a"))..)->"<>",((DigitCharacter)..)->""})	" <><>"
+StringReplace(" aa A",{(("ab"|Except(DigitCharacter)))->"<>",(x_)->"X"})	"XXXXXXXXXX"
+StringReplace(" b",(WordBoundary):>"<>")	" <>b<>"
+StringReplace(" b,a- aa",(Except(DigitCharacter)):>"")	""
+StringReplace(" b.Bab,1aabA",((WordCharacter)..):>"")	" .,"
+StringReplace(" b1a-.-,",(Shortest("b"~~___~~DigitCharacter))->"<>")	" <>a-.-,"
+StringReplace(" bAbAb12",((LetterCharacter)..)->"")	" 12"
+StringReplace(" ba aa1",((CharacterRange("a","c"))..):>"X")	" X X1"
+StringReplace(" c",("1")->"X")	" c"
+StringReplace(" c2aAa aA",{(DigitCharacter)->"",(LetterCharacter)->"X"})	" XXXX XX"
+StringReplace("",("1")->"")	""
+StringReplace("",(("ab")..):>"X")	""
+StringReplace("",(Except(DigitCharacter)~~___~~StartOfString):>"")	""
+StringReplace("",(Shortest(__)):>"")	""
+StringReplace("",(WhitespaceCharacter):>"<>")	""
+StringReplace("",(___)->"X")	"X"
+StringReplace("",(___):>"<>")	"<>"
+StringReplace("",(x_):>"["<>x<>"]")	""
+StringReplace("",(x__~~__):>"["<>x<>"]")	""
+StringReplace("",({(NumberString)..,"ab"~~"-"~~Except(DigitCharacter)})->"")	StringReplace("", Rule(List(Repeated(NumberString), StringExpression("ab", "-", Except(DigitCharacter))), ""))
+StringReplace("",({Shortest(StartOfString),LetterCharacter}):>"")	StringReplace("", RuleDelayed(List(Shortest(StartOfString), LetterCharacter), ""))
+StringReplace("",({WhitespaceCharacter~~"a",EndOfString})->"")	StringReplace("", Rule(List(StringExpression(WhitespaceCharacter, "a"), EndOfString), ""))
+StringReplace("",({WordCharacter,(__)..})->"X")	StringReplace("", Rule(List(WordCharacter, Repeated(BlankSequence())), "X"))
+StringReplace("",{((("a")..|(DigitCharacter)..)):>"",(CharacterRange("a","c"))->"<>"})	""
+StringReplace("",{(DigitCharacter~~x:DigitCharacter~~"1"):>"["<>x<>"]",((NumberString)..):>"X"})	""
+StringReplace("",{(Except("a")):>"X",((("ab")..|Except("a")))->"<>"})	""
+StringReplace("",{(Except(DigitCharacter))->"",(_):>""})	""
+StringReplace("",{(WordCharacter~~WhitespaceCharacter)->"X",((LetterCharacter)..):>"<>"})	""
+StringReplace("",{(x:LetterCharacter..):>"["<>x<>"]",((EndOfString)..)->""})	""
+StringReplace("",{({WhitespaceCharacter,WordCharacter~~"ab"~~RegularExpression("[ab]+")})->"<>",(Except("a"))->"X"})	StringReplace("", List(Rule(List(WhitespaceCharacter, StringExpression(WordCharacter, "ab", RegularExpression("[ab]+"))), "<>"), Rule(Except("a"), "X")))
+StringReplace(",  ",{({WhitespaceCharacter,(LetterCharacter)..})->"<>",((LetterCharacter)..):>""})	StringReplace(",  ", List(Rule(List(WhitespaceCharacter, Repeated(LetterCharacter)), "<>"), RuleDelayed(Repeated(LetterCharacter), "")))
+StringReplace(", Aa bbaA1,a",(NumberString)->"")	", Aa bbaA,a"
+StringReplace(", B,1",((Whitespace)..):>"<>")	",<>B,1"
+StringReplace(", a.",(x_):>"["<>x<>"]")	"[,][ ][a][.]"
+StringReplace(",",((DigitCharacter)..):>"")	","
+StringReplace(",.Ba B,2- 1a",(Except(DigitCharacter))->"")	"21"
+StringReplace(",2 c a",(___)->"")	""
+StringReplace(",21bb.c,bBa,",{(Shortest(WhitespaceCharacter)):>"<>",((Shortest(RegularExpression("[ab]+")))..):>""})	",21.c,B,"
+StringReplace(",2a",(EndOfString~~WordCharacter~~WhitespaceCharacter):>"<>")	",2a"
+StringReplace(",2aaAaa-2-",("1")->"<>")	",2aaAaa-2-"
+StringReplace(",Ba c1a.",((EndOfString)..)->"<>")	",Ba c1a.<>"
+StringReplace(",BaB.ca21Bc",(__)->"<>")	"<>"
+StringReplace(",a ",{(DigitCharacter)->"<>",({Shortest(WordCharacter),WordBoundary})->""})	StringReplace(",a ", List(Rule(DigitCharacter, "<>"), Rule(List(Shortest(WordCharacter), WordBoundary), "")))
+StringReplace(",aa1a b",(___):>"X")	"XX"
+StringReplace(",ab-a cBc2a",{(("ab")..):>"",(Shortest(WordBoundary~~_~~NumberString)):>""})	",-a cBc2a"
+StringReplace(",b. -1b.abb",(NumberString):>"X")	",b. -Xb.abb"
+StringReplace("-  ",(RegularExpression("[ab]+")):>"")	"-  "
+StringReplace("- , aBaaba",(RegularExpression("\\d"))->"X")	"- , aBaaba"
+StringReplace("- 2bbA..",{(x:("a"|"b")):>"["<>x<>"]",(WordBoundary):>"<>"})	"- <>2<>[<>b<>][<>b<>]<>A<>.."
+StringReplace("- ABb aAc",{(StartOfString~~_)->"X",(WordBoundary)->"X"})	"XXX XABbX XaAcX"
+StringReplace("- b",((Shortest(___))..):>"X")	"X-X XbX"
+StringReplace("- cB.B",(x_):>"["<>x<>"]")	"[-][ ][c][B][.][B]"
+StringReplace("-",("a"~~Whitespace~~___)->"X")	"-"
+StringReplace("-,.A",(("ab")..):>"")	"-,.A"
+StringReplace("--c",({Shortest(RegularExpression("[ab]+")),{WordBoundary,LetterCharacter}}):>"")	StringReplace("--c", RuleDelayed(List(Shortest(RegularExpression("[ab]+")), List(WordBoundary, LetterCharacter)), ""))
+StringReplace("-. b.aBcA",{(NumberString)->"X",("-"):>""})	". b.aBcA"
+StringReplace("-1",{((Shortest(___)|(Except("a"))..)):>"",((DigitCharacter)..):>"<>"})	"-<>"
+StringReplace("-1.Aa1",{({EndOfString~~WordBoundary~~"a",Except(DigitCharacter)})->"<>",(("1"~~"a"|Whitespace)):>"X"})	StringReplace("-1.Aa1", List(Rule(List(StringExpression(EndOfString, WordBoundary, "a"), Except(DigitCharacter)), "<>"), RuleDelayed(StringExpression("1", Alternatives("a", Whitespace)), "X")))
+StringReplace("-2B,1,",(CharacterRange("a","c"))->"X")	"-2B,1,"
+StringReplace("-A",(CharacterRange("a","c"))->"X")	"-A"
+StringReplace("-aAB,acb",(EndOfString~~"b"~~x_):>"["<>x<>"]")	"-aAB,acb"
+StringReplace("-aaba-",(Shortest(RegularExpression("\\d")))->"<>")	"-aaba-"
+StringReplace("-c- 12aa",{(Whitespace):>"",(x:LetterCharacter..):>"["<>x<>"]"})	"-[c]-12[aa]"
+StringReplace("-cA,-",(DigitCharacter):>"X")	"-cA,-"
+StringReplace(".  . 1- ab",(RegularExpression("\\d"))->"X")	".  . X- ab"
+StringReplace(".,  c,b c",((DigitCharacter)..):>"<>")	".,  c,b c"
+StringReplace("., aB1.",(RegularExpression("[ab]+")):>"<>")	"., <>B1."
+StringReplace(".--a",{(CharacterRange("a","c"))->"X",({{LetterCharacter,StartOfString},("a"|WordBoundary)})->""})	StringReplace(".--a", List(Rule(CharacterRange("a", "c"), "X"), Rule(List(List(LetterCharacter, StartOfString), Alternatives("a", WordBoundary)), "")))
+StringReplace("..aA",{(("ab")..):>"",(Shortest(StartOfString)):>"<>"})	"<>..aA"
+StringReplace(".1c 21 1",({(DigitCharacter)..,Shortest(Except("a"))}):>"X")	StringReplace(".1c 21 1", RuleDelayed(List(Repeated(DigitCharacter), Shortest(Except("a"))), "X"))
+StringReplace(".2,a2b-bBb ",(WhitespaceCharacter):>"<>")	".2,a2b-bBb<>"
+StringReplace(".21abA bb2",{((DigitCharacter)..):>"",(__~~__~~NumberString)->"<>"})	".abA bb"
+StringReplace(".A1A,a2a2.",(RegularExpression("[ab]+"))->"")	".A1A,22."
+StringReplace(".AA. ",(x:LetterCharacter..~~_~~LetterCharacter):>"["<>x<>"]")	".AA. "
+StringReplace(".a",(("ab")..):>"<>")	".a"
+StringReplace(".a.aa",{((Except("a"))..):>"<>",((("ab"|DigitCharacter)|"-"))->""})	"<>a<>aa"
+StringReplace(".aa",{("b"):>"",(x:DigitCharacter)->"X"})	".aa"
+StringReplace(".c a",{(("-"|Except("a")~~Except("a")~~Whitespace))->"",(Shortest("-")):>"<>"})	"a"
+StringReplace("1 --ba",(WhitespaceCharacter~~LetterCharacter):>"")	"1 --ba"
+StringReplace("1 a-..2.",(CharacterRange("a","c"))->"X")	"1 X-..2."
+StringReplace("1 aaab",(WhitespaceCharacter~~LetterCharacter):>"<>")	"1<>aab"
+StringReplace("1",(Shortest(Shortest(WordBoundary))):>"")	"1"
+StringReplace("1",(x_):>"["<>x<>"]")	"[1]"
+StringReplace("1-abA-bbA11 ",(StartOfString):>"X")	"X1-abA-bbA11 "
+StringReplace("1.",(x:LetterCharacter..):>"["<>x<>"]")	"1."
+StringReplace("11 1aA 22b2,",(("ab")..)->"")	"11 1aA 22b2,"
+StringReplace("11.c",("b")->"<>")	"11.c"
+StringReplace("11b B 2 bb",(NumberString)->"<>")	"<>b B <> bb"
+StringReplace("1A1 babAa,-B",(x:DigitCharacter)->"X")	"XAX babAa,-B"
+StringReplace("1B A-aca2aBb",("a"):>"<>")	"1B A-<>c<>2<>Bb"
+StringReplace("1Bb-, aA-B ",(CharacterRange("a","c"))->"")	"1B-, A-B "
+StringReplace("1a  Ba a1",(("ab")..)->"")	"1a  Ba a1"
+StringReplace("1a",(WordBoundary)->"X")	"X1aX"
+StringReplace("1a,a",(RegularExpression("\\d"))->"X")	"Xa,a"
+StringReplace("1aaBc2",(WordCharacter~~StartOfString)->"<>")	"1aaBc2"
+StringReplace("1ab baaba",(__)->"")	""
+StringReplace("1b1.BA B",((("a"|"1")|NumberString~~LetterCharacter~~RegularExpression("[ab]+"))):>"<>")	"<>b<>.BA B"
+StringReplace("1b2  Abbba",((WhitespaceCharacter~~StartOfString)..):>"<>")	"1b2  Abbba"
+StringReplace("1ba1a.a ",(Shortest(RegularExpression("[ab]+")))->"")	"11. "
+StringReplace("1bab",{("a")->"<>",((_)..):>""})	""
+StringReplace("1bbAb-a",(x__):>"["<>x<>"]")	"[1bbAb-a]"
+StringReplace("2 .21-2-1.a",{(EndOfString)->"X",(RegularExpression("\\d")):>"<>"})	"<> .<><>-<>-<>.aX"
+StringReplace("2 a",(x:LetterCharacter..):>"["<>x<>"]")	"2 [a]"
+StringReplace("2",((CharacterRange("a","c")|("ab")..))->"X")	"2"
+StringReplace("2- -1baaB",(___)->"<>")	"<><>"
+StringReplace("2-",{(x:LetterCharacter..~~WordBoundary):>"<>",((Whitespace~~___~~___|Shortest("-")))->""})	"2"
+StringReplace("2.a",{((RegularExpression("\\d")~~RegularExpression("\\d")|_)):>"<>",((("a"|Except("a"))|"1")):>"X"})	"XXXXXX"
+StringReplace("2.cca.ba1b-",({RegularExpression("[ab]+"),"a"}):>"")	StringReplace("2.cca.ba1b-", RuleDelayed(List(RegularExpression("[ab]+"), "a"), ""))
+StringReplace("22,b1 B,B,",((("1"|__))..):>"<>")	"<>"
+StringReplace("22BB-ba",{(__):>"",(x_~~DigitCharacter~~Except("a")):>"["<>x<>"]"})	""
+StringReplace("22ccaA ",((("b"|_)|Whitespace~~RegularExpression("[ab]+"))):>"X")	"XXXXXXX"
+StringReplace("2AbaA1",(({"b",LetterCharacter})..):>"X")	StringReplace("2AbaA1", RuleDelayed(Repeated(List("b", LetterCharacter)), "X"))
+StringReplace("2B2 ,BAcb",(x:DigitCharacter):>"["<>x<>"]")	"[2]B[2] ,BAcb"
+StringReplace("2a  -a c-b",{(Shortest((___|WordCharacter)))->"X",(("ab")..)->"<>"})	"X2XaX X X-XaX XcX-XbX"
+StringReplace("2a ac1b2B-aA",{(DigitCharacter):>"<>",(Shortest("a")):>""})	"<> c<>b<>B-A"
+StringReplace("2a11cba ",{({Shortest(RegularExpression("\\d")),EndOfString})->"",((RegularExpression("\\d")~~RegularExpression("\\d")|Except(DigitCharacter)~~"b"~~EndOfString)):>"<>"})	StringReplace("2a11cba ", List(Rule(List(Shortest(RegularExpression("\d")), EndOfString), ""), RuleDelayed(StringExpression(RegularExpression("\d"), Alternatives(RegularExpression("\d"), Except(DigitCharacter)), "b", EndOfString), "<>")))
+StringReplace("2aaa,",(x_~~StartOfString~~y:DigitCharacter):>"["<>x<>y<>"]")	"2aaa,"
+StringReplace("2aaa1 ,B-1 ",(Except(DigitCharacter)~~"-")->"X")	"2aaa1 ,X1 "
+StringReplace("2b1 ",((("ab")..)..):>"<>")	"2b1 "
+StringReplace("2bB12,  a.B",{(Shortest(LetterCharacter))->"",(Shortest({CharacterRange("a","c"),LetterCharacter})):>"<>"})	StringReplace("2bB12,  a.B", List(Rule(Shortest(LetterCharacter), ""), RuleDelayed(Shortest(List(CharacterRange("a", "c"), LetterCharacter)), "<>")))
+StringReplace("2bBb,A1",{(__):>"X",(RegularExpression("[ab]+"))->"<>"})	"X"
+StringReplace("2bb",(x_):>"X")	"XXX"
+StringReplace("2bc",(Shortest((Except("a"))..)):>"X")	"XXX"
+StringReplace("2c -aBa 1 B",(Shortest("-"))->"X")	"2c XaBa 1 B"
+StringReplace("2c2 ",(((Whitespace)..|Shortest(StartOfString)))->"X")	"X2c2X"
+StringReplace("A ",(CharacterRange("a","c")):>"X")	"A "
+StringReplace("A ",(StartOfString)->"X")	"XA "
+StringReplace("A 1ab1-bbBa",{(RegularExpression("[ab]+")):>"",((DigitCharacter)..):>""})	"A -B"
+StringReplace("A,aa1B,.bBa-",{(StartOfString):>"",((DigitCharacter)..)->"X"})	"A,aaXB,.bBa-"
+StringReplace("A2b A2B",(({WordCharacter,WhitespaceCharacter}|"ab"))->"X")	StringReplace("A2b A2B", Rule(Alternatives(List(WordCharacter, WhitespaceCharacter), "ab"), "X"))
+StringReplace("AA-B",((LetterCharacter)..):>"X")	"X-X"
+StringReplace("AABb bb",("-")->"<>")	"AABb bb"
+StringReplace("AAaaABb",((WordBoundary)..)->"")	"AAaaABb"
+StringReplace("AB -c a-Ba",((WordCharacter)..)->"")	" - -"
+StringReplace("Aa,,b. ",{(Except(DigitCharacter)):>"",(((Except(DigitCharacter))..)..):>"<>"})	""
+StringReplace("AaA,c1B,-",(x:("a"|"b")):>"["<>x<>"]")	"A[a]A,c1B,-"
+StringReplace("AaB2A,   ",(DigitCharacter)->"<>")	"AaB<>A,   "
+StringReplace("AbA,1",{(_~~RegularExpression("[ab]+"))->"",(x__):>"["<>x<>"]"})	"[A,1]"
+StringReplace("Ac.bAA21. a2",(x_):>"["<>x<>"]")	"[A][c][.][b][A][A][2][1][.][ ][a][2]"
+StringReplace("AcaBb ,a",{(CharacterRange("a","c")):>"",(RegularExpression("\\d")):>"X"})	"AB ,"
+StringReplace("B ..c,A2,a ",{(WordBoundary)->"X",({"ab",EndOfString~~Whitespace~~Except(DigitCharacter)}):>"<>"})	StringReplace("B ..c,A2,a ", List(Rule(WordBoundary, "X"), RuleDelayed(List("ab", StringExpression(EndOfString, Whitespace, Except(DigitCharacter))), "<>")))
+StringReplace("B aa.baa,",("ab"~~WordCharacter~~__)->"")	"B aa.baa,"
+StringReplace("B,",((___)..):>"<>")	"<><>"
+StringReplace("B,aAa,a  1",(((LetterCharacter)..)..)->"X")	"X,X,X  1"
+StringReplace("B-b",{(x:DigitCharacter):>"["<>x<>"]",(_~~Whitespace):>"<>"})	"B-b"
+StringReplace("B.  Aa-",(StartOfString~~"ab"~~"1")->"")	"B.  Aa-"
+StringReplace("B.-2Aa,",("1")->"<>")	"B.-2Aa,"
+StringReplace("B1-b",(Whitespace):>"X")	"B1-b"
+StringReplace("B1aB",{({RegularExpression("[ab]+"),CharacterRange("a","c")})->"<>",(WordCharacter)->""})	StringReplace("B1aB", List(Rule(List(RegularExpression("[ab]+"), CharacterRange("a", "c")), "<>"), Rule(WordCharacter, "")))
+StringReplace("B2-,a2",{(("ab")..)->"<>",(LetterCharacter)->"X"})	"X2-,X2"
+StringReplace("B2b  a 2aab",((DigitCharacter)..)->"X")	"BXb  a Xaab"
+StringReplace("B2cb",{("1"~~"b"~~CharacterRange("a","c"))->"X",(DigitCharacter):>""})	"Bcb"
+StringReplace("BBb- bcaa",(DigitCharacter~~DigitCharacter):>"X")	"BBb- bcaa"
+StringReplace("Ba",(WhitespaceCharacter~~"1")->"<>")	"Ba"
+StringReplace("BaBbcaAABa1",((Except("a"))..)->"<>")	"<>a<>a<>a<>"
+StringReplace("Baa-B-.2-,",(RegularExpression("[ab]+"))->"<>")	"B<>-B-.2-,"
+StringReplace("Baa2-.bb21",("-")->"<>")	"Baa2<>.bb21"
+StringReplace("Bb",(_)->"")	""
+StringReplace("Bba bcAc",(("ab")..):>"")	"Bba bcAc"
+StringReplace("BcA.bcaaA2 A",{((LetterCharacter)..)->"<>",((DigitCharacter)..):>"X"})	"<>.<>X <>"
+StringReplace("a ,aca.,b",{(LetterCharacter~~"ab"~~StartOfString)->"X",(x:DigitCharacter):>"<>"})	"a ,aca.,b"
+StringReplace("a - ab ",(LetterCharacter~~___~~LetterCharacter)->"X")	"X "
+StringReplace("a -ab",{(x_)->"",(x:LetterCharacter..):>"["<>x<>"]"})	""
+StringReplace("a a  cab",(__):>"<>")	"<>"
+StringReplace("a aa2-1-.",{({(Except("a"))..,(WordCharacter|WordCharacter)})->"X",(Shortest((StartOfString)..))->""})	StringReplace("a aa2-1-.", List(Rule(List(Repeated(Except("a")), Alternatives(WordCharacter, WordCharacter)), "X"), Rule(Shortest(Repeated(StartOfString)), "")))
+StringReplace("a",(Except("a")~~x_~~DigitCharacter):>"["<>x<>"]")	"a"
+StringReplace("a",(RegularExpression("[ab]+")~~"a"~~WordBoundary)->"X")	"a"
+StringReplace("a",(Whitespace):>"X")	"a"
+StringReplace("a",{(({DigitCharacter,"1"})..)->"",(Whitespace)->"<>"})	StringReplace("a", List(Rule(Repeated(List(DigitCharacter, "1")), ""), Rule(Whitespace, "<>")))
+StringReplace("a- ,.b11c ",(LetterCharacter):>"<>")	"<>- ,.<>11<> "
+StringReplace("a- -B-.a",{("ab")->"",(Shortest(Shortest(Except(DigitCharacter))))->"X"})	"XXXXXXXX"
+StringReplace("a-1 c,-.a ",{({(LetterCharacter)..,(__|WordCharacter)})->"X",(RegularExpression("\\d")):>"<>"})	StringReplace("a-1 c,-.a ", List(Rule(List(Repeated(LetterCharacter), Alternatives(BlankSequence(), WordCharacter)), "X"), RuleDelayed(RegularExpression("\d"), "<>")))
+StringReplace("a-AbB a,a1-",((WhitespaceCharacter)..):>"X")	"a-AbBXa,a1-"
+StringReplace("a-a-b2  .ab",{("-"):>"X",(__~~DigitCharacter):>"X"})	"X  .ab"
+StringReplace("a.-,,a-aA 1.",(("ab")..)->"")	"a.-,,a-aA 1."
+StringReplace("a.b",{({"ab",(__|"-")}):>"<>",(Shortest((NumberString|_)))->""})	StringReplace("a.b", List(RuleDelayed(List("ab", Alternatives(BlankSequence(), "-")), "<>"), Rule(Shortest(Alternatives(NumberString, Blank())), "")))
+StringReplace("a.b1",{(_)->"X",(DigitCharacter)->"X"})	"XXXX"
+StringReplace("a1",(Shortest((DigitCharacter|"1"))):>"")	"a"
+StringReplace("a1-b.- a",{(CharacterRange("a","c"))->"",((RegularExpression("[ab]+")|"-"))->"<>"})	"1<>.<> "
+StringReplace("a1B 1 1B    ",{(RegularExpression("\\d"))->"X",(WhitespaceCharacter):>""})	"aXBXXB"
+StringReplace("a1aa",{(x_):>"",(x:LetterCharacter..):>"["<>x<>"]"})	""
+StringReplace("a1bB- -a",({Whitespace~~RegularExpression("[ab]+")~~__,("-"|"a")})->"<>")	StringReplace("a1bB- -a", Rule(List(StringExpression(Whitespace, RegularExpression("[ab]+"), BlankSequence()), Alternatives("-", "a")), "<>"))
+StringReplace("a2 .-aa ,ab",((DigitCharacter)..):>"<>")	"a<> .-aa ,ab"
+StringReplace("a2-  ,B,A.a",(StartOfString~~RegularExpression("\\d")~~WordBoundary):>"<>")	"a2-  ,B,A.a"
+StringReplace("a2aaa-,A",(Except(DigitCharacter)~~NumberString~~"1"):>"")	"a2aaa-,A"
+StringReplace("aA2A A-a1",((Shortest("-")|"ab"~~"a"))->"X")	"aA2A AXa1"
+StringReplace("aAA1",(("ab")..):>"X")	"aAA1"
+StringReplace("aAa,",("1"):>"")	"aAa,"
+StringReplace("aAaAb2a, ",(Except(DigitCharacter)~~Except("a")~~__)->"X")	"X"
+StringReplace("aB.c,B   ",(WordBoundary):>"X")	"XaBX.XcX,XBX   "
+StringReplace("aB1 ",(Shortest("1"~~LetterCharacter)):>"<>")	"aB1 "
+StringReplace("aBB ba ,AbA",(x_)->"<>")	"<><><><><><><><><><><>"
+StringReplace("aBa,.ba2",(Shortest("-")):>"<>")	"aBa,.ba2"
+StringReplace("aa   1a1c-Bb",((("a")..)..)->"")	"   11c-Bb"
+StringReplace("aa ",{((DigitCharacter)..):>"",(Shortest((DigitCharacter)..))->"<>"})	"aa "
+StringReplace("aa -bc",(x:LetterCharacter..):>"["<>x<>"]")	"[aa] -[bc]"
+StringReplace("aa 2,",(__):>"")	""
+StringReplace("aa a",(WordCharacter)->"<>")	"<><> <>"
+StringReplace("aa b1",(x_):>"["<>x<>"]")	"[a][a][ ][b][1]"
+StringReplace("aa,-,b1,b c",{(("ab")..):>"<>",({WordBoundary,DigitCharacter}):>"<>"})	StringReplace("aa,-,b1,b c", List(RuleDelayed(Repeated("ab"), "<>"), RuleDelayed(List(WordBoundary, DigitCharacter), "<>")))
+StringReplace("aa,Bba2a -b",{(((DigitCharacter)..|"ab"~~"a"~~"ab")):>"X",({Except(DigitCharacter)~~CharacterRange("a","c"),"a"~~Whitespace}):>"X"})	StringReplace("aa,Bba2a -b", List(RuleDelayed(StringExpression(Alternatives(Repeated(DigitCharacter), "ab"), "a", "ab"), "X"), RuleDelayed(List(StringExpression(Except(DigitCharacter), CharacterRange("a", "c")), StringExpression("a", Whitespace)), "X")))
+StringReplace("aa1",(((__|_))..)->"<>")	"<>"
+StringReplace("aa1A B",(WhitespaceCharacter):>"<>")	"aa1A<>B"
+StringReplace("aaa2B a1bbB",("a"):>"<>")	"<><><>2B <>1bbB"
+StringReplace("aabB,A1caBb",{(RegularExpression("[ab]+")):>"",(Whitespace):>"<>"})	"B,A1cB"
+StringReplace("aabc1A-1c",(CharacterRange("a","c"))->"<>")	"<><><><>1A-1<>"
+StringReplace("aac 2abb2ab ",(NumberString)->"")	"aac abbab "
+StringReplace("aacB 2 1,a",{(_):>"<>",(NumberString)->""})	"<><><><><><><><><><>"
+StringReplace("ab  2aBc-",({(LetterCharacter)..,(WhitespaceCharacter)..})->"")	StringReplace("ab  2aBc-", Rule(List(Repeated(LetterCharacter), Repeated(WhitespaceCharacter)), ""))
+StringReplace("ab",((Shortest("ab"))..):>"")	""
+StringReplace("ab2 ",(___)->"X")	"XX"
+StringReplace("abB,-2, aaB",({RegularExpression("[ab]+"),WordCharacter})->"<>")	StringReplace("abB,-2, aaB", Rule(List(RegularExpression("[ab]+"), WordCharacter), "<>"))
+StringReplace("b ,Abaaca",(x_):>"["<>x<>"]")	"[b][ ][,][A][b][a][a][c][a]"
+StringReplace("b ,aa ,",{(Whitespace)->"<>",((DigitCharacter)..):>""})	"b<>,aa<>,"
+StringReplace("b .aA",{({RegularExpression("[ab]+"),RegularExpression("[ab]+")})->"",(RegularExpression("[ab]+"))->"X"})	StringReplace("b .aA", List(Rule(List(RegularExpression("[ab]+"), RegularExpression("[ab]+")), ""), Rule(RegularExpression("[ab]+"), "X")))
+StringReplace("b c1a-ABba",{((CharacterRange("a","c"))..):>"X",(__):>"<>"})	"<>"
+StringReplace("b",(((WhitespaceCharacter|DigitCharacter)|_~~StartOfString))->"<>")	"b"
+StringReplace("b",(Shortest(Shortest(StartOfString)))->"")	"b"
+StringReplace("b,A1b",((LetterCharacter)..)->"X")	"X,X1X"
+StringReplace("b,b.a",(NumberString~~RegularExpression("[ab]+"))->"")	"b,b.a"
+StringReplace("b-",(x:LetterCharacter..):>"["<>x<>"]")	"[b]-"
+StringReplace("b-a-b.aA",("1"):>"X")	"b-a-b.aA"
+StringReplace("b-b",{(x__):>"<>",((RegularExpression("\\d")|WordCharacter~~__~~StartOfString)):>"<>"})	"<>"
+StringReplace("b12bB B1",{(("ab")..)->"X",({(LetterCharacter)..,Whitespace}):>"X"})	StringReplace("b12bB B1", List(Rule(Repeated("ab"), "X"), RuleDelayed(List(Repeated(LetterCharacter), Whitespace), "X")))
+StringReplace("b1Baa ab-",(("ab")..):>"<>")	"b1Baa <>-"
+StringReplace("b2,a.b12",{(EndOfString):>"<>",(EndOfString)->"<>"})	"b2,a.b12<><>"
+StringReplace("b2B",({"b",(LetterCharacter)..})->"<>")	StringReplace("b2B", Rule(List("b", Repeated(LetterCharacter)), "<>"))
+StringReplace("bA",{({CharacterRange("a","c"),EndOfString})->"X",(CharacterRange("a","c")):>"X"})	StringReplace("bA", List(Rule(List(CharacterRange("a", "c"), EndOfString), "X"), RuleDelayed(CharacterRange("a", "c"), "X")))
+StringReplace("bA, B2cbaA  ",(("ab")..)->"<>")	"bA, B2cbaA  "
+StringReplace("bA.a1aba Ab2",(StartOfString):>"<>")	"<>bA.a1aba Ab2"
+StringReplace("bA1aaaB.11 -",{(RegularExpression("\\d")~~StartOfString):>"X",(NumberString):>"X"})	"bAXaaaB.X -"
+StringReplace("bABaaabA.",(({StartOfString,__}|WordCharacter)):>"<>")	StringReplace("bABaaabA.", RuleDelayed(Alternatives(List(StartOfString, BlankSequence()), WordCharacter), "<>"))
+StringReplace("bB ",{(Except("a")~~RegularExpression("[ab]+")~~"a")->"<>",(WhitespaceCharacter):>"<>"})	"bB<>"
+StringReplace("bB",(WordCharacter)->"X")	"XX"
+StringReplace("bB,1b",("b")->"X")	"XB,1X"
+StringReplace("ba ,c1b",{((WordCharacter)..)->"",(((LetterCharacter)..|StartOfString))->"X"})	"X ,"
+StringReplace("ba",{(Shortest(__)):>"",("a"):>"X"})	""
+StringReplace("ba,Aa",(WhitespaceCharacter)->"")	"ba,Aa"
+StringReplace("ba,bb",({(EndOfString)..,(DigitCharacter)..}):>"X")	StringReplace("ba,bb", RuleDelayed(List(Repeated(EndOfString), Repeated(DigitCharacter)), "X"))
+StringReplace("ba,cAc Bb",(LetterCharacter)->"")	", "
+StringReplace("ba-c.1a",{(x:LetterCharacter..):>"["<>x<>"]",(_):>"<>"})	"<><><><><><><><><><><><><>"
+StringReplace("ba22Aab 22c",{("b")->"X",(Except("a"))->"<>"})	"<>a<><><>a<><><><><>"
+StringReplace("baB1,.AB-1.2",{(Shortest((LetterCharacter)..)):>"",("1"):>"<>"})	"<>,.-<>.2"
+StringReplace("baa1a ",(({"-","-"})..):>"")	StringReplace("baa1a ", RuleDelayed(Repeated(List("-", "-")), ""))
+StringReplace("bb.",{(DigitCharacter)->"X",(DigitCharacter)->""})	"bb."
+StringReplace("bca A.  B",((StartOfString)..)->"X")	"Xbca A.  B"
+StringReplace("bcbABabA,A",{(LetterCharacter):>"X",((LetterCharacter)..):>"<>"})	"<>,<>"
+StringReplace("bcc- ",(__~~StartOfString):>"<>")	"bcc- "
+StringReplace("bccaB.aa",(Except(DigitCharacter))->"X")	"XXXXXXXX"
+StringReplace("c 1aabB  ba",(RegularExpression("[ab]+"))->"<>")	"c 1<>B  <>"
+StringReplace("c2.A",(WordCharacter~~WordBoundary):>"")	"c."
+StringReplace("cAb",{({Shortest(__),WordBoundary}):>"X",({DigitCharacter,(LetterCharacter)..}):>"<>"})	StringReplace("cAb", List(RuleDelayed(List(Shortest(BlankSequence()), WordBoundary), "X"), RuleDelayed(List(DigitCharacter, Repeated(LetterCharacter)), "<>")))
+StringReplace("cB1ab. b A",({Except("a")~~WhitespaceCharacter~~"ab",{"ab",WhitespaceCharacter}})->"")	StringReplace("cB1ab. b A", Rule(List(StringExpression(Except("a"), WhitespaceCharacter, "ab"), List("ab", WhitespaceCharacter)), ""))
+StringReplace("ca,c  a",(EndOfString)->"X")	"ca,c  aX"
+StringReplace("ca1,",(RegularExpression("[ab]+")):>"<>")	"c<>1,"
+StringReplace("ca12 a2ba",(Shortest(WordBoundary)):>"X")	"Xca12X Xa2baX"
+StringReplace("caa",(x_~~StartOfString~~"-"):>"["<>x<>"]")	"caa"
+StringReplace("cb-1a ",("1")->"X")	"cb-Xa "
+StringReplace("cb211",(("ab")..)->"<>")	"cb211"
+StringReplace("cbb-A",(({"-",EndOfString}|("ab")..)):>"X")	StringReplace("cbb-A", RuleDelayed(Alternatives(List("-", EndOfString), Repeated("ab")), "X"))
+StringSplit("   aaa",(___~~__|RegularExpression("[ab]+")))	List()
+StringSplit("  ,b2,,",RegularExpression("\\d"))	List(",b", ",,")
+StringSplit("  11b",Shortest((RegularExpression("\\d"))..))	List("", "", "b")
+StringSplit("  bb1bA2c.c")	List("bb1bA2c.c")
+StringSplit(" ")	List()
+StringSplit(" ",WhitespaceCharacter)	List()
+StringSplit(" ",{CharacterRange("a","c"),"b"})	List()
+StringSplit(" -a.aAA,",DigitCharacter)	List("-a.aAA,")
+StringSplit(" -ab-ac",Whitespace)	List("-ab-ac")
+StringSplit(" 1 -ba-",WhitespaceCharacter)	List("1", "-ba-")
+StringSplit(" 1",",")	List("1")
+StringSplit(" 1-",(Shortest("-")|_))	List()
+StringSplit(" 1a2A.Bba.")	List("1a2A.Bba.")
+StringSplit(" 2",NumberString)	List()
+StringSplit(" 2",WhitespaceCharacter)	List("2")
+StringSplit(" 2-",CharacterRange("a","c"))	List("2-")
+StringSplit(" 2b",Shortest((WordBoundary)..))	List("2b")
+StringSplit(" A,",(("ab")..|(EndOfString)..))	List("A,")
+StringSplit(" Bb 2,",",")	List("Bb 2")
+StringSplit(" a.-A",",")	List("a.-A")
+StringSplit(" b. ",(Except(DigitCharacter)|___))	List()
+StringSplit(" baBAa2c ",(LetterCharacter)..)	List("", "2")
+StringSplit(" baa b1cb c,",Shortest(RegularExpression("\\d")))	List("baa b", "cb c,")
+StringSplit("",",")	List()
+StringSplit("",("ab")..)	List()
+StringSplit("",((Whitespace|Except("a")))..)	List()
+StringSplit("",(Except("a")|RegularExpression("[ab]+")))	List()
+StringSplit("",(LetterCharacter)..)	List()
+StringSplit("",DigitCharacter)	List()
+StringSplit("",EndOfString)	List()
+StringSplit("",Except(DigitCharacter))	List()
+StringSplit("",Shortest({WordBoundary,_}))	StringSplit("", Shortest(List(WordBoundary, Blank())))
+StringSplit("",StartOfString)	List()
+StringSplit("",WhitespaceCharacter)	List()
+StringSplit("",__)	List()
+StringSplit("",{"b",RegularExpression("[ab]+")})	List()
+StringSplit(",  abB",WhitespaceCharacter)	List(",", "", "abB")
+StringSplit(", ","-")	List(",")
+StringSplit(", a B1",(LetterCharacter)..)	List(", ", " ", "1")
+StringSplit(", bbb11- ",EndOfString)	List(", bbb11-")
+StringSplit(",",("ab")..)	List(",")
+StringSplit(",, .1abbc,c")	List(",,", ".1abbc,c")
+StringSplit(",,b1",LetterCharacter~~"b"~~"b")	List(",,b1")
+StringSplit(",.BabA. b",WhitespaceCharacter~~"a")	List(",.BabA. b")
+StringSplit(",B",StartOfString)	List(",B")
+StringSplit(",B--b. a","-")	List(",B", "", "b. a")
+StringSplit(",a2- aba-")	List(",a2-", "aba-")
+StringSplit(",aaaac1a1bc",WhitespaceCharacter)	List(",aaaac1a1bc")
+StringSplit(",b.",{WordBoundary,"b"})	List(",", "b", ".")
+StringSplit(",b1c","-")	List(",b1c")
+StringSplit(",c 2","a")	List(",c 2")
+StringSplit("-","-")	List()
+StringSplit("--BaB b",",")	List("--BaB b")
+StringSplit("--b",WhitespaceCharacter)	List("--b")
+StringSplit("-.a  bc1 1Aa",WordBoundary)	List("-.", "a", "  ", "bc1", " ", "1Aa")
+StringSplit("-1b1a1-.c ",EndOfString)	List("-1b1a1-.c")
+StringSplit("-2Aa.")	List("-2Aa.")
+StringSplit("-Aba1bcab1- ","ab")	List("-Aba1bc", "1-")
+StringSplit("-c aB2.ba1Ba",StartOfString)	List("-c aB2.ba1Ba")
+StringSplit(". b")	List(".", "b")
+StringSplit(".",",")	List(".")
+StringSplit(".2ac ",("ab")..)	List(".2ac")
+StringSplit(".AAabA1",",")	List(".AAabA1")
+StringSplit(".B.A",__)	List()
+StringSplit(".Bc-aA a2",__)	List()
+StringSplit(".a b aaA",WordCharacter)	List(".", " ", " ")
+StringSplit(".a-","-")	List(".a")
+StringSplit(".aB1",CharacterRange("a","c")~~"ab")	List(".aB1")
+StringSplit(".aa","1")	List(".aa")
+StringSplit(".b",Whitespace~~_~~WordCharacter)	List(".b")
+StringSplit("1 baba",StartOfString)	List("1 baba")
+StringSplit("1")	List("1")
+StringSplit("1",WhitespaceCharacter)	List("1")
+StringSplit("1. -bA  -1.",",")	List("1. -bA  -1.")
+StringSplit("111B-",WordCharacter)	List("", "", "", "", "-")
+StringSplit("11cbbAaB")	List("11cbbAaB")
+StringSplit("1Bbc2Ba",WhitespaceCharacter)	List("1Bbc2Ba")
+StringSplit("1a-","-")	List("1a")
+StringSplit("1aaca a1a2.")	List("1aaca", "a1a2.")
+StringSplit("1b.aa-.c",WhitespaceCharacter)	List("1b.aa-.c")
+StringSplit("1cBa c",",")	List("1cBa c")
+StringSplit("2 ",",")	List("2")
+StringSplit("2 c",StartOfString)	List("2 c")
+StringSplit("2-a1b2",StartOfString~~"ab"~~_)	List("2-a1b2")
+StringSplit("2.1 A2bB-",",")	List("2.1 A2bB-")
+StringSplit("21 11baB2a-1",",")	List("21 11baB2a-1")
+StringSplit("21,ba")	List("21,ba")
+StringSplit("2BAcb BbB -",",")	List("2BAcb BbB -")
+StringSplit("2a,a2,2A. B","ab"~~WhitespaceCharacter)	List("2a,a2,2A. B")
+StringSplit("2ab,-a.baBb",Whitespace)	List("2ab,-a.baBb")
+StringSplit("2b-,2","-")	List("2b", ",2")
+StringSplit("2ba B.a",RegularExpression("[ab]+"))	List("2", " B.")
+StringSplit("2bcaa A b-b",WordBoundary)	List("2bcaa", " ", "A", " ", "b", "-", "b")
+StringSplit("2ca2a.a22BA.")	List("2ca2a.a22BA.")
+StringSplit("A A","-")	List("A A")
+StringSplit("A","a")	List("A")
+StringSplit("A",(__~~"ab"|(___|StartOfString)))	List()
+StringSplit("A",{DigitCharacter,WordBoundary})	List("A")
+StringSplit("A,,1B1 2",",")	List("A", "", "1B1 2")
+StringSplit("A-a bB1bAaaa")	List("A-a", "bB1bAaaa")
+StringSplit("A1,aB.a.aB",EndOfString)	List("A1,aB.a.aB")
+StringSplit("A11","-")	List("A11")
+StringSplit("A1a-b",Shortest((StartOfString|EndOfString)))	List("A1a-b")
+StringSplit("A2",",")	List("A2")
+StringSplit("A2B1",RegularExpression("\\d"))	List("A", "B")
+StringSplit("A2b",(WordBoundary~~LetterCharacter~~_)..)	List("", "b")
+StringSplit("A2bb Aacb b",",")	List("A2bb Aacb b")
+StringSplit("AA.-B ab .c",Whitespace)	List("AA.-B", "ab", ".c")
+StringSplit("ABcaaAaa-cB1")	List("ABcaaAaa-cB1")
+StringSplit("AaA 21 1,aA",DigitCharacter)	List("AaA ", "", " ", ",aA")
+StringSplit("B 2A",(_|RegularExpression("[ab]+")))	List()
+StringSplit("B Aa2b1b-.b.","-")	List("B Aa2b1b", ".b.")
+StringSplit("B- a",DigitCharacter)	List("B- a")
+StringSplit("B-.","-")	List("B", ".")
+StringSplit("B1a","-")	List("B1a")
+StringSplit("B1bB-.AA",("ab")..)	List("B1bB-.AA")
+StringSplit("Ba. ",",")	List("Ba.")
+StringSplit("Bb")	List("Bb")
+StringSplit("Bc..- b",",")	List("Bc..- b")
+StringSplit("a  aBa")	List("a", "aBa")
+StringSplit("a 1",",")	List("a 1")
+StringSplit("a 2aAABaac ,","ab")	List("a 2aAABaac ,")
+StringSplit("a 2cb","-")	List("a 2cb")
+StringSplit("a bB",WhitespaceCharacter)	List("a", "bB")
+StringSplit("a cbacB",Shortest(WordBoundary))	List("a", " ", "cbacB")
+StringSplit("a","a")	List()
+StringSplit("a",RegularExpression("\\d"))	List("a")
+StringSplit("a-b B,c  bb.",LetterCharacter)	List("", "-", " ", ",", "  ", "", ".")
+StringSplit("a-b1bc 1Aa",WhitespaceCharacter)	List("a-b1bc", "1Aa")
+StringSplit("a. .AcA2 a-a",StartOfString)	List("a. .AcA2 a-a")
+StringSplit("a.,B aaa",Except("a"))	List("a", "", "", "", "aaa")
+StringSplit("a..-",(DigitCharacter)..)	List("a..-")
+StringSplit("a.1b",WordCharacter)	List("", ".")
+StringSplit("a.2a 2,B.a2a",Except(DigitCharacter))	List("", "", "2", "", "2", "", "", "", "2")
+StringSplit("a1-BB, ",{Shortest(DigitCharacter),Except("a")})	List("a")
+StringSplit("a1a,1")	List("a1a,1")
+StringSplit("a1bA ba-b.b","-")	List("a1bA ba", "b.b")
+StringSplit("a2",CharacterRange("a","c")~~WhitespaceCharacter~~WordBoundary)	List("a2")
+StringSplit("a2, ba,2BA-.","-")	List("a2, ba,2BA", ".")
+StringSplit("a2.B., ,aa 2",NumberString)	List("a", ".B., ,aa ")
+StringSplit("aA",WhitespaceCharacter)	List("aA")
+StringSplit("aA2Bba ca12 ","b")	List("aA2B", "a ca12")
+StringSplit("aB",("1")..)	List("aB")
+StringSplit("aa ")	List("aa")
+StringSplit("aa a2b ",RegularExpression("\\d"))	List("aa a", "b")
+StringSplit("aa1",WordBoundary)	List("aa1")
+StringSplit("aa1.-,a,  b",(Shortest("-")|StartOfString~~EndOfString))	List("aa1.", ",a,  b")
+StringSplit("aaB2,a","b"~~WhitespaceCharacter)	List("aaB2,a")
+StringSplit("aaaAAb,abc")	List("aaaAAb,abc")
+StringSplit("aaab-","a")	List("", "", "", "b-")
+StringSplit("aaac 2bBc","a")	List("", "", "", "c 2bBc")
+StringSplit("aab1.",",")	List("aab1.")
+StringSplit("aacaa  aba-c",(Shortest(__)|(WordBoundary|WordCharacter)))	List()
+StringSplit("ab")	List("ab")
+StringSplit("ab,2B-aa",",")	List("ab", "2B-aa")
+StringSplit("ab-",WhitespaceCharacter)	List("ab-")
+StringSplit("ab12 ","ab"~~EndOfString)	List("ab12")
+StringSplit("aba-a.",StartOfString)	List("aba-a.")
+StringSplit("abaa","-")	List("abaa")
+StringSplit("abc","-")	List("abc")
+StringSplit("ac","-")	List("ac")
+StringSplit("ac-caaA",(("ab")..|("1")..))	List("ac-caaA")
+StringSplit("acbBa,a-.A ",Shortest("b"))	List("ac", "Ba,a-.A")
+StringSplit("b  a1 ,ab",WhitespaceCharacter)	List("b", "", "a1", ",ab")
+StringSplit("b A2",EndOfString~~Whitespace~~"-")	List("b A2")
+StringSplit("b AA bb",WhitespaceCharacter)	List("b", "AA", "bb")
+StringSplit("b B-.b,AabA ",StartOfString)	List("b B-.b,AabA")
+StringSplit("b",(NumberString~~EndOfString)..)	List("b")
+StringSplit("b",(Shortest(WordBoundary))..)	List("b")
+StringSplit("b,a. aba2- a","1")	List("b,a. aba2- a")
+StringSplit("b,cA 2bb-.b",WhitespaceCharacter)	List("b,cA", "2bb-.b")
+StringSplit("b-c .-",",")	List("b-c .-")
+StringSplit("b.ab",Shortest(___))	List("b", ".", "a", "b")
+StringSplit("b.ac")	List("b.ac")
+StringSplit("b1aAB.",EndOfString)	List("b1aAB.")
+StringSplit("b2",",")	List("b2")
+StringSplit("bAb","-")	List("bAb")
+StringSplit("bB.b.c.1",",")	List("bB.b.c.1")
+StringSplit("ba- aca,2A",",")	List("ba- aca", "2A")
+StringSplit("ba2",WhitespaceCharacter)	List("ba2")
+StringSplit("baB ","ab")	List("baB")
+StringSplit("babbc2",___)	List()
+StringSplit("bb Ac -1c2.",__~~Whitespace~~RegularExpression("\\d"))	List("bb Ac -1c2.")
+StringSplit("bbabAbba ,b")	List("bbabAbba", ",b")
+StringSplit("bbbab.",Whitespace)	List("bbbab.")
+StringSplit("bcA   a..a B",((__|NumberString)|NumberString))	List()
+StringSplit("bcbaaab .,a",Shortest((WhitespaceCharacter|"-")))	List("bcbaaab", ".,a")
+StringSplit("c  a","a")	List("c  ")
+StringSplit("c .",Whitespace)	List("c", ".")
+StringSplit("c 1aabbc",Shortest(EndOfString))	List("c 1aabbc")
+StringSplit("c,aA11",EndOfString)	List("c,aA11")
+StringSplit("c.,b.1b",",")	List("c.", "b.1b")
+StringSplit("c.-,A1a","a")	List("c.-,A1")
+StringSplit("c...a1",RegularExpression("[ab]+"))	List("c...", "1")
+StringSplit("c.babA","-")	List("c.babA")
+StringSplit("c1baa,.a  ")	List("c1baa,.a")
+StringSplit("c2  2 A ",("1"~~"ab"~~WordCharacter|{"-",___}))	StringSplit("c2  2 A ", StringExpression("1", "ab", Alternatives(WordCharacter, List("-", BlankNullSequence()))))
+StringSplit("c2,aa.,aba")	List("c2,aa.,aba")
+StringSplit("cABbAca-ab.2","-")	List("cABbAca", "ab.2")
+StringSplit("cAa ., bbAa-")	List("cAa", ".,", "bbAa-")
+StringSplit("cB bb. Ba")	List("cB", "bb.", "Ba")
+StringSplit("cB-aA",",")	List("cB-aA")
+StringSplit("ca","-")	List("ca")
+StringSplit("caB1B1bb")	List("caB1B1bb")
+StringSplit("caa - bA1",(LetterCharacter)..)	List("", " - ", "1")
+StringSplit("cbAAb.bAa",WhitespaceCharacter)	List("cbAAb.bAa")
+StringSplit("cba .","-")	List("cba .")
+StringSplit("cbb .a.ab1a,",((LetterCharacter)..)..)	List("", " .", ".", "1", ",")
+StringTrim(" ")	""
+StringTrim(" ",(__~~_|(RegularExpression("[ab]+")|Except("a"))))	""
+StringTrim(" ..")	".."
+StringTrim(" .aaaA")	".aaaA"
+StringTrim(" .ca  c.2 ",(_)..)	""
+StringTrim(" 1-aa.1","ab")	" 1-aa.1"
+StringTrim(" 2a-,",{Shortest(_),"b"})	StringTrim(" 2a-,", List(Shortest(Blank()), "b"))
+StringTrim(" A1Ab.")	"A1Ab."
+StringTrim(" BAa","1")	" BAa"
+StringTrim(" aB1 ",Shortest({CharacterRange("a","c"),RegularExpression("\\d")}))	StringTrim(" aB1 ", Shortest(List(List("a", "b", "c"), RegularExpression("\d"))))
+StringTrim(" b")	"b"
+StringTrim(" b,2.B",Shortest(Shortest(WordBoundary)))	" b,2.B"
+StringTrim(" bA,-a1 ac1a",EndOfString)	" bA,-a1 ac1a"
+StringTrim(" baa-b- B2B")	"baa-b- B2B"
+StringTrim(" c  -2 ",Except("a"))	"c  -2"
+StringTrim(" cc  11")	"cc  11"
+StringTrim(" cca")	"cca"
+StringTrim("")	""
+StringTrim("","b")	""
+StringTrim("",(DigitCharacter)..)	""
+StringTrim("",(LetterCharacter)..)	""
+StringTrim("",(__)..)	""
+StringTrim("",Shortest((NumberString)..))	""
+StringTrim(", aaa-b1",NumberString~~DigitCharacter)	", aaa-b1"
+StringTrim(", b")	", b"
+StringTrim(",")	","
+StringTrim(",.B1")	",.B1"
+StringTrim(",1c")	",1c"
+StringTrim(",abA2-")	",abA2-"
+StringTrim(",b,")	",b,"
+StringTrim(",ba,a  b ,")	",ba,a  b ,"
+StringTrim(",bb 2aB")	",bb 2aB"
+StringTrim(",c,..ba")	",c,..ba"
+StringTrim("-")	"-"
+StringTrim("-",((Whitespace|"-")|DigitCharacter))	""
+StringTrim("-,aA")	"-,aA"
+StringTrim("-,b bb.A a",(LetterCharacter)..)	"-,b bb.A "
+StringTrim("-1aAab,-.",(_)..)	""
+StringTrim("-2-A1-",Except(DigitCharacter))	"2-A1"
+StringTrim("-A2 a,a2",(WordBoundary)..)	"-A2 a,a2"
+StringTrim("-Aaca")	"-Aaca"
+StringTrim("-a-,a-2c2",(DigitCharacter|NumberString))	"-a-,a-c"
+StringTrim("-aAb.c,","b")	"-aAb.c,"
+StringTrim("-b a1 ,")	"-b a1 ,"
+StringTrim("-b.Aabaa",Except(DigitCharacter))	"b.Aaba"
+StringTrim(".",Except(DigitCharacter))	""
+StringTrim(".12a bAb",Whitespace)	".12a bAb"
+StringTrim(".2,a1")	".2,a1"
+StringTrim(".B aBaAAbbbb",LetterCharacter)	".B aBaAAbbb"
+StringTrim("1 bAcB ")	"1 bAcB"
+StringTrim("1-c",___)	""
+StringTrim("1a2ac.,A  B",((LetterCharacter)..)..)	"1a2ac.,A  "
+StringTrim("2")	"2"
+StringTrim("2-..Ba ",CharacterRange("a","c")~~_)	StringTrim("2-..Ba ", StringExpression(List("a", "b", "c"), Blank()))
+StringTrim("22")	"22"
+StringTrim("22Abb,-AAa",CharacterRange("a","c"))	StringTrim("22Abb,-AAa", List("a", "b", "c"))
+StringTrim("2A1A2c2Bc",(CharacterRange("a","c")~~_|StartOfString))	StringTrim("2A1A2c2Bc", StringExpression(List("a", "b", "c"), Alternatives(Blank(), StartOfString)))
+StringTrim("2B.cb")	"2B.cb"
+StringTrim("2a B-")	"2a B-"
+StringTrim("2a","1")	"2a"
+StringTrim("A  c a aBB")	"A  c a aBB"
+StringTrim("A Bcb",{DigitCharacter~~WordBoundary,Shortest(RegularExpression("\\d"))})	StringTrim("A Bcb", List(StringExpression(DigitCharacter, WordBoundary), Shortest(RegularExpression("\d"))))
+StringTrim("A",(Shortest(_))..)	""
+StringTrim("A",{EndOfString,LetterCharacter})	StringTrim("A", List(EndOfString, LetterCharacter))
+StringTrim("A-c.a-b-A.c1",("ab")..)	"A-c.a-b-A.c1"
+StringTrim("A1cb 2 1a,-a")	"A1cb 2 1a,-a"
+StringTrim("AbB-")	"AbB-"
+StringTrim("AbBB.a1A c",CharacterRange("a","c"))	StringTrim("AbBB.a1A c", List("a", "b", "c"))
+StringTrim("AbaA",WordCharacter~~___~~WordCharacter)	""
+StringTrim("Ababc 21",NumberString)	"Ababc "
+StringTrim("BAB2Bacb- ",(LetterCharacter)..)	"2Bacb- "
+StringTrim("Ba2B.2-",WordCharacter)	"a2B.2-"
+StringTrim("a")	"a"
+StringTrim("a.1c.-a,B a")	"a.1c.-a,B a"
+StringTrim("a1  , 12","b"~~EndOfString)	"a1  , 12"
+StringTrim("a1",Whitespace)	"a1"
+StringTrim("a2,  2A-","a")	"2,  2A-"
+StringTrim("a2,aBc -2,B1")	"a2,aBc -2,B1"
+StringTrim("aA,abaa-B-,")	"aA,abaa-B-,"
+StringTrim("aa,.A,. ")	"aa,.A,."
+StringTrim("aa-cA1Bb,",({"b","-"}|"-"))	StringTrim("aa-cA1Bb,", Alternatives(List("b", "-"), "-"))
+StringTrim("aaaac2B-")	"aaaac2B-"
+StringTrim("ab")	"ab"
+StringTrim("abB")	"abB"
+StringTrim("acbb a.")	"acbb a."
+StringTrim("b a12 a")	"b a12 a"
+StringTrim("b,A- 1.bb")	"b,A- 1.bb"
+StringTrim("b,b .A aab.a",Whitespace)	"b,b .A aab.a"
+StringTrim("b-2B  a.",({NumberString,StartOfString})..)	StringTrim("b-2B  a.", Repeated(List(NumberString, StartOfString)))
+StringTrim("b-bcca ca")	"b-bcca ca"
+StringTrim("b.aba.A a11",(CharacterRange("a","c")|("b")..))	StringTrim("b.aba.A a11", Alternatives(List("a", "b", "c"), Repeated("b")))
+StringTrim("b1b",Shortest(__))	""
+StringTrim("bA  b")	"bA  b"
+StringTrim("ba.-a,")	"ba.-a,"
+StringTrim("baBb")	"baBb"
+StringTrim("baab",LetterCharacter)	"aa"
+StringTrim("bbac 1-c--,b",(DigitCharacter)..)	"bbac 1-c--,b"
+StringTrim("c aa,2 -,b",Shortest(("1")..))	"c aa,2 -,b"
+StringTrim("c cBAbb1-B-",RegularExpression("\\d"))	"c cBAbb1-B-"
+StringTrim("c.2-aBab b,")	"c.2-aBab b,"
+StringTrim("c2",Shortest("-"))	"c2"
+
+Characters("   ")	List(" ", " ", " ")
+Characters("  ab 1a")	List(" ", " ", "a", "b", " ", "1", "a")
+Characters(" ")	List(" ")
+Characters(" -. a")	List(" ", "-", ".", " ", "a")
+Characters(" -b")	List(" ", "-", "b")
+Characters(" .ca,a")	List(" ", ".", "c", "a", ",", "a")
+Characters(" a,,A12A")	List(" ", "a", ",", ",", "A", "1", "2", "A")
+Characters(" b.")	List(" ", "b", ".")
+Characters(" b2 b-a")	List(" ", "b", "2", " ", "b", "-", "a")
+Characters("")	List()
+Characters(",.A1,-A")	List(",", ".", "A", "1", ",", "-", "A")
+Characters(",ABa,-")	List(",", "A", "B", "a", ",", "-")
+Characters(",abacB1")	List(",", "a", "b", "a", "c", "B", "1")
+Characters("- AB")	List("-", " ", "A", "B")
+Characters("-11BaBa")	List("-", "1", "1", "B", "a", "B", "a")
+Characters("-Aa ")	List("-", "A", "a", " ")
+Characters("-aA,b")	List("-", "a", "A", ",", "b")
+Characters("-bBa 1,,")	List("-", "b", "B", "a", " ", "1", ",", ",")
+Characters("-cb")	List("-", "c", "b")
+Characters(". Bcacca")	List(".", " ", "B", "c", "a", "c", "c", "a")
+Characters(".-- a1 a")	List(".", "-", "-", " ", "a", "1", " ", "a")
+Characters(".-1")	List(".", "-", "1")
+Characters(".-a-")	List(".", "-", "a", "-")
+Characters(".., a")	List(".", ".", ",", " ", "a")
+Characters(".a")	List(".", "a")
+Characters(".ab.A-")	List(".", "a", "b", ".", "A", "-")
+Characters(".b ")	List(".", "b", " ")
+Characters(".b,.a,")	List(".", "b", ",", ".", "a", ",")
+Characters(".bb1c1")	List(".", "b", "b", "1", "c", "1")
+Characters("1 ")	List("1", " ")
+Characters("1 a1Baba")	List("1", " ", "a", "1", "B", "a", "b", "a")
+Characters("1")	List("1")
+Characters("11bA2b")	List("1", "1", "b", "A", "2", "b")
+Characters("1ca-a,a")	List("1", "c", "a", "-", "a", ",", "a")
+Characters("2,b1cB")	List("2", ",", "b", "1", "c", "B")
+Characters("2B.baaa-")	List("2", "B", ".", "b", "a", "a", "a", "-")
+Characters("2aa ")	List("2", "a", "a", " ")
+Characters("2acBA. ,")	List("2", "a", "c", "B", "A", ".", " ", ",")
+Characters("2bb")	List("2", "b", "b")
+Characters("AA211bA")	List("A", "A", "2", "1", "1", "b", "A")
+Characters("AbA")	List("A", "b", "A")
+Characters("BAb,1Ba")	List("B", "A", "b", ",", "1", "B", "a")
+Characters("a bBAa,c")	List("a", " ", "b", "B", "A", "a", ",", "c")
+Characters("a,1ab.")	List("a", ",", "1", "a", "b", ".")
+Characters("a.,2c")	List("a", ".", ",", "2", "c")
+Characters("a1 BcB")	List("a", "1", " ", "B", "c", "B")
+Characters("a1b c ")	List("a", "1", "b", " ", "c", " ")
+Characters("a21A")	List("a", "2", "1", "A")
+Characters("aA .abaa")	List("a", "A", " ", ".", "a", "b", "a", "a")
+Characters("aA-cBA")	List("a", "A", "-", "c", "B", "A")
+Characters("aAA")	List("a", "A", "A")
+Characters("aB,b")	List("a", "B", ",", "b")
+Characters("aB-1 A,")	List("a", "B", "-", "1", " ", "A", ",")
+Characters("aBabBaa ")	List("a", "B", "a", "b", "B", "a", "a", " ")
+Characters("aa ")	List("a", "a", " ")
+Characters("aa")	List("a", "a")
+Characters("aa.B")	List("a", "a", ".", "B")
+Characters("aaAab")	List("a", "a", "A", "a", "b")
+Characters("aaB")	List("a", "a", "B")
+Characters("aabbb1ab")	List("a", "a", "b", "b", "b", "1", "a", "b")
+Characters("aba1")	List("a", "b", "a", "1")
+Characters("b,.2-aab")	List("b", ",", ".", "2", "-", "a", "a", "b")
+Characters("b--.")	List("b", "-", "-", ".")
+Characters("b-1Aaaa-")	List("b", "-", "1", "A", "a", "a", "a", "-")
+Characters("b1")	List("b", "1")
+Characters("bb ac1BB")	List("b", "b", " ", "a", "c", "1", "B", "B")
+Characters("bb")	List("b", "b")
+Characters("bb1 11")	List("b", "b", "1", " ", "1", "1")
+Characters("c")	List("c")
+Characters("c-bb. ")	List("c", "-", "b", "b", ".", " ")
+Characters("c2-a aB")	List("c", "2", "-", "a", " ", "a", "B")
+Characters("cA1  ,")	List("c", "A", "1", " ", " ", ",")
+Characters("cb 2B")	List("c", "b", " ", "2", "B")
+StringDrop("  ",0)	"  "
+StringDrop(" ",-3)	StringDrop(" ", -3)
+StringDrop(" , b2",-2)	" , "
+StringDrop(" ,--aa1",-4)	" ,-"
+StringDrop(" ,2ab",5)	""
+StringDrop(" .a",5)	StringDrop(" .a", 5)
+StringDrop(" .cA1 ",-2)	" .cA"
+StringDrop(" 12,b",2)	"2,b"
+StringDrop(" a-a",2)	"-a"
+StringDrop(" aabaa b",3)	"baa b"
+StringDrop(" b",-5)	StringDrop(" b", -5)
+StringDrop("",-4)	StringDrop("", -4)
+StringDrop("",1)	StringDrop("", 1)
+StringDrop("",7)	StringDrop("", 7)
+StringDrop(",  --B",-5)	","
+StringDrop(", ",7)	StringDrop(", ", 7)
+StringDrop(",",0)	","
+StringDrop(",, b ,",5)	","
+StringDrop(",, b c",-6)	""
+StringDrop(",.",3)	StringDrop(",.", 3)
+StringDrop(",2",-4)	StringDrop(",2", -4)
+StringDrop(",AB",7)	StringDrop(",AB", 7)
+StringDrop(",b.c",-1)	",b."
+StringDrop(",bb-2.c",-2)	",bb-2"
+StringDrop("- ",-4)	StringDrop("- ", -4)
+StringDrop("-b-,ab",5)	"b"
+StringDrop("-b1.,b-",-6)	"-"
+StringDrop(".,a1 ab ",1)	",a1 ab "
+StringDrop(".2a",2)	"a"
+StringDrop(".AaB2-1b",-6)	".A"
+StringDrop("1  cb",3)	"cb"
+StringDrop("1., bb",-6)	""
+StringDrop("11",0)	"11"
+StringDrop("1a-Bc",6)	StringDrop("1a-Bc", 6)
+StringDrop("1bAc A B",2)	"Ac A B"
+StringDrop("1bBaa",-2)	"1bB"
+StringDrop("1cbaaa,",-3)	"1cba"
+StringDrop("2AbcbaB-",6)	"B-"
+StringDrop("2abB,A ",5)	"A "
+StringDrop("A-",3)	StringDrop("A-", 3)
+StringDrop("B ",-4)	StringDrop("B ", -4)
+StringDrop("B-..",-1)	"B-."
+StringDrop("Ba1 bb",6)	""
+StringDrop("BaB11 c2",-3)	"BaB11"
+StringDrop("BcA",7)	StringDrop("BcA", 7)
+StringDrop("a a12 ",7)	StringDrop("a a12 ", 7)
+StringDrop("a",1)	""
+StringDrop("a, a",2)	" a"
+StringDrop("a,,a -, ",-1)	"a,,a -,"
+StringDrop("a,b,",2)	"b,"
+StringDrop("a-a",-4)	StringDrop("a-a", -4)
+StringDrop("a-a1",-3)	"a"
+StringDrop("a.",5)	StringDrop("a.", 5)
+StringDrop("aA- ",2)	"- "
+StringDrop("aa A",7)	StringDrop("aa A", 7)
+StringDrop("aabBBA  ",7)	" "
+StringDrop("ab.",2)	"."
+StringDrop("ab2b",-3)	"a"
+StringDrop("aba",-2)	"a"
+StringDrop("acaa12",1)	"caa12"
+StringDrop("b aaa",7)	StringDrop("b aaa", 7)
+StringDrop("b",-1)	""
+StringDrop("b",-3)	StringDrop("b", -3)
+StringDrop("b, c",-2)	"b,"
+StringDrop("b- BB",-3)	"b-"
+StringDrop("b-aa.-",-6)	""
+StringDrop("baB-2A,",5)	"A,"
+StringDrop("c., - -",6)	"-"
+StringDrop("cB-",-6)	StringDrop("cB-", -6)
+StringDrop("ca a",2)	" a"
+StringDrop("caa1ba",-5)	"c"
+StringInsert("  ","+",-6)	StringInsert("  ", "+", -6)
+StringInsert(" ","+",{1,3,-1})	StringInsert(" ", "+", List(1, 3, -1))
+StringInsert(" -a","+",{4,2,-1})	" +-a++"
+StringInsert(" .","+",2)	" +."
+StringInsert(" 1B2Aa1b","+",-6)	" 1B+2Aa1b"
+StringInsert(" Bbaa","+",{2,2,-1})	" ++Bbaa+"
+StringInsert(" aBa  B","+",{3,4,-1})	" a+B+a  B+"
+StringInsert(" ba","+",{2,2,-1})	" ++ba+"
+StringInsert("","+",-5)	StringInsert("", "+", -5)
+StringInsert("","+",-6)	StringInsert("", "+", -6)
+StringInsert("","+",1)	"+"
+StringInsert("","+",3)	StringInsert("", "+", 3)
+StringInsert("","+",5)	StringInsert("", "+", 5)
+StringInsert("","+",{1,3,-1})	StringInsert("", "+", List(1, 3, -1))
+StringInsert("","+",{2,2,-1})	StringInsert("", "+", List(2, 2, -1))
+StringInsert("","+",{4,4,-1})	StringInsert("", "+", List(4, 4, -1))
+StringInsert(", ,-ba","+",1)	"+, ,-ba"
+StringInsert(",","+",{2,1,-1})	"+,++"
+StringInsert(",-b,A-B-","+",7)	",-b,A-+B-"
+StringInsert(",1","+",{3,4,-1})	StringInsert(",1", "+", List(3, 4, -1))
+StringInsert(",a  2 A","+",-5)	",a + 2 A"
+StringInsert(",aAa-2 a","+",{1,1,-1})	"++,aAa-2 a+"
+StringInsert("-a","+",{2,3,-1})	"-+a++"
+StringInsert("-aaB","+",{1,3,-1})	"+-a+aB+"
+StringInsert(".B1 a  A","+",{3,2,-1})	".+B+1 a  A+"
+StringInsert("1 ","+",{3,1,-1})	"+1 ++"
+StringInsert("1 aa.ac","+",-5)	"1 a+a.ac"
+StringInsert("1,ab  c ","+",-3)	"1,ab  +c "
+StringInsert("1. A1b","+",{3,1,-1})	"+1.+ A1b+"
+StringInsert("1A1 aB c","+",{2,1,-1})	"+1+A1 aB c+"
+StringInsert("1a a","+",{1,2,-1})	"+1+a a+"
+StringInsert("1a2","+",{2,3,-1})	"1+a+2+"
+StringInsert("2,.cA,","+",{4,2,-1})	"2+,.+cA,+"
+StringInsert("21.ca 1 ","+",{2,2,-1})	"2++1.ca 1 +"
+StringInsert("2aBb.b","+",-2)	"2aBb.+b"
+StringInsert("2c.b","+",{3,2,-1})	"2+c+.b+"
+StringInsert("ABca","+",3)	"AB+ca"
+StringInsert("AaBa2 a","+",{2,4,-1})	"A+aB+a2 a+"
+StringInsert("Aaa. 2","+",-2)	"Aaa. +2"
+StringInsert("BBbab1A","+",-2)	"BBbab1+A"
+StringInsert("Ba","+",{1,1,-1})	"++Ba+"
+StringInsert("a ","+",{1,3,-1})	"+a ++"
+StringInsert("a","+",3)	StringInsert("a", "+", 3)
+StringInsert("a","+",{3,1,-1})	StringInsert("a", "+", List(3, 1, -1))
+StringInsert("a,a-,.","+",{4,1,-1})	"+a,a+-,.+"
+StringInsert("a-c2 a","+",{3,1,-1})	"+a-+c2 a+"
+StringInsert("a.1,  ","+",{3,2,-1})	"a+.+1,  +"
+StringInsert("a.bcBB1","+",2)	"a+.bcBB1"
+StringInsert("aAB2ac 2","+",7)	"aAB2ac+ 2"
+StringInsert("aa","+",{1,3,-1})	"+aa++"
+StringInsert("aa- .AB ","+",6)	"aa- .+AB "
+StringInsert("aa.","+",{2,3,-1})	"a+a+.+"
+StringInsert("ab ca .","+",{4,1,-1})	"+ab +ca .+"
+StringInsert("ac, a,","+",-2)	"ac, a+,"
+StringInsert("acc","+",-5)	StringInsert("acc", "+", -5)
+StringInsert("b a","+",1)	"+b a"
+StringInsert("b c..b ,","+",6)	"b c..+b ,"
+StringInsert("b","+",5)	StringInsert("b", "+", 5)
+StringInsert("b","+",{2,4,-1})	StringInsert("b", "+", List(2, 4, -1))
+StringInsert("b-A,","+",-4)	"b+-A,"
+StringInsert("ba","+",{4,3,-1})	StringInsert("ba", "+", List(4, 3, -1))
+StringInsert("ba, ","+",-1)	"ba, +"
+StringInsert("c -AbcbA","+",{3,4,-1})	"c +-+AbcbA+"
+StringInsert("c1 B-.aa","+",{1,3,-1})	"+c1+ B-.aa+"
+StringInsert("c2baa ","+",-5)	"c2+baa "
+StringInsert("caAA.,1","+",{3,4,-1})	"ca+A+A.,1+"
+StringInsert("cc1 b a","+",0)	StringInsert("cc1 b a", "+", 0)
+StringJoin(" -")	" -"
+StringJoin(" aB","c",{"2"})	StringJoin(" aB", "c", List("2"))
+StringJoin("",{"",".-"},{"b,A1",""})	StringJoin("", List("", ".-"), List("b,A1", ""))
+StringJoin("",{""},{"a-cB"})	StringJoin("", List(""), List("a-cB"))
+StringJoin("",{",.","B."})	StringJoin("", List(",.", "B."))
+StringJoin(",  "," b","Aa.")	",   bAa."
+StringJoin(". ba","",{"2"," bb1"},{"1"})	StringJoin(". ba", "", List("2", " bb1"), List("1"))
+StringJoin(".","2b",{"bB1"})	StringJoin(".", "2b", List("bB1"))
+StringJoin(".","Bb")	".Bb"
+StringJoin("..2b",{" ,a"})	StringJoin("..2b", List(" ,a"))
+StringJoin(".1-B",{",a-a"})	StringJoin(".1-B", List(",a-a"))
+StringJoin(".1c",{"B bB1"})	StringJoin(".1c", List("B bB1"))
+StringJoin(".Ba",{"1","aa2b"},{""},"")	StringJoin(".Ba", List("1", "aa2b"), List(""), "")
+StringJoin(".b-a")	".b-a"
+StringJoin("1 ")	"1 "
+StringJoin("2")	"2"
+StringJoin("2-",{"21, "},{"1a b","aaca"},{" ","a ."})	StringJoin("2-", List("21, "), List("1a b", "aaca"), List(" ", "a ."))
+StringJoin("21A",{""},"")	StringJoin("21A", List(""), "")
+StringJoin("2a b",{" c"})	StringJoin("2a b", List(" c"))
+StringJoin("A1 a","aa",{"1,-,b","-"})	StringJoin("A1 a", "aa", List("1,-,b", "-"))
+StringJoin("B")	"B"
+StringJoin("B","1Aac")	"B1Aac"
+StringJoin("a")	"a"
+StringJoin("a22",{"a bb"},"",{"ab","B "})	StringJoin("a22", List("a bb"), "", List("ab", "B "))
+StringJoin("abaA",{"Bbc","A "})	StringJoin("abaA", List("Bbc", "A "))
+StringJoin("ac")	"ac"
+StringJoin("acb,",{"-a","b. c"})	StringJoin("acb,", List("-a", "b. c"))
+StringJoin("b",".,a","ba",{"ba"})	StringJoin("b", ".,a", "ba", List("ba"))
+StringJoin("b",{"a a-"},{"c-abB",""},"a - ")	StringJoin("b", List("a a-"), List("c-abB", ""), "a - ")
+StringJoin("b-b1")	"b-b1"
+StringJoin("b1aa","","b-B")	"b1aab-B"
+StringJoin("b1b ")	"b1b "
+StringJoin("c.",{",ca"},{"","-aca"},"1b")	StringJoin("c.", List(",ca"), List("", "-aca"), "1b")
+StringJoin("cb"," ",",a","b-.-")	"cb ,ab-.-"
+StringJoin({" ",""})	" "
+StringJoin({" ","a,"},"1","c")	StringJoin(List(" ", "a,"), "1", "c")
+StringJoin({" .1ba","2"},"ac")	StringJoin(List(" .1ba", "2"), "ac")
+StringJoin({" a B.","1a.B"},"-1,")	StringJoin(List(" a B.", "1a.B"), "-1,")
+StringJoin({" a.a","1. "},{".",""})	StringJoin(List(" a.a", "1. "), List(".", ""))
+StringJoin({" ba"},"b",{"Bbbb"},{" c2"})	StringJoin(List(" ba"), "b", List("Bbbb"), List(" c2"))
+StringJoin({" c"},"ac-b")	StringJoin(List(" c"), "ac-b")
+StringJoin({"","B"},"-")	StringJoin(List("", "B"), "-")
+StringJoin({"","b 1"})	"b 1"
+StringJoin({""})	""
+StringJoin({""},{".a"})	StringJoin(List(""), List(".a"))
+StringJoin({""},{"122"," b"},"  a")	StringJoin(List(""), List("122", " b"), "  a")
+StringJoin({""},{"BA-A,",",bbba"},{"acb ","B"})	StringJoin(List(""), List("BA-A,", ",bbba"), List("acb ", "B"))
+StringJoin({", a"},{"a"})	StringJoin(List(", a"), List("a"))
+StringJoin({",c"},"")	StringJoin(List(",c"), "")
+StringJoin({",c.a "},""," 2.")	StringJoin(List(",c.a "), "", " 2.")
+StringJoin({"-"},"bb2b")	StringJoin(List("-"), "bb2b")
+StringJoin({"-,2A"},{"",""},{"c2"})	StringJoin(List("-,2A"), List("", ""), List("c2"))
+StringJoin({"11 ac","B2"})	"11 acB2"
+StringJoin({"2-aA1",".12 "},"c1ab","A,1b",{"A ","abb21"})	StringJoin(List("2-aA1", ".12 "), "c1ab", "A,1b", List("A ", "abb21"))
+StringJoin({"2...b","a,"},{" 2"},{" a,B-",""})	StringJoin(List("2...b", "a,"), List(" 2"), List(" a,B-", ""))
+StringJoin({"2a2ba"},"a",{"b1A","Bac."},"2 ")	StringJoin(List("2a2ba"), "a", List("b1A", "Bac."), "2 ")
+StringJoin({"2aBab"," . b "},{"cc ","bb1b"},"aAa")	StringJoin(List("2aBab", " . b "), List("cc ", "bb1b"), "aAa")
+StringJoin({"2b1b"},{" a","Aba"})	StringJoin(List("2b1b"), List(" a", "Aba"))
+StringJoin({"A"},"","Baa",{"B2a ",""})	StringJoin(List("A"), "", "Baa", List("B2a ", ""))
+StringJoin({"A"},{"a a."})	StringJoin(List("A"), List("a a."))
+StringJoin({"Ba. "},".1")	StringJoin(List("Ba. "), ".1")
+StringJoin({"a","cc"})	"acc"
+StringJoin({"a"}," a ",{" 2a","-a"})	StringJoin(List("a"), " a ", List(" 2a", "-a"))
+StringJoin({"a"},{""},"b")	StringJoin(List("a"), List(""), "b")
+StringJoin({"a-1a","ab,"},{"22 b-"},"b,")	StringJoin(List("a-1a", "ab,"), List("22 b-"), "b,")
+StringJoin({"aba"})	"aba"
+StringJoin({"acb1"},{"acaa."})	StringJoin(List("acb1"), List("acaa."))
+StringJoin({"b","ca"})	"bca"
+StringJoin({"b1a"})	"b1a"
+StringJoin({"b1a,-"})	"b1a,-"
+StringJoin({"ba2"}," ")	StringJoin(List("ba2"), " ")
+StringJoin({"c1"})	"c1"
+StringJoin({"c2"})	"c2"
+StringLength(" 1-aB.a")	7
+StringLength(" a")	2
+StringLength("")	0
+StringLength(",, 1 a ")	7
+StringLength(",,Bc1 ")	6
+StringLength(",BBaAA ")	7
+StringLength("-")	1
+StringLength(".Ba1., ")	7
+StringLength(".c-a-A")	6
+StringLength(".c-baba")	7
+StringLength("1,,.B-1")	7
+StringLength("1a B")	4
+StringLength("2 aA")	4
+StringLength("2. bba 2")	8
+StringLength("2b")	2
+StringLength("A.Aa2b")	6
+StringLength("A22 21c")	7
+StringLength("Aacb")	4
+StringLength("BA c.bac")	8
+StringLength("BaBa B-a")	8
+StringLength("BbB")	3
+StringLength("a BA1.b ")	8
+StringLength("a-")	2
+StringLength("a2")	2
+StringLength("a2B1b")	5
+StringLength("a2b")	3
+StringLength("aAaa. ")	6
+StringLength("aaa")	3
+StringLength("aab-Aa")	6
+StringLength("aba-B ")	6
+StringLength("b ,  ba")	7
+StringLength("b.-. ")	5
+StringLength("ba , -2")	7
+StringLength("baa.1")	5
+StringLength("bbaB aA")	7
+StringLength("cAB")	3
+StringLength({"  "," A2","bBa c","BBb"})	List(2, 3, 5, 3)
+StringLength({" "})	List(1)
+StringLength({" 2b-","Acb11","Bb A"})	List(4, 5, 4)
+StringLength({" a"})	List(2)
+StringLength({" acaa"})	List(5)
+StringLength({"","","a ,"})	List(0, 0, 3)
+StringLength({"",",B"})	List(0, 2)
+StringLength({"","a","a2A,b"})	List(0, 1, 5)
+StringLength({"","b"," baa","2,."})	List(0, 1, 4, 3)
+StringLength({"","bb","",""})	List(0, 2, 0, 0)
+StringLength({""})	List(0)
+StringLength({","," AB.",",c","b,22"})	List(1, 4, 2, 4)
+StringLength({",","1c12",""})	List(1, 4, 0)
+StringLength({"-  2a","aa.-a"})	List(5, 5)
+StringLength({"-","aab 2","2"})	List(1, 5, 1)
+StringLength({"-1aaa"})	List(5)
+StringLength({"-Aa"})	List(3)
+StringLength({"-ba","","A-B.B","1"})	List(3, 0, 5, 1)
+StringLength({". ba ",",a",",","-acb,"})	List(5, 2, 1, 5)
+StringLength({".ba-"," 2a","a,2,","..c"})	List(4, 3, 4, 3)
+StringLength({".cba,",""})	List(5, 0)
+StringLength({"1B,","cBBb","",""})	List(3, 4, 0, 0)
+StringLength({"2a.,","",""})	List(4, 0, 0)
+StringLength({"2c","1a,Bb"})	List(2, 5)
+StringLength({"AbAB","",""})	List(4, 0, 0)
+StringLength({"B,aa1","a-..B"})	List(5, 5)
+StringLength({"B-,"})	List(3)
+StringLength({"Baa"})	List(3)
+StringLength({"a ","a.b."," 21",",.ac"})	List(2, 4, 3, 4)
+StringLength({"a","c,aca","  -","a2cc"})	List(1, 5, 3, 4)
+StringLength({"a-1","",",b ,","c"})	List(3, 0, 4, 1)
+StringLength({"aa1","a","A 1","B ba"})	List(3, 1, 3, 4)
+StringLength({"aaB"," B.A"})	List(3, 4)
+StringLength({"ab","2acaA","c- 2a"})	List(2, 5, 5)
+StringLength({"cabB"})	List(4)
+StringLength({"cb  -","aBa-"})	List(5, 4)
+StringPart("  Bb",5)	StringPart("  Bb", 5)
+StringPart(" ",2)	StringPart(" ", 2)
+StringPart(" .bAa",8)	StringPart(" .bAa", 8)
+StringPart(" 2",5)	StringPart(" 2", 5)
+StringPart(" a",7)	StringPart(" a", 7)
+StringPart(" c B,1",{1,2})	List(" ", "c")
+StringPart("",1)	StringPart("", 1)
+StringPart("",4)	StringPart("", 4)
+StringPart("",6)	StringPart("", 6)
+StringPart("",{1,1})	List(StringPart("", 1), StringPart("", 1))
+StringPart("",{3,2})	List(StringPart("", 3), StringPart("", 2))
+StringPart("",{3,4})	List(StringPart("", 3), StringPart("", 4))
+StringPart("",{4,1})	List(StringPart("", 4), StringPart("", 1))
+StringPart("",{4,2})	List(StringPart("", 4), StringPart("", 2))
+StringPart("",{4,3})	List(StringPart("", 4), StringPart("", 3))
+StringPart(",",{4,1})	List(StringPart(",", 4), ",")
+StringPart(",.B",4)	StringPart(",.B", 4)
+StringPart(",acB  cc",{2,2})	List("a", "a")
+StringPart("- ",8)	StringPart("- ", 8)
+StringPart("-",{1,3})	List("-", StringPart("-", 3))
+StringPart("-,a",{3,3})	List("a", "a")
+StringPart("-BbA1a,1",4)	"A"
+StringPart("-bb1.2a.",{3,2})	List("b", "b")
+StringPart(". -.a-,",{4,3})	List(".", "-")
+StringPart(".2a,.Ba",{1,1})	List(".", ".")
+StringPart(".Bab-Ba ",{1,2})	List(".", "B")
+StringPart("1",7)	StringPart("1", 7)
+StringPart("1ABBb,aa",4)	"B"
+StringPart("2 Ba",3)	"B"
+StringPart("2",5)	StringPart("2", 5)
+StringPart("2,",8)	StringPart("2,", 8)
+StringPart("2,-",{2,2})	List(",", ",")
+StringPart("21Bb-",{3,2})	List("B", "1")
+StringPart("2A..A",{4,1})	List(".", "2")
+StringPart("2Bba-2A",6)	"2"
+StringPart("2aaBabB",{2,3})	List("a", "a")
+StringPart("Aa A,b1",6)	"b"
+StringPart("Aab-",{2,2})	List("a", "a")
+StringPart("B",{1,1})	List("B", "B")
+StringPart("Ba",8)	StringPart("Ba", 8)
+StringPart("Ba.",{2,2})	List("a", "a")
+StringPart("a",5)	StringPart("a", 5)
+StringPart("a",6)	StringPart("a", 6)
+StringPart("a",{1,4})	List("a", StringPart("a", 4))
+StringPart("a. . b,",5)	" "
+StringPart("a. 2,",1)	"a"
+StringPart("a1ca1ba.",5)	"1"
+StringPart("a2 2A",{3,3})	List(" ", " ")
+StringPart("aB-a,2",{3,1})	List("-", "a")
+StringPart("aa ",{3,2})	List(" ", "a")
+StringPart("aaa",{2,1})	List("a", "a")
+StringPart("aaa.-",7)	StringPart("aaa.-", 7)
+StringPart("b .B c",5)	" "
+StringPart("b ac2 a,",{1,3})	List("b", "a")
+StringPart("bB1.a  .",4)	"."
+StringPart("bBBc1ab",{3,2})	List("B", "B")
+StringPart("ba",3)	StringPart("ba", 3)
+StringPart("bc1",7)	StringPart("bc1", 7)
+StringPart("c. caaab",4)	"c"
+StringPart("c.a",2)	"."
+StringPart("cAb",7)	StringPart("cAb", 7)
+StringPart("cbb1",{2,1})	List("b", "c")
+StringRepeat("   ",4,1)	" "
+StringRepeat(" ",0,7)	""
+StringRepeat(" ",5)	"     "
+StringRepeat(" A",2,8)	" A A"
+StringRepeat(" B",3)	" B B B"
+StringRepeat(" a",4)	" a a a a"
+StringRepeat(" ba",5,6)	" ba ba"
+StringRepeat(" c",1,2)	" c"
+StringRepeat("",0)	""
+StringRepeat("",0,0)	""
+StringRepeat("",1)	""
+StringRepeat("",2)	""
+StringRepeat("",2,7)	""
+StringRepeat("",3)	""
+StringRepeat("",3,5)	""
+StringRepeat("",3,6)	""
+StringRepeat("",4,0)	""
+StringRepeat("",4,4)	""
+StringRepeat("",4,8)	""
+StringRepeat("",5)	""
+StringRepeat("",5,7)	""
+StringRepeat("",5,9)	""
+StringRepeat(",",1,5)	","
+StringRepeat(",a",1)	",a"
+StringRepeat(",a",3)	",a,a,a"
+StringRepeat(". ",2)	". . "
+StringRepeat(". ",4)	". . . . "
+StringRepeat(".,2",4)	".,2.,2.,2.,2"
+StringRepeat("..",3,7)	"......"
+StringRepeat("1",0,9)	""
+StringRepeat("1",1)	"1"
+StringRepeat("1",1,0)	""
+StringRepeat("2,a",4)	"2,a2,a2,a2,a"
+StringRepeat("2b",1)	"2b"
+StringRepeat("AaB",0,0)	""
+StringRepeat("B c",5,5)	"B cB "
+StringRepeat("B",4,3)	"BBB"
+StringRepeat("B",4,6)	"BBBB"
+StringRepeat("a a",5)	"a aa aa aa aa a"
+StringRepeat("a",1,2)	"a"
+StringRepeat("a",2)	"aa"
+StringRepeat("a",2,1)	"a"
+StringRepeat("a",2,3)	"aa"
+StringRepeat("a-",2)	"a-a-"
+StringRepeat("a.a",4)	"a.aa.aa.aa.a"
+StringRepeat("aB",5)	"aBaBaBaBaB"
+StringRepeat("aBa",0)	""
+StringRepeat("aa",0)	""
+StringRepeat("aaB",3)	"aaBaaBaaB"
+StringRepeat("aaa",1,1)	"a"
+StringRepeat("aac",2)	"aacaac"
+StringRepeat("b b",3,1)	"b"
+StringRepeat("b",3)	"bbb"
+StringRepeat("b.",5)	"b.b.b.b.b."
+StringRepeat("ba ",2,8)	"ba ba "
+StringRepeat("ba",2,6)	"baba"
+StringRepeat("bc1",3,6)	"bc1bc1"
+StringRepeat("ca,",1)	"ca,"
+StringReverse("  c")	"c  "
+StringReverse(" ")	" "
+StringReverse(" , ac.A")	"A.ca , "
+StringReverse(" - 2.A")	"A.2 - "
+StringReverse(" a-B")	"B-a "
+StringReverse("")	""
+StringReverse(",")	","
+StringReverse(",, cA,.-")	"-.,Ac ,,"
+StringReverse(",a")	"a,"
+StringReverse("- b")	"b -"
+StringReverse("-2")	"2-"
+StringReverse("-a..aa1")	"1aa..a-"
+StringReverse("-b -baa")	"aab- b-"
+StringReverse("-bBAa")	"aABb-"
+StringReverse(". ..aa")	"aa.. ."
+StringReverse(".A.B")	"B.A."
+StringReverse(".b")	"b."
+StringReverse("1 baa")	"aab 1"
+StringReverse("1, 2")	"2 ,1"
+StringReverse("1,b22B")	"B22b,1"
+StringReverse("1a,1Bba")	"abB1,a1"
+StringReverse("1aB")	"Ba1"
+StringReverse("1cab.")	".bac1"
+StringReverse("1cc ")	" cc1"
+StringReverse("2 a2bBab")	"baBb2a 2"
+StringReverse("2a-a ba1")	"1ab a-a2"
+StringReverse("2abA.Ab")	"bA.Aba2"
+StringReverse("2baa a.1")	"1.a aab2"
+StringReverse("A")	"A"
+StringReverse("A1cb,")	",bc1A"
+StringReverse("Aa ,.b,")	",b., aA"
+StringReverse("B,")	",B"
+StringReverse("B..")	"..B"
+StringReverse("B.c .Ba")	"aB. c.B"
+StringReverse("BBb,")	",bBB"
+StringReverse("a-,b")	"b,-a"
+StringReverse("a1bcbbbb")	"bbbbcb1a"
+StringReverse("a2  aca")	"aca  2a"
+StringReverse("a2a,")	",a2a"
+StringReverse("aBba, B1")	"1B ,abBa"
+StringReverse("ab aaBB")	"BBaa ba"
+StringReverse("ab.c")	"c.ba"
+StringReverse("b")	"b"
+StringReverse("b,a1B")	"B1a,b"
+StringReverse("b-baA")	"Aab-b"
+StringReverse("bB-caa B")	"B aac-Bb"
+StringReverse("bbA")	"Abb"
+StringReverse("bca-.")	".-acb"
+StringReverse("c ")	" c"
+StringReverse("c1a, 1bb")	"bb1 ,a1c"
+StringReverse("ca cb-a")	"a-bc ac"
+StringReverse("ca")	"ac"
+StringRiffle({"  "},"B")	"  "
+StringRiffle({" ","  ","a,","aAbA "},{"c","","a"})	"c   a,aAbA a"
+StringRiffle({" ","A.Aa."},{".","","1"})	". A.Aa.1"
+StringRiffle({" ","aBa",","},"2")	" 2aBa2,"
+StringRiffle({" ,,"},"A")	" ,,"
+StringRiffle({" -","bb.-"},{"a",""," "})	"a -bb.- "
+StringRiffle({" 2,",""})	" 2, "
+StringRiffle({" a","Aba "},{"","A",""})	" aAAba "
+StringRiffle({" ab2A","b,2b","bAa"})	" ab2A b,2b bAa"
+StringRiffle({" c1","b","bbaa,","a,"}," a")	" c1 ab abbaa, aa,"
+StringRiffle({" ca."})	" ca."
+StringRiffle({""," .","1-b ",".aAc"},{",","","."})	", .1-b .aAc."
+StringRiffle({"","","AA"})	"  AA"
+StringRiffle({"","","Aa-1,",""})	"  Aa-1, "
+StringRiffle({"","","a-",""},{"","","."})	"a-."
+StringRiffle({"","","b aaA","a.-"})	"  b aaA a.-"
+StringRiffle({"",""})	" "
+StringRiffle({"",",.,"})	" ,.,"
+StringRiffle({"","2. ","bABa"},{"","",""})	"2. bABa"
+StringRiffle({"","B- ,-","cA .,"})	" B- ,- cA .,"
+StringRiffle({"","a","ab,b"},".b")	".ba.bab,b"
+StringRiffle({"","b B"}," ")	" b B"
+StringRiffle({"","bb"})	" bb"
+StringRiffle({""})	""
+StringRiffle({""},"")	""
+StringRiffle({""},"bB")	""
+StringRiffle({""},{"","",""})	""
+StringRiffle({",. ,",",","b  ."})	",. , , b  ."
+StringRiffle({",.","bb","b a "},{"","",""})	",.bbb a "
+StringRiffle({",A","ccaa","a1a","ab-B"},{"","",""})	",Accaaa1aab-B"
+StringRiffle({"-  -"},"-")	"-  -"
+StringRiffle({"-,","",""})	"-,  "
+StringRiffle({"-A"},{"","",""})	"-A"
+StringRiffle({"-a","","aaaa","a"},{",","a","2"})	",-aaaaaaaaa2"
+StringRiffle({"-ca a"})	"-ca a"
+StringRiffle({".","aa","a1."},"A ")	".A aaA a1."
+StringRiffle({".-A","ca","bb","BaBb"},{"","","A"})	".-AcabbBaBbA"
+StringRiffle({".AbaA",".2b.","BbBa"," a  "})	".AbaA .2b. BbBa  a  "
+StringRiffle({".aa",".."}," A")	".aa A.."
+StringRiffle({"1 ","b22a"," "},"aa")	"1 aab22aaa "
+StringRiffle({"1 c"," bb,.","",",c1 "},"ac")	"1 cac bb,.acac,c1 "
+StringRiffle({"1","1ac a","2B"})	"1 1ac a 2B"
+StringRiffle({"1-"})	"1-"
+StringRiffle({"1Bb"," B.a",""},{"","","2"})	"1Bb B.a2"
+StringRiffle({"1aBb","-11","c a--","B "},"b2")	"1aBbb2-11b2c a--b2B "
+StringRiffle({"1b",""})	"1b "
+StringRiffle({"2.BB-","c bb","c ,"})	"2.BB- c bb c ,"
+StringRiffle({"2aA","","2-Ba-"},{",","a","1"})	",2aAaa2-Ba-1"
+StringRiffle({"A1,a",", aca","abb -","B"},"")	"A1,a, acaabb -B"
+StringRiffle({"AA"},{"2","a",""})	"2AA"
+StringRiffle({"Aa","BB.","aa"}," ")	"Aa BB. aa"
+StringRiffle({"B","","Ba1","Aa"},"2b")	"B2b2bBa12bAa"
+StringRiffle({"B"},{"","a",""})	"B"
+StringRiffle({"B,AA1","2-2,","  ,"})	"B,AA1 2-2,   ,"
+StringRiffle({"Bb","B A-","c","B,cc"})	"Bb B A- c B,cc"
+StringRiffle({"a","a"," ",",aa a"},{" ","2",""})	" a2a2 2,aa a"
+StringRiffle({"a","ac",",Bb-"})	"a ac ,Bb-"
+StringRiffle({"a,"})	"a,"
+StringRiffle({"aa"," ","2 ","a "},"aa")	"aaaa aa2 aaa "
+StringRiffle({"aa"})	"aa"
+StringRiffle({"aaa,",".",""," ab c"},"ca")	"aaa,ca.caca ab c"
+StringRiffle({"aac"," Ab.A","b  2"})	"aac  Ab.A b  2"
+StringRiffle({"ac b","",","},{"a","-",""})	"aac b--,"
+StringRiffle({"acc"})	"acc"
+StringRiffle({"b"},"")	"b"
+StringRiffle({"b,","","bA1A"})	"b,  bA1A"
+StringRiffle({"b.a","","1",",-bb"})	"b.a  1 ,-bb"
+StringRiffle({"b2"," 2bb","12"},"b")	"b2b 2bbb12"
+StringRiffle({"bAc"},{" ","","a"})	" bAca"
+StringRiffle({"ba"," .,a2"},"")	"ba .,a2"
+StringRiffle({"ba","","aa"},"")	"baaa"
+StringRiffle({"ba",",.2"},"")	"ba,.2"
+StringRiffle({"bb.a","-.BAa",".1ba"},{"A","","b"})	"Abb.a-.BAa.1bab"
+StringRiffle({"bbc-A","B2",",","b"},",")	"bbc-A,B2,,,b"
+StringTake(" ",-1)	" "
+StringTake(" ",UpTo(3))	" "
+StringTake(" ,a",{1,-2})	" ,"
+StringTake(" -- ",{4,6})	StringTake(" -- ", List(4, 6))
+StringTake(" 2aa-b.",{3,7,1})	"aa-b."
+StringTake(" A   ab,",UpTo(9))	" A   ab,"
+StringTake(" Aaac 1",2)	" A"
+StringTake(" B ,A ",5)	" B ,A"
+StringTake(" B..A",{-3})	"."
+StringTake(" Bc aaa2",4)	" Bc "
+StringTake(" ab2b",{-6,3})	StringTake(" ab2b", List(-6, 3))
+StringTake(" b1 ,",{-5,-1})	" b1 ,"
+StringTake(" b1b",-5)	StringTake(" b1b", -5)
+StringTake(" c1A",{1,6,1})	StringTake(" c1A", List(1, 6, 1))
+StringTake("",-6)	StringTake("", -6)
+StringTake("",1)	StringTake("", 1)
+StringTake("",4)	StringTake("", 4)
+StringTake("",UpTo(0))	""
+StringTake("",UpTo(1))	""
+StringTake("",UpTo(3))	""
+StringTake("",UpTo(4))	""
+StringTake("",UpTo(5))	""
+StringTake("",UpTo(6))	""
+StringTake("",UpTo(7))	""
+StringTake("",{-1,7})	StringTake("", List(-1, 7))
+StringTake("",{-4,1})	StringTake("", List(-4, 1))
+StringTake("",{-6,0})	StringTake("", List(-6, 0))
+StringTake("",{2,-3,1})	""
+StringTake("",{2,5,3})	StringTake("", List(2, 5, 3))
+StringTake("",{3,4,2})	StringTake("", List(3, 4, 2))
+StringTake(",",-5)	StringTake(",", -5)
+StringTake(",-Baa1,",{-3})	"a"
+StringTake(",2 B.c,",UpTo(5))	",2 B."
+StringTake(",2bBac",{-3})	"B"
+StringTake(",A",{3,7,1})	StringTake(",A", List(3, 7, 1))
+StringTake(",a",{1,-2,1})	","
+StringTake(",a1",{-3})	","
+StringTake(",a1a2- ",{4})	"a"
+StringTake(",ab1Abc ",{4,7,2})	"1b"
+StringTake("-",1)	"-"
+StringTake("-",{2,3,2})	StringTake("-", List(2, 3, 2))
+StringTake("--  ,",UpTo(0))	""
+StringTake("-.a.a",0)	""
+StringTake("-2-",UpTo(1))	"-"
+StringTake("-2bb",{7})	StringTake("-2bb", List(7))
+StringTake("-A.b",-3)	"A.b"
+StringTake("-B11-22b",0)	""
+StringTake("-Babb",UpTo(7))	"-Babb"
+StringTake("-a-b2B1",{0})	StringTake("-a-b2B1", List(0))
+StringTake("-ba",{6,-4})	StringTake("-ba", List(6, -4))
+StringTake(". c  a",{-6,5})	". c  "
+StringTake(".",UpTo(1))	"."
+StringTake(".A,bc",{4,0,3})	""
+StringTake(".A-bA",{7})	StringTake(".A-bA", List(7))
+StringTake(".a",{-6})	StringTake(".a", List(-6))
+StringTake(".a,",{5})	StringTake(".a,", List(5))
+StringTake(".a-bBA..",UpTo(1))	"."
+StringTake(".a2a-b",1)	"."
+StringTake(".aBb",UpTo(2))	".a"
+StringTake(".aa",{-6,5})	StringTake(".aa", List(-6, 5))
+StringTake(".b 22 ",3)	".b "
+StringTake(".b2aa ",UpTo(5))	".b2aa"
+StringTake(".bb",{4,6,2})	StringTake(".bb", List(4, 6, 2))
+StringTake("1 ",7)	StringTake("1 ", 7)
+StringTake("1 ",UpTo(8))	"1 "
+StringTake("1",{-5,7})	StringTake("1", List(-5, 7))
+StringTake("11a1a",{-6})	StringTake("11a1a", List(-6))
+StringTake("1BA-2ab",{-2})	"a"
+StringTake("1Ba2ba2",{5})	"b"
+StringTake("1a2,",{2,0,1})	""
+StringTake("1acb1",{2,1})	""
+StringTake("1baaB.",-4)	"aaB."
+StringTake("1bc",7)	StringTake("1bc", 7)
+StringTake("1c1",{4,-4})	StringTake("1c1", List(4, -4))
+StringTake("2",UpTo(1))	"2"
+StringTake("2A c,,, ",{-5})	"c"
+StringTake("2A,B",4)	"2A,B"
+StringTake("2a ",UpTo(2))	"2a"
+StringTake("2a bBac ",{0,3})	StringTake("2a bBac ", List(0, 3))
+StringTake("2aaca",{5,1})	StringTake("2aaca", List(5, 1))
+StringTake("A c1AA2b",{-5})	"1"
+StringTake("A",{3,1})	StringTake("A", List(3, 1))
+StringTake("A,",{-6,7})	StringTake("A,", List(-6, 7))
+StringTake("A1.B",{1,5})	StringTake("A1.B", List(1, 5))
+StringTake("Aa,2c",{3})	","
+StringTake("AaBa .- ",UpTo(2))	"Aa"
+StringTake("AbBc",{-6,-3})	StringTake("AbBc", List(-6, -3))
+StringTake("AbcAb,",0)	""
+StringTake("B",{1})	"B"
+StringTake("B2Bab-",{-2,-6})	StringTake("B2Bab-", List(-2, -6))
+StringTake("Bab",{-3,4})	StringTake("Bab", List(-3, 4))
+StringTake("Bb",{3,5,2})	StringTake("Bb", List(3, 5, 2))
+StringTake("Bb",{7,5})	StringTake("Bb", List(7, 5))
+StringTake("a ,",-1)	","
+StringTake("a A ,-",UpTo(2))	"a "
+StringTake("a a",UpTo(4))	"a a"
+StringTake("a aB",{7})	StringTake("a aB", List(7))
+StringTake("a abBB",{-4,-3})	"ab"
+StringTake("a bA12-",3)	"a b"
+StringTake("a",UpTo(4))	"a"
+StringTake("a",{-1,-5})	StringTake("a", List(-1, -5))
+StringTake("a-a1 B",3)	"a-a"
+StringTake("a.a2  1,",{5})	" "
+StringTake("a1",{2,2})	"1"
+StringTake("aB ba",{2,4,3})	"B"
+StringTake("aB2 ",{1,4})	"aB2 "
+StringTake("aaB",UpTo(3))	"aaB"
+StringTake("aaaA2ab",UpTo(2))	"aa"
+StringTake("aabba2.c",{-2})	"."
+StringTake("ab-aa",{1})	"a"
+StringTake("abaBb.2",{-1})	"2"
+StringTake("abbbba,",UpTo(7))	"abbbba,"
+StringTake("ac",{4,6,1})	StringTake("ac", List(4, 6, 1))
+StringTake("acb21 a",{-3,2})	StringTake("acb21 a", List(-3, 2))
+StringTake("b  bB",UpTo(7))	"b  bB"
+StringTake("b .",{7})	StringTake("b .", List(7))
+StringTake("b bA",{-3,5})	StringTake("b bA", List(-3, 5))
+StringTake("b",UpTo(2))	"b"
+StringTake("b",UpTo(5))	"b"
+StringTake("b",{4,5,2})	StringTake("b", List(4, 5, 2))
+StringTake("b",{4})	StringTake("b", List(4))
+StringTake("b",{7,-3})	StringTake("b", List(7, -3))
+StringTake("b.",{2})	"."
+StringTake("b.a,1bA",{2})	"."
+StringTake("b1",{3})	StringTake("b1", List(3))
+StringTake("b1A-AAb ",{-3})	"A"
+StringTake("b1abac,",UpTo(2))	"b1"
+StringTake("b2bb",{-6,-4})	StringTake("b2bb", List(-6, -4))
+StringTake("bA",UpTo(0))	""
+StringTake("bA",UpTo(7))	"bA"
+StringTake("bBA,AcAc",{1,3,3})	"b"
+StringTake("bab  1c",UpTo(3))	"bab"
+StringTake("bb,b--  ",2)	"bb"
+StringTake("bb1b. -b",{3,3})	"1"
+StringTake("bbb,A",{2,-4,1})	"b"
+StringTake("bc211 AB",{4})	"1"
+StringTake("c A ,.ca",{3,7})	"A ,.c"
+StringTake("c--bA.B2",UpTo(3))	"c--"
+StringTake("c.c",{1,-2,3})	"c"
+StringTake("caa1 ",{1,5,2})	"ca "
+StringTake("caaA,",0)	""
+StringTake("cac.",{7,5})	StringTake("cac.", List(7, 5))
+StringTake("cacaaaac",UpTo(4))	"caca"
+StringTake("cb.,c ",{3,6,3})	". "
+StringTake("cbcA-",{5})	"-"
+StringTake({"  c",", -,a"},-1)	List("c", "a")
+StringTake({" ","- "},-2)	List(StringTake(" ", -2), "- ")
+StringTake({" "},-2)	List(StringTake(" ", -2))
+StringTake({" "},2)	List(StringTake(" ", 2))
+StringTake({" -A12","Ac,B","","cB,Bb"},-1)	List("2", "B", StringTake("", -1), "b")
+StringTake({" a  -","B "},-1)	List("-", " ")
+StringTake({" a a2","-a."," ab2.","--a"},-2)	List("a2", "a.", "2.", "-a")
+StringTake({" a","ba","","2aA,"},1)	List(" ", "b", StringTake("", 1), "2")
+StringTake({"","",""},-1)	List(StringTake("", -1), StringTake("", -1), StringTake("", -1))
+StringTake({"","","b "," a"},-2)	List(StringTake("", -2), StringTake("", -2), "b ", " a")
+StringTake({"",""},-1)	List(StringTake("", -1), StringTake("", -1))
+StringTake({"",""},2)	List(StringTake("", 2), StringTake("", 2))
+StringTake({"",".2b,"," a",".a.A-"},2)	List(StringTake("", 2), ".2", " a", ".a")
+StringTake({"",".b,"," .,B"," . 2"},2)	List(StringTake("", 2), ".b", " .", " .")
+StringTake({"","1"},2)	List(StringTake("", 2), StringTake("1", 2))
+StringTake({"","1c","a"},1)	List(StringTake("", 1), "1", "a")
+StringTake({"","2b Aa",""," "},1)	List(StringTake("", 1), "2", StringTake("", 1), " ")
+StringTake({"","b.1"},2)	List(StringTake("", 2), "b.")
+StringTake({"","bB","1B..a"},-1)	List(StringTake("", -1), "B", "a")
+StringTake({"","c.a","aab2c"},0)	List("", "", "")
+StringTake({""},-1)	List(StringTake("", -1))
+StringTake({""},-2)	List(StringTake("", -2))
+StringTake({""},0)	List("")
+StringTake({""},1)	List(StringTake("", 1))
+StringTake({""},2)	List(StringTake("", 2))
+StringTake({",bA  "},0)	List("")
+StringTake({",cA",",A ","ac1ab"},0)	List("", "", "")
+StringTake({"-"," ",".ba-,","ab-"},1)	List("-", " ", ".", "a")
+StringTake({"-","aaa-2","ba,c"},1)	List("-", "a", "b")
+StringTake({"-1"},2)	List("-1")
+StringTake({"-AA.a","c"},2)	List("-A", StringTake("c", 2))
+StringTake({"-aa"," ","aab",""},-1)	List("a", " ", "b", StringTake("", -1))
+StringTake({"-bba1",",.,"},-2)	List("a1", ".,")
+StringTake({". ba"," a b,"," 1b-b"},1)	List(".", " ", " ")
+StringTake({"."},0)	List("")
+StringTake({".-b-","","-c.a"},1)	List(".", StringTake("", 1), "-")
+StringTake({".b"," aaa ","abB","ab.1-"},1)	List(".", " ", "a", "a")
+StringTake({"1 "},-1)	List(" ")
+StringTake({"1 B "},1)	List("1")
+StringTake({"1"},-1)	List("1")
+StringTake({"1-","","ab1.b","-A1 b"},-2)	List("1-", StringTake("", -2), ".b", " b")
+StringTake({"1aa2"," ","baa.1"},0)	List("", "", "")
+StringTake({"1ab1","c,,-c"," -B1"},-1)	List("1", "c", "1")
+StringTake({"1b","B"},-1)	List("b", "B")
+StringTake({"2 2--","A","2a"},2)	List("2 ", StringTake("A", 2), "2a")
+StringTake({"A"," bca"},-1)	List("A", "a")
+StringTake({"A","1 2,-","11,",""},-1)	List("A", "-", ",", StringTake("", -1))
+StringTake({"A","12c  ","- 2B",""},-2)	List(StringTake("A", -2), "  ", "2B", StringTake("", -2))
+StringTake({"A.","-"," c2a",""},0)	List("", "", "", "")
+StringTake({"Aa,a","-,"},-1)	List("a", ",")
+StringTake({"B  "},-1)	List(" ")
+StringTake({"B","","2"},-2)	List(StringTake("B", -2), StringTake("", -2), StringTake("2", -2))
+StringTake({"B","A,b,",""},1)	List("B", "A", StringTake("", 1))
+StringTake({"BA",""," "},2)	List("BA", StringTake("", 2), StringTake(" ", 2))
+StringTake({"Ba","abA2."},1)	List("B", "a")
+StringTake({"a","",",b-A2"},-1)	List("a", StringTake("", -1), "2")
+StringTake({"a","1",".bcc","b"},1)	List("a", "1", ".", "b")
+StringTake({"a","1AAb"},0)	List("", "")
+StringTake({"a","b "},-1)	List("a", " ")
+StringTake({"a,","cbB","a1..2"},-2)	List("a,", "bB", ".2")
+StringTake({"a1","aABba",""," a,1b"},-2)	List("a1", "ba", StringTake("", -2), "1b")
+StringTake({"a2"},-2)	List("a2")
+StringTake({"aAa","acaa"},2)	List("aA", "ac")
+StringTake({"aBA","",", b.",""},-1)	List("A", StringTake("", -1), ".", StringTake("", -1))
+StringTake({"aBB2","b"},-2)	List("B2", StringTake("b", -2))
+StringTake({"aaA","","ac","ba"},-2)	List("aA", StringTake("", -2), "ac", "ba")
+StringTake({"aaB ,"},2)	List("aa")
+StringTake({"ac"},-1)	List("c")
+StringTake({"b B2","Ba1-a"},1)	List("b", "B")
+StringTake({"b a b"," -b","acb","Bc"},2)	List("b ", " -", "ac", "Bc")
+StringTake({"b","c"},1)	List("b", "c")
+StringTake({"b, AB","aca","--A",""},1)	List("b", "a", "-", StringTake("", 1))
+StringTake({"b,2--","b"," ",""},1)	List("b", "b", " ", StringTake("", 1))
+StringTake({"b11"},1)	List("b")
+StringTake({"b2","",", b1"},-2)	List("b2", StringTake("", -2), "b1")
+StringTake({"ba"},2)	List("ba")
+StringTake({"baaBb",""},0)	List("", "")
+StringTake({"bacb","ac,","",""},2)	List("ba", "ac", StringTake("", 2), StringTake("", 2))
+StringTake({"bacc","- 2a",",-a"},0)	List("", "", "")
+StringTake({"bb a","A","2"},2)	List("bb", StringTake("A", 2), StringTake("2", 2))
+StringTake({"bba.a","a-aa2"},0)	List("", "")
+StringTake({"bc","Bba","1aa ","bcaA2"},1)	List("b", "B", "1", "b")
+StringTake({"bc2--","1,,aa"},2)	List("bc", "1,")
+StringTake({"c2,, ",""," Aa ","a11c"},-2)	List(", ", StringTake("", -2), "a ", "1c")
+StringTake({"cA2aa","c","","22 "},1)	List("c", "c", StringTake("", 1), "2")
+StringTake({"cabb","B,",".b","-b"},2)	List("ca", "B,", ".b", "-b")
+StringTake({"cbAaA","b,cB.","a,b,"},-2)	List("aA", "B.", "b,")
+ToLowerCase(" ba, ")	" ba, "
+ToLowerCase("")	""
+ToLowerCase("-AAa.bbA")	"-aaa.bba"
+ToLowerCase("-bb")	"-bb"
+ToLowerCase("1A")	"1a"
+ToLowerCase("1a1aba")	"1a1aba"
+ToLowerCase("1a2")	"1a2"
+ToLowerCase("AA2c ")	"aa2c "
+ToLowerCase("AB,a21")	"ab,a21"
+ToLowerCase("a-ab")	"a-ab"
+ToLowerCase("a1")	"a1"
+ToLowerCase("b-aB1b")	"b-ab1b"
+ToLowerCase("bc,-bc2")	"bc,-bc2"
+ToLowerCase({" ","-.aaB",",A","c-a"})	List(" ", "-.aab", ",a", "c-a")
+ToLowerCase({"",""," a,"})	List("", "", " a,")
+ToLowerCase({"",",1a",",acc ","."})	List("", ",1a", ",acc ", ".")
+ToLowerCase({""})	List("")
+ToLowerCase({",Ba-","2 ","A"})	List(",ba-", "2 ", "a")
+ToLowerCase({"-2 ","1A"})	List("-2 ", "1a")
+ToLowerCase({"1 c",".a2"})	List("1 c", ".a2")
+ToLowerCase({"2 bca"})	List("2 bca")
+ToLowerCase({"a"})	List("a")
+ToLowerCase({"a-",""})	List("a-", "")
+ToLowerCase({"a.","A","bb-1,","B2"})	List("a.", "a", "bb-1,", "b2")
+ToLowerCase({"a1b..",""})	List("a1b..", "")
+ToLowerCase({"abB,c","Ba.,a","Ba-2","-"})	List("abb,c", "ba.,a", "ba-2", "-")
+ToLowerCase({"b","ac,,"})	List("b", "ac,,")
+ToLowerCase({"bA"})	List("ba")
+ToLowerCase({"bAab"})	List("baab")
+ToLowerCase({"bbc,b","b"})	List("bbc,b", "b")
+ToUpperCase(" b")	" B"
+ToUpperCase(" baa-,")	" BAA-,"
+ToUpperCase("")	""
+ToUpperCase(",")	","
+ToUpperCase("-c.b -a")	"-C.B -A"
+ToUpperCase(". acca")	". ACCA"
+ToUpperCase(".aa.ab")	".AA.AB"
+ToUpperCase(".b-a.b,")	".B-A.B,"
+ToUpperCase("1BB,")	"1BB,"
+ToUpperCase("2.1aA a ")	"2.1AA A "
+ToUpperCase("AAA")	"AAA"
+ToUpperCase("Aa")	"AA"
+ToUpperCase("BaB2aa")	"BAB2AA"
+ToUpperCase("Bcb-aa,-")	"BCB-AA,-"
+ToUpperCase("a  b2a")	"A  B2A"
+ToUpperCase("aA .")	"AA ."
+ToUpperCase("abcc ")	"ABCC "
+ToUpperCase("bbA")	"BBA"
+ToUpperCase("c")	"C"
+ToUpperCase("c.")	"C."
+ToUpperCase("c2,2Ba1b")	"C2,2BA1B"
+ToUpperCase({"",""})	List("", "")
+ToUpperCase({"","A2","B1c"})	List("", "A2", "B1C")
+ToUpperCase({"","b- -A",".b "})	List("", "B- -A", ".B ")
+ToUpperCase({"-,a","ab",".-c"})	List("-,A", "AB", ".-C")
+ToUpperCase({"2.bc"})	List("2.BC")
+ToUpperCase({"2aAa","a2ba-",",-b"})	List("2AAA", "A2BA-", ",-B")
+ToUpperCase({"A"," "})	List("A", " ")
+ToUpperCase({"B","-.c"})	List("B", "-.C")
+ToUpperCase({"B","aA"})	List("B", "AA")
+ToUpperCase({"Ba ","A1c","","-B1.a"})	List("BA ", "A1C", "", "-B1.A")
+ToUpperCase({"ab-","bA"})	List("AB-", "BA")
+ToUpperCase({"b","1abc","","1"})	List("B", "1ABC", "", "1")
+ToUpperCase({"c aa","B,A",""})	List("C AA", "B,A", "")
+ToUpperCase({"c"})	List("C")
+ToUpperCase({"c-, B","-a--a","A.a"})	List("C-, B", "-A--A", "A.A")
+
+CharacterRange(60,93)	List("<", "=", ">", "?", "@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[", "\", "]")
+CharacterRange(61,70)	List("=", ">", "?", "@", "A", "B", "C", "D", "E", "F")
+CharacterRange(61,84)	List("=", ">", "?", "@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T")
+CharacterRange(61,95)	List("=", ">", "?", "@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[", "\", "]", "^", "_")
+CharacterRange(62,77)	List(">", "?", "@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M")
+CharacterRange(62,80)	List(">", "?", "@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P")
+CharacterRange(63,62)	List()
+CharacterRange(63,76)	List("?", "@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L")
+CharacterRange(63,81)	List("?", "@", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q")
+CharacterRange(64,71)	List("@", "A", "B", "C", "D", "E", "F", "G")
+CharacterRange(65,70)	List("A", "B", "C", "D", "E", "F")
+CharacterRange(65,72)	List("A", "B", "C", "D", "E", "F", "G", "H")
+CharacterRange(65,76)	List("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L")
+CharacterRange(65,86)	List("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V")
+CharacterRange(66,63)	List()
+CharacterRange(66,81)	List("B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q")
+CharacterRange(66,89)	List("B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y")
+CharacterRange(66,91)	List("B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[")
+CharacterRange(67,80)	List("C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P")
+CharacterRange(67,93)	List("C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[", "\", "]")
+CharacterRange(68,85)	List("D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U")
+CharacterRange(69,65)	List()
+CharacterRange(69,66)	List()
+CharacterRange(69,68)	List()
+CharacterRange(69,78)	List("E", "F", "G", "H", "I", "J", "K", "L", "M", "N")
+CharacterRange(70,63)	List()
+CharacterRange(70,75)	List("F", "G", "H", "I", "J", "K")
+CharacterRange(70,83)	List("F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S")
+CharacterRange(70,87)	List("F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W")
+CharacterRange(71,61)	List()
+CharacterRange(72,67)	List()
+CharacterRange(72,95)	List("H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[", "\", "]", "^", "_")
+CharacterRange(73,79)	List("I", "J", "K", "L", "M", "N", "O")
+CharacterRange(74,63)	List()
+CharacterRange(75,71)	List()
+CharacterRange(75,91)	List("K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[")
+CharacterRange(75,92)	List("K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[", "\")
+CharacterRange(77,86)	List("M", "N", "O", "P", "Q", "R", "S", "T", "U", "V")
+CharacterRange(77,92)	List("M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "[", "\")
+CharacterRange(78,67)	List()
+CharacterRange(78,71)	List()
+CharacterRange(78,81)	List("N", "O", "P", "Q")
+CharacterRange(79,74)	List()
+CharacterRange(79,78)	List()
+CharacterRange(80,83)	List("P", "Q", "R", "S")
+CharacterRange(82,78)	List()
+CharacterRange(82,82)	List("R")
+CharacterRange(83,75)	List()
+CharacterRange(83,87)	List("S", "T", "U", "V", "W")
+CharacterRange(84,88)	List("T", "U", "V", "W", "X")
+CharacterRange(84,90)	List("T", "U", "V", "W", "X", "Y", "Z")
+CharacterRange(86,62)	List()
+CharacterRange(86,76)	List()
+CharacterRange(86,86)	List("V")
+CharacterRange(86,92)	List("V", "W", "X", "Y", "Z", "[", "\")
+CharacterRange(87,84)	List()
+CharacterRange(87,91)	List("W", "X", "Y", "Z", "[")
+CharacterRange(88,60)	List()
+CharacterRange(88,80)	List()
+CharacterRange(89,71)	List()
+CharacterRange(89,77)	List()
+CharacterRange(89,82)	List()
+DigitQ("")	True
+DigitQ("1")	True
+DigitQ("A-a")	False
+DigitQ("a,")	False
+DigitQ("b-c")	False
+DigitQ("b.")	False
+DigitQ("Åéñ")	False
+DigitQ("ø Àñ☃")	False
+DigitQ("٣øa½1")	False
+DigitQ("٣€a_")	False
+FromCharacterCode({110,20028,227})	"n丼ã"
+FromCharacterCode({111,597,20063,20199,20182})	"oɕ也仧他"
+FromCharacterCode({113,20054})	"q乖"
+FromCharacterCode({116,71})	"tG"
+FromCharacterCode({122,19979,20102})	"z下了"
+FromCharacterCode({166})	"¦"
+FromCharacterCode({191,20067})	"¿乣"
+FromCharacterCode({19972})	"丄"
+FromCharacterCode({20010,20100})	"个亄"
+FromCharacterCode({20024,20210,305})	"丸仲ı"
+FromCharacterCode({20045,20029,419,20136})	"乍丽ƣ亨"
+FromCharacterCode({20051,448})	"乓ǀ"
+FromCharacterCode({20051,648,476,728})	"乓ʈǜ˘"
+FromCharacterCode({20051})	"乓"
+FromCharacterCode({20058,19976,19994,68,124})	"乚丈业D|"
+FromCharacterCode({20067,20101,20194,579,88})	"乣亅仢ɃX"
+FromCharacterCode({20105,20060})	"争乜"
+FromCharacterCode({210,721})	"Òˑ"
+FromCharacterCode({254,125,773,367,20062})	"þ}̅ů乞"
+FromCharacterCode({292,77})	"ĤM"
+FromCharacterCode({32,20127})	" 亟"
+FromCharacterCode({36,368,480,43})	"$ŰǠ+"
+FromCharacterCode({38})	"&"
+FromCharacterCode({411,109})	"ƛm"
+FromCharacterCode({42})	"*"
+FromCharacterCode({436,20025,93,79,20154})	"ƴ丹]O人"
+FromCharacterCode({496,20058,351,48})	"ǰ乚ş0"
+FromCharacterCode({504,20208})	"Ǹ仰"
+FromCharacterCode({50})	"2"
+FromCharacterCode({54,20024,449})	"6丸ǁ"
+FromCharacterCode({570})	"Ⱥ"
+FromCharacterCode({57})	"9"
+FromCharacterCode({588,372})	"ɌŴ"
+FromCharacterCode({60,20110})	"<于"
+FromCharacterCode({609,20207,123})	"ɡ仯{"
+FromCharacterCode({62,20047})	">乏"
+FromCharacterCode({62,20165,405,20087})	">仅ƕ乷"
+FromCharacterCode({62,809,329,20057,124})	">̩ŉ乙|"
+FromCharacterCode({638})	"ɾ"
+FromCharacterCode({66,36,246,56,20129})	"B$ö8亡"
+FromCharacterCode({660,388,294,49})	"ʔƄĦ1"
+FromCharacterCode({67,356,165})	"CŤ¥"
+FromCharacterCode({688,58,97,20005,643})	"ʰ:a严ʃ"
+FromCharacterCode({691})	"ʳ"
+FromCharacterCode({73,20126})	"I亞"
+FromCharacterCode({734})	"˞"
+FromCharacterCode({787,99,76})	"̓cL"
+FromCharacterCode({791})	"̗"
+FromCharacterCode({813,19980})	"̭丌"
+FromCharacterCode({83})	"S"
+FromCharacterCode({857,20050,20044,96,76})	"͙乒乌`L"
+FromCharacterCode({92})	"\"
+FromCharacterCode({96,44,101})	"`,e"
+FromLetterNumber(-1,"Spanish")	"z"
+FromLetterNumber(-10,"Spanish")	"q"
+FromLetterNumber(-13,"Spanish")	"ñ"
+FromLetterNumber(-14,"Spanish")	"n"
+FromLetterNumber(-15)	"l"
+FromLetterNumber(-16,"Spanish")	"l"
+FromLetterNumber(-17)	"j"
+FromLetterNumber(-17,"Spanish")	"k"
+FromLetterNumber(-18,"Spanish")	"j"
+FromLetterNumber(-19)	"h"
+FromLetterNumber(-2)	"y"
+FromLetterNumber(-21)	"f"
+FromLetterNumber(-21,"Spanish")	"g"
+FromLetterNumber(-22,"Spanish")	"f"
+FromLetterNumber(-23,"Spanish")	"e"
+FromLetterNumber(-24)	"c"
+FromLetterNumber(-26)	"a"
+FromLetterNumber(-28)	Missing(NotApplicable)
+FromLetterNumber(-29)	Missing(NotApplicable)
+FromLetterNumber(-3)	"x"
+FromLetterNumber(-3,"Spanish")	"x"
+FromLetterNumber(-30)	Missing(NotApplicable)
+FromLetterNumber(-30,"Spanish")	Missing(NotApplicable)
+FromLetterNumber(-5)	"v"
+FromLetterNumber(-7)	"t"
+FromLetterNumber(0,"Spanish")	Missing(NotApplicable)
+FromLetterNumber(1,"Spanish")	"a"
+FromLetterNumber(10)	"j"
+FromLetterNumber(10,"Spanish")	"j"
+FromLetterNumber(11)	"k"
+FromLetterNumber(11,"Spanish")	"k"
+FromLetterNumber(13,"Spanish")	"m"
+FromLetterNumber(14)	"n"
+FromLetterNumber(16,"Spanish")	"o"
+FromLetterNumber(17)	"q"
+FromLetterNumber(18)	"r"
+FromLetterNumber(18,"Spanish")	"q"
+FromLetterNumber(19,"Spanish")	"r"
+FromLetterNumber(21)	"u"
+FromLetterNumber(21,"Spanish")	"t"
+FromLetterNumber(24)	"x"
+FromLetterNumber(24,"Spanish")	"w"
+FromLetterNumber(26)	"z"
+FromLetterNumber(27)	Missing(NotApplicable)
+FromLetterNumber(27,"Spanish")	"z"
+FromLetterNumber(28)	Missing(NotApplicable)
+FromLetterNumber(28,"Spanish")	Missing(NotApplicable)
+FromLetterNumber(30,"Spanish")	Missing(NotApplicable)
+FromLetterNumber(4)	"d"
+FromLetterNumber(5,"Spanish")	"e"
+FromLetterNumber(7,"Spanish")	"g"
+FromLetterNumber(8)	"h"
+FromLetterNumber(9,"Spanish")	"i"
+LetterNumber("")	1
+LetterNumber("","Dutch")	0
+LetterNumber("","German")	1
+LetterNumber("1","Dutch")	0
+LetterNumber("11","German")	List(0, 0)
+LetterNumber("111","German")	List(0, 0, 0)
+LetterNumber("1B","German")	List(0, 2)
+LetterNumber("1ab","German")	List(0, 1, 2)
+LetterNumber("1by")	List(0, 2, 25)
+LetterNumber("A","Dutch")	1
+LetterNumber("AAA")	List(1, 1, 1)
+LetterNumber("Aa1","German")	List(1, 1, 0)
+LetterNumber("B")	2
+LetterNumber("B","German")	2
+LetterNumber("BAx")	List(2, 1, 24)
+LetterNumber("BaB")	List(2, 1, 2)
+LetterNumber("Bz","Dutch")	0
+LetterNumber("ab","Dutch")	0
+LetterNumber("ax","Dutch")	0
+LetterNumber("b1","Dutch")	0
+LetterNumber("b1ca")	List(2, 0, 3, 1)
+LetterNumber("baBb")	List(2, 1, 2, 2)
+LetterNumber("bbz","German")	List(2, 2, 26)
+LetterNumber("bcyx","Dutch")	0
+LetterNumber("bzcz","Dutch")	0
+LetterNumber("c","Dutch")	3
+LetterNumber("c","German")	3
+LetterNumber("c1z","German")	List(3, 0, 26)
+LetterNumber("ca","Dutch")	0
+LetterNumber("ca11")	List(3, 1, 0, 0)
+LetterNumber("cayz")	List(3, 1, 25, 26)
+LetterNumber("caz","Dutch")	0
+LetterNumber("cyyy","Dutch")	0
+LetterNumber("x","German")	24
+LetterNumber("xaaA")	List(24, 1, 1, 1)
+LetterNumber("xb")	List(24, 2)
+LetterNumber("xyxa")	List(24, 25, 24, 1)
+LetterNumber("xz")	List(24, 26)
+LetterNumber("y")	25
+LetterNumber("yB","German")	List(25, 2)
+LetterNumber("yzz","Dutch")	0
+LetterNumber("z")	26
+LetterNumber("zA")	List(26, 1)
+LetterNumber("zA","Dutch")	0
+LetterNumber("zB","German")	List(26, 2)
+LetterNumber("zy","German")	List(26, 25)
+LetterNumber("zz")	List(26, 26)
+LetterQ("")	True
+LetterQ("b")	True
+LetterQ("c")	True
+LetterQ("Àñ ")	False
+LetterQ("çñ")	True
+LetterQ("ñ")	True
+LetterQ("٣aλ")	False
+LetterQ("😀_")	False
+LowerCaseQ("")	True
+LowerCaseQ("--")	False
+LowerCaseQ(".")	False
+LowerCaseQ("1a")	False
+LowerCaseQ("A")	False
+LowerCaseQ("a")	True
+LowerCaseQ("a1")	False
+LowerCaseQ("a2")	False
+LowerCaseQ("²½ ☃Я")	False
+LowerCaseQ("€")	False
+PrintableASCIIQ(" a-")	True
+PrintableASCIIQ(" Åä")	False
+PrintableASCIIQ("-жéa€")	False
+PrintableASCIIQ(".")	True
+PrintableASCIIQ("1☃aßΩ")	False
+PrintableASCIIQ("2")	True
+PrintableASCIIQ("_😀☃")	False
+PrintableASCIIQ("a")	True
+PrintableASCIIQ("b.")	True
+PrintableASCIIQ("bB2")	True
+PrintableASCIIQ("Åéø٣²")	False
+PrintableASCIIQ("ßÅäé")	False
+PrintableASCIIQ("ΩЯЯÅ_")	False
+PrintableASCIIQ("☃")	False
+StringCases(" À",WordCharacter)	List("À")
+StringCases("",DigitCharacter)	List()
+StringCases("",LetterCharacter)	List()
+StringCases("",WhitespaceCharacter)	List()
+StringCases("",WordCharacter)	List()
+StringCases("-",DigitCharacter)	List()
+StringCases("1中é",WordCharacter)	List("1", "中", "é")
+StringCases("_€€ä-",DigitCharacter)	List()
+StringCases("a",WhitespaceCharacter)	List()
+StringCases("aÅ_",WhitespaceCharacter)	List()
+StringCases("a€ ç",LetterCharacter)	List("a", "ç")
+StringCases("a€11",LetterCharacter)	List("a")
+StringCases("²1",WhitespaceCharacter)	List()
+StringCases("²_☃ä中",WordCharacter)	List("ä", "中")
+StringCases("²çø",DigitCharacter)	List()
+StringCases("²٣٣é",WhitespaceCharacter)	List()
+StringCases("½",DigitCharacter)	List()
+StringCases("½-жç",WhitespaceCharacter)	List()
+StringCases("½²ж_ж",WordCharacter)	List("ж", "ж")
+StringCases("½ça1é",LetterCharacter)	List("ç", "a", "é")
+StringCases("½Я",WordCharacter)	List("Я")
+StringCases("À²",DigitCharacter)	List()
+StringCases("À½ ",WordCharacter)	List("À")
+StringCases("À中",WordCharacter)	List("À", "中")
+StringCases("ßλé",WhitespaceCharacter)	List()
+StringCases("ß٣²ç²",WhitespaceCharacter)	List()
+StringCases("ä",WordCharacter)	List("ä")
+StringCases("ça",WordCharacter)	List("ç", "a")
+StringCases("é",WordCharacter)	List("é")
+StringCases("éÅø",LetterCharacter)	List("é", "Å", "ø")
+StringCases("éøЯλ中",LetterCharacter)	List("é", "ø", "Я", "λ", "中")
+StringCases("é☃",LetterCharacter)	List("é")
+StringCases("ñ 😀",WhitespaceCharacter)	List(" ")
+StringCases("ñ 😀☃",DigitCharacter)	List()
+StringCases("ø",WordCharacter)	List("ø")
+StringCases("øa😀",WhitespaceCharacter)	List()
+StringCases("øж€",WhitespaceCharacter)	List()
+StringCases("Ω中_٣",LetterCharacter)	List("Ω", "中", "٣")
+StringCases("λ☃-ä☃",DigitCharacter)	List()
+StringCases("Я",WhitespaceCharacter)	List()
+StringCases("ж",LetterCharacter)	List("ж")
+StringCases("€À",WordCharacter)	List("À")
+StringCases("€Ω-aä",WhitespaceCharacter)	List()
+StringCases("€Ω€😀",WordCharacter)	List("Ω")
+StringCases("☃ øññ",WordCharacter)	List("ø", "ñ", "ñ")
+StringCases("☃",WhitespaceCharacter)	List()
+StringCases("☃",WordCharacter)	List()
+StringCases("☃-€",LetterCharacter)	List()
+StringCases("☃ø-",DigitCharacter)	List()
+StringCases("中",LetterCharacter)	List("中")
+StringCases("😀",DigitCharacter)	List()
+StringCases("😀",WhitespaceCharacter)	List()
+StringCases("😀☃中",WordCharacter)	List("中")
+StringCases("😀中ä",WhitespaceCharacter)	List()
+StringCases("😀😀",WordCharacter)	List()
+StringReverse("")	""
+StringReverse("a")	"a"
+StringReverse("aab")	"baa"
+StringReverse("aaЯb")	"bЯaa"
+StringReverse("aa中Яa")	"aЯ中aa"
+StringReverse("abbñb")	"bñbba"
+StringReverse("añ")	"ña"
+StringReverse("aЯ")	"Яa"
+StringReverse("aЯ中")	"中Яa"
+StringReverse("a中añЯ")	"Яña中a"
+StringReverse("a中ñ")	"ñ中a"
+StringReverse("b")	"b"
+StringReverse("ba")	"ab"
+StringReverse("baba")	"abab"
+StringReverse("bña")	"añb"
+StringReverse("bЯbЯЯ")	"ЯЯbЯb"
+StringReverse("bЯЯñ")	"ñЯЯb"
+StringReverse("ñ")	"ñ"
+StringReverse("ñaa中")	"中aañ"
+StringReverse("ñb")	"bñ"
+StringReverse("ñbbbb")	"bbbbñ"
+StringReverse("ññ")	"ññ"
+StringReverse("ññbЯb")	"bЯbññ"
+StringReverse("ññña中")	"中añññ"
+StringReverse("ññ中")	"中ññ"
+StringReverse("ñ中a")	"a中ñ"
+StringReverse("Я")	"Я"
+StringReverse("Яa")	"aЯ"
+StringReverse("Яa中")	"中aЯ"
+StringReverse("Яa中aЯ")	"Яa中aЯ"
+StringReverse("Яbñbñ")	"ñbñbЯ"
+StringReverse("Яñ")	"ñЯ"
+StringReverse("ЯñbЯ")	"ЯbñЯ"
+StringReverse("ЯñЯb")	"bЯñЯ"
+StringReverse("ЯЯbb")	"bbЯЯ"
+StringReverse("Я中")	"中Я"
+StringReverse("Я中a")	"a中Я"
+StringReverse("Я中ñ")	"ñ中Я"
+StringReverse("Я中Я")	"Я中Я"
+StringReverse("中")	"中"
+StringReverse("中bЯЯb")	"bЯЯb中"
+StringReverse("中b中ñ")	"ñ中b中"
+StringReverse("中ñЯ")	"Яñ中"
+ToCharacterCode(" Àa")	List(32, 192, 97)
+ToCharacterCode(" Å")	List(32, 197)
+ToCharacterCode(" é")	List(32, 233)
+ToCharacterCode(" λ€")	List(32, 955, 8364)
+ToCharacterCode("")	List()
+ToCharacterCode("-")	List(45)
+ToCharacterCode("1ç😀")	List(49, 231, 55357, 56832)
+ToCharacterCode("1☃çÀ1")	List(49, 9731, 231, 192, 49)
+ToCharacterCode("_ä")	List(95, 228)
+ToCharacterCode("a ")	List(97, 32)
+ToCharacterCode("a٣aø")	List(97, 1635, 97, 248)
+ToCharacterCode("²Я")	List(178, 1071)
+ToCharacterCode("½中")	List(189, 20013)
+ToCharacterCode("Å")	List(197)
+ToCharacterCode("Åç")	List(197, 231)
+ToCharacterCode("ßçñ")	List(223, 231, 241)
+ToCharacterCode("ßЯ½")	List(223, 1071, 189)
+ToCharacterCode("ä中☃")	List(228, 20013, 9731)
+ToCharacterCode("é")	List(233)
+ToCharacterCode("é½é")	List(233, 189, 233)
+ToCharacterCode("ñÀé")	List(241, 192, 233)
+ToCharacterCode("ñä½Я")	List(241, 228, 189, 1071)
+ToCharacterCode("ñç")	List(241, 231)
+ToCharacterCode("ø²ø")	List(248, 178, 248)
+ToCharacterCode("ø€ß² ")	List(248, 8364, 223, 178, 32)
+ToCharacterCode("Ω½ç")	List(937, 189, 231)
+ToCharacterCode("Ω€1À☃")	List(937, 8364, 49, 192, 9731)
+ToCharacterCode("λéa")	List(955, 233, 97)
+ToCharacterCode("λñøÅ")	List(955, 241, 248, 197)
+ToCharacterCode("Я ٣")	List(1071, 32, 1635)
+ToCharacterCode("ЯΩ")	List(1071, 937)
+ToCharacterCode("ж²a😀ñ")	List(1078, 178, 97, 55357, 56832, 241)
+ToCharacterCode("жÀ中ø")	List(1078, 192, 20013, 248)
+ToCharacterCode("٣")	List(1635)
+ToCharacterCode("€ ñλ-")	List(8364, 32, 241, 955, 45)
+ToCharacterCode("€1a中")	List(8364, 49, 97, 20013)
+ToCharacterCode("€ñ")	List(8364, 241)
+ToCharacterCode("€😀")	List(8364, 55357, 56832)
+ToCharacterCode("☃1中λ")	List(9731, 49, 20013, 955)
+ToCharacterCode("中_Ωé1")	List(20013, 95, 937, 233, 49)
+ToCharacterCode("中À")	List(20013, 192)
+ToCharacterCode("😀")	List(55357, 56832)
+ToLowerCase(" ")	" "
+ToLowerCase(" _中½")	" _中½"
+ToLowerCase(" äa é")	" äa é"
+ToLowerCase(" 😀_中Ω")	" 😀_中ω"
+ToLowerCase("")	""
+ToLowerCase("--😀aø")	"--😀aø"
+ToLowerCase("11ça")	"11ça"
+ToLowerCase("1çñ_")	"1çñ_"
+ToLowerCase("a")	"a"
+ToLowerCase("aç½é½")	"aç½é½"
+ToLowerCase("²ЯÀñΩ")	"²яàñω"
+ToLowerCase("½٣äñ½")	"½٣äñ½"
+ToLowerCase("Àñ")	"àñ"
+ToLowerCase("Å_Ω²")	"å_ω²"
+ToLowerCase("Å٣é☃é")	"å٣é☃é"
+ToLowerCase("Å😀")	"å😀"
+ToLowerCase("ß")	"ß"
+ToLowerCase("ßλ😀1٣")	"ßλ😀1٣"
+ToLowerCase("ä1Ω")	"ä1ω"
+ToLowerCase("ää€")	"ää€"
+ToLowerCase("ä中")	"ä中"
+ToLowerCase("çЯÅΩ")	"çяåω"
+ToLowerCase("çжß1€")	"çжß1€"
+ToLowerCase("ç☃Åä")	"ç☃åä"
+ToLowerCase("é")	"é"
+ToLowerCase("é中ñλ")	"é中ñλ"
+ToLowerCase("ñ")	"ñ"
+ToLowerCase("ñλжΩß")	"ñλжωß"
+ToLowerCase("øÅç")	"øåç"
+ToLowerCase("øä1ç٣")	"øä1ç٣"
+ToLowerCase("øç٣☃")	"øç٣☃"
+ToLowerCase("Ω")	"ω"
+ToLowerCase("Я")	"я"
+ToLowerCase("Я-")	"я-"
+ToLowerCase("٣çλ1")	"٣çλ1"
+ToLowerCase("€")	"€"
+ToLowerCase("€ñ1À")	"€ñ1à"
+ToLowerCase("€λ")	"€λ"
+ToLowerCase("☃ßñ😀1")	"☃ßñ😀1"
+ToLowerCase("☃😀äñ")	"☃😀äñ"
+ToLowerCase("中")	"中"
+ToLowerCase("😀Å")	"😀å"
+ToUpperCase(" ")	" "
+ToUpperCase(" -жñ")	" -ЖÑ"
+ToUpperCase(" ΩЯ_")	" ΩЯ_"
+ToUpperCase(" жλß²")	" ЖΛSS²"
+ToUpperCase(" €_ΩΩ")	" €_ΩΩ"
+ToUpperCase("")	""
+ToUpperCase("-")	"-"
+ToUpperCase("-_λ☃")	"-_Λ☃"
+ToUpperCase("1")	"1"
+ToUpperCase("1Ω1ñ")	"1Ω1Ñ"
+ToUpperCase("_½ ")	"_½ "
+ToUpperCase("a1жЯ")	"A1ЖЯ"
+ToUpperCase("açжж")	"AÇЖЖ"
+ToUpperCase("²añ")	"²AÑ"
+ToUpperCase("²Ω½a")	"²Ω½A"
+ToUpperCase("²ж1😀")	"²Ж1😀"
+ToUpperCase("²中")	"²中"
+ToUpperCase("½")	"½"
+ToUpperCase("ÀÀΩ1")	"ÀÀΩ1"
+ToUpperCase("ÀΩßøa")	"ÀΩSSØA"
+ToUpperCase("À€ø ")	"À€Ø "
+ToUpperCase("Å😀")	"Å😀"
+ToUpperCase("ß")	"SS"
+ToUpperCase("ß_")	"SS_"
+ToUpperCase("ßaЯΩ")	"SSAЯΩ"
+ToUpperCase("ßΩЯÅä")	"SSΩЯÅÄ"
+ToUpperCase("ß中äéλ")	"SS中ÄÉΛ"
+ToUpperCase("ä ä")	"Ä Ä"
+ToUpperCase("é½éø中")	"É½ÉØ中"
+ToUpperCase("éß")	"ÉSS"
+ToUpperCase("ñ_ß-")	"Ñ_SS-"
+ToUpperCase("ñж")	"ÑЖ"
+ToUpperCase("ø")	"Ø"
+ToUpperCase("ø1Ωä²")	"Ø1ΩÄ²"
+ToUpperCase("øÀ1")	"ØÀ1"
+ToUpperCase("øЯЯ")	"ØЯЯ"
+ToUpperCase("ΩÀ☃")	"ΩÀ☃"
+ToUpperCase("ΩÅ😀😀")	"ΩÅ😀😀"
+ToUpperCase("λ")	"Λ"
+ToUpperCase("λøa")	"ΛØA"
+ToUpperCase("λΩÀÅ")	"ΛΩÀÅ"
+ToUpperCase("λΩøж٣")	"ΛΩØЖ٣"
+ToUpperCase("Я٣ç中")	"Я٣Ç中"
+ToUpperCase("٣Å")	"٣Å"
+ToUpperCase("٣ç")	"٣Ç"
+ToUpperCase("☃é 😀€")	"☃É 😀€"
+ToUpperCase("☃Яaa")	"☃ЯAA"
+ToUpperCase("中_")	"中_"
+ToUpperCase("中Åaé")	"中ÅAÉ"
+ToUpperCase("😀½øж_")	"😀½ØЖ_"
+ToUpperCase("😀٣λÅ")	"😀٣ΛÅ"
+UpperCaseQ(".A")	False
+UpperCaseQ("_😀")	False
+UpperCaseQ("a")	False
+UpperCaseQ("a2")	False
+UpperCaseQ("aB.")	False
+UpperCaseQ("²ñ中")	False
+UpperCaseQ("²٣ñ½a")	False
+UpperCaseQ("ß😀Ω€")	False
+UpperCaseQ("é ²☃ ")	False
+UpperCaseQ("中ä☃")	False
+
+EditDistance("","",IgnoreCase->True)	0
+EditDistance("","AABaa",IgnoreCase->True)	5
+EditDistance("","ABaa",IgnoreCase->True)	4
+EditDistance("","Aaba",IgnoreCase->True)	4
+EditDistance("","BBAA",IgnoreCase->True)	4
+EditDistance("","Bbb",IgnoreCase->True)	3
+EditDistance("","a",IgnoreCase->True)	1
+EditDistance("","b")	1
+EditDistance("","bA",IgnoreCase->True)	2
+EditDistance("","bBabA",IgnoreCase->True)	5
+EditDistance("","bbaa")	4
+EditDistance("","c")	1
+EditDistance("","cab")	3
+EditDistance("","cbbb")	4
+EditDistance("A","",IgnoreCase->True)	1
+EditDistance("A","Aa",IgnoreCase->True)	1
+EditDistance("A","bBBBaa",IgnoreCase->True)	5
+EditDistance("AA","AbaaAa",IgnoreCase->True)	4
+EditDistance("AA","abb",IgnoreCase->True)	2
+EditDistance("AAAbb","",IgnoreCase->True)	5
+EditDistance("AABB","abb",IgnoreCase->True)	1
+EditDistance("AABaaB","AAaab",IgnoreCase->True)	1
+EditDistance("AABb","",IgnoreCase->True)	4
+EditDistance("AAbBA","aBBaAa",IgnoreCase->True)	3
+EditDistance("AB","",IgnoreCase->True)	2
+EditDistance("AB","A",IgnoreCase->True)	1
+EditDistance("ABBBB","AaBBA",IgnoreCase->True)	2
+EditDistance("ABaAaa","",IgnoreCase->True)	6
+EditDistance("AaAa","aA",IgnoreCase->True)	2
+EditDistance("Aab","b",IgnoreCase->True)	2
+EditDistance("Aab","bAaBA",IgnoreCase->True)	2
+EditDistance("Ab","B",IgnoreCase->True)	1
+EditDistance("AbBa","bABBA",IgnoreCase->True)	1
+EditDistance("B","Ba",IgnoreCase->True)	1
+EditDistance("BAAB","Bb",IgnoreCase->True)	2
+EditDistance("BAaaAA","bAb",IgnoreCase->True)	4
+EditDistance("BaAbaB","Abba",IgnoreCase->True)	3
+EditDistance("BaB","aABab",IgnoreCase->True)	2
+EditDistance("Bb","AAaA",IgnoreCase->True)	4
+EditDistance("Bbab","bB",IgnoreCase->True)	2
+EditDistance("a","bcbb")	4
+EditDistance("aAB","aBaA",IgnoreCase->True)	2
+EditDistance("aAa","Baaa",IgnoreCase->True)	1
+EditDistance("aB","",IgnoreCase->True)	2
+EditDistance("aa","abcbbca")	5
+EditDistance("aaAbAA","B",IgnoreCase->True)	5
+EditDistance("aaAbBb","BbBbba",IgnoreCase->True)	4
+EditDistance("aacabc","acbbcb")	3
+EditDistance("abab","abccb")	2
+EditDistance("abbac","ab")	3
+EditDistance("abbbbb","a")	5
+EditDistance("abcac","abb")	3
+EditDistance("abcba","bcbbb")	3
+EditDistance("ac","baaacbb")	5
+EditDistance("acaabb","bbbcca")	6
+EditDistance("acabbc","cca")	4
+EditDistance("acbbbb","aaaa")	5
+EditDistance("acccbbb","abcacc")	5
+EditDistance("b","A",IgnoreCase->True)	1
+EditDistance("b","abca")	3
+EditDistance("b","bbbaaa")	5
+EditDistance("b","cabbc")	4
+EditDistance("b","cbba")	3
+EditDistance("b","ccbcbb")	5
+EditDistance("bA","BbabAA",IgnoreCase->True)	4
+EditDistance("bABb","aa",IgnoreCase->True)	3
+EditDistance("bBAb","AabABA",IgnoreCase->True)	3
+EditDistance("bBaAb","BAbbAB",IgnoreCase->True)	2
+EditDistance("bBbB","B",IgnoreCase->True)	3
+EditDistance("ba","ABAABA",IgnoreCase->True)	4
+EditDistance("ba","bcbab")	3
+EditDistance("baAAB","Ba",IgnoreCase->True)	3
+EditDistance("bab","AbABaa",IgnoreCase->True)	3
+EditDistance("bab","aacb")	2
+EditDistance("bab","bbca")	3
+EditDistance("bacbccb","")	7
+EditDistance("bb","aab")	2
+EditDistance("bb","bb")	0
+EditDistance("bbabbbb","abbaab")	4
+EditDistance("bbabcb","babbbb")	3
+EditDistance("bbacbb","abab")	3
+EditDistance("bbbab","ca")	4
+EditDistance("bbbbbaa","baa")	4
+EditDistance("bbc","bbbcba")	3
+EditDistance("bbcaa","bbbb")	3
+EditDistance("bbcbab","b")	5
+EditDistance("bbcbac","cbbb")	4
+EditDistance("bbcbcb","abcbbb")	2
+EditDistance("bc","cb")	2
+EditDistance("bc","ccbc")	2
+EditDistance("bcabbcb","")	7
+EditDistance("bcbb","bcbbaac")	3
+EditDistance("bcbba","bb")	3
+EditDistance("ca","cb")	1
+EditDistance("cab","bbbcbb")	4
+EditDistance("cab","caccb")	2
+EditDistance("cabbaba","abbc")	4
+EditDistance("cabc","cab")	1
+EditDistance("cb","bac")	3
+EditDistance("cb","cbbbbba")	5
+EditDistance("cb","cc")	1
+EditDistance("cbab","abba")	3
+EditDistance("cbccaa","aaac")	5
+EditDistance("cc","")	2
+EditDistance("cca","baabba")	5
+EditDistance("ccbaa","")	5
+EditDistance("ccbacbc","cbabc")	2
+FromRomanNumeral("C")	100
+FromRomanNumeral("CC")	200
+FromRomanNumeral("CDDDI")	FromRomanNumeral("CDDDI")
+FromRomanNumeral("CDIXL")	FromRomanNumeral("CDIXL")
+FromRomanNumeral("CIVCC")	FromRomanNumeral("CIVCC")
+FromRomanNumeral("CLM")	FromRomanNumeral("CLM")
+FromRomanNumeral("CMCX")	1010
+FromRomanNumeral("DC")	600
+FromRomanNumeral("DIIX")	FromRomanNumeral("DIIX")
+FromRomanNumeral("DILV")	FromRomanNumeral("DILV")
+FromRomanNumeral("DMM")	FromRomanNumeral("DMM")
+FromRomanNumeral("DMX")	FromRomanNumeral("DMX")
+FromRomanNumeral("DXDL")	FromRomanNumeral("DXDL")
+FromRomanNumeral("DXV")	515
+FromRomanNumeral("I")	1
+FromRomanNumeral("ICLLDM")	FromRomanNumeral("ICLLDM")
+FromRomanNumeral("ILIMVX")	FromRomanNumeral("ILIMVX")
+FromRomanNumeral("IX")	9
+FromRomanNumeral("L")	50
+FromRomanNumeral("LDDCV")	FromRomanNumeral("LDDCV")
+FromRomanNumeral("LMIXVV")	FromRomanNumeral("LMIXVV")
+FromRomanNumeral("LVIC")	FromRomanNumeral("LVIC")
+FromRomanNumeral("LVV")	60
+FromRomanNumeral("MDXIV")	1514
+FromRomanNumeral("MIILXL")	FromRomanNumeral("MIILXL")
+FromRomanNumeral("MM")	2000
+FromRomanNumeral("MMC")	2100
+FromRomanNumeral("MMI")	2001
+FromRomanNumeral("MVCVX")	FromRomanNumeral("MVCVX")
+FromRomanNumeral("MX")	1010
+FromRomanNumeral("V")	5
+FromRomanNumeral("VID")	FromRomanNumeral("VID")
+FromRomanNumeral("VLL")	FromRomanNumeral("VLL")
+FromRomanNumeral("VMDVDI")	FromRomanNumeral("VMDVDI")
+FromRomanNumeral("VXDDCD")	FromRomanNumeral("VXDDCD")
+FromRomanNumeral("X")	10
+FromRomanNumeral("XC")	90
+FromRomanNumeral("XCC")	FromRomanNumeral("XCC")
+FromRomanNumeral("XCCC")	FromRomanNumeral("XCCC")
+FromRomanNumeral("XICC")	FromRomanNumeral("XICC")
+FromRomanNumeral("XMCMC")	FromRomanNumeral("XMCMC")
+FromRomanNumeral("XMV")	FromRomanNumeral("XMV")
+FromRomanNumeral("XVC")	FromRomanNumeral("XVC")
+FromRomanNumeral("XVD")	FromRomanNumeral("XVD")
+FromRomanNumeral("XXC")	FromRomanNumeral("XXC")
+FromRomanNumeral("XXCV")	FromRomanNumeral("XXCV")
+FromRomanNumeral("XXIV")	24
+FromRomanNumeral("XXLIV")	FromRomanNumeral("XXLIV")
+FromRomanNumeral("XXXDIV")	FromRomanNumeral("XXXDIV")
+HammingDistance("","")	0
+HammingDistance("a","b")	1
+HammingDistance("a","c")	1
+HammingDistance("aa","cc")	2
+HammingDistance("aaa","baa")	1
+HammingDistance("aab","abc")	2
+HammingDistance("aababa","acbcac")	4
+HammingDistance("aac","caa")	2
+HammingDistance("ab","bc")	2
+HammingDistance("aba","bca")	2
+HammingDistance("aba","cac")	3
+HammingDistance("abbbb","ccccb")	4
+HammingDistance("abccabc","acaccab")	5
+HammingDistance("abccbb","bbaaac")	5
+HammingDistance("acba","bcac")	3
+HammingDistance("acbabba","acbaaab")	3
+HammingDistance("acca","bcbb")	3
+HammingDistance("acca","cccc")	2
+HammingDistance("accb","abac")	3
+HammingDistance("b","a")	1
+HammingDistance("b","b")	0
+HammingDistance("b","c")	1
+HammingDistance("baa","ccc")	3
+HammingDistance("babaa","bacaa")	1
+HammingDistance("babc","bccb")	3
+HammingDistance("bac","ccb")	3
+HammingDistance("bacac","caacc")	3
+HammingDistance("baccbbc","baacbcb")	3
+HammingDistance("bbbc","bacb")	3
+HammingDistance("bbbccc","aabaca")	4
+HammingDistance("bbca","cbbb")	3
+HammingDistance("bca","bac")	2
+HammingDistance("bcaabcc","babacca")	4
+HammingDistance("c","a")	1
+HammingDistance("c","b")	1
+HammingDistance("c","c")	0
+HammingDistance("ca","ba")	1
+HammingDistance("caab","cccc")	3
+HammingDistance("cabba","bacac")	4
+HammingDistance("cacaa","ccaac")	3
+HammingDistance("cb","bc")	2
+HammingDistance("cbacba","cabbcc")	5
+HammingDistance("cbbbc","abacc")	3
+HammingDistance("cbcb","bbac")	3
+HammingDistance("ccaabb","ccbbbc")	3
+HammingDistance("ccaba","aaccc")	5
+HammingDistance("ccbacbc","cababba")	3
+HammingDistance("ccbcbab","bbcabcc")	6
+RomanNumeral(1077)	"MLXXVII"
+RomanNumeral(1137)	"MCXXXVII"
+RomanNumeral(1242)	"MCCXLII"
+RomanNumeral(1450)	"MCDL"
+RomanNumeral(1508)	"MDVIII"
+RomanNumeral(1529)	"MDXXIX"
+RomanNumeral(1736)	"MDCCXXXVI"
+RomanNumeral(1867)	"MDCCCLXVII"
+RomanNumeral(1884)	"MDCCCLXXXIV"
+RomanNumeral(189)	"CLXXXIX"
+RomanNumeral(199)	"CXCIX"
+RomanNumeral(2183)	"MMCLXXXIII"
+RomanNumeral(2333)	"MMCCCXXXIII"
+RomanNumeral(2379)	"MMCCCLXXIX"
+RomanNumeral(2537)	"MMDXXXVII"
+RomanNumeral(2582)	"MMDLXXXII"
+RomanNumeral(2683)	"MMDCLXXXIII"
+RomanNumeral(2710)	"MMDCCX"
+RomanNumeral(2733)	"MMDCCXXXIII"
+RomanNumeral(2789)	"MMDCCLXXXIX"
+RomanNumeral(2801)	"MMDCCCI"
+RomanNumeral(2831)	"MMDCCCXXXI"
+RomanNumeral(2923)	"MMCMXXIII"
+RomanNumeral(3052)	"MMMLII"
+RomanNumeral(3090)	"MMMXC"
+RomanNumeral(3126)	"MMMCXXVI"
+RomanNumeral(3227)	"MMMCCXXVII"
+RomanNumeral(3231)	"MMMCCXXXI"
+RomanNumeral(33)	"XXXIII"
+RomanNumeral(3433)	"MMMCDXXXIII"
+RomanNumeral(3555)	"MMMDLV"
+RomanNumeral(3638)	"MMMDCXXXVIII"
+RomanNumeral(3811)	"MMMDCCCXI"
+RomanNumeral(3812)	"MMMDCCCXII"
+RomanNumeral(3851)	"MMMDCCCLI"
+RomanNumeral(3904)	"MMMCMIV"
+RomanNumeral(3961)	"MMMCMLXI"
+RomanNumeral(4139)	RomanNumeral(4139)
+RomanNumeral(4158)	RomanNumeral(4158)
+RomanNumeral(4183)	RomanNumeral(4183)
+RomanNumeral(432)	"CDXXXII"
+RomanNumeral(504)	"DIV"
+RomanNumeral(555)	"DLV"
+RomanNumeral(676)	"DCLXXVI"
+RomanNumeral(781)	"DCCLXXXI"
+RomanNumeral(927)	"CMXXVII"

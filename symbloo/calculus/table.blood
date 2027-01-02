@@ -23,7 +23,6 @@ fn Kernel.held_sums(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { Give
         // Calculus
         INTEGRATE | SUM | PRODUCT | N_INTEGRATE | N_SUM if n > 1 => k.calculate(t)?
         INT if n > 1 => .Some(k.make(INTEGRATE, k.args(t)))
-        PIECEWISE if n == 1 || n == 2 => k.piecewise(t)?
         _ => .None
     }
 }
