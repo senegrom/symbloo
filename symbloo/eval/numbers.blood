@@ -7,15 +7,23 @@ fn Number.of_sides(re: Side, im: Option<Side>) -> Number {
         (.Exact { x }, .None) => .Fraction { x: x.clone() }
         (.Exact { x }, .Some(.Exact { x: y })) => .Complex { re: x.clone(), im: y.clone() }
         (.Long { x }, .None) => .Long { x: x.clone() }
-        (.Long { x }, .Some(y)) if !(y is .Rounded { .. }) => .LongComplex { re: x.clone(), im: y.beside(x) }
+        (.Long { x }, .Some(y)) if !(y is .Rounded { .. }) || !re.to_f64().is_finite() => .LongComplex { re: x.clone(), im: y.beside(x) }
+        (.Rounded { .. }, .Some(.Long { x: y })) if !y.x.to_f64().is_finite() => .LongComplex { re: re.sure(re), im: y.clone() }
         (.Exact { x }, .Some(.Long { x: y })) => .LongComplex { re: re.beside(y), im: y.clone() }
         (x, .None) => .Double { x: x.to_f64() }
         (x, .Some(y)) => if y.to_f64() == 0.0 { .Double { x: x.to_f64() } } else { .DoubleComplex { re: x.to_f64(), im: y.to_f64() } }
     }
 }
-/// An exact part beside one with right digits: with as many, or exactly 0.
+/// An exact part beside one with right digits: a whole number stays exact, and a fraction has as many.
 fn Side.beside(s: Side, other: Sure) -> Sure {
-    match s { .Long { x } => x.clone(), .Exact { x } if x.is_zero() => Sure { x: Real.small(0), p: std.f64.INFINITY }, _ => { let p = if other.p > 0.0 && other.p < 1.0e8 { other.p } else { DIGITS_OF_A_DOUBLE }; Sure.of(s.real(bits_for_right(p)), p) } }
+    match s { .Long { x } => x.clone(), .Rounded { .. } => s.sure(s), .Exact { x } if x.is_whole() => Sure { x: Real.of(x.numerator().to_owned()), p: std.f64.INFINITY }, _ => { let p = if other.p > 0.0 && other.p < 1.0e8 { other.p } else { DIGITS_OF_A_DOUBLE }; Sure.of(s.real(bits_for_right(p)), p) } }
+}
+/// The product of numbers of which one is a double, if it has got too large or too small for one on the way: a double again, or if it is too large a decimal with as many digits. Nothing if one of them is complex or knows its right digits itself.
+fn product_of_doubles(all: [Number]) -> Option<Number> {
+    let y = Real.small(1)
+    for a in all { let side = a.sides(); let (x, .None) = side else { return .None }; if x is .Long { .. } { return .None }; y = y.mul(x.real(120), 120) }
+    let x = y.to_f64()
+    .Some(if x.is_finite() { .Double { x } } else { .Long { x: Sure.of(y, DIGITS_OF_A_DOUBLE) } })
 }
 /// What is exact with an error that is far below that of the other one, and a double with the digits that it has.
 fn Side.sure(s: Side, beside: Side) -> Sure {
@@ -38,16 +46,18 @@ fn Side.add(a: Side, b: Side) -> Side {
     if a is .Exact { x } && b is .Exact { x: y } { return .Exact { x: x.add(y) } }
     if a is .Exact { x } && x.is_zero() && b is .Long { .. } { return b.clone() }
     if b is .Exact { x } && x.is_zero() && a is .Long { .. } { return a.clone() }
-    if !(a is .Long { .. } || b is .Long { .. }) { return .Rounded { x: a.to_f64() + b.to_f64() } }
     let x = a.to_f64() + b.to_f64()
+    if !(a is .Long { .. } || b is .Long { .. }) { return if x.is_finite() { .Rounded { x } } else { .Long { x: a.sure(b).add(b.sure(a)).within(0.0, DIGITS_OF_A_DOUBLE) } } }
     // Beside a double only its digits count, if it is not too large for one.
     if (a is .Rounded { .. } || b is .Rounded { .. }) && x.is_finite() { .Rounded { x } } else { .Long { x: a.sure(b).add(b.sure(a)) } }
 }
 fn Side.mul(a: Side, b: Side) -> Side {
     if a is .Exact { x } && b is .Exact { x: y } { return .Exact { x: x.mul(y) } }
     if (a is .Exact { x } && x.is_zero() && b is .Long { .. }) || (b is .Exact { x: y } && y.is_zero() && a is .Long { .. }) { return .Exact { x: Fraction.small(0) } }
-    if !(a is .Long { .. } || b is .Long { .. }) { return .Rounded { x: a.to_f64() * b.to_f64() } }
+    // 0.0 stays that, however large the other one is.
+    if a is .Rounded { x } && x == 0.0 || b is .Rounded { x: y } && y == 0.0 { return .Rounded { x: 0.0 } }
     let x = a.to_f64() * b.to_f64()
+    if !(a is .Long { .. } || b is .Long { .. }) { return if x.is_finite() { .Rounded { x } } else { .Long { x: a.sure(b).mul(b.sure(a)) } } }
     if (a is .Rounded { .. } || b is .Rounded { .. }) && x.is_finite() { .Rounded { x } } else { .Long { x: a.sure(b).mul(b.sure(a)) } }
 }
 fn Side.neg(a: Side) -> Side { match a { .Exact { x } => .Exact { x: x.neg() }, .Rounded { x } => .Rounded { x: -x }, .Long { x } => .Long { x: x.neg() } } }
@@ -74,7 +84,7 @@ pub fn Number.inverse(a: Number) -> Number requires !a.is_zero() {
         .Whole { n } => .Fraction { x: Fraction.of(Whole.of(1), n) }
         .Fraction { x } => .Fraction { x: x.inverse() }
         .Complex { re, im } => { let size = re.mul(re).add(im.mul(im)); .Complex { re: re.div(size), im: im.neg().div(size) } }
-        .Double { x } => .Double { x: 1.0 / x }
+        .Double { x } => if (1.0 / x).is_finite() { .Double { x: 1.0 / x } } else { .Long { x: Side.Rounded { x }.sure(.Rounded { x }).inverse() } }
         .Long { x } => .Long { x: x.inverse() }
         .LongComplex { re, im } => { let size = re.mul(re).add(im.mul(im)).inverse(); .LongComplex { re: re.mul(size), im: im.neg().mul(size) } }
         // The larger part is divided first, for its square can be too large for a double.
@@ -113,6 +123,9 @@ fn Number.is_nothing(a: Number) -> bool { a.is_zero() && !a.is_long() }
 /// Whether it knows how many of its digits are right.
 fn Number.is_long(a: Number) -> bool { match a { .Long { .. } | .LongComplex { .. } => true, _ => false } }
 fn Kernel.is_long(k: Kernel, t: Term) -> bool { k.number_of(t) is .Some(n) && n.is_long() }
+/// Whether it has the digits of a double, and nobody knows how many of them are right.
+fn Number.is_double(a: Number) -> bool { match a { .Double { .. } | .DoubleComplex { .. } => true, _ => false } }
+fn Kernel.is_double(k: Kernel, t: Term) -> bool { k.number_of(t) is .Some(n) && n.is_double() }
 /// Whether it is exactly 1, -1, `I` or `-I`.
 fn Number.is_unit(a: Number) -> bool { match a { .Whole { n } => n.abs().is_one(), .Complex { re, im } => re.is_zero() && im.abs().is_one(), _ => false } }
 /// How long all its whole numbers are together, in the binary system.
