@@ -2,9 +2,9 @@
 namespace symbloo
 
 /// With `a` and `b` for the arguments.
-const BY_FORMULA: [(u32, u64, str); 10] = [
+const BY_FORMULA: [(u32, u64, str); 9] = [
     (CONJUGATE_TRANSPOSE, 1, "Conjugate(Transpose(a))"), (ARRAY_DEPTH, 1, "Length(Dimensions(a))"), (GEOMETRIC_MEAN, 1, "Apply(Times,a)^(1/Length(a))")
-    (HILBERT_MATRIX, 1, "Array(1/(#1+#2-1)&,{a,a})"), (VANDERMONDE_MATRIX, 1, "Map(FoldList(Times,1,ConstantArray(#,Length(a)-1))&,a)")
+    (HILBERT_MATRIX, 1, "Array(1/(#1+#2-1)&,{a,a})")
     (VECTOR_ANGLE, 2, "ArcCos(a.b/(Norm(a)*Norm(b)))"), (EUCLIDIAN_DISTANCE, 2, "Norm(a-b)"), (SQUARED_EUCLIDIAN_DISTANCE, 2, "Total(Abs(a-b)^2)"), (MANHATTAN_DISTANCE, 2, "Norm(a-b,1)"), (CHESSBOARD_DISTANCE, 2, "Norm(a-b,Infinity)")]
 /// The value of such a function, for lists.
 fn Kernel.by_formula(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {

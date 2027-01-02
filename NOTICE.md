@@ -48,6 +48,12 @@ Public License, version 3, as they are here.
 - `symbloo/structures/sequences.blood` and `subsets.blood`: which runs and which subsets of a list are found, and in which order, after `SequenceFunctions.java`, `SequenceMatcher.java`, `SubsetFunctions.java` and `ListFunctions.java`.
 - `symbloo/structures/chosen.blood`, `groups.blood`, `shapes.blood` and `nearest.blood`: after `ListFunctions.java`, `ListOperatorFunctions.java`, `SequenceFunctions.java`, `StructureFunctions.java`, `MinimalBy.java`, `PowerRange.java` and `Groupings.java`.
 - `tools/structures_inputs.txt`, `symbloo/structures/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
+- `symbloo/matrices/questions.blood`, `builders.blood`, `arrays.blood`, `orthogonal.blood`, `singular.blood`, `spectral.blood`, `solving.blood` and `options.blood`: what the functions of matrices are called with, which form their results have and which of several possible ones it is, after `LinearAlgebra.java`, `MatrixDecompositionFunctions.java`, `Permanent.java`, `PredicateQ.java`, `MatrixConstructionFunctions.java`,
+  `TensorFunctions.java` and `TensorProduct.java`.
+- `symbloo/matrices/tensors.blood`, `symbols.blood`, `rewriting.blood` and `array_slopes.blood`: after `TensorFunctions.java`, `SymbolicArrayFunctions.java`, `SymbolicArrayUtil.java`, `ArrayDerivative.java`, `AlgebraLogicFunctions.java` (`TensorExpand`), `AssumptionFunctions.java` (the domains of arrays) and the classes of the symmetries and of the names for arrays.
+- `symbloo/matrices/windows.blood` and `smoothing.blood`: which entries a filter looks at and which weights they have, after `FilterFunctions.java`, `LocalFilterFunctions.java` and `ArrayFilterFunctions.java`. Correlation and convolution are written from their definition.
+- `symbloo/matrices/moving.blood` and `coordinates.blood`: after `VectorAnalysisFunctions.java`, `TensorFunctions.java` and `CoordinateCharts.java`.
+- `tools/matrices_inputs.txt`, `symbloo/matrices/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
 - `symbloo/calculus/derive.blood`: the slopes of the functions, after the tables `DRules.m` and `DerivativeRules.m`, and what a derivative goes through, after `D.java`, `Derivative.java` and `Dt.java`.
 - `symbloo/calculus/limit.blood`: what functions are for something infinite, after `LimitRules.m`.
 - `symbloo/calculus/series.blood`: how a series is kept and written, after `ASTSeriesData.java`.
@@ -156,7 +162,6 @@ Changed in 2026: written anew in Blood. The tables `symbloo/poly/reference.txt` 
       c. Neither the name of SymPy nor the names of its contributors
          may be used to endorse or promote products derived from this software
          without specific prior written permission.
-
 
     THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
     AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE

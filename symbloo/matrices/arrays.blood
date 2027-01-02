@@ -1,0 +1,161 @@
+/// Arrays of any depth as one row of entries, and what only moves these: joining indices, exchanging them, adding along two of them; products of arrays.
+// After TensorFunctions.java, TensorProduct.java, TensorTranspose.java and TensorContract.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The entries of lists in lists, the last index first, and how long the lists of each level are. A single entry has no sizes.
+struct CellArray { sizes: Vec<u64>, cells: Vec<Term> }
+
+/// Nothing if lists of the same level are not equally long. Anything but a list is a single entry.
+fn Kernel.cells_of(mut k: Kernel, x: Term) -> Option<CellArray> fails { GivenUp } {
+    let sizes = if k.what(x) == LIST { k.dimensions(x) } else { [] }
+    if k.has_list_at(x, sizes.len()) { return .None }
+    .Some(CellArray { cells: k.entries_at(x, sizes.len())?, sizes })
+}
+fn Kernel.array_from(mut k: Kernel, a: CellArray) -> Term {
+    if a.sizes.is_empty() { return if a.cells.is_empty() { ZERO } else { a.cells[0] } }
+    let rows = a.cells.clone()
+    for level in 0..a.sizes.len() {
+        let size = a.sizes[a.sizes.len() - 1 - level]
+        // How many lists there are of this level.
+        let many = a.sizes[0..a.sizes.len() - 1 - level].to_vec().fold(1u64, { p, n => p * n })
+        rows = [k.make(LIST, rows[i * size..(i + 1) * size]) for i in 0..many]
+    }
+    rows[0]
+}
+/// How many entries there are, if that is not too much.
+fn Kernel.count_cells(k: Kernel, sizes: [u64]) -> u64 fails { GivenUp } {
+    let all = sizes.to_vec().fold(1u64, { p, n => p.saturating_mul(n) })
+    k.limits.check_terms(all)?
+    all
+}
+/// How far apart two neighbours of each index lie.
+fn steps_of_sizes(sizes: [u64]) -> Vec<u64> {
+    let (steps, step) = (Vec.filled(sizes.len, 1u64), 1u64)
+    for i in 0..sizes.len { steps[sizes.len - 1 - i] = step; step *= sizes[sizes.len - 1 - i] }
+    steps
+}
+/// The next place, the last index first. False behind the last one.
+fn next_place(mut at: Vec<u64>, sizes: [u64]) -> bool {
+    for i in 0..sizes.len { let j = sizes.len - 1 - i; at[j] += 1; if at[j] < sizes[j] { return true }; at[j] = 0 }
+    false
+}
+/// For each entry, one after the other, the sum of its indices times these numbers.
+fn sums_of_places(sizes: [u64], times: [u64]) -> Vec<u64> {
+    let all: Vec<u64> = [0]
+    for i in 0..sizes.len { let next: Vec<u64> = []; for a in all { for j in 0..sizes[i] { next.push(a + j * times[i]) } }; all = next }
+    all
+}
+/// The array with new indices, each made of several old ones, of which the first counts most: with `[[1], [0]]` a matrix is turned over, with `[[0, 2], [1, 3]]` a matrix of matrices is one matrix. Indices that are in no group have to have the size 1. An old index can be in several groups: then only the entries
+/// for which both are the same are there.
+fn Kernel.with_joined_indices(mut k: Kernel, a: CellArray, groups: [Vec<u64>]) -> CellArray fails { GivenUp } {
+    let sizes = [g.fold(1u64, { p, i => p * a.sizes[i] }) for g in groups]
+    let (many, steps, times) = (k.count_cells(sizes)?, steps_of_sizes(sizes), Vec.filled(a.sizes.len(), 0u64))
+    for g in 0..groups.len { let inner = steps_of_sizes([a.sizes[i] for i in groups[g]]); for j in 0..groups[g].len() { times[groups[g][j]] += inner[j] * steps[g] } }
+    let cells = Vec.filled(many, ZERO)
+    let places = sums_of_places(a.sizes, times)
+    for i in 0..places.len() { if i % 64 == 0 { k.count_step()? }; cells[places[i]] = a.cells[i] }
+    CellArray { sizes, cells }
+}
+/// All products of an entry of `a` with one of `b`, with the indices of both.
+fn Kernel.tensor_of(mut k: Kernel, a: CellArray, b: CellArray) -> CellArray fails { GivenUp } {
+    let (sizes, cells) = (a.sizes.clone(), Vec.new<Term>())
+    sizes.append_move(b.sizes.clone())
+    let _ = k.count_cells(sizes)?
+    for x in a.cells { for y in b.cells { cells.push(k.product_of_cells(x, y)?) } }
+    CellArray { sizes, cells }
+}
+fn Kernel.product_of_cells(mut k: Kernel, x: Term, y: Term) -> Term fails { GivenUp } {
+    k.count_step()?
+    if x == ONE { return y }
+    if y == ONE || x == ZERO && k.number_of(y) is .Some(n) && n.is_exact() { return x }
+    k.evaluate(k.make(TIMES, [x, y]))?
+}
+/// Adds along pairs of indices, or along more that are the same: `[[0, 1]]` is the trace of a matrix.
+fn Kernel.contracted(mut k: Kernel, a: CellArray, pairs: [Vec<u64>]) -> CellArray fails { GivenUp } {
+    let (gone, left): (Vec<u64>, Vec<u64>) = ([], [])
+    for p in pairs { for i in p { gone.push(i) } }
+    for i in 0..a.sizes.len() { if !gone.contains(i) { left.push(i) } }
+    let (sizes, steps) = ([a.sizes[i] for i in left], steps_of_sizes(a.sizes))
+    let (many, starts) = (k.count_cells(sizes)?, sums_of_places(sizes, [steps[i] for i in left]))
+    // Along a pair both indices go on together.
+    let along = sums_of_places([a.sizes[p[0]] for p in pairs], [p.fold(0u64, { s, i => s + steps[i] }) for p in pairs])
+    let cells: Vec<Term> = []
+    for i in 0..many { cells.push(k.sum_of_cells([a.cells[starts[i] + j] for j in along])?) }
+    CellArray { sizes, cells }
+}
+/// The sum, as one quotient if there are letters in it.
+fn Kernel.sum_of_cells(mut k: Kernel, all: Vec<Term>) -> Term fails { GivenUp } {
+    k.count_step()?
+    if all.all({ a => k.is_number(a) }) {
+        let sum: Number = .Whole { n: Whole.of(0) }
+        for a in all { if k.number_of(a) is .Some(x) { sum = sum.add(x) } }
+        return k.number(move sum)
+    }
+    k.simplest(k.evaluate(k.make(PLUS, all))?)?
+}
+
+/// `TensorProduct(a, b, ..)`: neighbours that are lists become one array, and numbers go outside, also those before a product.
+fn Kernel.tensor_product(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, outside, rest) = (k.args(t), Vec.new<Term>(), Vec.new<Term>())
+    for given in args {
+        let a = given
+        if k.notes[a.at.to_u64()].numeric { outside.push(a); continue }
+        if k.behind_number(a) is .Some(_) { outside.push(k.arg(a, 0)); a = k.with_coefficient(ONE, a) }
+        let last = if rest.is_empty() { ZERO } else { rest[rest.len() - 1] }
+        if k.what(a) == LIST && k.what(last) == LIST { rest[rest.len() - 1] = if k.cells_of(last)? is .Some(p) && k.cells_of(a)? is .Some(q) { let both = k.tensor_of(p, q)?; k.array_from(both) } else { k.products_of_leaves(last, a)? }; continue }
+        rest.push(a)
+    }
+    if outside.is_empty() && rest.len() == args.len() && args.len() > 1 { return .None }
+    outside.push(if rest.len() > 1 { k.make(TENSOR_PRODUCT, rest) } else if rest.len() == 1 { rest[0] } else { ONE })
+    .Some(k.make(TIMES, outside))
+}
+/// The same for lists of different lengths: each number in the first one times the whole second one.
+fn Kernel.products_of_leaves(mut k: Kernel, x: Term, y: Term) -> Term fails { GivenUp } {
+    if k.what(x) != LIST && k.what(y) != LIST { return k.evaluate(k.make(TIMES, [x, y]))? }
+    let all: Vec<Term> = []
+    for a in k.args(if k.what(x) == LIST { x } else { y }) { k.count_step()?; all.push(if k.what(x) == LIST { k.products_of_leaves(a, y)? } else { k.products_of_leaves(x, a)? }) }
+    k.make(LIST, all)
+}
+/// `KroneckerProduct(a, b, ..)`: of two matrices the blocks `a[i, j]*b`. A vector on the left stands for a column and one on the right for a row, two of them give all products, and of deeper arrays the first half of all indices is joined with the second one.
+fn Kernel.kronecker_product(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let all: Vec<CellArray> = []
+    for a in k.args(t) { if k.what(a) != LIST { return .None }; let .Some(c) = k.cells_of(a)? else { return .None }; all.push(c) }
+    if all.len() < 2 || all.len() > 2 && all[0..all.len() - 1].to_vec().any({ a => a.sizes.len() > 2 }) { return .None }
+    let now = CellArray { sizes: all[0].sizes.clone(), cells: all[0].cells.clone() }
+    for b in all[1..] {
+        let (m, n, other) = (now.sizes.len(), b.sizes.len(), CellArray { sizes: b.sizes.clone(), cells: b.cells.clone() })
+        if m == 2 && n == 1 { other.sizes = [1, b.sizes[0]] }
+        let both = k.tensor_of(now, other)?
+        if m == 1 && (n == 1 || n >= 4 && n % 2 == 0) || n == 1 && m >= 4 && m % 2 == 0 { now = both; continue }
+        let (half, depth) = (both.sizes.len() / 2, both.sizes.len())
+        let groups: Vec<Vec<u64>> = [[i, half + i] for i in 0..half]
+        if depth % 2 == 1 { groups.push([depth - 1]) }
+        now = k.with_joined_indices(both, groups)?
+    }
+    .Some(k.array_from(now))
+}
+
+/// `ArrayReshape(x, {m, n, ..}, fill)`: the entries of all lists one after the other in lists of these lengths. What is missing is `fill`, or 0, and what is too much falls away.
+fn Kernel.array_reshape(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let (x, by) = (k.arg(t, 0), k.arg(t, 1))
+    let places: Vec<i64> = if k.small(by) is .Some(m) { [m] } else { k.whole_numbers_in(by) ?? [-1] }
+    if places.any({ m => m < 0 }) { k.say("ArrayReshape::ilsmn: ${k.shown(by)} are no sizes."); return .None }
+    if k.what(x) != LIST { k.say("ArrayReshape::listrp: ${k.shown(x)} is no list."); return .None }
+    let sizes = [m.to_u64() for m in places]
+    let (many, cells, fill) = (k.count_cells(sizes)?, k.args(k.evaluate(k.make(FLATTEN, [x]))?), if n == 3 { k.arg(t, 2) } else { ZERO })
+    cells.truncate(many)
+    cells.append_move(Vec.filled(many - cells.len(), fill))
+    .Some(k.array_from(CellArray { sizes, cells }))
+}
+/// `Ordering(x, n, before)`: where the parts stand that come first, second, .. when they are sorted; `n` of them, or for a number below 0 the last ones.
+fn Kernel.ordering(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if !k.is_applied(x) { return .None }
+    let (args, order) = (k.entries(x), [i for i in 0..k.len(x)])
+    if n == 3 { order.sort_by({ i, j => k.compare_by(k.arg(t, 2), args[i], args[j])? })? } else { order.sort_by({ i, j => k.compare(args[i], args[j]) }) }
+    let all = k.make(LIST, [k.whole(i.to_i64() + 1) for i in order])
+    if n == 1 || k.arg(t, 1) == Term.of(ALL) { return .Some(all) }
+    if k.what(k.arg(t, 1)) != LIST && k.small(k.arg(t, 1)) is .None { return .None }
+    let some = k.evaluate(k.make(TAKE, [all, k.arg(t, 1)]))?
+    if k.what(some) == LIST { .Some(some) } else { .None }
+}
