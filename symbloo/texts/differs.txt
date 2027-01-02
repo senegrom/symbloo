@@ -1,26 +1,5 @@
-Multinomial(1,2,3,ByteArray({1}))	it is written so that it can be read again	60*Binomial(6+ByteArray(AQ==),ByteArray(AQ==))
-ba2 = BaseDecode(ba1)	it is written so that it can be read again	ByteArray(TWFuIGlzIGRpc3Rpbmd1aXNoZWQsIG5vdCBvbmx5IGJ5IGhpcyByZWFzb24sIGJ1dCBieSB0aGlzIHNpbmd1bGFyIHBhc3Npb24gZnJvbSBvdGhlciBhbmltYWxzLCB3aGljaCBpcyBhIGx1c3Qgb2YgdGhlIG1pbmQsIHRoYXQgYnkgYSBwZXJzZXZlcmFuY2Ugb2YgZGVsaWdodCBpbiB0aGUgY29udGludWVkIGFuZCBpbmRlZmF0aWdhYmxlIGdlbmVyYXRpb24gb2Yga25vd2xlZGdlLCBleGNlZWRzIHRoZSBzaG9ydCB2ZWhlbWVuY2Ugb2YgYW55IGNhcm5hbCBwbGVhc3VyZS4=)
-b0=ByteArray({})	it is written so that it can be read again	ByteArray()
-ba=ByteArray("AQIDBAUGBwg=")	it is written so that it can be read again	ByteArray(AQIDBAUGBwg=)
-First(b0)	it is written so that it can be read again	First(ByteArray())
-Last(b0)	it is written so that it can be read again	Last(ByteArray())
-Rest(b0)	it is written so that it can be read again	Rest(ByteArray())
-Most(b0)	it is written so that it can be read again	Most(ByteArray())
 StringLength("\[Fake]")	there is no such character, which is said otherwise	unreadable: nobody knows a character of this name
 StringLength("\[Alpha]\[Fake]")	there is no such character, which is said otherwise	unreadable: nobody knows a character of this name
-Map(1/Sqrt(5),ByteArray[{}],I,y_)	it is written so that it can be read again	Map(1/Sqrt(5),ByteArray(),I,y_)
-Uncompress(Compress(ByteArray({})))	it is written so that it can be read again	ByteArray()
-{ByteArray(""),ByteArray("")===ByteArray({}),ByteArray("AQID")===ByteArray({1,2,3})}	it is written so that it can be read again	{ByteArray(),True,True}
-BinaryDeserialize(ByteArray({56,58,102,2,115,4,76}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODpmAnMETA==))
-BinaryDeserialize(ByteArray({1,2,67,5}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(AQJDBQ==))
-BinaryDeserialize(ByteArray({56,58,102,128,128,128,128,1,67}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODpmgICAgAFD))
-BinaryDeserialize(ByteArray({56,58,193,35,2,255,255,3,255,255,3}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODrBIwL//wP//wM=))
-BinaryDeserialize(ByteArray({56,67,58,1,2,3,4}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(OEM6AQIDBA==))
-BinaryDeserialize(ByteArray({56,58,193,16,1,2,1,2}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODrBEAECAQI=))
-BinaryDeserialize(ByteArray({56,58,193,0,0,5}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODrBAAAF))
-BinaryDeserialize(ByteArray({56,58,193,2,1,2,1,0,0,0,2,0}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODrBAgECAQAAAAIA))
-ByteArray({1,2,3})	it is written so that it can be read again	ByteArray(AQID)
-ByteArray(Range(16))	it is written so that it can be read again	ByteArray(AQIDBAUGBwgJCgsMDQ4PEA==)
 StringTake("abcdefgh", {{1, 3}, {5, 6}})	3.2.0 leaves StringTake as it is there, and the newer Symja does not	List("abc", "ef")
 StringLength("\!\(\*SubscriptBox[\(p\), \(0\)]\)")	what stands behind a backslash is read as in the newer Symja	26
 ByteArrayToString(BaseDecode("JBXXE3TFOI======","Base32"))	3.2.0 leaves ByteArrayToString as it is there, and the newer Symja does not	"Horner"
@@ -482,3 +461,4 @@ FromRomanNumeral("XXXDIV")	3.2.0 leaves FromRomanNumeral as it is there, and the
 RomanNumeral(4139)	3.2.0 leaves RomanNumeral as it is there, and the newer Symja does not	"MMMMCXXXIX"
 RomanNumeral(4158)	3.2.0 leaves RomanNumeral as it is there, and the newer Symja does not	"MMMMCLVIII"
 RomanNumeral(4183)	3.2.0 leaves RomanNumeral as it is there, and the newer Symja does not	"MMMMCLXXXIII"
+{SyntaxLength("a+(*b"),SyntaxLength("(*b")}	so in the newer Symja	List(3, 3)

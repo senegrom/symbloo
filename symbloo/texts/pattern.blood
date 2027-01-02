@@ -7,7 +7,7 @@ namespace symbloo
 
 /// The search for a pattern, or nothing if it is none.
 fn Kernel.search_for(mut k: Kernel, p: Term, how: Reading, call: Term) -> Option<TextSearch> fails { GivenUp } {
-    let s = TextSearch {}
+    let s = TextSearch { fault: k.fault }
     if !k.add_pattern(mut s, p, how, call)? { return .None }
     s.steps.push(.Done)
     .Some(move s)
@@ -45,11 +45,12 @@ fn Kernel.add_part(mut k: Kernel, mut s: TextSearch, p: Term, how: Reading, call
         PATTERN if many == 2 && k.is_name(k.arg(p, 0)) => {
             // The same name once more, also where it stands in a repetition, is the same text.
             let (name, slot) = (k.arg(p, 0), s.slots)
-            if s.names.find_index({ x => x.0 == name }) is .Some(i) { slot = s.names[i].1; s.fixed = false } else { let _ = s.new_slots(3); s.names.push((name, slot)) }
+            if s.names.find_index({ x => x.0 == name }) is .Some(i) { slot = s.names[i].1; s.fixed = false } else { let _ = s.new_slots(2); s.names.push((name, slot)) }
             if how.again { s.fixed = false }
-            s.steps.push(.Open { slot, any_case: how.any_case })
+            let own = s.new_slots(2)
+            s.steps.push(.Open { slot, own, any_case: how.any_case })
             if !k.add_pattern(mut s, k.evaluate(k.arg(p, 1))?, how, call)? { return false }
-            s.steps.push(.Close { slot })
+            s.steps.push(.Close { slot, own })
             return true
         }
         PATTERN_TEST if many == 2 => return k.add_tested(mut s, k.arg(p, 0), k.arg(p, 1), how, call)?
@@ -73,7 +74,7 @@ fn Kernel.add_part(mut k: Kernel, mut s: TextSearch, p: Term, how: Reading, call
             s.steps.push(.Look { to: s.here(without.len() + 2), wanted: false, way: .Ahead })
             s.put_steps(without)?
             s.steps.push(.Done)
-            if many == 2 { return k.add_pattern(mut s, k.arg(p, 1), how, call)? }
+            if many == 2 && k.fault != 39 { return k.add_pattern(mut s, k.arg(p, 1), how, call)? }
             s.put_class(.Any)
             return true
         }
@@ -143,7 +144,7 @@ fn Kernel.add_date(mut k: Kernel, mut s: TextSearch, p: Term, how: Reading, call
         let (text, field) = (k.text_of(a).to_owned(), "")
         for (name, form) in DATE_PARTS { if std.text.split_views(name, " ").contains(text) { field = form.clone() } }
         if field.is_empty() { s.put_letters(characters_in(text), how.any_case); part_before = false; continue }
-        if part_before { if k.len(p) == 2 { if !k.add_pattern(mut s, k.arg(p, 1), how, call)? { return false } } else { let _ = s.add_regular("[-/.:]", false)? } }
+        if part_before { if k.len(p) == 2 { if !k.add_pattern(mut s, k.arg(p, 1), how, call)? { return false } } else { let _ = s.add_regular(if k.fault == 38 { "[-]" } else { "[-/.:]" }, false)? } }
         let _ = s.add_regular(field, true)?
         part_before = true
     }

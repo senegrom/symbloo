@@ -107,12 +107,16 @@ fn Kernel.replace_letters(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
     let news: Vec<Term> = if several && k.what(new) == LIST { k.args(new) } else { [new for _ in spans] }
     if news.len() != spans.len() || !news.all({ a => k.is_text(a) }) { return .None }
     let (cs, all) = (characters_in(k.text_of(x)), Vec.new<(u64, u64, Term)>())
-    let many = cs.len().to_i64()
+    let (many, gone) = (cs.len().to_i64(), [false for _ in cs])
     for i in 0..spans.len() {
         let .Some((from, to)) = k.span_meant(spans[i], many) else { return .None }
         if from < 1 || to > many || to < from - 1 { k.say("StringReplacePart::take: The characters ${k.shown(spans[i])} of ${k.shown(x)} are not there."); return .None }
         let (a, b) = (from.to_u64() - 1, to.to_u64())
-        if !all.any({ s => a < b && s.0 < s.1 && a < s.1 && s.0 < b }) { all.push((a, b, news[i])) }
+        k.count_step()?
+        k.count_letters(b - a)?
+        if gone[a..b].any({ g => g }) { continue }
+        for j in a..if k.fault == 9 && a < b { a + 1 } else { b } { gone[j] = true }
+        all.push((a, b, news[i]))
     }
     // What is put in at one and the same place stays in the order of the list.
     all.sort_by({ a, b => a.0.cmp(b.0) })
@@ -190,7 +194,7 @@ fn Kernel.padded_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
     if k.is_text(x) && to_longest { return if many == 1 { .None } else { .Some(x) } }
     if k.what(x) == LIST && k.len(x) == 0 { return .Some(k.text("")) }
     let texts = k.args_of(x, LIST)
-    if !texts.all({ a => k.is_text(a) }) { k.say("${name_of(k.what(t))}::string: A text or a list of texts is expected instead of ${k.shown(x)}."); return .None }
+    if !texts.all({ a => k.is_text(a) }) { if k.what(x) != LIST { k.say("${name_of(k.what(t))}::string: A text or a list of texts is expected instead of ${k.shown(x)}.") }; return .None }
     let n = 0i64
     if to_longest { for a in texts { n = std.num.max(n, k.text_of(a).char_count().to_i64()) } } else if k.small(k.arg(t, 1)) is .Some(m) && m >= 0 { n = m } else { return .None }
     k.check_bytes(n.to_u64().saturating_mul(texts.len()))?
@@ -257,7 +261,7 @@ fn Kernel.with_line_ends(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp
         let cs = characters_in(word)
         if begun { if long + 1 + cs.len() <= most { out.push(" $word"); long += 1 + cs.len(); continue }; out.push("\n") }
         let at = 0u64
-        while cs.len() - at > most { out.push("${text_of_letters(cs[at..at + most])}\n"); at += most }
+        while cs.len() - at > most + if k.fault == 41 { 1 } else { 0 } { out.push("${text_of_letters(cs[at..at + most])}\n"); at += most }
         out.push(text_of_letters(cs[at..]))
         long = cs.len() - at
         begun = true
@@ -276,7 +280,7 @@ fn Kernel.snippet(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         from = std.num.clamp(if a > 0 { a - 1 } else { many + std.num.max(a, -many) }, 0, many)
         to = std.num.clamp(if b > 0 { b } else { many + std.num.max(b, -many - 1) + 1 }, from, many)
     } else { return .None }
-    let shown = [{ let cs = characters_in(l); text_of_letters(cs[0..std.num.min(80, cs.len())]) } for l in lines[from.to_u64()..to.to_u64()]]
+    let shown = [{ let cs = characters_in(l); text_of_letters(cs[0..std.num.min(if k.fault == 40 { 81 } else { 80 }, cs.len())]) } for l in lines[from.to_u64()..to.to_u64()]]
     .Some(k.made_text(std.text.join(shown, "\n"))?)
 }
 /// `TextWords(text)` without what stands between them, and `TextSentences(text)`, each up to a point, a question mark or an exclamation mark that a blank follows.
@@ -284,16 +288,17 @@ fn Kernel.words_of_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp 
     if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
     if !k.is_text(k.arg(t, 0)) { return .None }
     let (cs, all) = (characters_in(k.text_of(k.arg(t, 0))), Vec.new<Term>())
-    k.limits.check_terms(cs.len())?
-    if k.what(t) == TEXT_WORDS { for (a, b) in words_in(cs) { all.push(k.text(text_of_letters(cs[a..b]))) } } else {
+    if k.what(t) == TEXT_WORDS { for (a, b) in words_in(cs) { k.count_step()?; all.push(k.text(text_of_letters(cs[a..b]))) } } else {
         let from = 0u64
         for i in 0..cs.len() {
             if i + 1 < cs.len() && !((cs[i] == '.' || cs[i] == '?' || cs[i] == '!') && is_space(cs[i + 1])) { continue }
             let sentence = text_of_letters(cs[from..i + 1]).trim()
+            k.count_step()?
             if !sentence.is_empty() { all.push(k.text(sentence)) }
             from = i + 1
         }
     }
+    k.limits.check_terms(all.len())?
     .Some(k.make(LIST, all))
 }
 /// `CharacterCounts(text, n)`, how often each run of `n` characters is there, single ones with the most frequent first and of those that are as frequent the last one, and `LetterCounts(text, n, others)`, which looks at letters alone and the others that are given.
@@ -313,7 +318,7 @@ fn Kernel.counts_of_letters(mut k: Kernel, t: Term) -> Option<Term> fails { Give
         let key = k.made_text(text_of_letters(run))?
         if counts.get_cloned(key) is .Some(m) { counts.insert(key, m + 1) } else { order.push(key); counts.insert(key, 1) }
     }
-    if n == 1 { order.reverse(); order.sort_by({ a, b => (counts.get_cloned(b) ?? 0).cmp(counts.get_cloned(a) ?? 0) }) }
+    if n == 1 { if k.fault != 52 { order.reverse() }; order.sort_by({ a, b => (counts.get_cloned(b) ?? 0).cmp(counts.get_cloned(a) ?? 0) }) }
     let rules = [k.make(RULE, [key, k.whole(counts.get_cloned(key) ?? 0)]) for key in order]
     .Some(k.make(ASSOCIATION, rules))
 }

@@ -140,7 +140,7 @@ Character
 CharacterCounts
 CharacterEncoding
 CharacteristicPolynomial
-CharacterName
+CharacterName Listable
 CharacterRange
 Characters Listable
 ChebyshevT Listable NumericFunction
@@ -689,6 +689,8 @@ Numerator Listable
 NumericalOrder
 NumericalSort
 NumericArray
+NumericArrayQ
+NumericArrayType
 NumericFunction
 NumericQ
 NValues HoldAll
@@ -813,6 +815,7 @@ RankedMin
 Rational
 Rationalize
 Rationals
+RawArray
 RawCompress
 RawUncompress
 Re Listable NumericFunction
@@ -1105,6 +1108,7 @@ UpSet HoldAll SequenceHold
 UpSetDelayed HoldAll SequenceHold
 UpTo
 UpValues HoldAll
+URL
 URLBuild
 URLDecode
 URLEncode

@@ -1,0 +1,1207 @@
+/// Texts: against Symja 3.2.0 (`reference.txt`, written by `tools/texts_table.py`), against the checks of the newest Symja (`newest.txt`), regular expressions against Python (`regular.txt`, by `tools/texts_regular.py`), and laws that need no other program.
+namespace symbloo
+
+fn rows_of_texts(name: str) -> Vec<Vec<str>> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    [if line.is_empty() { Vec.new<str>() } else { [part.clone() for part in std.text.split(line, "\t")] } for line in std.text.split(std.sys.Fs.read_text("symbloo/texts/$name")?.trim_end(), "\n")]
+}
+/// The whole structure of a value with its texts as they are, without a backslash before anything and without the ends of lines, for so the table has them.
+fn Kernel.full_text(mut k: Kernel, text: str) -> str {
+    let t = k.read(text) catch { e => return "unreadable: ${e.why}" }
+    let u = k.evaluate(t) catch { e => return "given up: ${e.why}" }
+    let (full, raw, i) = (k.write_full(u), "", 0u64)
+    while i < full.len() {
+        let (c, n) = if full.byte(i) == '\\' { escape_in(full, i) ?? (0xfffd, 1) } else { let here = full.decode_char(i); let c: u32 = here.c; (c, here.len) }
+        raw.push_scalar(c)
+        i += n
+    }
+    raw.replace("\n", "").clone()
+}
+
+/// The value as somebody reads it, without the ends of lines: so the checks of the newest Symja have it.
+fn Kernel.bare_value(mut k: Kernel, text: str) -> str {
+    let t = k.read(text) catch { e => return "unreadable: ${e.why}" }
+    let u = k.evaluate(t) catch { e => return "given up: ${e.why}" }
+    let bare = k.bare_text(u) catch { e => return "given up: ${e.why}" }
+    bare.replace("\n", "").clone()
+}
+
+/// What comes out differently in every `of`th part of a table, but for what is listed with a reason.
+fn texts_other_than(fault: u32, table: str, part: u64, of: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let others: Set<str> = Set.new()
+    for row in rows_of_texts("differs.txt")? { let _ = others.insert("${row[0]}\t${row[2]}") }
+    let (k, wrong, i, session) = (with_fault(fault), "", 0u64, 0u64)
+    for row in rows_of_texts(table)? {
+        if row.is_empty() { session += 1; k = with_fault(fault); continue }
+        i += 1
+        if (if table == "newest.txt" { session } else { i }) % of != part { continue }
+        let value = if table == "newest.txt" { k.bare_value(row[0]) } else { k.full_text(row[0]) }
+        if value != row[1] && !others.contains("${row[0]}\t$value") { wrong.push("${row[0]} is $value, not ${row[1]}\n") }
+    }
+    wrong
+}
+fn check_1(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } { if true { assert texts_other_than(fault, "reference.txt", 0, 2)? == "" } }
+fn check_2(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } { if true { assert texts_other_than(fault, "reference.txt", 1, 2)? == "" } }
+fn check_3(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } { if true { assert texts_other_than(fault, "newest.txt", 0, 1)? == "" } }
+fn check_4(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    if true {
+        let theirs: Map<str, Vec<str>> = Map.new()
+        for table in ["reference.txt", "newest.txt"] { for row in rows_of_texts(table)? { if !row.is_empty() { let all = theirs.get_cloned(row[0]) ?? []; all.push(row[1].clone()); theirs.insert(row[0].clone(), all) } } }
+        for row in rows_of_texts("differs.txt")? { assert "${row[0]} ${row.len() == 3 && !row[1].is_empty() && (theirs.get_cloned(row[0]) ?? []).any({ v => v != row[2] })}" == "${row[0]} true" }
+    }
+}
+
+fn check_5(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    if true {
+        // The expression, a text, and for each find what it is and what its first three groups are.
+        let (k, seen) = (with_fault(fault), 0u64)
+        for row in rows_of_texts("regular.txt")? {
+            let (call, made) = ("StringCases(${row[1]},RegularExpression(${row[0]}):>{\"$$0\",\"$$1\",\"$$2\",\"$$3\"})", if row.len() > 2 { row[2].clone() } else { "" })
+            assert "${row[0]} in ${row[1]}: ${k.full_text(call)}" == "${row[0]} in ${row[1]}: List(${made})"
+            seen += 1
+        }
+        assert seen == 1500
+    }
+}
+
+/// Where a search finds something first, and its names and groups, if it notes from the beginning where it has been, or never.
+fn Kernel.found_first(mut k: Kernel, mut s: TextSearch, cs: [u32], noting: bool) -> Vec<u64> fails { GivenUp } {
+    s.patience = if noting { 0 } else { NOWHERE }
+    if !k.find_next(mut s, cs, 0)? { return [] }
+    let all: Vec<u64> = [s.from, s.to]
+    for slot in s.groups { all.push(s.marks[slot.to_u64()]); all.push(s.marks[slot.to_u64() + 1]) }
+    for (_, slot) in s.names { all.push(s.marks[slot.to_u64()]); all.push(s.marks[slot.to_u64() + 1]) }
+    all
+}
+fn check_6(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    if true {
+        let (k, seen) = (with_fault(fault), 0u64)
+        let searches: Vec<(str, Term, Term)> = [("${row[0]} in ${row[1]}", k.make(REGULAR_EXPRESSION, [k.read(row[0])?]), k.read(row[1])?) for row in rows_of_texts("regular.txt")?]
+        for row in rows_of_texts("reference.txt")? { if row.is_empty() || !row[0].starts_with("StringCases(") { continue }; let t = k.read(row[0])?; if k.len(t) == 2 { searches.push((row[0].clone(), k.arg(t, 1), k.arg(t, 0))) } }
+        for (what, p, x) in searches {
+            if !k.is_text(x) { continue }
+            let .Some(s) = k.search_for(p, Reading {}, p)? else { continue }
+            if !s.fixed { continue }
+            let cs = characters_in(k.text_of(x))
+            assert "$what ${k.found_first(mut s, cs, true)? == k.found_first(mut s, cs, false)?}" == "$what true"
+            seen += 1
+        }
+        assert seen > 1700
+    }
+    // `(x_|"a")..~~"c"` fits to "abc" only if the first letter is not `x`, so a place from which it did not go on with one `x` can be right with another.
+    let k = with_fault(fault)
+    for p in ["(x_|\"a\")..~~\"c\"", "x_~~x_", "x__/;x==\"a\"", "_?f", "RegularExpression(\"(a)\\\\1\")"] { assert "$p ${if k.search_for(k.read(p)?, Reading {}, ONE)? is .Some(s) { !s.fixed } else { false }}" == "$p true" }
+    assert k.full_text("StringMatchQ(\"abc\",(x_|\"a\")..~~\"c\")") == "True"
+    // Both ways come to the same place, and there `(?!..)` has to find once more what it has found before.
+    let twice = k.make(REGULAR_EXPRESSION, [k.text("(?:ab|a[b])(?!(c|dd)e)")])
+    for noting in [true, false] { assert k.search_for(twice, Reading {}, ONE)? is .Some(s) && k.found_first(mut s, characters_in("abce"), noting)?.is_empty() }
+}
+
+fn check_7(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        // As in Java and Perl; Python has no such expressions.
+        ("StringCases(\"acbacbba\",RegularExpression(\"(?:(a|b\\\\1)c?)+\"):>{\"$$0\",\"$$1\"})", "List(List(\"acbacbba\", \"bba\"))"), ("StringCases(\"aba\",RegularExpression(\"(?<n>a|b\\\\k<n>)+\"):>{\"$$0\",\"$$1\"})", "List(List(\"aba\", \"ba\"))")
+        ("StringMatchQ(\"ab\",RegularExpression(\"[\"<>StringRepeat(\"a-c&&\",50000)<>\"b-d]+\"))", "False"), ("StringCases(\"abcde\",RegularExpression(\"[a-d&&[^b]&&b-z]\"))", "List(\"c\", \"d\")"), ("StringCases(\"abcde\",RegularExpression(\"[^a-d&&[^b]&&b-z]\"))", "List(\"a\", \"b\", \"e\")")
+        // Only the last quoted letter is repeated, and nothing is where there are only letters for other ways of reading.
+        ("StringCases(\"abbab\",RegularExpression(\"\\\\Qab\\\\E*\"))", "List(\"abb\", \"ab\")"), ("StringMatchQ(\"a\",RegularExpression(\"a(?i)*\"))", "StringMatchQ(\"a\", RegularExpression(\"a(?i)*\"))")
+        ("StringCases(\"aBßǅ1\",RegularExpression(\"(?i)[\\\\p{Lu}]\"))", "List(\"a\", \"B\", \"ß\", \"ǅ\")"), ("StringSplit(\"a\\r\\nb\\nc d\\te\",RegularExpression(\"\\\\R|\\\\h\"))", "List(\"a\", \"b\", \"c\", \"d\", \"e\")"), ("Map(ToCharacterCode,StringCases(\"a \\f\",RegularExpression(\"[\\\\H\\\\v]+\")))", "List(List(97), List(12))")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+
+/// A text of up to `most` letters from `from`.
+fn random_text(mut r: std.rand.Rng, from: str, most: u64) -> str { let (cs, s) = (characters_in(from), ""); for _ in 0..r.below(most + 1) { s.push_scalar(cs[r.below(cs.len())]) }; s }
+fn Kernel.value_for(mut k: Kernel, name: u32, args: [Term]) -> Term fails { GivenUp } { k.evaluate(k.make(name, args))? }
+const MIXED_LETTERS: str = "aabbc AB1,\n\"\\é€😀"
+
+fn check_8(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let (k, r) = (with_fault(fault), std.rand.seeded(1))
+    for _ in 0..300u64 {
+        let text = random_text(mut r, MIXED_LETTERS, 9)
+        let (x, n) = (k.text(text), k.whole(r.below(text.char_count() + 1).to_i64()))
+        let both = k.value_for(STRING_TAKE_DROP, [x, n])?
+        assert k.value_for(STRING_JOIN, [k.arg(both, 0), k.arg(both, 1)])? == x
+        let turned = k.value_for(STRING_ROTATE_LEFT, [x, n])?
+        assert k.value_for(STRING_ROTATE_RIGHT, [turned, n])? == x
+        let back = k.value_for(STRING_REVERSE, [x])?
+        assert k.value_for(STRING_REVERSE, [back])? == x
+        let codes = k.value_for(TO_CHARACTER_CODE, [x])?
+        assert k.value_for(FROM_CHARACTER_CODE, [codes])? == x
+        let pieces = k.value_for(STRING_SPLIT, [x, k.text("a"), Term.of(ALL)])?
+        assert k.value_for(STRING_RIFFLE, [pieces, k.text("a")])? == x
+    }
+}
+fn check_9(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let (k, r) = (with_fault(fault), std.rand.seeded(2))
+    for i in 0..200u64 {
+        let text = random_text(mut r, MIXED_LETTERS, 12)
+        let x = k.text(text)
+        for base in ["Base64", "Base64URL", "Base32", "Base16", "Base85ASCII"] {
+            let bytes = k.value_for(STRING_TO_BYTE_ARRAY, [x])?
+            let coded = k.value_for(BASE_ENCODE, [bytes, k.text(base)])?
+            assert "$base ${k.value_for(BASE_DECODE, [coded, k.text(base)])? == bytes && k.value_for(BYTE_ARRAY_TO_STRING, [bytes])? == x}" == "$base true"
+        }
+        // Any expression: numbers of all kinds, names, texts, calls and patterns.
+        let parts = ["$i", "-1/3", "1.5", "2+3*I", "10^${r.below(40)}", "f(x,g())", "x_Integer", "Pi", "a+b*c", "{1,{2.5}}", "<|a->1|>", "1.25`30", "SparseArray({1,0,x,2})", "SparseArray({{1,2}->1/2},{3,4},7)", "a`b`c", "NumericArray({{1,2}},\"Integer16\")"]
+        let t = k.evaluate(k.read("{${parts[r.below(parts.len())]},${parts[r.below(parts.len())]}}")?)?
+        let whole = k.make(LIST, [t, x])
+        let wire = k.value_for(BINARY_SERIALIZE, [whole])?
+        let packed = k.value_for(COMPRESS, [whole])?
+        let small = k.value_for(BINARY_SERIALIZE, [whole, k.read("PerformanceGoal->\"Size\"")?])?
+        assert "${k.write(whole)}: ${k.value_for(BINARY_DESERIALIZE, [wire])? == whole} ${k.value_for(BINARY_DESERIALIZE, [small])? == whole} ${k.value_for(UNCOMPRESS, [packed])? == whole}" == "${k.write(whole)}: true true true"
+        let cells = k.read("{{${quoted(text)},$i},{\"b\",-7}}")?
+        for form in ["JSON", "CSV"] {
+            let file = k.value_for(EXPORT_STRING, [cells, k.text(form)])?
+            assert k.what(k.value_for(IMPORT_STRING, [file, k.text(form)])?) == LIST
+        }
+        let file = k.value_for(EXPORT_STRING, [cells, k.text("JSON")])?
+        assert k.value_for(IMPORT_STRING, [file, k.text("JSON")])? == cells
+    }
+}
+fn check_10(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let (k, r) = (with_fault(fault), std.rand.seeded(3))
+    for _ in 0..400u64 {
+        let (text, part) = (random_text(mut r, "aab", 14), random_text(mut r, "aab", 3))
+        if part.is_empty() { continue }
+        let (x, p) = (k.text(text), k.text(part))
+        assert k.value_for(STRING_COUNT, [x, p])? == k.whole(text.count(part).to_i64())
+        assert k.value_for(STRING_CONTAINS_Q, [x, p])? == truth(text.contains(part))
+        assert k.value_for(STRING_REPLACE, [x, k.make(RULE, [p, k.text("c")])])? == k.text(text.replace(part, "c"))
+        // The same letter by letter, as a repetition and with a name.
+        let t = k.evaluate(k.read("StringReplace(${quoted(text)},x:(\"a\"|\"b\").. :>x)")?)?
+        assert t == x
+    }
+}
+fn check_11(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let (k, r) = (with_fault(fault), std.rand.seeded(4))
+    for _ in 0..200u64 {
+        let all = [k.text(random_text(mut r, "abc", 7)) for _ in 0..3u64]
+        for name in [EDIT_DISTANCE, DAMERAU_LEVENSHTEIN_DISTANCE] {
+            let d = [[k.small(k.value_for(name, [a, b])?) ?? -1 for b in all] for a in all]
+            assert d[0][0] == 0 && d[0][1] == d[1][0] && d[0][2] <= d[0][1] + d[1][2] && (d[0][1] == 0) == (all[0] == all[1])
+        }
+        // What two texts have in common and the changes between them belong together: without changes of one letter into another it takes both lengths without twice what is common.
+        let common = k.text_of(k.value_for(LONGEST_COMMON_SEQUENCE, [all[0], all[1]])?).char_count().to_i64()
+        let (n, m) = (k.text_of(all[0]).char_count().to_i64(), k.text_of(all[1]).char_count().to_i64())
+        let changes = k.small(k.value_for(EDIT_DISTANCE, [all[0], all[1]])?) ?? -1
+        assert changes >= std.num.max(n, m) - common && changes <= n + m - 2 * common
+        // An alignment has both texts in it.
+        let laid = k.value_for(SEQUENCE_ALIGNMENT, [all[0], all[1]])?
+        let (a, b) = ("", "")
+        for part in k.args(laid) { if k.is_text(part) { a.push(k.text_of(part)); b.push(k.text_of(part)) } else { a.push(k.text_of(k.arg(part, 0))); b.push(k.text_of(k.arg(part, 1))) } }
+        assert a == k.text_of(all[0]) && b == k.text_of(all[1])
+    }
+}
+fn check_12(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (kind, wanted) in [("MD5", "900150983cd24fb0d6963f7d28e17f72"), ("SHA", "a9993e364706816aba3e25717850c26c9cd0d89d"), ("SHA256", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"), ("CRC32", "352441c2"), ("Adler32", "024d0127")
+        ("SHA3-256", "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"), ("SHA384", "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7")] {
+        assert "$kind ${k.full_text("Hash(\"abc\",\"$kind\",\"HexString\")")}" == "$kind \"$wanted\""
+    }
+}
+
+fn check_13(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        ("StringTake(\"abc\",2^63-1)", "StringTake(\"abc\", 9223372036854775807)"), ("StringTake(\"abc\",{-2^63,2})", "StringTake(\"abc\", List(-9223372036854775808, 2))"), ("StringRepeat(\"ab\",10^30)", "StringRepeat(\"ab\", 1000000000000000000000000000000)"), ("StringRepeat(\"ab\",10^12)", "given up: it gets too long")
+        ("StringMatchQ(\"ab\",Repeated(_,{3,2}))", "False"), ("StringCases(\"ab\",Repeated(\"ab\",{2,10^7}))", "given up: it gets too long"), ("StringCases(\"ab\",x^(2^63-1))", "StringCases(\"ab\", Power(x, 9223372036854775807))"), ("StringMatchQ(\"aab\",RegularExpression(\"(a\"))", "StringMatchQ(\"aab\", RegularExpression(\"(a\"))")
+        ("FromCharacterCode(55296)", "FromCharacterCode(55296)"), ("FromCharacterCode({-1,2^70})", "FromCharacterCode(List(-1, 1180591620717411303424))"), ("ByteArray({1,256})", "ByteArray(List(1, 256))"), ("BinaryDeserialize(ByteArray({56,58,102,200,200,200,1,67}))", "BinaryDeserialize(ByteArray(\"ODpmyMjIAUM=\"))")
+        ("Uncompress(\"1:abc\")", "Uncompress(\"1:abc\")"), ("ImportString(\"[1,2\",\"JSON\")", "$$Failed"), ("StringPadLeft(\"a\",10^12)", "given up: it gets too long"), ("IntegerString(5,1)", "IntegerString(5, 1)"), ("Read(InputStream(\"String\",7))", "Read(InputStream(\"String\", 7))"), ("StringSplit(7)", "StringSplit(7)")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+fn check_14(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [("StringMatchQ(StringRepeat(\"a\",5000),RegularExpression(\"(a+)+b\"))", "False"), ("StringMatchQ(StringRepeat(\"a\",5000),(\"a\"..)..~~\"b\")", "False"), ("StringCases(StringRepeat(\"a\",300),RegularExpression(\"(a*)*(a|aa)*b\"))", "List()"), ("StringMatchQ(StringRepeat(\"a\",300),RegularExpression(\"(?=(a*)*b)a*|(?!(a|aa)*c)(?<!(a*)*b)a*\"))", "True")] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+    k.set_limits(Limits.of_ms(200))
+    let start = std.perf.now_ns()
+    assert k.full_text("StringMatchQ(StringRepeat(\"a\",3000)<>\"b\",(x__~~y__~~x__)..)") == "given up: it takes too long"
+    assert std.perf.now_ns() - start < 5_000_000_000
+}
+fn check_15(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    for rule in ["StringCases(\"a\",x_/;f(n+1))", "StringCases(\"a\",x_:>f(n+1))", "StringReplace(\"a\",\"a\":>f(n+1))", "StringMatchQ(\"a\",_?(f(n+1)&))", "StringSplit(\"ba\",\"a\":>f(n+1))", "StringCases(\"a\",RegularExpression(\"a\"):>f(n+1))"
+        "StringCases(\"a\",Repeated(\"a\",f(n+1)))", "TemplateApply(\"<* f(1) *>\")", "TemplateApply(TemplateObject({TemplateExpression(f(n+1))}))", "TemplateApply(TemplateObject({TemplateSlot(1)},InsertionFunction->f),{n+1})", "ImportString(\"f(1)\",\"WL\")"] {
+        let k = with_fault(fault)
+        let _ = k.full_text("f(n_):=$rule")
+        assert "$rule: ${k.full_text("f(1)")}" == "$rule: given up: it needs itself too often"
+        assert k.full_text("StringLength(\"abc\")") == "3"
+    }
+    for text in ["StringPosition(StringRepeat(\"ab\",3000),__,Overlaps->All)", "StringCases(StringRepeat(\"ab\",3000),__,Overlaps->All)", "s=\"ab\";Do(s=s<>s,{i,60})", "CharacterCounts(StringJoin(Table(FromCharacterCode(i),{i,300,9000})),4000)", "Do(StringToStream(StringRepeat(\"ab\",10^6)),{10^4})"] {
+        let k = with_fault(fault, Limits { expressions: 200_000 })
+        assert "$text ${k.full_text(text).starts_with("given up: it ")}" == "$text true"
+    }
+}
+
+fn check_16(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        ("ToCharacterCode(\"\\[Alpha]\\:03b2\\.41\\101\\n\\\"\\|01f601\")", "List(945, 946, 65, 65, 10, 34, 128513)"), ("\"\\[NoSuchLetter]\"", "unreadable: nobody knows a character of this name"), ("Hold(a~~b~~c)", "Hold(StringExpression(a, b, c))"), ("\"a\"~~\"b\"", "\"ab\"")
+        ("<|a->1,b->2|>", "Association(Rule(a, 1), Rule(b, 2))"), ("{<||>,<|a:>1|>}", "List(Association(), Association(RuleDelayed(a, 1)))"), ("a<|b->1", "unreadable: |> is missing")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+    for text in ["a~~b_~~c..", "(a~~b)|c", "{a,b}~~x"] { let t = k.read("Hold($text)")?; assert k.read(k.write(t))? == t }
+}
+fn check_17(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        ("StringPadLeft(\"abc\",9,\"xy\")", "\"yxyxyxabc\""), ("StringPadRight(\"abcd\",9,\"xyz\")", "\"abcdyzxyz\""), ("StringPosition(\"ab\",___,Overlaps->All)", "List(List(1, 2), List(1, 1), List(1, 0), List(2, 2), List(2, 1), List(3, 2))")
+        // The second round has to be there even if the first one has taken nothing, as in Python.
+        ("StringCases(\"bba\",RegularExpression(\"((a)*.{0,2}?){2}(?<!b)\"):>{\"$$0\",\"$$1\",\"$$2\"})", "List(List(\"\", \"\", \"\"), List(\"ba\", \"ba\", \"\"), List(\"\", \"\", \"\"))")
+        ("ExportString({\"a\"->1,b->{}},\"JSON\")", "\"{\"a\":1,\"b\":[]}\""), ("ExportString(<|\"a\"->{1.5,Null}|>,\"RawJSON\")", "\"{\"a\":[1.5,null]}\""), ("ImportString(\"{\\\"a\\\":[1,{}]}\",\"RawJSON\")", "Association(Rule(\"a\", List(1, Association())))"), ("ImportString(\"{\\\"a\\\":[1,{}]}\",\"JSON\")", "List(Rule(\"a\", List(1, List())))")
+        ("TemplateApply(\"`1`-`a`\",{5,<|1->7,\"a\"->8|>})", "\"5-8\""), ("TemplateApply(\"`1`\",<|1->7|>)", "\"7\""), ("TemplateApply(StringTemplate(\"`u`-`v`\",<|\"u\"->1|>),<|\"u\"->2,\"v\"->3|>)", "\"1-3\"")
+        ("CharacterCounts(\"apple\")", "Association(Rule(\"p\", 2), Rule(\"e\", 1), Rule(\"l\", 1), Rule(\"a\", 1))"), ("CharacterCounts(\"pepper\",2)", "Association(Rule(\"pe\", 2), Rule(\"ep\", 1), Rule(\"pp\", 1), Rule(\"er\", 1))"), ("LetterCounts(\"aA-b\",IgnoreCase->True)", "Association(Rule(\"a\", 2), Rule(\"b\", 1))")
+        ("TemplateApply(StringTemplate(\"`1`-`0`\"),<|\"x\"->7|>)", "\"<|x -> 7|>-List\""), ("StringTemplate(\"`1`\")[<|1->\"u\"|>]", "\"<|1 -> u|>\""), ("TextString(<|u->1,v->{2,3}|>)", "\"<|u -> 1, v -> {2, 3}|>\""), ("TextString(<|u->1|>,AssociationFormat->{\"[\",\",\",\"]\",\"=\"})", "\"[u=1]\"")
+        ("ExportString({2.5`30,-0.05`3,120.`5,1.5`20*10^40},\"JSON\")", "\"[2.50000000000000000000000000000,-0.0500,120.00,1.5e40]\""), ("Normal(NumericArray(ByteArray({0,255})))", "List(0, 255)"), ("ImportString(\"\\\"a \\\"\\\"b\\\"\\\"\\\",2\",\"CSV\")", "List(List(\"a \"b\"\", 2))")
+        ("RawUncompress(RawCompress(ByteArray(Range(200))))===ByteArray(Range(200))", "True"), ("ImportByteArray(ExportByteArray({\"é\",1},\"JSON\"),\"JSON\")", "List(\"é\", 1)"), ("Normal(ExportByteArray(\"é\",\"Text\"))", "List(195, 169)")
+        ("ImportByteArray(ExportByteArray({x,\"é\"}))", "\"[\"List\",\"x\",\"'é'\"]\""), ("ImportByteArray(ExportByteArray({x,\"é\"}),\"ExpressionJSON\")", "List(x, \"é\")"), ("ImportByteArray(ExportByteArray(x^2,\"WXF\"),\"WXF\")", "Power(x, 2)")
+        ("URLParse(\"http://me@a.org:80/b%20c/d?x=1&y#z\")", "Association(Rule(\"Scheme\", \"http\"), Rule(\"User\", \"me\"), Rule(\"Domain\", \"a.org\"), Rule(\"Port\", 80), Rule(\"Path\", List(\"\", \"b c\", \"d\")), Rule(\"Query\", List(Rule(\"x\", \"1\"), Rule(\"y\", None))), Rule(\"Fragment\", \"z\"))")
+        ("URLBuild(<|\"Scheme\"->\"http\",\"Domain\"->\"a.org\",\"Port\"->80,\"Path\"->{\"b\",\"c\"},\"Query\"->{\"x\"->{1,True}}|>)", "\"http://a.org:80/b/c?x=1&x=true\""), ("URLDecode(\"%E2%82%AC+%zz\")", "\"%E2%82%AC+%zz\""), ("URLDecode(URLEncode(\"€ 😀&*~\"))", "\"€ 😀&*~\"")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+fn check_18(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    let looks = k.make(REGULAR_EXPRESSION, [k.text("(?:a|b)*(?<=^(?:a|b)*(?<=^(?:a|b)*(?=c)))")])
+    for (most, found) in [(100u64, false), (1000, true)] {
+        let .Some(s) = k.search_for(looks, Reading {}, ONE)? else { continue }
+        s.most_ways = most
+        let there = try k.find_next(mut s, characters_in("${"ab".repeat(30)}c"), 0)
+        assert "$most ${there is .Ok(true)} ${s.ways_outside == 0 || !found}" == "$most $found true"
+    }
+}
+fn check_19(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        ("StringCases(\"ab\",x:(\"a\"~~x_):>x)", "List(\"ab\")"), ("StringRiffle({f(\"Global`a\",\"\\\\[FormalA]\"),{\"Global`b\"}})", "\"f(Global`a,\\[FormalA]) {Global`b}\""), ("StringForm(\"`1`\",{\"Global`x\"})", "\"{Global`x}\"")
+        ("{StringSplit(\"a,b,,\",\",\",-1),StringSplit(\"a,b\",\",\",2,3)}", "List(List(\"a\", \"b\", \"\", \"\"), StringSplit(\"a,b\", \",\", 2, 3))"), ("StringCases(\"a‿b＿c d\",WordCharacter..)", "List(\"a‿b＿c\", \"d\")")
+        ("{FileNameJoin({\"a\",\"\"}),FileNameJoin({\"\",\"a\"}),FileNameJoin({\"\"}),FileNameJoin({\"a\",\"\",\"b\"}),ToFileName({\"a\",\"\"}),ToFileName({\"a\"},\"\")}", "List(\"a/\", \"/a\", \"\", \"a/b\", \"a/\", \"a\")")
+        ("{SyntaxLength(\"a+(*b\"),SyntaxLength(\"(*b\"),SyntaxLength(\" (*b\"),SyntaxLength(\"a+\")}", "List(3, 3, 4, 4)"), ("CharacterName({97,\"b\"})", "List(\"LatinSmallLetterA\", \"LatinSmallLetterB\")"), ("{Precedence(Xor),Precedence(Nand),Precedence(TagSet)}", "List(215.0`, 215.0`, 670.0`)")
+        ("BinarySerialize(x,PerformanceGoal->\"Size\",PerformanceGoal->Automatic)===BinarySerialize(x)", "True"), ("AlphabeticOrder(\"German\")[\"a\"]", "AlphabeticOrder(\"German\")[\"a\"]")
+        ("Map(ImportString(#,\"JSON\")&,{\"[0,-0.5,1e2,10]\",\"01\",\"+1\",\".5\",\"1.\",\"1e\",\"-\",\"[1,]\"})", "List(List(0, -0.5`, 100.0`, 10), $$Failed, $$Failed, $$Failed, $$Failed, $$Failed, $$Failed, $$Failed)"), ("SequenceAlignment({\"A\",\"b\"},{\"a\",\"C\"},IgnoreCase->True)", "List(List(\"A\"), List(List(\"b\"), List(\"C\")))")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+fn check_20(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        ("TemplateApply(\"<* 1+1 and `1`\",{5})", "\"<* 1+1 and 5\""), ("RemoveDiacritics(\"éé\")", "\"ee\""), ("ImportString(\"1,x\\r\\n2,y\\r\\n\",\"CSV\")==={{1,\"x\"},{2,\"y\"}}", "True"), ("StringReplace(\"abc\",RegularExpression(\"b\")->\"$$$$1$$0\")", "\"a$$1bc\"")
+        ("Capitalize(\"what it is made of\",\"TitleCase\")", "\"What It Is Made Of\""), ("Head(BinaryDeserialize(ByteArray(Join(Normal(BinarySerialize(7)),{0}))))", "BinaryDeserialize"), ("URLBuild(\"http://a.b/c#d\",{\"x\"->1})", "\"http://a.b/c?x=1#d\""), ("StringForm(\"`` `1` `` `2` ``\",\"a\",\"b\",\"c\")", "\"a a b b c\""), ("StringPosition(\"aAa\",\"a\",IgnoreCase->True,IgnoreCase->False)", "List(List(1, 1), List(2, 2), List(3, 3))"), ("StringPosition(\"aAa\",\"a\",{IgnoreCase->True,IgnoreCase->False})", "List(List(1, 1), List(2, 2), List(3, 3))")
+        ("ImportString(\"\\\",a\\\",\\\"b\\\"\\\",\\\"\\n\",\"CSV\")", "List(List(\",a\", \"b\",\"))"), ("ImportString(\"5\\\" pipe,7\\r\\\"x\\\"y\\\",\\\"\\\"\\n\\n ,z\",\"CSV\")", "List(List(\"5\" pipe\", 7), List(\"xy\"\", \"\"), List(\" \", \"z\"))"), ("ToCharacterCode(ImportString(\"\\\"\\\\ud83d\\\\ude00\\\\ud83d \\\\ude00\\\\ud83d\\\\n\\\\ud83d\\\\u0041\\\"\",\"RawJSON\"))", "List(128512, 65533, 32, 65533, 65533, 10, 65533, 65)")
+        ("s=StringToStream(\"ab12cd34ef\");{ReadString(s,DigitCharacter..),StreamPosition(s),ReadString(s,DigitCharacter..),ReadString(s)}", "List(\"ab\", 4, \"cd\", \"ef\")"), ("t=StringToStream(\"abc\");{SetStreamPosition(t,2),SetStreamPosition(t,7),SetStreamPosition(t,-1),SetStreamPosition(t,-4),SetStreamPosition(t,Infinity),SetStreamPosition(t,0)}", "List(2, 2, 2, 2, 3, 0)"), ("ReadList(StringToStream(\"1. .5 +3 -2e3 1*^2 2.5*^-1 7e\"),Number)", "List(1.0`, 0.5`, 3, -2000.0`, 100.0`, 0.25`, 7, $$Failed)")
+        ("ReadList(StringToStream(StringRepeat(\"1\",5000)),Number)=={(10^5000-1)/9}", "True"), ("ReadList(StringToStream(\",\\na,b\\n \\n,,\"),Word,WordSeparators->{\",\"},RecordLists->True)", "List(List(), List(\"a\", \"b\"), List())"), ("ReadList(StringToStream(\"a\\r\\n\"),Word,WordSeparators->\"\\r\",NullWords->True)", "List(\"a\")"), ("ReadList(StringToStream(\"a \\n  \\nb\"),Word,NullWords->True,RecordLists->True)", "List(List(\"a\", \"\"), List(\"b\"))"), ("{Head(ReadList(StringToStream(\"a b\"),Word,1,RecordLists->True)),ReadLine(StringToStream(\"a b\\nc\"),TimeConstraint->10),Streams(x)}", "List(ReadList, \"a b\", Streams(x))")
+        ("{Map(f,ByteArray({1,2})),Apply(Plus,ByteArray({1,2})),Join(ByteArray({1}),ByteArray({2}))}", "List(ByteArray(\"AQI=\"), ByteArray(\"AQI=\"), ByteArray(\"AQI=\"))"), ("{NumericArrayQ(Uncompress(\"1:eNpTTMoPSmNiYGAo5gESfqW5qUWZyY5FRYmVEFEWIOGTWVwSzAxkJCYlZ+owMjAEcwA5nnklqempRRYA8VsO7A==\")),NumericArrayQ(BinaryDeserialize(ByteArray({56,58,194,35,1,1,0,0,0,0,0,0,240,127})))}", "List(False, False)"), ("Dimensions({{1,2},SparseArray({3,4}),NumericArray({5,6},\"Integer32\")})", "List(3, 2)"), ("Sort(NumericArray({3,1,2}))", "Sort(NumericArray(List(3, 1, 2), \"UnsignedInteger8\"))"), ("{ByteArray({1,2}),\"AQI=\"}/.\"AQI=\"->5", "List(ByteArray(\"AQI=\"), 5)")
+        ("{AtomQ(ByteArray({1})),Depth(NumericArray({1})),FreeQ(ByteArray({1}),\"AQ==\"),Cases({ByteArray({1})},_String,Infinity),MatchQ(ByteArray({1}),_ByteArray)}", "List(True, 1, True, List(), True)"), ("ToExpression(ToString(InputForm(NumericArray({1.5,2},\"Real32\"))))===NumericArray({1.5,2},\"Real32\")", "True")
+        ("{Length(NumericArray(x,\"Integer8\")),Length(ByteArray(x)),Length(NumericArray({7},\"Integer8\")),Length(ByteArray({7,8}))}", "List(2, 1, 1, 2)"), ("{URLBuild(URL(\"http://a\"),{\"b\"->1}),URLBuild(\"http://a?&&b\"),TextString(URL(\"http://a\"))}", "List(\"http://a?b=1\", \"http://a?&&b\", \"http://a\")")
+        ("SequenceAlignment(\"axa\",\"a\",Method->\"Local\")", "List(List(\"ax\", \"\"), \"a\")"), ("ReadList(StringToStream(\"1 2\\n  \\n3\"),Number,RecordLists->True)", "List(List(1, 2), List(3))"), ("FindList(StringToStream(\"ab\\nb\\nbc\"),\"b\",2)", "List(\"ab\", \"b\")")
+        ("StringLength(Snippet(StringRepeat(\"a\",90)))", "80"), ("StringSplit(InsertLinebreaks(\"abcdefghi jk\",4),\"\\n\")", "List(\"abcd\", \"efgh\", \"i jk\")"), ("Normal(NumericArray({1.7,2.5,-1.7},\"Integer8\",\"ClipAndRound\"))", "List(2, 2, -2)")
+        ("BinaryDeserialize(BinarySerialize({NumericArray({1.5+I,2.0},\"ComplexReal32\"),7}))==={NumericArray({1.5+I,2.0},\"ComplexReal32\"),7}", "True")
+        ("Uncompress(Compress(Table(NumericArray({1},\"Integer8\"),{600})))===Table(NumericArray({1},\"Integer8\"),{600})", "True")
+        ("{Check(StringCases(5,\"a\"),7),Check(StringTrim(5),7),Check(StringPadLeft({5},3),7)}", "List(StringCases(5, \"a\"), StringTrim(5), StringPadLeft(List(5), 3))"), ("{Check(StringReplace(5,\"a\"->1),7),Check(StringTrim({5}),7),Check(StringPadLeft(5,3),7),Check(BaseEncode(ByteArray({1}),x),7),Check(BinarySerialize(1,PerformanceGoal->\"x\"),7)}", "List(7, 7, 7, 7, 7)")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+fn check_21(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        // Before they had lost their entries, and all of them had the same hash.
+        ("Uncompress(Compress({SparseArray({1,0,2})}))=={SparseArray({1,0,2})}", "True"), ("Uncompress(Compress(SparseArray({},{3,4})))===SparseArray({},{3,4})", "True"), ("Hash({SparseArray({1,0})},\"MD5\")==Hash({SparseArray({0,1})},\"MD5\")", "False"), ("Hash({SparseArray({1,0})})==Hash({SparseArray({0,1})})", "False")
+        ("ImportString(ExportString({SparseArray({1,0,2})},\"ExpressionJSON\"),\"ExpressionJSON\")==={SparseArray({1,0,2})}", "True"), ("{TextString({SparseArray({1,0}),a`b`c,ByteArray({1})}),TextString(SparseArray({1,0}))}", "List(\"{…, c, …}\", \"…\")")
+        ("Normal(BinarySerialize(a`b))", "List(56, 58, 115, 3, 97, 96, 98)"), ("Normal(BinarySerialize(SparseArray({0,7})))", "List(56, 58, 102, 4, 115, 11, 83, 112, 97, 114, 115, 101, 65, 114, 114, 97, 121, 115, 9, 65, 117, 116, 111, 109, 97, 116, 105, 99, 193, 0, 1, 1, 2, 67, 0, 102, 3, 115, 4, 76, 105, 115, 116, 67, 1, 102, 2, 115, 4, 76, 105, 115, 116, 193, 0, 1, 2, 0, 1, 193, 0, 2, 1, 1, 2, 193, 0, 1, 1, 7)")
+        ("Normal(BinarySerialize(NumericArray({-2,300},\"Integer16\")))", "List(56, 58, 194, 1, 1, 2, 254, 255, 44, 1)"), ("{ToString(ByteArray({1,2})),ToString(NumericArray({{1.5},{2.5}})),TextString(NumericArray({1,2}))}", "List(\"ByteArray[2 Bytes]\", \"NumericArray(Type: Real64 Dimensions: {2,1})\", \"NumericArray(Type: UnsignedInteger8 Dimensions: {2})\")")
+        ("Map(NumericArrayType,{NumericArray({1,255}),NumericArray({-1,255}),NumericArray({2^64-1}),NumericArray({-2^63}),NumericArray({1.0,I/2}),NumericArray({1,1/2})})", "List(\"UnsignedInteger8\", \"Integer16\", \"UnsignedInteger64\", \"Integer64\", \"ComplexReal64\", NumericArrayType(NumericArray(List(1, Rational(1,2)))))")
+        ("Map(Normal,{NumericArray({1.7,-70000},\"Integer16\",\"ClipAndCoerce\"),NumericArray({-3,300.5},\"UnsignedInteger8\",\"ClipAndRound\"),NumericArray(ByteArray({1,2}),\"Real64\"),NumericArray({0.1},\"Real32\")})", "List(List(1, -32768), List(0, 255), List(1.0`, 2.0`), List(0.10000000149011612`))")
+        ("Map(NumericArrayQ,{NumericArray({1.0,1/3}),NumericArray({{1,2},{3}}),NumericArray({2^64}),NumericArray({300},\"Integer8\"),NumericArray({10^39},\"Real32\"),NumericArray({x}),NumericArray(SparseArray({0,1}))})", "List(False, False, False, False, False, False, True)")
+        ("b=NumericArray({{5,6,7},{8,9,10}},\"Integer8\");{b[[2,3]],b[[0]],Total(b),Dimensions(b),Max(b),Normal(Transpose(b)),Normal(First(b)),Head(Rest(b)),Normal(Join(b,NumericArray({{300,0,0}})))}", "List(10, NumericArray, List(13, 15, 17), List(2, 3), 10, List(List(5, 8), List(6, 9), List(7, 10)), List(5, 6, 7), NumericArray, List(List(5, 6, 7), List(8, 9, 10), List(300, 0, 0)))")
+        ("Check(NumericArray({5,6},\"Integer32\")[[-3]],gone)", "gone")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+fn check_22(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        // A Roman numeral, a letter in a circle and a mark spell words, but are no letters.
+        ("Map(LetterQ,{\"é中ª\",\"Ⅷ\",\"Ⓐ\",\"ि\"})", "List(True, False, False, False)"), ("StringCases(\"aⅧⒶि1_‿\",RegularExpression(\"\\\\w\"))", "List(\"a\", \"Ⅷ\", \"Ⓐ\", \"ि\", \"1\", \"_\", \"‿\")"), ("StringCases(\"AⅧⒶǅ\",RegularExpression(\"\\\\p{Lu}\"))", "List(\"A\")"), ("StringCases(\"AⅧⒶǅ\",RegularExpression(\"\\\\p{Upper}\"))", "List(\"A\", \"Ⅷ\", \"Ⓐ\")")
+        ("StringCases(\"aⅷʰ\",RegularExpression(\"\\\\p{Ll}\"))", "List(\"a\")"), ("StringCases(\"1½ᛮⅧx\",RegularExpression(\"\\\\p{N}\"))", "List(\"1\", \"½\", \"ᛮ\", \"Ⅷ\")"), ("StringCases(\"\\t \\:00a0\",RegularExpression(\"\\\\p{Z}\"))", "List(\" \", \"\u{a0}\")")
+        ("{ToUpperCase(\"ßﬁx\"),ToUpperCase(\"ŉ\"),ToLowerCase(\"ΟΔΟΣ Σ ΑΣΑ\"),ToLowerCase(\"İI\")}", "List(\"SSFIX\", \"ʼN\", \"οδος σ ασα\", \"i̇i\")")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+fn check_23(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        ("{\"chata\",\"cena\",\"hora\",\"čaj\",\"ídel\",\"idea\",\"ihned\"},\"Czech\"", "{cena,čaj,hora,chata,idea,ídel,ihned}"), ("{\"csak\",\"cz\",\"dzsem\",\"dz\",\"gyár\",\"gzz\"},\"Hungarian\"", "{cz,csak,dz,dzsem,gzz,gyár}"), ("{\"ijs\",\"yoga\",\"ik\",\"il\"},\"Dutch\"", "{ijs,ik,il,yoga}")
+        ("{\"Aarhus\",\"Zürich\",\"Åse\",\"Ærø\",\"Øst\",\"ab\"},\"Danish\"", "{ab,Zürich,Ærø,Øst,Aarhus,Åse}"), ("{\"Straße\",\"Strasse\",\"Strand\",\"Strat\",\"ä\",\"a\",\"b\"},\"German\"", "{a,ä,b,Strand,Strasse,Straße,Strat}")
+        ("{\"a-b\",\"äb\",\"a b\",\"Ab\",\"aB\",\"ab\",\"abc\",\"a1\",\"1a\",\"я\",\"\"}", "{,1a,a1,ab,aB,Ab,a b,äb,a-b,abc,я}"), ("{\"ёлка\",\"ель\",\"ежа\",\"жук\"},\"Russian\"", "{ежа,ёлка,ель,жук}"), ("{\"z\",\"ñ\",\"n\",\"nz\",\"o\"},\"Spanish\"", "{n,nz,ñ,o,z}"), ("{\"Iz\",\"ia\",\"ıb\",\"h\"},\"Turkish\"", "{h,ıb,Iz,ia}"), ("{\"ya\",\"ib\",\"j\"},\"Lithuanian\"", "{ya,ib,j}")
+    ] { assert "$text ${k.bare_value("AlphabeticSort($text)")}" == "$text $wanted" }
+    assert k.bare_value("{AlphabeticOrder(\"chata\",\"hora\",\"Czech\"),AlphabeticOrder(\"a b\",\"ab\"),AlphabeticOrder(\"é\",\"é\")}") == "{-1,-1,0}"
+}
+fn check_24(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    for text in ["RemoveDiacritics(StringRepeat(\"中\",600000))", "AlphabeticSort(Table(StringJoin(StringRepeat(\"中a\",500),ToString(i)),{i,600}))", "StringReplacePart(StringRepeat(\"ab\",50000),\"x\",Table({i,i},{i,50000}))", "StringTemplate(StringRepeat(\"<*\",200000))"] {
+        let (k, start) = (with_fault(fault), std.perf.now_ns())
+        k.set_limits(Limits.of_ms(1000))
+        let _ = k.full_text(text)
+        assert "$text ${(std.perf.now_ns() - start) / 4_000_000_000}" == "$text 0"
+    }
+}
+fn check_25(fault: u32) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, Unreadable, GivenUp } {
+    let k = with_fault(fault)
+    for (text, wanted) in [
+        ("Select({\"ab\",\"cd\"},StringStartsQ(\"a\"))", "List(\"ab\")"), ("Map(StringReplace(\"a\"->\"b\"),{\"aa\",\"ca\"})", "List(\"bb\", \"cb\")"), ("StringContainsQ(\"B\",IgnoreCase->True)[\"abc\"]", "True"), ("StringTemplate(\"`1`!\")[5]", "\"5!\"")
+        ("AlphabeticOrder(\"German\")[\"z\",\"ä\"]", "-1"), ("{Length(#),#[[2]],First(#),Last(#),Total(#),Max(#),Normal(#)}&(ByteArray({5,7,1}))", "List(3, 7, 5, 1, 13, 7, List(5, 7, 1))"), ("Take(ByteArray({5,7,1}),2)===ByteArray({5,7})", "True")
+        ("Normal(Join(ByteArray({1}),ByteArray({2,3})))", "List(1, 2, 3)"), ("First(ByteArray({}))", "First(ByteArray(\"\"))"), ("StringCases(\"aA\",\"a\",{IgnoreCase->True})", "List(\"a\", \"A\")")
+    ] { assert "$text is ${k.full_text(text)}" == "$text is $wanted" }
+}
+
+fn with_fault(fault: u32, limits: Limits = Limits {}) -> Kernel { let k = Kernel.new(limits); k.fault = fault; k }
+test "F0 C1" { provide { std.sys.SystemFs } { check_1(0)? } }
+test "F0 C2" { provide { std.sys.SystemFs } { check_2(0)? } }
+test "F0 C3" { provide { std.sys.SystemFs } { check_3(0)? } }
+test "F0 C4" { provide { std.sys.SystemFs } { check_4(0)? } }
+test "F0 C5" { provide { std.sys.SystemFs } { check_5(0)? } }
+test "F0 C7" { provide { std.sys.SystemFs } { check_7(0)? } }
+test "F0 C8" { provide { std.sys.SystemFs } { check_8(0)? } }
+test "F0 C9" { provide { std.sys.SystemFs } { check_9(0)? } }
+test "F0 C10" { provide { std.sys.SystemFs } { check_10(0)? } }
+test "F0 C11" { provide { std.sys.SystemFs } { check_11(0)? } }
+test "F0 C12" { provide { std.sys.SystemFs } { check_12(0)? } }
+test "F0 C13" { provide { std.sys.SystemFs } { check_13(0)? } }
+test "F0 C16" { provide { std.sys.SystemFs } { check_16(0)? } }
+test "F0 C17" { provide { std.sys.SystemFs } { check_17(0)? } }
+test "F0 C19" { provide { std.sys.SystemFs } { check_19(0)? } }
+test "F0 C20" { provide { std.sys.SystemFs } { check_20(0)? } }
+test "F0 C21" { provide { std.sys.SystemFs } { check_21(0)? } }
+test "F0 C22" { provide { std.sys.SystemFs } { check_22(0)? } }
+test "F0 C23" { provide { std.sys.SystemFs } { check_23(0)? } }
+test "F0 C25" { provide { std.sys.SystemFs } { check_25(0)? } }
+test "F1 C1" { provide { std.sys.SystemFs } { check_1(1)? } }
+test "F1 C2" { provide { std.sys.SystemFs } { check_2(1)? } }
+test "F1 C3" { provide { std.sys.SystemFs } { check_3(1)? } }
+test "F1 C4" { provide { std.sys.SystemFs } { check_4(1)? } }
+test "F1 C5" { provide { std.sys.SystemFs } { check_5(1)? } }
+test "F1 C7" { provide { std.sys.SystemFs } { check_7(1)? } }
+test "F1 C8" { provide { std.sys.SystemFs } { check_8(1)? } }
+test "F1 C9" { provide { std.sys.SystemFs } { check_9(1)? } }
+test "F1 C10" { provide { std.sys.SystemFs } { check_10(1)? } }
+test "F1 C11" { provide { std.sys.SystemFs } { check_11(1)? } }
+test "F1 C12" { provide { std.sys.SystemFs } { check_12(1)? } }
+test "F1 C13" { provide { std.sys.SystemFs } { check_13(1)? } }
+test "F1 C16" { provide { std.sys.SystemFs } { check_16(1)? } }
+test "F1 C17" { provide { std.sys.SystemFs } { check_17(1)? } }
+test "F1 C19" { provide { std.sys.SystemFs } { check_19(1)? } }
+test "F1 C20" { provide { std.sys.SystemFs } { check_20(1)? } }
+test "F1 C21" { provide { std.sys.SystemFs } { check_21(1)? } }
+test "F1 C22" { provide { std.sys.SystemFs } { check_22(1)? } }
+test "F1 C23" { provide { std.sys.SystemFs } { check_23(1)? } }
+test "F1 C25" { provide { std.sys.SystemFs } { check_25(1)? } }
+test "F2 C1" { provide { std.sys.SystemFs } { check_1(2)? } }
+test "F2 C2" { provide { std.sys.SystemFs } { check_2(2)? } }
+test "F2 C3" { provide { std.sys.SystemFs } { check_3(2)? } }
+test "F2 C4" { provide { std.sys.SystemFs } { check_4(2)? } }
+test "F2 C5" { provide { std.sys.SystemFs } { check_5(2)? } }
+test "F2 C7" { provide { std.sys.SystemFs } { check_7(2)? } }
+test "F2 C8" { provide { std.sys.SystemFs } { check_8(2)? } }
+test "F2 C9" { provide { std.sys.SystemFs } { check_9(2)? } }
+test "F2 C10" { provide { std.sys.SystemFs } { check_10(2)? } }
+test "F2 C11" { provide { std.sys.SystemFs } { check_11(2)? } }
+test "F2 C12" { provide { std.sys.SystemFs } { check_12(2)? } }
+test "F2 C13" { provide { std.sys.SystemFs } { check_13(2)? } }
+test "F2 C16" { provide { std.sys.SystemFs } { check_16(2)? } }
+test "F2 C17" { provide { std.sys.SystemFs } { check_17(2)? } }
+test "F2 C19" { provide { std.sys.SystemFs } { check_19(2)? } }
+test "F2 C20" { provide { std.sys.SystemFs } { check_20(2)? } }
+test "F2 C21" { provide { std.sys.SystemFs } { check_21(2)? } }
+test "F2 C22" { provide { std.sys.SystemFs } { check_22(2)? } }
+test "F2 C23" { provide { std.sys.SystemFs } { check_23(2)? } }
+test "F2 C25" { provide { std.sys.SystemFs } { check_25(2)? } }
+test "F3 C1" { provide { std.sys.SystemFs } { check_1(3)? } }
+test "F3 C2" { provide { std.sys.SystemFs } { check_2(3)? } }
+test "F3 C3" { provide { std.sys.SystemFs } { check_3(3)? } }
+test "F3 C4" { provide { std.sys.SystemFs } { check_4(3)? } }
+test "F3 C5" { provide { std.sys.SystemFs } { check_5(3)? } }
+test "F3 C7" { provide { std.sys.SystemFs } { check_7(3)? } }
+test "F3 C8" { provide { std.sys.SystemFs } { check_8(3)? } }
+test "F3 C9" { provide { std.sys.SystemFs } { check_9(3)? } }
+test "F3 C10" { provide { std.sys.SystemFs } { check_10(3)? } }
+test "F3 C11" { provide { std.sys.SystemFs } { check_11(3)? } }
+test "F3 C12" { provide { std.sys.SystemFs } { check_12(3)? } }
+test "F3 C13" { provide { std.sys.SystemFs } { check_13(3)? } }
+test "F3 C16" { provide { std.sys.SystemFs } { check_16(3)? } }
+test "F3 C17" { provide { std.sys.SystemFs } { check_17(3)? } }
+test "F3 C19" { provide { std.sys.SystemFs } { check_19(3)? } }
+test "F3 C20" { provide { std.sys.SystemFs } { check_20(3)? } }
+test "F3 C21" { provide { std.sys.SystemFs } { check_21(3)? } }
+test "F3 C22" { provide { std.sys.SystemFs } { check_22(3)? } }
+test "F3 C23" { provide { std.sys.SystemFs } { check_23(3)? } }
+test "F3 C25" { provide { std.sys.SystemFs } { check_25(3)? } }
+test "F4 C1" { provide { std.sys.SystemFs } { check_1(4)? } }
+test "F4 C2" { provide { std.sys.SystemFs } { check_2(4)? } }
+test "F4 C3" { provide { std.sys.SystemFs } { check_3(4)? } }
+test "F4 C4" { provide { std.sys.SystemFs } { check_4(4)? } }
+test "F4 C5" { provide { std.sys.SystemFs } { check_5(4)? } }
+test "F4 C7" { provide { std.sys.SystemFs } { check_7(4)? } }
+test "F4 C8" { provide { std.sys.SystemFs } { check_8(4)? } }
+test "F4 C9" { provide { std.sys.SystemFs } { check_9(4)? } }
+test "F4 C10" { provide { std.sys.SystemFs } { check_10(4)? } }
+test "F4 C11" { provide { std.sys.SystemFs } { check_11(4)? } }
+test "F4 C12" { provide { std.sys.SystemFs } { check_12(4)? } }
+test "F4 C13" { provide { std.sys.SystemFs } { check_13(4)? } }
+test "F4 C16" { provide { std.sys.SystemFs } { check_16(4)? } }
+test "F4 C17" { provide { std.sys.SystemFs } { check_17(4)? } }
+test "F4 C19" { provide { std.sys.SystemFs } { check_19(4)? } }
+test "F4 C20" { provide { std.sys.SystemFs } { check_20(4)? } }
+test "F4 C21" { provide { std.sys.SystemFs } { check_21(4)? } }
+test "F4 C22" { provide { std.sys.SystemFs } { check_22(4)? } }
+test "F4 C23" { provide { std.sys.SystemFs } { check_23(4)? } }
+test "F4 C25" { provide { std.sys.SystemFs } { check_25(4)? } }
+test "F5 C1" { provide { std.sys.SystemFs } { check_1(5)? } }
+test "F5 C2" { provide { std.sys.SystemFs } { check_2(5)? } }
+test "F5 C3" { provide { std.sys.SystemFs } { check_3(5)? } }
+test "F5 C4" { provide { std.sys.SystemFs } { check_4(5)? } }
+test "F5 C5" { provide { std.sys.SystemFs } { check_5(5)? } }
+test "F5 C7" { provide { std.sys.SystemFs } { check_7(5)? } }
+test "F5 C8" { provide { std.sys.SystemFs } { check_8(5)? } }
+test "F5 C9" { provide { std.sys.SystemFs } { check_9(5)? } }
+test "F5 C10" { provide { std.sys.SystemFs } { check_10(5)? } }
+test "F5 C11" { provide { std.sys.SystemFs } { check_11(5)? } }
+test "F5 C12" { provide { std.sys.SystemFs } { check_12(5)? } }
+test "F5 C13" { provide { std.sys.SystemFs } { check_13(5)? } }
+test "F5 C16" { provide { std.sys.SystemFs } { check_16(5)? } }
+test "F5 C17" { provide { std.sys.SystemFs } { check_17(5)? } }
+test "F5 C19" { provide { std.sys.SystemFs } { check_19(5)? } }
+test "F5 C20" { provide { std.sys.SystemFs } { check_20(5)? } }
+test "F5 C21" { provide { std.sys.SystemFs } { check_21(5)? } }
+test "F5 C22" { provide { std.sys.SystemFs } { check_22(5)? } }
+test "F5 C23" { provide { std.sys.SystemFs } { check_23(5)? } }
+test "F5 C25" { provide { std.sys.SystemFs } { check_25(5)? } }
+test "F6 C1" { provide { std.sys.SystemFs } { check_1(6)? } }
+test "F6 C2" { provide { std.sys.SystemFs } { check_2(6)? } }
+test "F6 C3" { provide { std.sys.SystemFs } { check_3(6)? } }
+test "F6 C4" { provide { std.sys.SystemFs } { check_4(6)? } }
+test "F6 C5" { provide { std.sys.SystemFs } { check_5(6)? } }
+test "F6 C7" { provide { std.sys.SystemFs } { check_7(6)? } }
+test "F6 C8" { provide { std.sys.SystemFs } { check_8(6)? } }
+test "F6 C9" { provide { std.sys.SystemFs } { check_9(6)? } }
+test "F6 C10" { provide { std.sys.SystemFs } { check_10(6)? } }
+test "F6 C11" { provide { std.sys.SystemFs } { check_11(6)? } }
+test "F6 C12" { provide { std.sys.SystemFs } { check_12(6)? } }
+test "F6 C13" { provide { std.sys.SystemFs } { check_13(6)? } }
+test "F6 C16" { provide { std.sys.SystemFs } { check_16(6)? } }
+test "F6 C17" { provide { std.sys.SystemFs } { check_17(6)? } }
+test "F6 C19" { provide { std.sys.SystemFs } { check_19(6)? } }
+test "F6 C20" { provide { std.sys.SystemFs } { check_20(6)? } }
+test "F6 C21" { provide { std.sys.SystemFs } { check_21(6)? } }
+test "F6 C22" { provide { std.sys.SystemFs } { check_22(6)? } }
+test "F6 C23" { provide { std.sys.SystemFs } { check_23(6)? } }
+test "F6 C25" { provide { std.sys.SystemFs } { check_25(6)? } }
+test "F7 C1" { provide { std.sys.SystemFs } { check_1(7)? } }
+test "F7 C2" { provide { std.sys.SystemFs } { check_2(7)? } }
+test "F7 C3" { provide { std.sys.SystemFs } { check_3(7)? } }
+test "F7 C4" { provide { std.sys.SystemFs } { check_4(7)? } }
+test "F7 C5" { provide { std.sys.SystemFs } { check_5(7)? } }
+test "F7 C7" { provide { std.sys.SystemFs } { check_7(7)? } }
+test "F7 C8" { provide { std.sys.SystemFs } { check_8(7)? } }
+test "F7 C9" { provide { std.sys.SystemFs } { check_9(7)? } }
+test "F7 C10" { provide { std.sys.SystemFs } { check_10(7)? } }
+test "F7 C11" { provide { std.sys.SystemFs } { check_11(7)? } }
+test "F7 C12" { provide { std.sys.SystemFs } { check_12(7)? } }
+test "F7 C13" { provide { std.sys.SystemFs } { check_13(7)? } }
+test "F7 C16" { provide { std.sys.SystemFs } { check_16(7)? } }
+test "F7 C17" { provide { std.sys.SystemFs } { check_17(7)? } }
+test "F7 C19" { provide { std.sys.SystemFs } { check_19(7)? } }
+test "F7 C20" { provide { std.sys.SystemFs } { check_20(7)? } }
+test "F7 C21" { provide { std.sys.SystemFs } { check_21(7)? } }
+test "F7 C22" { provide { std.sys.SystemFs } { check_22(7)? } }
+test "F7 C23" { provide { std.sys.SystemFs } { check_23(7)? } }
+test "F7 C25" { provide { std.sys.SystemFs } { check_25(7)? } }
+test "F8 C1" { provide { std.sys.SystemFs } { check_1(8)? } }
+test "F8 C2" { provide { std.sys.SystemFs } { check_2(8)? } }
+test "F8 C3" { provide { std.sys.SystemFs } { check_3(8)? } }
+test "F8 C4" { provide { std.sys.SystemFs } { check_4(8)? } }
+test "F8 C5" { provide { std.sys.SystemFs } { check_5(8)? } }
+test "F8 C7" { provide { std.sys.SystemFs } { check_7(8)? } }
+test "F8 C8" { provide { std.sys.SystemFs } { check_8(8)? } }
+test "F8 C9" { provide { std.sys.SystemFs } { check_9(8)? } }
+test "F8 C10" { provide { std.sys.SystemFs } { check_10(8)? } }
+test "F8 C11" { provide { std.sys.SystemFs } { check_11(8)? } }
+test "F8 C12" { provide { std.sys.SystemFs } { check_12(8)? } }
+test "F8 C13" { provide { std.sys.SystemFs } { check_13(8)? } }
+test "F8 C16" { provide { std.sys.SystemFs } { check_16(8)? } }
+test "F8 C17" { provide { std.sys.SystemFs } { check_17(8)? } }
+test "F8 C19" { provide { std.sys.SystemFs } { check_19(8)? } }
+test "F8 C20" { provide { std.sys.SystemFs } { check_20(8)? } }
+test "F8 C21" { provide { std.sys.SystemFs } { check_21(8)? } }
+test "F8 C22" { provide { std.sys.SystemFs } { check_22(8)? } }
+test "F8 C23" { provide { std.sys.SystemFs } { check_23(8)? } }
+test "F8 C25" { provide { std.sys.SystemFs } { check_25(8)? } }
+test "F9 C1" { provide { std.sys.SystemFs } { check_1(9)? } }
+test "F9 C2" { provide { std.sys.SystemFs } { check_2(9)? } }
+test "F9 C3" { provide { std.sys.SystemFs } { check_3(9)? } }
+test "F9 C4" { provide { std.sys.SystemFs } { check_4(9)? } }
+test "F9 C5" { provide { std.sys.SystemFs } { check_5(9)? } }
+test "F9 C7" { provide { std.sys.SystemFs } { check_7(9)? } }
+test "F9 C8" { provide { std.sys.SystemFs } { check_8(9)? } }
+test "F9 C9" { provide { std.sys.SystemFs } { check_9(9)? } }
+test "F9 C10" { provide { std.sys.SystemFs } { check_10(9)? } }
+test "F9 C11" { provide { std.sys.SystemFs } { check_11(9)? } }
+test "F9 C12" { provide { std.sys.SystemFs } { check_12(9)? } }
+test "F9 C13" { provide { std.sys.SystemFs } { check_13(9)? } }
+test "F9 C16" { provide { std.sys.SystemFs } { check_16(9)? } }
+test "F9 C17" { provide { std.sys.SystemFs } { check_17(9)? } }
+test "F9 C19" { provide { std.sys.SystemFs } { check_19(9)? } }
+test "F9 C20" { provide { std.sys.SystemFs } { check_20(9)? } }
+test "F9 C21" { provide { std.sys.SystemFs } { check_21(9)? } }
+test "F9 C22" { provide { std.sys.SystemFs } { check_22(9)? } }
+test "F9 C23" { provide { std.sys.SystemFs } { check_23(9)? } }
+test "F9 C25" { provide { std.sys.SystemFs } { check_25(9)? } }
+test "F15 C1" { provide { std.sys.SystemFs } { check_1(15)? } }
+test "F15 C2" { provide { std.sys.SystemFs } { check_2(15)? } }
+test "F15 C3" { provide { std.sys.SystemFs } { check_3(15)? } }
+test "F15 C4" { provide { std.sys.SystemFs } { check_4(15)? } }
+test "F15 C5" { provide { std.sys.SystemFs } { check_5(15)? } }
+test "F15 C7" { provide { std.sys.SystemFs } { check_7(15)? } }
+test "F15 C8" { provide { std.sys.SystemFs } { check_8(15)? } }
+test "F15 C9" { provide { std.sys.SystemFs } { check_9(15)? } }
+test "F15 C10" { provide { std.sys.SystemFs } { check_10(15)? } }
+test "F15 C11" { provide { std.sys.SystemFs } { check_11(15)? } }
+test "F15 C12" { provide { std.sys.SystemFs } { check_12(15)? } }
+test "F15 C13" { provide { std.sys.SystemFs } { check_13(15)? } }
+test "F15 C16" { provide { std.sys.SystemFs } { check_16(15)? } }
+test "F15 C17" { provide { std.sys.SystemFs } { check_17(15)? } }
+test "F15 C19" { provide { std.sys.SystemFs } { check_19(15)? } }
+test "F15 C20" { provide { std.sys.SystemFs } { check_20(15)? } }
+test "F15 C21" { provide { std.sys.SystemFs } { check_21(15)? } }
+test "F15 C22" { provide { std.sys.SystemFs } { check_22(15)? } }
+test "F15 C23" { provide { std.sys.SystemFs } { check_23(15)? } }
+test "F15 C25" { provide { std.sys.SystemFs } { check_25(15)? } }
+test "F16 C1" { provide { std.sys.SystemFs } { check_1(16)? } }
+test "F16 C2" { provide { std.sys.SystemFs } { check_2(16)? } }
+test "F16 C3" { provide { std.sys.SystemFs } { check_3(16)? } }
+test "F16 C4" { provide { std.sys.SystemFs } { check_4(16)? } }
+test "F16 C5" { provide { std.sys.SystemFs } { check_5(16)? } }
+test "F16 C7" { provide { std.sys.SystemFs } { check_7(16)? } }
+test "F16 C8" { provide { std.sys.SystemFs } { check_8(16)? } }
+test "F16 C9" { provide { std.sys.SystemFs } { check_9(16)? } }
+test "F16 C10" { provide { std.sys.SystemFs } { check_10(16)? } }
+test "F16 C11" { provide { std.sys.SystemFs } { check_11(16)? } }
+test "F16 C12" { provide { std.sys.SystemFs } { check_12(16)? } }
+test "F16 C13" { provide { std.sys.SystemFs } { check_13(16)? } }
+test "F16 C16" { provide { std.sys.SystemFs } { check_16(16)? } }
+test "F16 C17" { provide { std.sys.SystemFs } { check_17(16)? } }
+test "F16 C19" { provide { std.sys.SystemFs } { check_19(16)? } }
+test "F16 C20" { provide { std.sys.SystemFs } { check_20(16)? } }
+test "F16 C21" { provide { std.sys.SystemFs } { check_21(16)? } }
+test "F16 C22" { provide { std.sys.SystemFs } { check_22(16)? } }
+test "F16 C23" { provide { std.sys.SystemFs } { check_23(16)? } }
+test "F16 C25" { provide { std.sys.SystemFs } { check_25(16)? } }
+test "F17 C1" { provide { std.sys.SystemFs } { check_1(17)? } }
+test "F17 C2" { provide { std.sys.SystemFs } { check_2(17)? } }
+test "F17 C3" { provide { std.sys.SystemFs } { check_3(17)? } }
+test "F17 C4" { provide { std.sys.SystemFs } { check_4(17)? } }
+test "F17 C5" { provide { std.sys.SystemFs } { check_5(17)? } }
+test "F17 C7" { provide { std.sys.SystemFs } { check_7(17)? } }
+test "F17 C8" { provide { std.sys.SystemFs } { check_8(17)? } }
+test "F17 C9" { provide { std.sys.SystemFs } { check_9(17)? } }
+test "F17 C10" { provide { std.sys.SystemFs } { check_10(17)? } }
+test "F17 C11" { provide { std.sys.SystemFs } { check_11(17)? } }
+test "F17 C12" { provide { std.sys.SystemFs } { check_12(17)? } }
+test "F17 C13" { provide { std.sys.SystemFs } { check_13(17)? } }
+test "F17 C16" { provide { std.sys.SystemFs } { check_16(17)? } }
+test "F17 C17" { provide { std.sys.SystemFs } { check_17(17)? } }
+test "F17 C19" { provide { std.sys.SystemFs } { check_19(17)? } }
+test "F17 C20" { provide { std.sys.SystemFs } { check_20(17)? } }
+test "F17 C21" { provide { std.sys.SystemFs } { check_21(17)? } }
+test "F17 C22" { provide { std.sys.SystemFs } { check_22(17)? } }
+test "F17 C23" { provide { std.sys.SystemFs } { check_23(17)? } }
+test "F17 C25" { provide { std.sys.SystemFs } { check_25(17)? } }
+test "F20 C1" { provide { std.sys.SystemFs } { check_1(20)? } }
+test "F20 C2" { provide { std.sys.SystemFs } { check_2(20)? } }
+test "F20 C3" { provide { std.sys.SystemFs } { check_3(20)? } }
+test "F20 C4" { provide { std.sys.SystemFs } { check_4(20)? } }
+test "F20 C5" { provide { std.sys.SystemFs } { check_5(20)? } }
+test "F20 C7" { provide { std.sys.SystemFs } { check_7(20)? } }
+test "F20 C8" { provide { std.sys.SystemFs } { check_8(20)? } }
+test "F20 C9" { provide { std.sys.SystemFs } { check_9(20)? } }
+test "F20 C10" { provide { std.sys.SystemFs } { check_10(20)? } }
+test "F20 C11" { provide { std.sys.SystemFs } { check_11(20)? } }
+test "F20 C12" { provide { std.sys.SystemFs } { check_12(20)? } }
+test "F20 C13" { provide { std.sys.SystemFs } { check_13(20)? } }
+test "F20 C16" { provide { std.sys.SystemFs } { check_16(20)? } }
+test "F20 C17" { provide { std.sys.SystemFs } { check_17(20)? } }
+test "F20 C19" { provide { std.sys.SystemFs } { check_19(20)? } }
+test "F20 C20" { provide { std.sys.SystemFs } { check_20(20)? } }
+test "F20 C21" { provide { std.sys.SystemFs } { check_21(20)? } }
+test "F20 C22" { provide { std.sys.SystemFs } { check_22(20)? } }
+test "F20 C23" { provide { std.sys.SystemFs } { check_23(20)? } }
+test "F20 C25" { provide { std.sys.SystemFs } { check_25(20)? } }
+test "F22 C1" { provide { std.sys.SystemFs } { check_1(22)? } }
+test "F22 C2" { provide { std.sys.SystemFs } { check_2(22)? } }
+test "F22 C3" { provide { std.sys.SystemFs } { check_3(22)? } }
+test "F22 C4" { provide { std.sys.SystemFs } { check_4(22)? } }
+test "F22 C5" { provide { std.sys.SystemFs } { check_5(22)? } }
+test "F22 C7" { provide { std.sys.SystemFs } { check_7(22)? } }
+test "F22 C8" { provide { std.sys.SystemFs } { check_8(22)? } }
+test "F22 C9" { provide { std.sys.SystemFs } { check_9(22)? } }
+test "F22 C10" { provide { std.sys.SystemFs } { check_10(22)? } }
+test "F22 C11" { provide { std.sys.SystemFs } { check_11(22)? } }
+test "F22 C12" { provide { std.sys.SystemFs } { check_12(22)? } }
+test "F22 C13" { provide { std.sys.SystemFs } { check_13(22)? } }
+test "F22 C16" { provide { std.sys.SystemFs } { check_16(22)? } }
+test "F22 C17" { provide { std.sys.SystemFs } { check_17(22)? } }
+test "F22 C19" { provide { std.sys.SystemFs } { check_19(22)? } }
+test "F22 C20" { provide { std.sys.SystemFs } { check_20(22)? } }
+test "F22 C21" { provide { std.sys.SystemFs } { check_21(22)? } }
+test "F22 C22" { provide { std.sys.SystemFs } { check_22(22)? } }
+test "F22 C23" { provide { std.sys.SystemFs } { check_23(22)? } }
+test "F22 C25" { provide { std.sys.SystemFs } { check_25(22)? } }
+test "F24 C1" { provide { std.sys.SystemFs } { check_1(24)? } }
+test "F24 C2" { provide { std.sys.SystemFs } { check_2(24)? } }
+test "F24 C3" { provide { std.sys.SystemFs } { check_3(24)? } }
+test "F24 C4" { provide { std.sys.SystemFs } { check_4(24)? } }
+test "F24 C5" { provide { std.sys.SystemFs } { check_5(24)? } }
+test "F24 C7" { provide { std.sys.SystemFs } { check_7(24)? } }
+test "F24 C8" { provide { std.sys.SystemFs } { check_8(24)? } }
+test "F24 C9" { provide { std.sys.SystemFs } { check_9(24)? } }
+test "F24 C10" { provide { std.sys.SystemFs } { check_10(24)? } }
+test "F24 C11" { provide { std.sys.SystemFs } { check_11(24)? } }
+test "F24 C12" { provide { std.sys.SystemFs } { check_12(24)? } }
+test "F24 C13" { provide { std.sys.SystemFs } { check_13(24)? } }
+test "F24 C16" { provide { std.sys.SystemFs } { check_16(24)? } }
+test "F24 C17" { provide { std.sys.SystemFs } { check_17(24)? } }
+test "F24 C19" { provide { std.sys.SystemFs } { check_19(24)? } }
+test "F24 C20" { provide { std.sys.SystemFs } { check_20(24)? } }
+test "F24 C21" { provide { std.sys.SystemFs } { check_21(24)? } }
+test "F24 C22" { provide { std.sys.SystemFs } { check_22(24)? } }
+test "F24 C23" { provide { std.sys.SystemFs } { check_23(24)? } }
+test "F24 C25" { provide { std.sys.SystemFs } { check_25(24)? } }
+test "F25 C1" { provide { std.sys.SystemFs } { check_1(25)? } }
+test "F25 C2" { provide { std.sys.SystemFs } { check_2(25)? } }
+test "F25 C3" { provide { std.sys.SystemFs } { check_3(25)? } }
+test "F25 C4" { provide { std.sys.SystemFs } { check_4(25)? } }
+test "F25 C5" { provide { std.sys.SystemFs } { check_5(25)? } }
+test "F25 C7" { provide { std.sys.SystemFs } { check_7(25)? } }
+test "F25 C8" { provide { std.sys.SystemFs } { check_8(25)? } }
+test "F25 C9" { provide { std.sys.SystemFs } { check_9(25)? } }
+test "F25 C10" { provide { std.sys.SystemFs } { check_10(25)? } }
+test "F25 C11" { provide { std.sys.SystemFs } { check_11(25)? } }
+test "F25 C12" { provide { std.sys.SystemFs } { check_12(25)? } }
+test "F25 C13" { provide { std.sys.SystemFs } { check_13(25)? } }
+test "F25 C16" { provide { std.sys.SystemFs } { check_16(25)? } }
+test "F25 C17" { provide { std.sys.SystemFs } { check_17(25)? } }
+test "F25 C19" { provide { std.sys.SystemFs } { check_19(25)? } }
+test "F25 C20" { provide { std.sys.SystemFs } { check_20(25)? } }
+test "F25 C21" { provide { std.sys.SystemFs } { check_21(25)? } }
+test "F25 C22" { provide { std.sys.SystemFs } { check_22(25)? } }
+test "F25 C23" { provide { std.sys.SystemFs } { check_23(25)? } }
+test "F25 C25" { provide { std.sys.SystemFs } { check_25(25)? } }
+test "F26 C1" { provide { std.sys.SystemFs } { check_1(26)? } }
+test "F26 C2" { provide { std.sys.SystemFs } { check_2(26)? } }
+test "F26 C3" { provide { std.sys.SystemFs } { check_3(26)? } }
+test "F26 C4" { provide { std.sys.SystemFs } { check_4(26)? } }
+test "F26 C5" { provide { std.sys.SystemFs } { check_5(26)? } }
+test "F26 C7" { provide { std.sys.SystemFs } { check_7(26)? } }
+test "F26 C8" { provide { std.sys.SystemFs } { check_8(26)? } }
+test "F26 C9" { provide { std.sys.SystemFs } { check_9(26)? } }
+test "F26 C10" { provide { std.sys.SystemFs } { check_10(26)? } }
+test "F26 C11" { provide { std.sys.SystemFs } { check_11(26)? } }
+test "F26 C12" { provide { std.sys.SystemFs } { check_12(26)? } }
+test "F26 C13" { provide { std.sys.SystemFs } { check_13(26)? } }
+test "F26 C16" { provide { std.sys.SystemFs } { check_16(26)? } }
+test "F26 C17" { provide { std.sys.SystemFs } { check_17(26)? } }
+test "F26 C19" { provide { std.sys.SystemFs } { check_19(26)? } }
+test "F26 C20" { provide { std.sys.SystemFs } { check_20(26)? } }
+test "F26 C21" { provide { std.sys.SystemFs } { check_21(26)? } }
+test "F26 C22" { provide { std.sys.SystemFs } { check_22(26)? } }
+test "F26 C23" { provide { std.sys.SystemFs } { check_23(26)? } }
+test "F26 C25" { provide { std.sys.SystemFs } { check_25(26)? } }
+test "F28 C1" { provide { std.sys.SystemFs } { check_1(28)? } }
+test "F28 C2" { provide { std.sys.SystemFs } { check_2(28)? } }
+test "F28 C3" { provide { std.sys.SystemFs } { check_3(28)? } }
+test "F28 C4" { provide { std.sys.SystemFs } { check_4(28)? } }
+test "F28 C5" { provide { std.sys.SystemFs } { check_5(28)? } }
+test "F28 C7" { provide { std.sys.SystemFs } { check_7(28)? } }
+test "F28 C8" { provide { std.sys.SystemFs } { check_8(28)? } }
+test "F28 C9" { provide { std.sys.SystemFs } { check_9(28)? } }
+test "F28 C10" { provide { std.sys.SystemFs } { check_10(28)? } }
+test "F28 C11" { provide { std.sys.SystemFs } { check_11(28)? } }
+test "F28 C12" { provide { std.sys.SystemFs } { check_12(28)? } }
+test "F28 C13" { provide { std.sys.SystemFs } { check_13(28)? } }
+test "F28 C16" { provide { std.sys.SystemFs } { check_16(28)? } }
+test "F28 C17" { provide { std.sys.SystemFs } { check_17(28)? } }
+test "F28 C19" { provide { std.sys.SystemFs } { check_19(28)? } }
+test "F28 C20" { provide { std.sys.SystemFs } { check_20(28)? } }
+test "F28 C21" { provide { std.sys.SystemFs } { check_21(28)? } }
+test "F28 C22" { provide { std.sys.SystemFs } { check_22(28)? } }
+test "F28 C23" { provide { std.sys.SystemFs } { check_23(28)? } }
+test "F28 C25" { provide { std.sys.SystemFs } { check_25(28)? } }
+test "F30 C1" { provide { std.sys.SystemFs } { check_1(30)? } }
+test "F30 C2" { provide { std.sys.SystemFs } { check_2(30)? } }
+test "F30 C3" { provide { std.sys.SystemFs } { check_3(30)? } }
+test "F30 C4" { provide { std.sys.SystemFs } { check_4(30)? } }
+test "F30 C5" { provide { std.sys.SystemFs } { check_5(30)? } }
+test "F30 C7" { provide { std.sys.SystemFs } { check_7(30)? } }
+test "F30 C8" { provide { std.sys.SystemFs } { check_8(30)? } }
+test "F30 C9" { provide { std.sys.SystemFs } { check_9(30)? } }
+test "F30 C10" { provide { std.sys.SystemFs } { check_10(30)? } }
+test "F30 C11" { provide { std.sys.SystemFs } { check_11(30)? } }
+test "F30 C12" { provide { std.sys.SystemFs } { check_12(30)? } }
+test "F30 C13" { provide { std.sys.SystemFs } { check_13(30)? } }
+test "F30 C16" { provide { std.sys.SystemFs } { check_16(30)? } }
+test "F30 C17" { provide { std.sys.SystemFs } { check_17(30)? } }
+test "F30 C19" { provide { std.sys.SystemFs } { check_19(30)? } }
+test "F30 C20" { provide { std.sys.SystemFs } { check_20(30)? } }
+test "F30 C21" { provide { std.sys.SystemFs } { check_21(30)? } }
+test "F30 C22" { provide { std.sys.SystemFs } { check_22(30)? } }
+test "F30 C23" { provide { std.sys.SystemFs } { check_23(30)? } }
+test "F30 C25" { provide { std.sys.SystemFs } { check_25(30)? } }
+test "F31 C1" { provide { std.sys.SystemFs } { check_1(31)? } }
+test "F31 C2" { provide { std.sys.SystemFs } { check_2(31)? } }
+test "F31 C3" { provide { std.sys.SystemFs } { check_3(31)? } }
+test "F31 C4" { provide { std.sys.SystemFs } { check_4(31)? } }
+test "F31 C5" { provide { std.sys.SystemFs } { check_5(31)? } }
+test "F31 C7" { provide { std.sys.SystemFs } { check_7(31)? } }
+test "F31 C8" { provide { std.sys.SystemFs } { check_8(31)? } }
+test "F31 C9" { provide { std.sys.SystemFs } { check_9(31)? } }
+test "F31 C10" { provide { std.sys.SystemFs } { check_10(31)? } }
+test "F31 C11" { provide { std.sys.SystemFs } { check_11(31)? } }
+test "F31 C12" { provide { std.sys.SystemFs } { check_12(31)? } }
+test "F31 C13" { provide { std.sys.SystemFs } { check_13(31)? } }
+test "F31 C16" { provide { std.sys.SystemFs } { check_16(31)? } }
+test "F31 C17" { provide { std.sys.SystemFs } { check_17(31)? } }
+test "F31 C19" { provide { std.sys.SystemFs } { check_19(31)? } }
+test "F31 C20" { provide { std.sys.SystemFs } { check_20(31)? } }
+test "F31 C21" { provide { std.sys.SystemFs } { check_21(31)? } }
+test "F31 C22" { provide { std.sys.SystemFs } { check_22(31)? } }
+test "F31 C23" { provide { std.sys.SystemFs } { check_23(31)? } }
+test "F31 C25" { provide { std.sys.SystemFs } { check_25(31)? } }
+test "F33 C1" { provide { std.sys.SystemFs } { check_1(33)? } }
+test "F33 C2" { provide { std.sys.SystemFs } { check_2(33)? } }
+test "F33 C3" { provide { std.sys.SystemFs } { check_3(33)? } }
+test "F33 C4" { provide { std.sys.SystemFs } { check_4(33)? } }
+test "F33 C5" { provide { std.sys.SystemFs } { check_5(33)? } }
+test "F33 C7" { provide { std.sys.SystemFs } { check_7(33)? } }
+test "F33 C8" { provide { std.sys.SystemFs } { check_8(33)? } }
+test "F33 C9" { provide { std.sys.SystemFs } { check_9(33)? } }
+test "F33 C10" { provide { std.sys.SystemFs } { check_10(33)? } }
+test "F33 C11" { provide { std.sys.SystemFs } { check_11(33)? } }
+test "F33 C12" { provide { std.sys.SystemFs } { check_12(33)? } }
+test "F33 C13" { provide { std.sys.SystemFs } { check_13(33)? } }
+test "F33 C16" { provide { std.sys.SystemFs } { check_16(33)? } }
+test "F33 C17" { provide { std.sys.SystemFs } { check_17(33)? } }
+test "F33 C19" { provide { std.sys.SystemFs } { check_19(33)? } }
+test "F33 C20" { provide { std.sys.SystemFs } { check_20(33)? } }
+test "F33 C21" { provide { std.sys.SystemFs } { check_21(33)? } }
+test "F33 C22" { provide { std.sys.SystemFs } { check_22(33)? } }
+test "F33 C23" { provide { std.sys.SystemFs } { check_23(33)? } }
+test "F33 C25" { provide { std.sys.SystemFs } { check_25(33)? } }
+test "F35 C1" { provide { std.sys.SystemFs } { check_1(35)? } }
+test "F35 C2" { provide { std.sys.SystemFs } { check_2(35)? } }
+test "F35 C3" { provide { std.sys.SystemFs } { check_3(35)? } }
+test "F35 C4" { provide { std.sys.SystemFs } { check_4(35)? } }
+test "F35 C5" { provide { std.sys.SystemFs } { check_5(35)? } }
+test "F35 C7" { provide { std.sys.SystemFs } { check_7(35)? } }
+test "F35 C8" { provide { std.sys.SystemFs } { check_8(35)? } }
+test "F35 C9" { provide { std.sys.SystemFs } { check_9(35)? } }
+test "F35 C10" { provide { std.sys.SystemFs } { check_10(35)? } }
+test "F35 C11" { provide { std.sys.SystemFs } { check_11(35)? } }
+test "F35 C12" { provide { std.sys.SystemFs } { check_12(35)? } }
+test "F35 C13" { provide { std.sys.SystemFs } { check_13(35)? } }
+test "F35 C16" { provide { std.sys.SystemFs } { check_16(35)? } }
+test "F35 C17" { provide { std.sys.SystemFs } { check_17(35)? } }
+test "F35 C19" { provide { std.sys.SystemFs } { check_19(35)? } }
+test "F35 C20" { provide { std.sys.SystemFs } { check_20(35)? } }
+test "F35 C21" { provide { std.sys.SystemFs } { check_21(35)? } }
+test "F35 C22" { provide { std.sys.SystemFs } { check_22(35)? } }
+test "F35 C23" { provide { std.sys.SystemFs } { check_23(35)? } }
+test "F35 C25" { provide { std.sys.SystemFs } { check_25(35)? } }
+test "F36 C1" { provide { std.sys.SystemFs } { check_1(36)? } }
+test "F36 C2" { provide { std.sys.SystemFs } { check_2(36)? } }
+test "F36 C3" { provide { std.sys.SystemFs } { check_3(36)? } }
+test "F36 C4" { provide { std.sys.SystemFs } { check_4(36)? } }
+test "F36 C5" { provide { std.sys.SystemFs } { check_5(36)? } }
+test "F36 C7" { provide { std.sys.SystemFs } { check_7(36)? } }
+test "F36 C8" { provide { std.sys.SystemFs } { check_8(36)? } }
+test "F36 C9" { provide { std.sys.SystemFs } { check_9(36)? } }
+test "F36 C10" { provide { std.sys.SystemFs } { check_10(36)? } }
+test "F36 C11" { provide { std.sys.SystemFs } { check_11(36)? } }
+test "F36 C12" { provide { std.sys.SystemFs } { check_12(36)? } }
+test "F36 C13" { provide { std.sys.SystemFs } { check_13(36)? } }
+test "F36 C16" { provide { std.sys.SystemFs } { check_16(36)? } }
+test "F36 C17" { provide { std.sys.SystemFs } { check_17(36)? } }
+test "F36 C19" { provide { std.sys.SystemFs } { check_19(36)? } }
+test "F36 C20" { provide { std.sys.SystemFs } { check_20(36)? } }
+test "F36 C21" { provide { std.sys.SystemFs } { check_21(36)? } }
+test "F36 C22" { provide { std.sys.SystemFs } { check_22(36)? } }
+test "F36 C23" { provide { std.sys.SystemFs } { check_23(36)? } }
+test "F36 C25" { provide { std.sys.SystemFs } { check_25(36)? } }
+test "F38 C1" { provide { std.sys.SystemFs } { check_1(38)? } }
+test "F38 C2" { provide { std.sys.SystemFs } { check_2(38)? } }
+test "F38 C3" { provide { std.sys.SystemFs } { check_3(38)? } }
+test "F38 C4" { provide { std.sys.SystemFs } { check_4(38)? } }
+test "F38 C5" { provide { std.sys.SystemFs } { check_5(38)? } }
+test "F38 C7" { provide { std.sys.SystemFs } { check_7(38)? } }
+test "F38 C8" { provide { std.sys.SystemFs } { check_8(38)? } }
+test "F38 C9" { provide { std.sys.SystemFs } { check_9(38)? } }
+test "F38 C10" { provide { std.sys.SystemFs } { check_10(38)? } }
+test "F38 C11" { provide { std.sys.SystemFs } { check_11(38)? } }
+test "F38 C12" { provide { std.sys.SystemFs } { check_12(38)? } }
+test "F38 C13" { provide { std.sys.SystemFs } { check_13(38)? } }
+test "F38 C16" { provide { std.sys.SystemFs } { check_16(38)? } }
+test "F38 C17" { provide { std.sys.SystemFs } { check_17(38)? } }
+test "F38 C19" { provide { std.sys.SystemFs } { check_19(38)? } }
+test "F38 C20" { provide { std.sys.SystemFs } { check_20(38)? } }
+test "F38 C21" { provide { std.sys.SystemFs } { check_21(38)? } }
+test "F38 C22" { provide { std.sys.SystemFs } { check_22(38)? } }
+test "F38 C23" { provide { std.sys.SystemFs } { check_23(38)? } }
+test "F38 C25" { provide { std.sys.SystemFs } { check_25(38)? } }
+test "F39 C1" { provide { std.sys.SystemFs } { check_1(39)? } }
+test "F39 C2" { provide { std.sys.SystemFs } { check_2(39)? } }
+test "F39 C3" { provide { std.sys.SystemFs } { check_3(39)? } }
+test "F39 C4" { provide { std.sys.SystemFs } { check_4(39)? } }
+test "F39 C5" { provide { std.sys.SystemFs } { check_5(39)? } }
+test "F39 C7" { provide { std.sys.SystemFs } { check_7(39)? } }
+test "F39 C8" { provide { std.sys.SystemFs } { check_8(39)? } }
+test "F39 C9" { provide { std.sys.SystemFs } { check_9(39)? } }
+test "F39 C10" { provide { std.sys.SystemFs } { check_10(39)? } }
+test "F39 C11" { provide { std.sys.SystemFs } { check_11(39)? } }
+test "F39 C12" { provide { std.sys.SystemFs } { check_12(39)? } }
+test "F39 C13" { provide { std.sys.SystemFs } { check_13(39)? } }
+test "F39 C16" { provide { std.sys.SystemFs } { check_16(39)? } }
+test "F39 C17" { provide { std.sys.SystemFs } { check_17(39)? } }
+test "F39 C19" { provide { std.sys.SystemFs } { check_19(39)? } }
+test "F39 C20" { provide { std.sys.SystemFs } { check_20(39)? } }
+test "F39 C21" { provide { std.sys.SystemFs } { check_21(39)? } }
+test "F39 C22" { provide { std.sys.SystemFs } { check_22(39)? } }
+test "F39 C23" { provide { std.sys.SystemFs } { check_23(39)? } }
+test "F39 C25" { provide { std.sys.SystemFs } { check_25(39)? } }
+test "F42 C1" { provide { std.sys.SystemFs } { check_1(42)? } }
+test "F42 C2" { provide { std.sys.SystemFs } { check_2(42)? } }
+test "F42 C3" { provide { std.sys.SystemFs } { check_3(42)? } }
+test "F42 C4" { provide { std.sys.SystemFs } { check_4(42)? } }
+test "F42 C5" { provide { std.sys.SystemFs } { check_5(42)? } }
+test "F42 C7" { provide { std.sys.SystemFs } { check_7(42)? } }
+test "F42 C8" { provide { std.sys.SystemFs } { check_8(42)? } }
+test "F42 C9" { provide { std.sys.SystemFs } { check_9(42)? } }
+test "F42 C10" { provide { std.sys.SystemFs } { check_10(42)? } }
+test "F42 C11" { provide { std.sys.SystemFs } { check_11(42)? } }
+test "F42 C12" { provide { std.sys.SystemFs } { check_12(42)? } }
+test "F42 C13" { provide { std.sys.SystemFs } { check_13(42)? } }
+test "F42 C16" { provide { std.sys.SystemFs } { check_16(42)? } }
+test "F42 C17" { provide { std.sys.SystemFs } { check_17(42)? } }
+test "F42 C19" { provide { std.sys.SystemFs } { check_19(42)? } }
+test "F42 C20" { provide { std.sys.SystemFs } { check_20(42)? } }
+test "F42 C21" { provide { std.sys.SystemFs } { check_21(42)? } }
+test "F42 C22" { provide { std.sys.SystemFs } { check_22(42)? } }
+test "F42 C23" { provide { std.sys.SystemFs } { check_23(42)? } }
+test "F42 C25" { provide { std.sys.SystemFs } { check_25(42)? } }
+test "F43 C1" { provide { std.sys.SystemFs } { check_1(43)? } }
+test "F43 C2" { provide { std.sys.SystemFs } { check_2(43)? } }
+test "F43 C3" { provide { std.sys.SystemFs } { check_3(43)? } }
+test "F43 C4" { provide { std.sys.SystemFs } { check_4(43)? } }
+test "F43 C5" { provide { std.sys.SystemFs } { check_5(43)? } }
+test "F43 C7" { provide { std.sys.SystemFs } { check_7(43)? } }
+test "F43 C8" { provide { std.sys.SystemFs } { check_8(43)? } }
+test "F43 C9" { provide { std.sys.SystemFs } { check_9(43)? } }
+test "F43 C10" { provide { std.sys.SystemFs } { check_10(43)? } }
+test "F43 C11" { provide { std.sys.SystemFs } { check_11(43)? } }
+test "F43 C12" { provide { std.sys.SystemFs } { check_12(43)? } }
+test "F43 C13" { provide { std.sys.SystemFs } { check_13(43)? } }
+test "F43 C16" { provide { std.sys.SystemFs } { check_16(43)? } }
+test "F43 C17" { provide { std.sys.SystemFs } { check_17(43)? } }
+test "F43 C19" { provide { std.sys.SystemFs } { check_19(43)? } }
+test "F43 C20" { provide { std.sys.SystemFs } { check_20(43)? } }
+test "F43 C21" { provide { std.sys.SystemFs } { check_21(43)? } }
+test "F43 C22" { provide { std.sys.SystemFs } { check_22(43)? } }
+test "F43 C23" { provide { std.sys.SystemFs } { check_23(43)? } }
+test "F43 C25" { provide { std.sys.SystemFs } { check_25(43)? } }
+test "F44 C1" { provide { std.sys.SystemFs } { check_1(44)? } }
+test "F44 C2" { provide { std.sys.SystemFs } { check_2(44)? } }
+test "F44 C3" { provide { std.sys.SystemFs } { check_3(44)? } }
+test "F44 C4" { provide { std.sys.SystemFs } { check_4(44)? } }
+test "F44 C5" { provide { std.sys.SystemFs } { check_5(44)? } }
+test "F44 C7" { provide { std.sys.SystemFs } { check_7(44)? } }
+test "F44 C8" { provide { std.sys.SystemFs } { check_8(44)? } }
+test "F44 C9" { provide { std.sys.SystemFs } { check_9(44)? } }
+test "F44 C10" { provide { std.sys.SystemFs } { check_10(44)? } }
+test "F44 C11" { provide { std.sys.SystemFs } { check_11(44)? } }
+test "F44 C12" { provide { std.sys.SystemFs } { check_12(44)? } }
+test "F44 C13" { provide { std.sys.SystemFs } { check_13(44)? } }
+test "F44 C16" { provide { std.sys.SystemFs } { check_16(44)? } }
+test "F44 C17" { provide { std.sys.SystemFs } { check_17(44)? } }
+test "F44 C19" { provide { std.sys.SystemFs } { check_19(44)? } }
+test "F44 C20" { provide { std.sys.SystemFs } { check_20(44)? } }
+test "F44 C21" { provide { std.sys.SystemFs } { check_21(44)? } }
+test "F44 C22" { provide { std.sys.SystemFs } { check_22(44)? } }
+test "F44 C23" { provide { std.sys.SystemFs } { check_23(44)? } }
+test "F44 C25" { provide { std.sys.SystemFs } { check_25(44)? } }
+test "F45 C1" { provide { std.sys.SystemFs } { check_1(45)? } }
+test "F45 C2" { provide { std.sys.SystemFs } { check_2(45)? } }
+test "F45 C3" { provide { std.sys.SystemFs } { check_3(45)? } }
+test "F45 C4" { provide { std.sys.SystemFs } { check_4(45)? } }
+test "F45 C5" { provide { std.sys.SystemFs } { check_5(45)? } }
+test "F45 C7" { provide { std.sys.SystemFs } { check_7(45)? } }
+test "F45 C8" { provide { std.sys.SystemFs } { check_8(45)? } }
+test "F45 C9" { provide { std.sys.SystemFs } { check_9(45)? } }
+test "F45 C10" { provide { std.sys.SystemFs } { check_10(45)? } }
+test "F45 C11" { provide { std.sys.SystemFs } { check_11(45)? } }
+test "F45 C12" { provide { std.sys.SystemFs } { check_12(45)? } }
+test "F45 C13" { provide { std.sys.SystemFs } { check_13(45)? } }
+test "F45 C16" { provide { std.sys.SystemFs } { check_16(45)? } }
+test "F45 C17" { provide { std.sys.SystemFs } { check_17(45)? } }
+test "F45 C19" { provide { std.sys.SystemFs } { check_19(45)? } }
+test "F45 C20" { provide { std.sys.SystemFs } { check_20(45)? } }
+test "F45 C21" { provide { std.sys.SystemFs } { check_21(45)? } }
+test "F45 C22" { provide { std.sys.SystemFs } { check_22(45)? } }
+test "F45 C23" { provide { std.sys.SystemFs } { check_23(45)? } }
+test "F45 C25" { provide { std.sys.SystemFs } { check_25(45)? } }
+test "F46 C1" { provide { std.sys.SystemFs } { check_1(46)? } }
+test "F46 C2" { provide { std.sys.SystemFs } { check_2(46)? } }
+test "F46 C3" { provide { std.sys.SystemFs } { check_3(46)? } }
+test "F46 C4" { provide { std.sys.SystemFs } { check_4(46)? } }
+test "F46 C5" { provide { std.sys.SystemFs } { check_5(46)? } }
+test "F46 C7" { provide { std.sys.SystemFs } { check_7(46)? } }
+test "F46 C8" { provide { std.sys.SystemFs } { check_8(46)? } }
+test "F46 C9" { provide { std.sys.SystemFs } { check_9(46)? } }
+test "F46 C10" { provide { std.sys.SystemFs } { check_10(46)? } }
+test "F46 C11" { provide { std.sys.SystemFs } { check_11(46)? } }
+test "F46 C12" { provide { std.sys.SystemFs } { check_12(46)? } }
+test "F46 C13" { provide { std.sys.SystemFs } { check_13(46)? } }
+test "F46 C16" { provide { std.sys.SystemFs } { check_16(46)? } }
+test "F46 C17" { provide { std.sys.SystemFs } { check_17(46)? } }
+test "F46 C19" { provide { std.sys.SystemFs } { check_19(46)? } }
+test "F46 C20" { provide { std.sys.SystemFs } { check_20(46)? } }
+test "F46 C21" { provide { std.sys.SystemFs } { check_21(46)? } }
+test "F46 C22" { provide { std.sys.SystemFs } { check_22(46)? } }
+test "F46 C23" { provide { std.sys.SystemFs } { check_23(46)? } }
+test "F46 C25" { provide { std.sys.SystemFs } { check_25(46)? } }
+test "F47 C1" { provide { std.sys.SystemFs } { check_1(47)? } }
+test "F47 C2" { provide { std.sys.SystemFs } { check_2(47)? } }
+test "F47 C3" { provide { std.sys.SystemFs } { check_3(47)? } }
+test "F47 C4" { provide { std.sys.SystemFs } { check_4(47)? } }
+test "F47 C5" { provide { std.sys.SystemFs } { check_5(47)? } }
+test "F47 C7" { provide { std.sys.SystemFs } { check_7(47)? } }
+test "F47 C8" { provide { std.sys.SystemFs } { check_8(47)? } }
+test "F47 C9" { provide { std.sys.SystemFs } { check_9(47)? } }
+test "F47 C10" { provide { std.sys.SystemFs } { check_10(47)? } }
+test "F47 C11" { provide { std.sys.SystemFs } { check_11(47)? } }
+test "F47 C12" { provide { std.sys.SystemFs } { check_12(47)? } }
+test "F47 C13" { provide { std.sys.SystemFs } { check_13(47)? } }
+test "F47 C16" { provide { std.sys.SystemFs } { check_16(47)? } }
+test "F47 C17" { provide { std.sys.SystemFs } { check_17(47)? } }
+test "F47 C19" { provide { std.sys.SystemFs } { check_19(47)? } }
+test "F47 C20" { provide { std.sys.SystemFs } { check_20(47)? } }
+test "F47 C21" { provide { std.sys.SystemFs } { check_21(47)? } }
+test "F47 C22" { provide { std.sys.SystemFs } { check_22(47)? } }
+test "F47 C23" { provide { std.sys.SystemFs } { check_23(47)? } }
+test "F47 C25" { provide { std.sys.SystemFs } { check_25(47)? } }
+test "F49 C1" { provide { std.sys.SystemFs } { check_1(49)? } }
+test "F49 C2" { provide { std.sys.SystemFs } { check_2(49)? } }
+test "F49 C3" { provide { std.sys.SystemFs } { check_3(49)? } }
+test "F49 C4" { provide { std.sys.SystemFs } { check_4(49)? } }
+test "F49 C5" { provide { std.sys.SystemFs } { check_5(49)? } }
+test "F49 C7" { provide { std.sys.SystemFs } { check_7(49)? } }
+test "F49 C8" { provide { std.sys.SystemFs } { check_8(49)? } }
+test "F49 C9" { provide { std.sys.SystemFs } { check_9(49)? } }
+test "F49 C10" { provide { std.sys.SystemFs } { check_10(49)? } }
+test "F49 C11" { provide { std.sys.SystemFs } { check_11(49)? } }
+test "F49 C12" { provide { std.sys.SystemFs } { check_12(49)? } }
+test "F49 C13" { provide { std.sys.SystemFs } { check_13(49)? } }
+test "F49 C16" { provide { std.sys.SystemFs } { check_16(49)? } }
+test "F49 C17" { provide { std.sys.SystemFs } { check_17(49)? } }
+test "F49 C19" { provide { std.sys.SystemFs } { check_19(49)? } }
+test "F49 C20" { provide { std.sys.SystemFs } { check_20(49)? } }
+test "F49 C21" { provide { std.sys.SystemFs } { check_21(49)? } }
+test "F49 C22" { provide { std.sys.SystemFs } { check_22(49)? } }
+test "F49 C23" { provide { std.sys.SystemFs } { check_23(49)? } }
+test "F49 C25" { provide { std.sys.SystemFs } { check_25(49)? } }
+test "F52 C1" { provide { std.sys.SystemFs } { check_1(52)? } }
+test "F52 C2" { provide { std.sys.SystemFs } { check_2(52)? } }
+test "F52 C3" { provide { std.sys.SystemFs } { check_3(52)? } }
+test "F52 C4" { provide { std.sys.SystemFs } { check_4(52)? } }
+test "F52 C5" { provide { std.sys.SystemFs } { check_5(52)? } }
+test "F52 C7" { provide { std.sys.SystemFs } { check_7(52)? } }
+test "F52 C8" { provide { std.sys.SystemFs } { check_8(52)? } }
+test "F52 C9" { provide { std.sys.SystemFs } { check_9(52)? } }
+test "F52 C10" { provide { std.sys.SystemFs } { check_10(52)? } }
+test "F52 C11" { provide { std.sys.SystemFs } { check_11(52)? } }
+test "F52 C12" { provide { std.sys.SystemFs } { check_12(52)? } }
+test "F52 C13" { provide { std.sys.SystemFs } { check_13(52)? } }
+test "F52 C16" { provide { std.sys.SystemFs } { check_16(52)? } }
+test "F52 C17" { provide { std.sys.SystemFs } { check_17(52)? } }
+test "F52 C19" { provide { std.sys.SystemFs } { check_19(52)? } }
+test "F52 C20" { provide { std.sys.SystemFs } { check_20(52)? } }
+test "F52 C21" { provide { std.sys.SystemFs } { check_21(52)? } }
+test "F52 C22" { provide { std.sys.SystemFs } { check_22(52)? } }
+test "F52 C23" { provide { std.sys.SystemFs } { check_23(52)? } }
+test "F52 C25" { provide { std.sys.SystemFs } { check_25(52)? } }
+test "F56 C1" { provide { std.sys.SystemFs } { check_1(56)? } }
+test "F56 C2" { provide { std.sys.SystemFs } { check_2(56)? } }
+test "F56 C3" { provide { std.sys.SystemFs } { check_3(56)? } }
+test "F56 C4" { provide { std.sys.SystemFs } { check_4(56)? } }
+test "F56 C5" { provide { std.sys.SystemFs } { check_5(56)? } }
+test "F56 C7" { provide { std.sys.SystemFs } { check_7(56)? } }
+test "F56 C8" { provide { std.sys.SystemFs } { check_8(56)? } }
+test "F56 C9" { provide { std.sys.SystemFs } { check_9(56)? } }
+test "F56 C10" { provide { std.sys.SystemFs } { check_10(56)? } }
+test "F56 C11" { provide { std.sys.SystemFs } { check_11(56)? } }
+test "F56 C12" { provide { std.sys.SystemFs } { check_12(56)? } }
+test "F56 C13" { provide { std.sys.SystemFs } { check_13(56)? } }
+test "F56 C16" { provide { std.sys.SystemFs } { check_16(56)? } }
+test "F56 C17" { provide { std.sys.SystemFs } { check_17(56)? } }
+test "F56 C19" { provide { std.sys.SystemFs } { check_19(56)? } }
+test "F56 C20" { provide { std.sys.SystemFs } { check_20(56)? } }
+test "F56 C21" { provide { std.sys.SystemFs } { check_21(56)? } }
+test "F56 C22" { provide { std.sys.SystemFs } { check_22(56)? } }
+test "F56 C23" { provide { std.sys.SystemFs } { check_23(56)? } }
+test "F56 C25" { provide { std.sys.SystemFs } { check_25(56)? } }
+test "F57 C1" { provide { std.sys.SystemFs } { check_1(57)? } }
+test "F57 C2" { provide { std.sys.SystemFs } { check_2(57)? } }
+test "F57 C3" { provide { std.sys.SystemFs } { check_3(57)? } }
+test "F57 C4" { provide { std.sys.SystemFs } { check_4(57)? } }
+test "F57 C5" { provide { std.sys.SystemFs } { check_5(57)? } }
+test "F57 C7" { provide { std.sys.SystemFs } { check_7(57)? } }
+test "F57 C8" { provide { std.sys.SystemFs } { check_8(57)? } }
+test "F57 C9" { provide { std.sys.SystemFs } { check_9(57)? } }
+test "F57 C10" { provide { std.sys.SystemFs } { check_10(57)? } }
+test "F57 C11" { provide { std.sys.SystemFs } { check_11(57)? } }
+test "F57 C12" { provide { std.sys.SystemFs } { check_12(57)? } }
+test "F57 C13" { provide { std.sys.SystemFs } { check_13(57)? } }
+test "F57 C16" { provide { std.sys.SystemFs } { check_16(57)? } }
+test "F57 C17" { provide { std.sys.SystemFs } { check_17(57)? } }
+test "F57 C19" { provide { std.sys.SystemFs } { check_19(57)? } }
+test "F57 C20" { provide { std.sys.SystemFs } { check_20(57)? } }
+test "F57 C21" { provide { std.sys.SystemFs } { check_21(57)? } }
+test "F57 C22" { provide { std.sys.SystemFs } { check_22(57)? } }
+test "F57 C23" { provide { std.sys.SystemFs } { check_23(57)? } }
+test "F57 C25" { provide { std.sys.SystemFs } { check_25(57)? } }
+test "F59 C1" { provide { std.sys.SystemFs } { check_1(59)? } }
+test "F59 C2" { provide { std.sys.SystemFs } { check_2(59)? } }
+test "F59 C3" { provide { std.sys.SystemFs } { check_3(59)? } }
+test "F59 C4" { provide { std.sys.SystemFs } { check_4(59)? } }
+test "F59 C5" { provide { std.sys.SystemFs } { check_5(59)? } }
+test "F59 C7" { provide { std.sys.SystemFs } { check_7(59)? } }
+test "F59 C8" { provide { std.sys.SystemFs } { check_8(59)? } }
+test "F59 C9" { provide { std.sys.SystemFs } { check_9(59)? } }
+test "F59 C10" { provide { std.sys.SystemFs } { check_10(59)? } }
+test "F59 C11" { provide { std.sys.SystemFs } { check_11(59)? } }
+test "F59 C12" { provide { std.sys.SystemFs } { check_12(59)? } }
+test "F59 C13" { provide { std.sys.SystemFs } { check_13(59)? } }
+test "F59 C16" { provide { std.sys.SystemFs } { check_16(59)? } }
+test "F59 C17" { provide { std.sys.SystemFs } { check_17(59)? } }
+test "F59 C19" { provide { std.sys.SystemFs } { check_19(59)? } }
+test "F59 C20" { provide { std.sys.SystemFs } { check_20(59)? } }
+test "F59 C21" { provide { std.sys.SystemFs } { check_21(59)? } }
+test "F59 C22" { provide { std.sys.SystemFs } { check_22(59)? } }
+test "F59 C23" { provide { std.sys.SystemFs } { check_23(59)? } }
+test "F59 C25" { provide { std.sys.SystemFs } { check_25(59)? } }
+test "F61 C1" { provide { std.sys.SystemFs } { check_1(61)? } }
+test "F61 C2" { provide { std.sys.SystemFs } { check_2(61)? } }
+test "F61 C3" { provide { std.sys.SystemFs } { check_3(61)? } }
+test "F61 C4" { provide { std.sys.SystemFs } { check_4(61)? } }
+test "F61 C5" { provide { std.sys.SystemFs } { check_5(61)? } }
+test "F61 C7" { provide { std.sys.SystemFs } { check_7(61)? } }
+test "F61 C8" { provide { std.sys.SystemFs } { check_8(61)? } }
+test "F61 C9" { provide { std.sys.SystemFs } { check_9(61)? } }
+test "F61 C10" { provide { std.sys.SystemFs } { check_10(61)? } }
+test "F61 C11" { provide { std.sys.SystemFs } { check_11(61)? } }
+test "F61 C12" { provide { std.sys.SystemFs } { check_12(61)? } }
+test "F61 C13" { provide { std.sys.SystemFs } { check_13(61)? } }
+test "F61 C16" { provide { std.sys.SystemFs } { check_16(61)? } }
+test "F61 C17" { provide { std.sys.SystemFs } { check_17(61)? } }
+test "F61 C19" { provide { std.sys.SystemFs } { check_19(61)? } }
+test "F61 C20" { provide { std.sys.SystemFs } { check_20(61)? } }
+test "F61 C21" { provide { std.sys.SystemFs } { check_21(61)? } }
+test "F61 C22" { provide { std.sys.SystemFs } { check_22(61)? } }
+test "F61 C23" { provide { std.sys.SystemFs } { check_23(61)? } }
+test "F61 C25" { provide { std.sys.SystemFs } { check_25(61)? } }
+test "F64 C1" { provide { std.sys.SystemFs } { check_1(64)? } }
+test "F64 C2" { provide { std.sys.SystemFs } { check_2(64)? } }
+test "F64 C3" { provide { std.sys.SystemFs } { check_3(64)? } }
+test "F64 C4" { provide { std.sys.SystemFs } { check_4(64)? } }
+test "F64 C5" { provide { std.sys.SystemFs } { check_5(64)? } }
+test "F64 C7" { provide { std.sys.SystemFs } { check_7(64)? } }
+test "F64 C8" { provide { std.sys.SystemFs } { check_8(64)? } }
+test "F64 C9" { provide { std.sys.SystemFs } { check_9(64)? } }
+test "F64 C10" { provide { std.sys.SystemFs } { check_10(64)? } }
+test "F64 C11" { provide { std.sys.SystemFs } { check_11(64)? } }
+test "F64 C12" { provide { std.sys.SystemFs } { check_12(64)? } }
+test "F64 C13" { provide { std.sys.SystemFs } { check_13(64)? } }
+test "F64 C16" { provide { std.sys.SystemFs } { check_16(64)? } }
+test "F64 C17" { provide { std.sys.SystemFs } { check_17(64)? } }
+test "F64 C19" { provide { std.sys.SystemFs } { check_19(64)? } }
+test "F64 C20" { provide { std.sys.SystemFs } { check_20(64)? } }
+test "F64 C21" { provide { std.sys.SystemFs } { check_21(64)? } }
+test "F64 C22" { provide { std.sys.SystemFs } { check_22(64)? } }
+test "F64 C23" { provide { std.sys.SystemFs } { check_23(64)? } }
+test "F64 C25" { provide { std.sys.SystemFs } { check_25(64)? } }
+test "F71 C1" { provide { std.sys.SystemFs } { check_1(71)? } }
+test "F71 C2" { provide { std.sys.SystemFs } { check_2(71)? } }
+test "F71 C3" { provide { std.sys.SystemFs } { check_3(71)? } }
+test "F71 C4" { provide { std.sys.SystemFs } { check_4(71)? } }
+test "F71 C5" { provide { std.sys.SystemFs } { check_5(71)? } }
+test "F71 C7" { provide { std.sys.SystemFs } { check_7(71)? } }
+test "F71 C8" { provide { std.sys.SystemFs } { check_8(71)? } }
+test "F71 C9" { provide { std.sys.SystemFs } { check_9(71)? } }
+test "F71 C10" { provide { std.sys.SystemFs } { check_10(71)? } }
+test "F71 C11" { provide { std.sys.SystemFs } { check_11(71)? } }
+test "F71 C12" { provide { std.sys.SystemFs } { check_12(71)? } }
+test "F71 C13" { provide { std.sys.SystemFs } { check_13(71)? } }
+test "F71 C16" { provide { std.sys.SystemFs } { check_16(71)? } }
+test "F71 C17" { provide { std.sys.SystemFs } { check_17(71)? } }
+test "F71 C19" { provide { std.sys.SystemFs } { check_19(71)? } }
+test "F71 C20" { provide { std.sys.SystemFs } { check_20(71)? } }
+test "F71 C21" { provide { std.sys.SystemFs } { check_21(71)? } }
+test "F71 C22" { provide { std.sys.SystemFs } { check_22(71)? } }
+test "F71 C23" { provide { std.sys.SystemFs } { check_23(71)? } }
+test "F71 C25" { provide { std.sys.SystemFs } { check_25(71)? } }
+test "F72 C1" { provide { std.sys.SystemFs } { check_1(72)? } }
+test "F72 C2" { provide { std.sys.SystemFs } { check_2(72)? } }
+test "F72 C3" { provide { std.sys.SystemFs } { check_3(72)? } }
+test "F72 C4" { provide { std.sys.SystemFs } { check_4(72)? } }
+test "F72 C5" { provide { std.sys.SystemFs } { check_5(72)? } }
+test "F72 C7" { provide { std.sys.SystemFs } { check_7(72)? } }
+test "F72 C8" { provide { std.sys.SystemFs } { check_8(72)? } }
+test "F72 C9" { provide { std.sys.SystemFs } { check_9(72)? } }
+test "F72 C10" { provide { std.sys.SystemFs } { check_10(72)? } }
+test "F72 C11" { provide { std.sys.SystemFs } { check_11(72)? } }
+test "F72 C12" { provide { std.sys.SystemFs } { check_12(72)? } }
+test "F72 C13" { provide { std.sys.SystemFs } { check_13(72)? } }
+test "F72 C16" { provide { std.sys.SystemFs } { check_16(72)? } }
+test "F72 C17" { provide { std.sys.SystemFs } { check_17(72)? } }
+test "F72 C19" { provide { std.sys.SystemFs } { check_19(72)? } }
+test "F72 C20" { provide { std.sys.SystemFs } { check_20(72)? } }
+test "F72 C21" { provide { std.sys.SystemFs } { check_21(72)? } }
+test "F72 C22" { provide { std.sys.SystemFs } { check_22(72)? } }
+test "F72 C23" { provide { std.sys.SystemFs } { check_23(72)? } }
+test "F72 C25" { provide { std.sys.SystemFs } { check_25(72)? } }
+test "F73 C1" { provide { std.sys.SystemFs } { check_1(73)? } }
+test "F73 C2" { provide { std.sys.SystemFs } { check_2(73)? } }
+test "F73 C3" { provide { std.sys.SystemFs } { check_3(73)? } }
+test "F73 C4" { provide { std.sys.SystemFs } { check_4(73)? } }
+test "F73 C5" { provide { std.sys.SystemFs } { check_5(73)? } }
+test "F73 C7" { provide { std.sys.SystemFs } { check_7(73)? } }
+test "F73 C8" { provide { std.sys.SystemFs } { check_8(73)? } }
+test "F73 C9" { provide { std.sys.SystemFs } { check_9(73)? } }
+test "F73 C10" { provide { std.sys.SystemFs } { check_10(73)? } }
+test "F73 C11" { provide { std.sys.SystemFs } { check_11(73)? } }
+test "F73 C12" { provide { std.sys.SystemFs } { check_12(73)? } }
+test "F73 C13" { provide { std.sys.SystemFs } { check_13(73)? } }
+test "F73 C16" { provide { std.sys.SystemFs } { check_16(73)? } }
+test "F73 C17" { provide { std.sys.SystemFs } { check_17(73)? } }
+test "F73 C19" { provide { std.sys.SystemFs } { check_19(73)? } }
+test "F73 C20" { provide { std.sys.SystemFs } { check_20(73)? } }
+test "F73 C21" { provide { std.sys.SystemFs } { check_21(73)? } }
+test "F73 C22" { provide { std.sys.SystemFs } { check_22(73)? } }
+test "F73 C23" { provide { std.sys.SystemFs } { check_23(73)? } }
+test "F73 C25" { provide { std.sys.SystemFs } { check_25(73)? } }
+test "F74 C1" { provide { std.sys.SystemFs } { check_1(74)? } }
+test "F74 C2" { provide { std.sys.SystemFs } { check_2(74)? } }
+test "F74 C3" { provide { std.sys.SystemFs } { check_3(74)? } }
+test "F74 C4" { provide { std.sys.SystemFs } { check_4(74)? } }
+test "F74 C5" { provide { std.sys.SystemFs } { check_5(74)? } }
+test "F74 C7" { provide { std.sys.SystemFs } { check_7(74)? } }
+test "F74 C8" { provide { std.sys.SystemFs } { check_8(74)? } }
+test "F74 C9" { provide { std.sys.SystemFs } { check_9(74)? } }
+test "F74 C10" { provide { std.sys.SystemFs } { check_10(74)? } }
+test "F74 C11" { provide { std.sys.SystemFs } { check_11(74)? } }
+test "F74 C12" { provide { std.sys.SystemFs } { check_12(74)? } }
+test "F74 C13" { provide { std.sys.SystemFs } { check_13(74)? } }
+test "F74 C16" { provide { std.sys.SystemFs } { check_16(74)? } }
+test "F74 C17" { provide { std.sys.SystemFs } { check_17(74)? } }
+test "F74 C19" { provide { std.sys.SystemFs } { check_19(74)? } }
+test "F74 C20" { provide { std.sys.SystemFs } { check_20(74)? } }
+test "F74 C21" { provide { std.sys.SystemFs } { check_21(74)? } }
+test "F74 C22" { provide { std.sys.SystemFs } { check_22(74)? } }
+test "F74 C23" { provide { std.sys.SystemFs } { check_23(74)? } }
+test "F74 C25" { provide { std.sys.SystemFs } { check_25(74)? } }

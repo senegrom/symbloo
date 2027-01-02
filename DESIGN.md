@@ -112,12 +112,13 @@ where it has none, as `ArcCos(x)` at 1, the change itself is taken. This holds t
 
 Beside such a number an exact one has as many digits as are needed, and beside a double only the double's digits count.
 
-Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with the simplest fractions that the numbers can be, in decimals with
-25 digits more than the best of them has, and then again with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. More than 12 parts of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken
-times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
+Most functions are written for exact numbers and for doubles. Those of them that `is_asked_again` names, such as `Det`, `Solve` and `Together`, need not know about errors either (`decimals/changes.blood`): each is asked with its numbers in decimals with 25 digits more than the best of them has, and then again
+with each number moved up and down by as much as it can be off. As much as the numbers in the result change, they can be off themselves. In the place of a number stands the simple fraction that it seems to be, `1/3` for `0.33333`, but only if no more than one in ten thousand comes as near by chance. More than 12 parts
+of numbers are moved all at once, eight times with signs by chance, and what comes of that is taken times the root of how many they are. Two numbers that look the same are moved by themselves. While such a function works, `k.work.many_digits` says how many digits `decimal_one`, `decimal_zero` and every decimal that is wanted
+on the way have. A new function that makes doubles of such numbers needs a line in `is_asked_again`, and nothing else.
 
-In a result with letters a moved number can change what both sides of a fraction are multiplied with, and then its numbers say nothing. So where one of them jumps, every sum is written with its last number taken out (`with_leads`), and compared again. Where the result has another form altogether, as where something cancels for the
-simplest numbers only, its numbers have no more right digits than the worst of those given.
+A double zero of a polynomial falls apart into two when a number is moved, and is found again in both (`beside`). In a result with letters a moved number can change what both sides of a fraction are multiplied with, so where one of its numbers jumps, every sum is written with its last number taken out (`with_leads`). Where the
+numbers cannot be compared even then, for a 1 is not written and 0.99999 is, numbers are put in the place of the letters, and the result gets so many digits that its value says to be off by as much as it changes (`by_values`).
 
 Whether a matrix can be singular within the errors of its entries is told by an elimination that carries an error along for every entry, and goes on with the number that is known best (`rank_by_digits`). Then `Inverse` and `LinearSolve` say so instead of a result without one right digit. `MatrixRank` and `NullSpace` take no
 entry for better known than to the last digit of the largest one, as with doubles.
@@ -329,8 +330,8 @@ and only if there are any. `DownValues(f)` and its relatives make rules of them,
 
 ## Texts
 
-All of it is in `texts`. A text is kept once, as every expression, so two texts are the same if their terms are. A place in it is counted in characters, however many bytes they take. What a letter, a capital or a blank is, Blood's library says by the tables of Unicode, and what it
-does not know is in `kinds.blood`, which `tools/texts_letters.py` writes. A text can have sixteen bytes for each entry that a list may have (`k.check_bytes`), and one that was made counts as memory (`k.made_text`), for the parts of a long text can take much more room than the text.
+All of it is in `texts`. A text is kept once, as every expression, so two texts are the same if their terms are. A place in it is counted in characters, however many bytes they take. What spells words, a capital or a blank is, Blood's library says by the tables of Unicode, and what it
+does not know, above all which of these are no letters but marks, numerals and signs, is in `kinds.blood`, which `tools/texts_letters.py` writes: for each kind the sorted places at which its runs begin and end, so that a few looks tell whether a character is in one. A text can have sixteen bytes for each entry that a list may have (`k.check_bytes`), and one that was made counts as memory (`k.made_text`), for the parts of a long text can take much more room than the text.
 
 **Patterns** in texts have a search of their own. `"a"~~x__~~DigitCharacter` becomes a list of steps (`pattern.blood`): take this character, take one of this kind, go on here or there, note the place. A `RegularExpression` becomes the same steps (`regular.blood`), so each can be a part of the
 other. The search (`search.blood`) goes through them, notes on a stack where there was a second way, and comes back to it when the first one has led to nothing. So of several ways the first one wins, as in Java, Perl and Python, and not the longest one.
@@ -338,7 +339,10 @@ other. The search (`search.blood`) goes through them, notes on a stack where the
 A pattern like `("a"..)..~~"b"` comes to the same place in more ways than anybody can count. So once a search has taken a while it notes at which fork it has been from which character, one binary digit for each, and does not go on from there a second time, for that led to nothing. So it never
 takes more than its steps times the characters, and as long again for each place from which it looks ahead or back. That holds as long as it does not matter how it came there. A name that stands twice, `x__~~x__`, a test, a condition and `\1` ask for what was found before, and then only the limit of time ends it.
 
-**Bytes** are `ByteArray("AQID")`, whose text has them in the base 64, so no new kind of expression was needed for them. The functions of lists take them by way of `list_function_of_bytes`. `BinarySerialize` (`wire.blood`), `Compress` (`packed.blood`) and `Hash` begin with the bytes of an expression, in the forms that
+**The order** of texts in a language is that of the places of their letters in its alphabet (`alphabets.blood`), where some letters are two characters and some only count as others with a mark. Blanks and hyphens count for nothing there. If all letters are the same the marks decide, then the capital letters.
+
+**Bytes** are `ByteArray("AQID")`, whose text has them in the base 64, and numbers of one kind are `NumericArray({{1, 2}}, "Integer16")` (`numeric.blood`), whose list holds nothing but such numbers. As soon as they were worked out both are sealed like sparse arrays, so that `Map`, `Sort` or `/.` cannot take them apart. They are shown as `ByteArray[3 Bytes]`, and some functions of lists take
+them by way of `list_function_of_arrays`. `BinarySerialize` (`wire.blood`), `Compress` (`packed.blood`) and `Hash` begin with the bytes of an expression, in the forms that
 the Wolfram Language has for them.
 
 **Streams** are the only thing here that changes: the kernel keeps what is read and the place where it goes on (`k.work.streams`), and `InputStream("String", 1)` has the number of it. There are no files, and nothing is fetched: `addresses.blood` only takes addresses and names of files apart.

@@ -59,10 +59,11 @@ Public License, version 3, as they are here.
 - `tools/talk_inputs.txt`, `symbloo/talk/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's; those in `newest.txt` are what these tests expect.
 - `symbloo/texts/letters.blood`, `pieces.blood`, `find.blood`, `told.blood` and `roman.blood`: what the functions of texts make of their arguments, after `StringFunctions.java`, `StringUtilityFunctions.java`, `StringPatternMatcher.java` and `OutputFunctions.java`.
 - `symbloo/texts/pattern.blood`: which patterns of texts there are, after `IStringX.java` and `StringPatternMatcher.java`. How they are looked for, and what regular expressions are, is not from there.
-- `symbloo/texts/alphabets.blood`: the letters of each language are those of `StringFunctions.java`.
+- `symbloo/texts/alphabets.blood`: the letters of each language are those of `StringFunctions.java`. How texts are put in order by them is not from there.
 - `symbloo/texts/alike.blood`: after `StringFunctions.java`, `StringUtilityFunctions.java`, `AlignmentFunctions.java` and `ClusteringFunctions.java`.
 - `symbloo/texts/templates.blood`: after `StringTemplates.java`.
 - `symbloo/texts/bytes.blood`, `wire.blood` and `packed.blood`: bytes and the forms of expressions that are made of them, after `WXFFunctions.java`, `TextEncoding.java`, `WL.java`, `WXFVarint.java` and `WMACompress.java`.
+- `symbloo/texts/numeric.blood`: after `NumericArrayFunctions.java` and `NumericArrayExpr.java`.
 - `symbloo/texts/exchange.blood`: after `ExportString.java`, `ImportString.java`, `JSONConvert.java`, `ExpressionJSONConvert.java` and `Convert.java`.
 - `symbloo/texts/streams.blood` and `addresses.blood`: after `FileFunctions.java`, and the names of files after `StringFunctions.java`.
 - `tools/texts_inputs.txt`, `symbloo/texts/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
@@ -174,7 +175,7 @@ Changed in 2026: written anew in Blood. The tables `symbloo/poly/reference.txt` 
 
 <https://www.unicode.org/ucd/>, Copyright © 1991-2026 Unicode, Inc., under the Unicode License V3 below.
 
-- `symbloo/texts/kinds.blood`: which characters are digits, signs, or letters without another case, and which are others with marks, from the tables of Unicode 16.0.0 that come with Python, put into another form by `tools/texts_letters.py`.
+- `symbloo/texts/kinds.blood`: which characters are digits, signs, marks, numerals, or letters without another case, which are others with marks, and which become several ones as capital letters, from the tables of Unicode 16.0.0 that come with Python, put into another form by `tools/texts_letters.py`.
 
     UNICODE LICENSE V3
 

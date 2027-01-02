@@ -2,22 +2,8 @@
 // After StringFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
 namespace symbloo
 
-/// An expression as it is written, but for the quotation marks around the texts in it. Writing does not look at the time, so it must not be too long.
-fn Kernel.bare_text(mut k: Kernel, t: Term) -> str fails { GivenUp } {
-    if k.is_text(t) { return k.text_of(t).to_owned() }
-    if k.notes[t.at.to_u64()].size > 1_000_000 { fail GivenUp { why: TOO_LONG } }
-    k.write(k.texts_as_names(t, mut Map.new()))
-}
-fn Kernel.texts_as_names(mut k: Kernel, t: Term, mut seen: Map<Term, Term>) -> Term {
-    if k.is_text(t) { return k.name(k.text_of(t).to_owned()) }
-    if !k.is_applied(t) { return t }
-    if seen.get_cloned(t) is .Some(u) { return u }
-    let (head, args) = (k.texts_as_names(k.head(t), mut seen), k.args(t))
-    for i in 0..args.len() { args[i] = k.texts_as_names(args[i], mut seen) }
-    let u = k.apply(head, args)
-    seen.insert(t, u)
-    u
-}
+/// An expression as it is shown, if it is not too long for that.
+fn Kernel.bare_text(k: Kernel, t: Term) -> str fails { GivenUp } { k.check_text(t)?; k.write(t) }
 
 /// How `TextString` writes lists, associations, `True` and `False`, what is missing, and which calls it only hints at.
 struct Telling { list: Vec<str>, association: Vec<str>, truth: Vec<str>, missing: Option<str>, hinted: Vec<Term>, all_hinted: bool = false, out: str = "" }
@@ -40,23 +26,23 @@ fn Kernel.tell(mut k: Kernel, mut w: Telling, t: Term) fails { GivenUp } {
     k.count_step()?
     k.check_bytes(w.out.len())?
     if k.is_text(t) { w.out.push(k.text_of(t)); return }
-    if k.number_of(t) is .Some(n) { w.out.push(told_number(n)); return }
+    if k.number_of(t) is .Some(n) { w.out.push(if k.fault == 47 && n is .Double { x } && x.abs() > 1.0e5 { double_text(x) } else { told_number(n) }); return }
     if t == Term.of(TRUE) { w.out.push(w.truth[0].clone()); return }
     if t == Term.of(FALSE) { w.out.push(w.truth[1].clone()); return }
-    if !k.is_applied(t) { w.out.push(k.text_of(t)); return }
+    if k.is_name(t) { let (_, short) = split_name(k.text_of(t).to_owned()); w.out.push(if k.fault == 25 { k.text_of(t).to_owned() } else { short }); return }
+    if k.is_sealed(t) { w.out.push(if k.sealed_in(t, NUMERIC_ARRAY) is .Some(_) { k.write(t) } else { "…" }); return }
     let (name, args) = (k.what(t), k.args(t))
     if name == ASSOCIATION && args.all({ r => (k.what(r) == RULE || k.what(r) == RULE_DELAYED) && k.len(r) == 2 }) {
         w.out.push(w.association[0].clone())
-        for i in 0..args.len() { if i > 0 { w.out.push(w.association[1].clone()) }; k.tell(mut w, k.arg(args[i], 0))?; w.out.push(if k.what(args[i]) == RULE { w.association[3].clone() } else { " :> " }); k.tell(mut w, k.arg(args[i], 1))? }
+        for i in 0..args.len() { if i > 0 { w.out.push(w.association[1].clone()) }; k.tell(mut w, k.arg(args[i], 0))?; w.out.push(if k.what(args[i]) == RULE { if k.fault == 46 { " -> " } else { w.association[3].clone() } } else { " :> " }); k.tell(mut w, k.arg(args[i], 1))? }
         w.out.push(w.association[2].clone())
         return
     }
     match name {
         LIST => { w.out.push(w.list[0].clone()); for i in 0..args.len() { if i > 0 { w.out.push(w.list[1].clone()) }; k.tell(mut w, args[i])? }; w.out.push(w.list[2].clone()); return }
         MISSING => { if w.missing is .Some(text) { w.out.push(text) } else if args.len() > 0 && k.is_text(args[0]) { w.out.push(k.text_of(args[0])) }; return }
-        HOLD_FORM if args.len() == 1 => { k.tell(mut w, args[0])?; return }
+        HOLD_FORM | NUMBER_FORM | URL if args.len() == 1 => { k.tell(mut w, args[0])?; return }
         DIRECTED_INFINITY if args.is_empty() || args == [ONE] => { w.out.push("∞"); return }
-        BYTE_ARRAY => { w.out.push("…"); return }
         _ => if k.is_name(k.head(t)) && (w.all_hinted || w.hinted.contains(k.head(t))) { w.out.push("${k.text_of(k.head(t))}[…]"); return }
     }
     if (name == RULE || name == RULE_DELAYED) && args.len() == 2 { k.tell(mut w, args[0])?; w.out.push(if name == RULE { " -> " } else { " :> " }); k.tell(mut w, args[1])?; return }
@@ -108,7 +94,7 @@ fn Kernel.string_form(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
         // A mark that is not closed stands for itself.
         if i + 1 == parts.len() { out.push("`${parts[i]}"); continue }
         let at = if parts[i].is_empty() { next } else { (std.num.parse_u64(parts[i]) ?? 0).wrapping_sub(1) }
-        if parts[i].is_empty() { next += 1 }
+        if parts[i].is_empty() || k.fault == 69 { next += 1 }
         if at < args.len() { out.push(k.bare_text(args[at])?) }
         k.check_bytes(out.len())?
     }

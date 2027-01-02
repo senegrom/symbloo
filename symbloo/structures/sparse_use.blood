@@ -159,7 +159,7 @@ fn Kernel.dot_of_sparse(mut k: Kernel, args: [Term]) -> Option<Term> fails { Giv
     }
     .Some(if lists { k.without_sparse(now)? } else { now })
 }
-fn Kernel.dimensions_of(k: Kernel, t: Term) -> Vec<u64> { if k.sparse_in(t) is .Some(s) { s.sizes } else { k.dimensions(t) } }
+fn Kernel.dimensions_of(k: Kernel, t: Term) -> Vec<u64> { if k.sparse_in(t) is .Some(s) { s.sizes } else if k.numeric_array_in(t) is .Some((list, _)) { k.dimensions(list) } else { k.dimensions(t) } }
 
 /// The levels of `Transpose(x, {2, 3, 1})`: where each direction goes. Two that go to the same one give a diagonal.
 fn Kernel.transposed_sparse(mut k: Kernel, s: Sparse, to: Vec<u64>) -> Option<Term> {
@@ -393,7 +393,7 @@ fn Kernel.blocks_of_products(mut k: Kernel, args: [Term]) -> Option<Term> fails 
 fn Kernel.densely(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (name, args) = (k.what(t), k.args(t))
     let takes = match table_of(name) { 0 | BASICS | CHOICES | HELD_SUMS => false, HELD_STRUCTURES => name == SELECT_FIRST, _ => true }
-    if !takes || (match name { COUNT | MEMBER_Q | LEVEL | DEPTH | LEAF_COUNT | ORDER | LIST | CASES | POSITION | DELETE_CASES | SPARSE_ARRAY | ARRAY_RULES | TABLE | DO | WHILE | FOR | BREAK | THROW | CATCH | SCAN | RETURN | CONTINUE | APPEND_TO | PREPEND_TO | ELEMENT | CONDITIONAL_EXPRESSION | NUMERIC => true, _ => false }) { return .None }
+    if !takes || (match name { TEXT_STRING | TO_STRING | STRING_FORM | TEMPLATE_APPLY | COMPRESS | BINARY_SERIALIZE | HASH | EXPORT_STRING | EXPORT_BYTE_ARRAY | COUNT | MEMBER_Q | LEVEL | DEPTH | LEAF_COUNT | ORDER | LIST | CASES | POSITION | DELETE_CASES | SPARSE_ARRAY | ARRAY_RULES | TABLE | DO | WHILE | FOR | BREAK | THROW | CATCH | SCAN | RETURN | CONTINUE | APPEND_TO | PREPEND_TO | ELEMENT | CONDITIONAL_EXPRESSION | NUMERIC => true, _ => false }) { return .None }
     for i in 0..args.len() { if k.sparse_in(args[i]) is .Some(s) { args[i] = k.from_sparse(s)? } }
     let (call, usual) = (k.make(name, args), if k.sparse_in(k.arg(t, 0)) is .Some(s) { s.usual } else { ZERO })
     let y = k.evaluate(call)?

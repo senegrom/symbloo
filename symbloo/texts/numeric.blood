@@ -1,0 +1,131 @@
+/// Numbers that are all of one kind, in lists of lists of the same form: `NumericArray({{1, 2}, {3, 4}}, "Integer16")`. Such an array is an atom, see `Kernel.seal`, and so is one of bytes: nothing but the functions that are named in `eval/built_in.blood` looks into it.
+// After NumericArrayFunctions.java and NumericArrayExpr.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// How many bytes a number has, what it is, and the sign for both in the form WXF.
+@derive(Copy) struct NumberKind { bytes: u64, form: NumberForm, sign: u8 }
+@derive(Copy, Eq) enum NumberForm { Signed, Unsigned, Decimal, Complex }
+/// The whole ones stand here in the order in which a kind is looked for that fits.
+const NUMBER_KINDS: [(str, NumberKind); 12] = [
+    ("UnsignedInteger8", NumberKind { bytes: 1, form: .Unsigned, sign: 16 }), ("Integer8", NumberKind { bytes: 1, form: .Signed, sign: 0 }), ("UnsignedInteger16", NumberKind { bytes: 2, form: .Unsigned, sign: 17 }), ("Integer16", NumberKind { bytes: 2, form: .Signed, sign: 1 })
+    ("UnsignedInteger32", NumberKind { bytes: 4, form: .Unsigned, sign: 18 }), ("Integer32", NumberKind { bytes: 4, form: .Signed, sign: 2 }), ("UnsignedInteger64", NumberKind { bytes: 8, form: .Unsigned, sign: 19 }), ("Integer64", NumberKind { bytes: 8, form: .Signed, sign: 3 })
+    ("Real32", NumberKind { bytes: 4, form: .Decimal, sign: 34 }), ("Real64", NumberKind { bytes: 8, form: .Decimal, sign: 35 }), ("ComplexReal32", NumberKind { bytes: 4, form: .Complex, sign: 51 }), ("ComplexReal64", NumberKind { bytes: 8, form: .Complex, sign: 52 })
+]
+fn kind_named(name: str) -> Option<NumberKind> { for (other, kind) in NUMBER_KINDS { if other == name { return .Some(kind) } }; .None }
+
+/// The list with its numbers, which are all of that kind, and the name of the kind as an atom, see `Kernel.seal`.
+fn Kernel.sealed_numbers(mut k: Kernel, list: Term, name: Term) -> Term { k.seal(NUMERIC_ARRAY, k.make(LIST, [list, name])) }
+/// The same with a list that was read somewhere. If something in it is no number of that kind, such as one that is infinite, it is the call as it would be typed.
+fn Kernel.numbers_read(mut k: Kernel, list: Term, name: Term) -> Term fails { GivenUp } {
+    if k.what(list) == LIST && k.len(list) > 0 && kind_named(k.text_of(name)) is .Some(kind) && k.as_numbers_of(list, k.dimensions(list), kind)? is .Some(all) { k.sealed_numbers(all, name) } else { k.make(NUMERIC_ARRAY, [list, name]) }
+}
+/// The list in a `NumericArray`, and of which kind its numbers are. Nothing for one that stayed as it was typed.
+fn Kernel.numeric_array_in(k: Kernel, t: Term) -> Option<(Term, NumberKind)> {
+    let .Some(both) = k.sealed_in(t, NUMERIC_ARRAY) else { return .None }
+    let .Some(kind) = kind_named(k.text_of(k.arg(both, 1))) else { return .None }
+    .Some((k.arg(both, 0), kind))
+}
+/// The name of that kind.
+fn Kernel.numeric_kind(k: Kernel, t: Term) -> Option<Term> { if k.sealed_in(t, NUMERIC_ARRAY) is .Some(both) { .Some(k.arg(both, 1)) } else { .None } }
+fn Kernel.are_of_kind(k: Kernel, t: Term, sizes: [u64], kind: NumberKind) -> bool {
+    if sizes.len > 0 { return k.parts_of(t).all({ a => k.are_of_kind(a, sizes[1..], kind) }) }
+    match k.number_of(t) { .Some(.Whole { n }) => fits_kind(n, kind), .Some(.Double { .. }) => kind.form == .Decimal || kind.form == .Complex, .Some(.DoubleComplex { .. }) => kind.form == .Complex, _ => false }
+}
+/// Whether a whole number has no more bytes than those of this kind.
+fn fits_kind(n: Whole, kind: NumberKind) -> bool {
+    match kind.form { .Unsigned => n.sign() >= 0 && n.bits() <= 8 * kind.bytes, .Signed => (if n.sign() < 0 { n.add(Whole.of(1)).bits() } else { n.bits() }) < 8 * kind.bytes, _ => false }
+}
+
+/// The same list with each number as one of this kind, or nothing if there is one that is none, as 300 for a single byte and `1/3` for a whole number.
+fn Kernel.as_numbers_of(mut k: Kernel, t: Term, sizes: [u64], kind: NumberKind) -> Option<Term> fails { GivenUp } {
+    k.count_step()?
+    if sizes.len == 0 { return k.as_number_of(t, kind)? }
+    let all: Vec<Term> = []
+    for a in k.args(t) { let .Some(x) = k.as_numbers_of(a, sizes[1..], kind)? else { return .None }; all.push(x) }
+    .Some(k.make(LIST, all))
+}
+fn Kernel.as_number_of(mut k: Kernel, t: Term, kind: NumberKind) -> Option<Term> fails { GivenUp } {
+    if kind.form == .Signed || kind.form == .Unsigned { return if k.whole_number(t) is .Some(n) && (fits_kind(n, kind) || k.fault == 17 && n.bits() <= 8 * kind.bytes) { .Some(t) } else { .None } }
+    let .Some(d) = k.decimal(t)? else { return .None }
+    let (re, im) = match k.number_of(d) { .Some(.Double { x }) => (x, 0.0f64), .Some(.DoubleComplex { re: a, im: b }) if kind.form == .Complex => (a, b), _ => return .None }
+    if kind.bytes == 4 { re = re.to_f32().to_f64(); im = im.to_f32().to_f64() }
+    if !re.is_finite() || !im.is_finite() { return .None }
+    .Some(if im == 0.0 { k.double(re) } else { k.number(.DoubleComplex { re, im }) })
+}
+fn is_a_double(x: Fraction) -> bool { Fraction.of_f64(x.to_f64()) is .Some(y) && y == x }
+/// The first kind that all numbers of a list are of as they are: whole ones with as few bytes as it goes, and beside decimals only such exact ones of which nothing is lost.
+fn Kernel.as_numbers_of_some_kind(mut k: Kernel, list: Term, sizes: [u64]) -> Option<Term> fails { GivenUp } {
+    let (todo, decimal, complex, exact): (Vec<Term>, bool, bool, bool) = ([list], false, false, true)
+    while (try todo.pop()) is .Ok { value: a } {
+        k.count_step()?
+        if k.what(a) == LIST { for b in k.args(a) { todo.push(b) }; continue }
+        match k.number_of(a) {
+            .Some(.Whole { n }) => exact = exact && is_a_double(Fraction.whole(n.clone()))
+            .Some(.Fraction { x }) => exact = exact && is_a_double(x)
+            .Some(.Complex { re, im }) => { complex = true; exact = exact && is_a_double(re) && is_a_double(im) }
+            .Some(.Double { .. }) => decimal = true
+            .Some(.DoubleComplex { .. }) => { decimal = true; complex = true }
+            _ => return .None
+        }
+    }
+    if decimal && !exact && k.fault != 57 { return .None }
+    for (name, kind) in NUMBER_KINDS { if (if decimal { name == if complex { "ComplexReal64" } else { "Real64" } } else { kind.sign < if k.fault == 56 { 16 } else { 32 } }) && k.as_numbers_of(list, sizes, kind)? is .Some(all) { return .Some(k.sealed_numbers(all, k.text(name))) } }
+    .None
+}
+/// `NumericArray(list, kind, method)`, also of bytes, of a sparse array and of another `NumericArray`. `"ClipAndRound"` and `"ClipAndCoerce"` take the nearest number of the kind, and the last one leaves out what stands behind the point.
+fn Kernel.numeric_array(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n, name) = (k.arg(t, 0), k.len(t), if k.len(t) > 1 { k.arg(t, 1) } else { Term.of(AUTOMATIC) })
+    let same = k.numeric_array_in(x)
+    if name == Term.of(AUTOMATIC) && n < 3 && same is .Some(_) { return .Some(x) }
+    let list = if same is .Some((all, _)) { all } else if k.bytes_of(x) is .Some(bytes) { k.list_of_bytes(bytes) } else if k.is_sparse(x) { k.evaluate(k.make(NORMAL, [x]))? } else { x }
+    if k.what(list) != LIST { return .None }
+    if k.len(list) == 0 { return .Some(list) }
+    let sizes = k.dimensions(list)
+    let kind = kind_named(k.text_of(name))
+    if kind is .None && (name != Term.of(AUTOMATIC) || n == 3) { return .None }
+    if n == 3 {
+        let how = k.text_of(k.arg(t, 2)).to_owned()
+        if how == "Check" { return .Some(k.make(NUMERIC_ARRAY, [x, name])) }
+        if how != "ClipAndRound" && how != "ClipAndCoerce" { return .None }
+        if kind is .Some(z) { let .Some(near) = k.clipped(list, z, how == "ClipAndRound")? else { return .None }; return .Some(k.sealed_numbers(near, name)) }
+    }
+    let made = if kind is .Some(z) { if k.as_numbers_of(list, sizes, z)? is .Some(all) { Option.Some(k.sealed_numbers(all, name)) } else { Option<Term>.None } } else { k.as_numbers_of_some_kind(list, sizes)? }
+    if made is .None { k.say("NumericArray::nconvss: There is something in ${k.shown(x)} that is no number of the kind ${k.shown(name)}.") }
+    made
+}
+fn Kernel.clipped(mut k: Kernel, t: Term, kind: NumberKind, round: bool) -> Option<Term> fails { GivenUp } {
+    k.count_step()?
+    if k.what(t) == LIST { let all: Vec<Term> = []; for a in k.args(t) { let .Some(x) = k.clipped(a, kind, round)? else { return .None }; all.push(x) }; return .Some(k.make(LIST, all)) }
+    if kind.form == .Complex { return .None }
+    if kind.form == .Decimal { let most = if kind.bytes == 4 { 3.4028234663852886e38 } else { std.f64.MAX }; return if k.number_near(t)? is .Some(x) { .Some(k.double(std.f64.clamp(x, -most, most))) } else { .None } }
+    let near = k.evaluate(k.make(if round && k.fault != 18 { ROUND } else { INTEGER_PART }, [t]))?
+    let .Some(n) = k.whole_number(near) else { return .None }
+    if fits_kind(n, kind) { return .Some(near) }
+    let top = Whole.of(1).shl(8 * kind.bytes - if kind.form == .Signed { 1 } else { 0 })
+    .Some(k.number(.Whole { n: if n.sign() > 0 { top.sub(Whole.of(1)) } else if kind.form == .Signed { top.neg() } else { Whole.of(0) } }))
+}
+
+/// The list that stands for a `ByteArray` or a `NumericArray`.
+fn Kernel.list_in_array(mut k: Kernel, t: Term) -> Option<Term> { if k.bytes_of(t) is .Some(bytes) { .Some(k.list_of_bytes(bytes)) } else if k.numeric_array_in(t) is .Some((list, _)) { .Some(list) } else { .None } }
+/// Whether one of the arguments is one of these, and not only typed like one.
+fn Kernel.has_array(k: Kernel, t: Term) -> bool { k.parts_of(t).any({ a => k.sealed_in(a, BYTE_ARRAY) is .Some(_) || k.sealed_in(a, NUMERIC_ARRAY) is .Some(_) }) }
+/// What the functions of lists make of them. Those that take some of the numbers give something of the same kind as the first one, if that can hold them.
+fn Kernel.list_function_of_arrays(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, name, first) = (k.args(t), k.what(t), k.arg(t, 0))
+    for i in 0..args.len() { if k.list_in_array(args[i]) is .Some(list) { args[i] = list } else if name == JOIN { return .None } }
+    if args == k.args(t) { return .None }
+    if name == NORMAL { return .Some(args[0]) }
+    let value = k.evaluate(k.make(name, args))?
+    // Nothing has no first part, and no rest.
+    if k.what(value) == name { return .None }
+    match name { LENGTH | DIMENSIONS | ARRAY_DEPTH | MAX | MIN | TOTAL => return .Some(value), PART if value == Term.of(LIST) && k.fault != 19 => return .Some(k.head(first)), _ => {} }
+    if k.what(value) != LIST || k.fault == 58 { return .Some(value) }
+    if k.sealed_in(first, BYTE_ARRAY) is .Some(_) && k.fault != 76 { return if k.bytes_in_list(value) is .Some(bytes) { .Some(k.byte_array(bytes)?) } else { .Some(value) } }
+    if k.numeric_array_in(first) is .Some((_, kind)) && k.as_numbers_of(value, k.dimensions(value), kind)? is .Some(all) && k.numeric_kind(first) is .Some(name) { return .Some(k.sealed_numbers(all, name)) }
+    .Some(value)
+}
+/// How it is shown: as `ByteArray[3 Bytes]`, and the other with its kind and its sizes. Nothing if it stayed as it was typed.
+fn Kernel.array_text(k: Kernel, t: Term) -> Option<str> {
+    if k.bytes_of(t) is .Some(bytes) { return .Some("ByteArray[${bytes.len()} Bytes]") }
+    if k.numeric_array_in(t) is .Some((list, _)) && k.numeric_kind(t) is .Some(name) { .Some("NumericArray(Type: ${k.text_of(name)} Dimensions: {${std.text.join(["$n" for n in k.dimensions(list)], ",")}})") } else { .None }
+}

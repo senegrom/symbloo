@@ -1421,3 +1421,243 @@ StringSplit("pq", "", All)	{,p,q,}
 StringSplit("pqr", "", 2)	{,pqr}
 StringSplit("pq", "")	{p,q}
 StringSplit("", "", All)	{,}
+
+Hash("symja", "sha256")	Hash(symja,sha256)
+Check(Hash("symja", "SHA-256"), failed, Hash::invhash)	failed
+Head(Hash(x + y, "SHA256"))	Integer
+Hash(12345, "CRC32", "HexString")==Hash("12345", "CRC32", "HexString")	False
+Hash({"b"}, "MD5")==Hash({b}, "MD5")	False
+Hash(f(b, 2/3), "SHA256")==Hash(f(b, 2/3), "SHA256")	True
+
+st = StringToStream("alpha beta gamma delta");Read(st, Word)	alpha
+SetStreamPosition(st, 11)	11
+Read(st, Word)	gamma
+SetStreamPosition(st, 0);Skip(st, Word, 2);Read(st, Word)	gamma
+Skip(st, Word, 3)	EndOfFile
+SetStreamPosition(st, Infinity)	22
+SetStreamPosition(st, 50)	22
+SetStreamPosition(st, -6)	16
+Read(st, Word)	delta
+Length(Streams()) >= 3	True
+Close(st);MemberQ(Streams(), st)	False
+Streams("stdout") // Length	1
+
+RawArray("Integer8", {1, 2, 3})	NumericArray(Type: Integer8 Dimensions: {3})
+
+{SyntaxLength("2*(x+y)"),SyntaxLength("2*(x+"),SyntaxLength("4*7)+1"),SyntaxLength("\"open")}	{7,7,3,5}
+{SyntaxLength("a+(*b"),SyntaxLength("(*b")}	{3,3}
+
+a = NumericArray({7, -2, 5, 0}, "Integer16"); {Normal(Reverse(a)), Head(Reverse(a)), Total(a), Min(a), Max(a, 9), Normal(Drop(a, 2))}	{{0,5,-2,7},NumericArray,10,-2,9,{5,0}}
+b = NumericArray({{5, 6, 7}, {8, 9, 10}}, "Integer32"); {b[[2, 3]], b[[-1, 1]], Normal(b[[All, 3]]), Head(b[[2]]), b[[0]], Total(b), Total(b, 2)}	{10,8,{7,10},NumericArray,NumericArray,{13,15,17},45}
+b = NumericArray({{5, 6, 7}, {8, 9, 10}}, "Integer32"); {NumericArrayType(Transpose(b)), Normal(Transpose(b)), Normal(Join(b, b))}	{Integer32,{{5,8},{6,9},{7,10}},{{5,6,7},{8,9,10},{5,6,7},{8,9,10}}}
+r = NumericArray({{1.5, -2.0}, {0.25, 3.0}}, "Real64"); {NumericArrayType(Reverse(r)), Normal(Reverse(r)), Total(r), Max(r), r[[2, 1]]}	{Real64,{{0.25,3.0},{1.5,-2.0}},{1.75,1.0},3.0,0.25}
+
+Normal(NumericArray({-1, 300}, "UnsignedInteger8", "ClipAndRound"))	{0,255}
+Normal(NumericArray({1.5, -70000}, "Integer16", "ClipAndCoerce"))	{1,-32768}
+
+CharacterCounts("apple")	<|p->2,e->1,l->1,a->1|>
+CharacterCounts("a b")	<|b->1, ->1,a->1|>
+CharacterCounts("pepper", 2)	<|pe->2,ep->1,pp->1,er->1|>
+CharacterCounts("ab", 3)	<||>
+CharacterCounts({"xx", "y"})	{<|x->2|>,<|y->1|>}
+CharacterCounts("xXy", IgnoreCase -> True)	<|x->2,y->1|>
+CharacterCounts("xy", 0)	CharacterCounts(xy,0)
+
+LetterCounts("a-b a")	<|a->2,b->1|>
+LetterCounts("aAb", IgnoreCase -> True)	<|a->2,b->1|>
+LetterCounts("aAb", IgnoreCase -> False)	<|b->1,A->1,a->1|>
+LetterCounts("ab-ab c", 2)	<|ab->2|>
+LetterCounts({"zz", "y"})	{<|z->2|>,<|y->1|>}
+
+ExportString({10^400/3,-1/10^400},"RawJSON")	[3.3333333333333333e399,-1e-400]
+ExportString(<|"a"->-793.5139858316926,"b"->{},"c"-><||>,"d"->2.5*^-20|>,"RawJSON")	{"a":-793.5139858316926,"b":[],"c":{},"d":2.5e-20}
+ExportString({},"RawJSON")	[]
+ExportString(<|"a"->1/3,"b"->2.5`30,"c"->1.5*^300|>,"RawJSON")	{"a":0.3333333333333333,"b":2.50000000000000000000000000000,"c":1.5e300}
+With({a=<|"x"->-0.1234567890123456,"y"->{1,{},True}|>},ImportString(ExportString(a,"RawJSON"),"RawJSON")===a)	True
+
+ReadList(StringToStream("3 4 xy"), "Word")	{3,4,xy}
+ReadList(StringToStream("u v"), Hold("Word"))	{Hold(u),Hold(v)}
+ReadList(StringToStream("3 4 xy"), {"Word", Hold("Expression")})	{{3,Hold(4*xy)}}
+Read(StringToStream("u v"), "Word")	u
+Check(ReadList({4,5}),fail)	fail
+Check(ReadList(StringToStream("u v"), w),fail)	fail
+
+NumericArrayType(NumericArray({{1.0, 2.0}, {3.0, 4.0}}))	Real64
+Normal(NumericArray({{0.1, 2.0}, {3.0, 4.0}}))	{{0.1,2.0},{3.0,4.0}}
+NumericArrayType(NumericArray({1, 255}))	UnsignedInteger8
+NumericArrayType(NumericArray({-1, 127}))	Integer8
+NumericArrayType(NumericArray({-1, 255}))	Integer16
+NumericArrayType(NumericArray({256, 65535}, Automatic))	UnsignedInteger16
+NumericArrayType(NumericArray({0, 2^63}))	UnsignedInteger64
+NumericArrayType(NumericArray({1, 2.0}))	Real64
+NumericArrayType(NumericArray({1.0, I}))	ComplexReal64
+NumericArrayType(NumericArray({1.0, 1/2}))	Real64
+NumericArrayType(NumericArray(NumericArray({1.0}, "Real32")))	Real32
+Normal(NumericArray(ByteArray({0, 255})))	{0,255}
+Normal(NumericArray(SparseArray({1, 0, 2})))	{1,0,2}
+NumericArray({})	{}
+NumericArrayQ(Quiet(NumericArray({1.0, 1/3})))	False
+NumericArrayQ(Quiet(NumericArray({1.0, Pi})))	False
+NumericArrayQ(Quiet(NumericArray({{1, 2}, {3}})))	False
+Normal(BinaryDeserialize(BinarySerialize(NumericArray({{0.1, 2.0}}))))	{{0.1,2.0}}
+
+Normal(NumericArray({{3.0, I}, {4.0, 5.0}}))	{{3.0,I*1.0},{4.0,5.0}}
+Normal(NumericArray({{3.0, 4.0}, {I, 5.0}}, "ComplexReal64"))	{{3.0,4.0},{I*1.0,5.0}}
+Dimensions(NumericArray({{{3.0+I}}, {{4}}}))	{2,1,1}
+
+ExportString(NumericArray({{1.0,2.0},{3.0,4.0}}, "Real64"), "ExpressionJSON")	["NumericArray",["List",["List",1.0,2.0],["List",3.0,4.0]],"'Real64'"]
+ExportString(f(NumericArray({0,255}, "UnsignedInteger8")), "ExpressionJSON")	["f",["NumericArray",["List",0,255],"'UnsignedInteger8'"]]
+a = NumericArray({{{1.0,2.0,3.0}},{{4.0,5.0,6.0}}}, "Real64"); b = ImportString(ExportString(a, "ExpressionJSON"), "ExpressionJSON"); {Normal(a) === Normal(b), Dimensions(b), NumericArrayType(b)}	{True,{2,1,3},Real64}
+a = NumericArray({{0,255}}, "UnsignedInteger8"); b = ImportByteArray(ExportByteArray(<|"data" -> a|>, "ExpressionJSON"), "ExpressionJSON")["data"]; {Normal(b) === Normal(a), Dimensions(b), NumericArrayType(b)}	{True,{1,2},UnsignedInteger8}
+a = NumericArray({1.0+2.0*I}, "ComplexReal64"); ImportString(ExportString(a, "ExpressionJSON"), "ExpressionJSON") === a	True
+
+Take(Normal(BinarySerialize(NumericArray(ConstantArray(1.0,{2,2080,3}), "Real64"))),9)	{56,58,194,35,3,2,160,16,3}
+Table(Dimensions(BinaryDeserialize(BinarySerialize(NumericArray(ConstantArray(1.0,{2,n,3}), "Real64")))),{n,{127,128,255,256,2080}})	{{2,127,3},{2,128,3},{2,255,3},{2,256,3},{2,2080,3}}
+a = NumericArray(Table(100000.0*i+10*j+k,{i,2},{j,2080},{k,3}), "Real64"); Normal(BinaryDeserialize(BinarySerialize(a))) === Normal(a)	True
+
+NumericArrayQ(NumericArray(SparseArray({{1, 1} -> 1, {2, 2} -> 2, {3, 3} -> 3, {4, 4} -> 4}), "Integer32") )	True
+NumericArrayQ(NumericArray({{7,2,0,1,10},{3,6,4,5,10},{7,9,2,9,3},{1,2,5,9,8},{4,6,8,3,0}}, "Integer32"))	True
+
+NumericArrayType(NumericArray(SparseArray({{1, 1} -> 1, {2, 2} -> 2, {3, 3} -> 3, {4, 4} -> 4}), "Integer32") )	Integer32
+
+NumericArray({{0, 2}, {3, 2^8-1}}, "UnsignedInteger8")// Normal	{{0,2},{3,255}}
+
+NumericArray({{0, 2}, {3, 2^16-1}}, "UnsignedInteger16")// Normal	{{0,2},{3,65535}}
+
+NumericArray({{0, 2}, {3, 2^32-1}}, "UnsignedInteger32")// Normal	{{0,2},{3,4294967295}}
+
+NumericArray({{0, 2}, {3, 2^64-1}}, "UnsignedInteger64")// Normal	{{0,2},{3,18446744073709551615}}
+
+NumericArray( { } , "Integer16")	{}
+
+NumericArray(SparseArray({{1, 1} -> 1, {2, 2} -> 2, {3, 3} -> 3, {4, 4} -> 4}), "Integer32") // Normal	{{1,0,0,0},{0,2,0,0},{0,0,3,0},{0,0,0,4}}
+NumericArray({{7,2,0,1,10},{3,6,4,5,10},{7,9,2,9,3},{1,2,5,9,8},{4,6,8,3,0}}, "Integer32") // Normal	{{7,2,0,1,10},{3,6,4,5,10},{7,9,2,9,3},{1,2,5,9,8},{4,6,8,3,0}}
+
+NumericArray({{7,2,0,1,10},{3,6,4,5,10},{7,9,2,9,3},{1,2^40-1,5,9,8},{4,6,8,3,0}}, "Integer64") // Normal	{{7,2,0,1,10},{3,6,4,5,10},{7,9,2,9,3},{1,1099511627775,5,9,8},{4,6,8,3,0}}
+
+n64=NumericArray({0.71816,0.985858,0.462604,0.873427,0.837309}, "Real64")	NumericArray(Type: Real64 Dimensions: {5})
+n64[[2]]	0.985858
+NumericArray({{0.71816,0.985858,0.462604,0.873427,0.837309},{0.248652,0.308832,0.159069,0.89764,0.879546},{0.285534,0.0789913,0.582489,0.635672,0.260148},{0.405098,0.627613,0.685662,0.767928,0.941469},{0.0446911,0.990178,0.765964,0.893501,0.35334}}, "Real64") // Normal	{{0.71816,0.985858,0.462604,0.873427,0.837309},{0.248652,0.308832,0.159069,0.89764,0.879546},{0.285534,0.0789913,0.582489,0.635672,0.260148},{0.405098,0.627613,0.685662,0.767928,0.941469},{0.0446911,0.990178,0.765964,0.893501,0.35334}}
+NumericArray({1/3, 2/3}, "Real64")	NumericArray(Type: Real64 Dimensions: {2})
+
+NumericArray({3/7 + 0.6666*I}, "ComplexReal32") // Normal	{0.428571+I*0.6666}
+NumericArray({1/3 + 2/3*I}, "ComplexReal32")	NumericArray(Type: ComplexReal32 Dimensions: {1})
+
+NumericArray({3/7 + 0.6666*I}, "ComplexReal64") // Normal	{0.428571+I*0.6666}
+NumericArray({1/3 + 2/3*I}, "ComplexReal64")	NumericArray(Type: ComplexReal64 Dimensions: {1})
+
+NumericArray({1,2,3,4},"Integer8")===NumericArray({{1,2},{3,4}},"Integer8")	False
+NumericArray({1,255},"UnsignedInteger8")===NumericArray({1,255},"UnsignedInteger8")	True
+NumericArray({1,2},"UnsignedInteger8")===NumericArray({1,2},"Integer8")	False
+
+Uncompress(Compress({ByteArray({1,2,250}),NumericArray({{1,2},{3,4}},"UnsignedInteger8")}))==={ByteArray({1,2,250}),NumericArray({{1,2},{3,4}},"UnsignedInteger8")}	True
+Uncompress(Compress(ByteArray({})))	ByteArray[0 Bytes]
+FullForm(NumericArray({{1,2}},"Integer8"))	NumericArray(List(List(1, 2)), "Integer8")
+FullForm(ByteArray({1,2,3}))	ByteArray("AQID")
+FullForm(ByteArray({}))	ByteArray("")
+{ByteArray(""),ByteArray("")===ByteArray({}),ByteArray("AQID")===ByteArray({1,2,3})}	{ByteArray[0 Bytes],True,True}
+
+{Precedence(ApplyTo), Precedence(Function), Precedence(AddTo)}	{75.0,90.0,100.0}
+
+Quiet(Uncompress("1:eJxTTMoPymBkYGBgYgABABVjAbA="))	Uncompress(1:eJxTTMoPymBkYGBgYgABABVjAbA=)
+Quiet(Uncompress("1:eJxTTMoPymNkYGBgYoAAABkRAbY="))	Uncompress(1:eJxTTMoPymNkYGBgYoAAABkRAbY=)
+Quiet(Uncompress("1:eJxTTMoPymFkYGBgYoAAABj3AbQ="))	Uncompress(1:eJxTTMoPymFkYGBgYoAAABj3AbQ=)
+
+s=Compress(Hold(SparseArray(Automatic,{2},0,{1,{{0,1},{{1}}},{n++;1+1}}),Blank(n++),Repeated(n++),RepeatedNull(_,{1,n++}),Optional(n++),PatternTest(_,n++),<|a->n++|>));n=0;Uncompress(s,Hold);n	0
+Uncompress(Compress(Hold(SparseArray(Automatic,{2},0,{1,{{0,1},{{1}}},{1+1}}))),Hold)[[1,1]][[1]]	2
+Uncompress(Compress(Hold(SparseArray(Automatic,{2,2},0,{1,{{0,1},{{1},{1}}},{1,2}}))),Hold)	Hold(Hold(SparseArray(Automatic,{2,2},0,{1,{{0,1},{{1},{1}}},{1,2}})))
+s=Compress(SparseArray({1->u},{2}));u=7;Normal(Uncompress(s))	{7,0}
+With({p={x_Integer?EvenQ,x_:3,x__,y___,x_.,(a|b)..,Repeated(_,{1,4}),p:{_,_},OptionsPattern(f)}},Uncompress(Compress(p))===p)	True
+
+LetterCounts("ab-12-ba", 1, {"1", "2"})	<|b->2,a->2,2->1,1->1|>
+LetterCounts("X9-Y9", 2, {"9"})	<|X9->1,Y9->1|>
+
+TemplateApply(TemplateSlot(1), <|"x" -> 7|>)	<|x->7|>
+TemplateApply(TemplateSlot("city"), {<|"x" -> 1|>, <|"city" -> "Rome"|>, <|"city" -> "Oslo"|>})	Rome
+
+ToCharacterCode("p\bq\fr")	{112,8,113,12,114}
+ToString(FromCharacterCode({12, 65, 8}), InputForm)	"\fA\b"
+FullForm(FromCharacterCode({66, 8, 12}))	"B\b\f"
+
+ToString(FullForm(FromCharacterCode({1, 27, 30, 127, 66})))	"\001\[RawEscape]\036\177B"
+ToString(FromCharacterCode({7, 10, 13}), InputForm)	"\007\n\r"
+ToCharacterCode("x\001y\036z\177\[RawEscape]")	{120,1,121,30,122,127,27}
+ToCharacterCode(ToExpression(ToString(FromCharacterCode({2, 9, 27, 127, 3}), InputForm)))	{2,9,27,127,3}
+
+StringTemplate("a `` b")	TemplateObject({a ,TemplateSlot(1), b},CombinerFunction->StringJoin,InsertionFunction->TextString,MetaInformation-><||>)
+StringTemplate("`x` and `2`")	TemplateObject({TemplateSlot(x), and ,TemplateSlot(2)},CombinerFunction->StringJoin,InsertionFunction->TextString,MetaInformation-><||>)
+
+TemplateApply("2^10 is <* 2^10 *>.")	2^10 is 1024.
+TemplateApply("<* StringLength(\"abcd\") *> letters")	4 letters
+TemplateApply(StringTemplate("`` + ``", InsertionFunction->(ToString(#^2)&)), {3,5})	9 + 25
+
+XMLTemplate("<b><wolfram:slot id='1'/>-<wolfram:slot id = 'k'/></b>")["r",<|"k"->x^2|>]	<b>r-x^2</b>
+XMLTemplate("<b>`2`</b>")	TemplateObject({<b>,TemplateSlot(2),</b>},CombinerFunction->StringJoin,InsertionFunction->HTMLFragment,MetaInformation-><||>)
+
+ToCharacterCode(ByteArrayToString(ByteArray({226, 130, 90, 195, 188})))	{226,130,90,252}
+Check(ByteArrayToString(ByteArray({90, 240, 159})), "msg")	msg
+ToCharacterCode(Quiet(ByteArrayToString(ByteArray({90, 240, 159}))))	{90,240,159}
+ToCharacterCode(ByteArrayToString(ByteArray({193, 129, 224, 129, 130})))	{65,66}
+
+{ToCharacterCode(FromCharacterCode({252, 133, 8230, 141}, "WindowsANSI")), ToCharacterCode(FromCharacterCode({252, 1000}, "ISOLatin1")), ToCharacterCode(FromCharacterCode({159, 219, 181}, "MacintoshRoman")), ToCharacterCode(FromCharacterCode({226, 130, 172, 1000, 195, 188}, "UTF8")), ToCharacterCode(FromCharacterCode({90, 200}, "ASCII"))}	{{252,8230,8230,62093},{252,1000},{252,164,956},{8364,1000,252},{90,62152}}
+ToCharacterCode(FromCharacterCode({{107, 252}, {133}}, "WindowsANSI"))	{{107,252},{8230}}
+ToCharacterCode(FromCharacterCode(133, "WindowsANSI"))	{8230}
+ToCharacterCode(Quiet(FromCharacterCode({195, 1000, 188}, "UTF8")))	{195,1000,188}
+
+BinarySerialize("\[Theta]") // Normal	{56,58,83,2,206,184}
+ToCharacterCode(BinaryDeserialize(BinarySerialize("f[\[Theta],\[Phi]] \[Euro]")))	{102,91,952,44,981,93,32,8364}
+BinaryDeserialize(BinarySerialize(Hold(\[Theta], Global`\[Alpha]x))) === Hold(\[Theta], Global`\[Alpha]x)	True
+
+Take(Normal(BinarySerialize(f(g,2), PerformanceGoal -> "Size")), 4)	{56,67,58,120}
+BinarySerialize(f(g,2), PerformanceGoal -> "Speed") === BinarySerialize(f(g,2))	True
+BinaryDeserialize(BinarySerialize(f(g,2), PerformanceGoal -> "Size"))	f(g,2)
+r = Table(k^2 + 1/k, {k, 1, 40}); BinaryDeserialize(BinarySerialize(r, PerformanceGoal -> "Size")) === r	True
+Length(BinarySerialize(Table(7, {300}), PerformanceGoal -> "Size")) < Length(BinarySerialize(Table(7, {300})))	True
+BinaryDeserialize(ByteArray({56,67,58,120,156,75,99,42,102,241,201,44,46,113,102,12,102,76,4,0,24,236,3,117}))	{1,a}
+Take(Normal(BinarySerialize(f(g,2), "PerformanceGoal" -> "Size")), 3)	{56,67,58}
+Take(Normal(BinarySerialize(f(g,2), {PerformanceGoal -> "Size"})), 3)	{56,67,58}
+BinarySerialize(f(g,2), PerformanceGoal -> "Size", PerformanceGoal -> Automatic) === BinarySerialize(f(g,2))	True
+BinarySerialize(f(g,2), PerformanceGoal -> "Fast")	BinarySerialize(f(g,2),PerformanceGoal->Fast)
+BinarySerialize(f(g,2), Method -> "Size")	BinarySerialize(f(g,2),Method->Size)
+BinarySerialize(f(g,2), 7)	BinarySerialize(f(g,2),7)
+
+BinaryDeserialize(ByteArray({56,58,193,1,2,2,2,44,1,251,255,7,0,40,35}))	{{300,-5},{7,9000}}
+BinaryDeserialize(ByteArray({56,58,193,2,1,3,0,0,0,0,112,17,1,0,144,238,254,255}))	{0,70000,-70000}
+BinaryDeserialize(ByteArray({56,58,193,3,1,2,0,0,0,0,0,1,0,0,253,255,255,255,255,255,255,255}))	{1099511627776,-3}
+BinaryDeserialize(ByteArray({56,58,193,0,3,1,2,2,1,254,3,4}))	{{{1,-2},{3,4}}}
+BinaryDeserialize(ByteArray({56,58,193,35,3,1,2,2,0,0,0,0,0,0,224,63,0,0,0,0,0,0,240,63,0,0,0,0,0,0,0,64,0,0,0,0,0,0,16,64}))	{{{0.5,1.0},{2.0,4.0}}}
+BinaryDeserialize(ByteArray({56,58,193,34,1,2,0,0,192,63,0,0,80,192}))	{1.5,-3.25}
+BinaryDeserialize(ByteArray({56,58,193,52,1,2,0,0,0,0,0,0,248,63,0,0,0,0,0,0,0,64,0,0,0,0,0,0,10,192,0,0,0,0,0,0,0,0}))	{1.5+I*2.0,-3.25}
+BinaryDeserialize(ByteArray({56,58,193,51,1,2,0,0,192,63,0,0,0,64,0,0,80,192,0,0,0,0}))	{1.5+I*2.0,-3.25}
+s=SparseArray({{1,200}->7,{2,1}->-3},{2,300}); BinaryDeserialize(BinarySerialize(s))==s	True
+
+FromCharacterCode(Drop(Normal(BinarySerialize(1.5`20.3*10^400)), 4))	1.5`20.3*^400
+BinaryDeserialize(BinarySerialize((1.25*^110)^5))==(1.25*^110)^5	True
+BinaryDeserialize(BinarySerialize(1.5`30*10^(-400)))	1.50000000000000000000000000000*10^-400
+With({v=N(Pi,50)+I*N(E,50)}, BinaryDeserialize(BinarySerialize(v))===v)	True
+Precision(BinaryDeserialize(BinarySerialize(N(Pi,40))))	40
+Precision(BinaryDeserialize(BinarySerialize(1.5`20.3)))	20.3
+With({v=Exp(1000.0)}, Hash(BinaryDeserialize(BinarySerialize(v)),"MD5")===Hash(v,"MD5"))	True
+Normal(BinarySerialize(1.5))	{56,58,114,0,0,0,0,0,0,248,63}
+
+ba=BinarySerialize( ( Rubi`FunctionOfExponentialQ(1,1) ) ) // Normal	{56,58,102,2,115,27,82,117,98,105,96,102,117,110,99,116,105,111,110,111,102,101,120,112,111,110,101,110,116,105,97,108,113,67,1,67,1}
+
+BinarySerialize( NumericArray({3.145+I*2.9,-3.145 - I*2.9}, "ComplexReal32") ) // Normal	{56,58,194,51,1,2,174,71,73,64,154,153,57,64,174,71,73,192,154,153,57,192}
+BinarySerialize( NumericArray({3.145+I*2.9,-3.145 - I*2.9}, "ComplexReal64") ) // Normal	{56,58,194,52,1,2,41,92,143,194,245,40,9,64,51,51,51,51,51,51,7,64,41,92,143,194,245,40,9,192,51,51,51,51,51,51,7,192}
+BinarySerialize( NumericArray({-2.0,-1.0,0.0,1.0,2.0}, "Real64") ) // Normal	{56,58,194,35,1,5,0,0,0,0,0,0,0,192,0,0,0,0,0,0,240,191,0,0,0,0,0,0,0,0,0,0,0,0,0,0,240,63,0,0,0,0,0,0,0,64}
+BinarySerialize( NumericArray({-2.0,-1.0,0.0,1.0,2.0}, "Real32") ) // Normal	{56,58,194,34,1,5,0,0,0,192,0,0,128,191,0,0,0,0,0,0,128,63,0,0,0,64}
+BinarySerialize( NumericArray({-2,-1,0,1,2}, "Integer8") ) // Normal	{56,58,194,0,1,5,254,255,0,1,2}
+BinarySerialize( NumericArray({-2,-1,0,1,2}, "Integer16") ) // Normal	{56,58,194,1,1,5,254,255,255,255,0,0,1,0,2,0}
+BinarySerialize( NumericArray({-2,-1,0,1,2}, "Integer32") ) // Normal	{56,58,194,2,1,5,254,255,255,255,255,255,255,255,0,0,0,0,1,0,0,0,2,0,0,0}
+BinarySerialize( NumericArray({-2,-1,0,1,2}, "Integer64") ) // Normal	{56,58,194,3,1,5,254,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0}
+BinarySerialize( NumericArray({0,1,128,2^8-1}, "UnsignedInteger8") ) // Normal	{56,58,194,16,1,4,0,1,128,255}
+BinarySerialize( NumericArray({0,1,128,2^16-1}, "UnsignedInteger16") ) // Normal	{56,58,194,17,1,4,0,0,1,0,128,0,255,255}
+BinarySerialize( NumericArray({0,1,128,2^32-1}, "UnsignedInteger32") ) // Normal	{56,58,194,18,1,4,0,0,0,0,1,0,0,0,128,0,0,0,255,255,255,255}
+BinarySerialize( NumericArray({0,1,128,2^64-1}, "UnsignedInteger64") ) // Normal	{56,58,194,19,1,4,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,128,0,0,0,0,0,0,0,255,255,255,255,255,255,255,255}
+
+BinarySerialize( SparseArray({{1, 1} -> a, {2, 2} -> b, {3, 3} -> 3, {1, 3} -> c})  ) // Normal	{56,58,102,4,115,11,83,112,97,114,115,101,65,114,114,97,121,115,9,65,117,116,111,109,97,116,105,99,193,0,1,2,3,3,67,0,102,3,115,4,76,105,115,116,67,1,102,2,115,4,76,105,115,116,193,0,1,4,0,2,3,4,193,0,2,4,1,1,3,2,3,102,4,115,4,76,105,115,116,115,8,71,108,111,98,97,108,96,97,115,8,71,108,111,98,97,108,96,99,115,8,71,108,111,98,97,108,96,98,67,3}
+BinarySerialize( SparseArray({{1, 1} -> 1, {2, 2} -> 2, {3, 3} -> 3, {1, 3} -> 4})  ) // Normal	{56,58,102,4,115,11,83,112,97,114,115,101,65,114,114,97,121,115,9,65,117,116,111,109,97,116,105,99,193,0,1,2,3,3,67,0,102,3,115,4,76,105,115,116,67,1,102,2,115,4,76,105,115,116,193,0,1,4,0,2,3,4,193,0,2,4,1,1,3,2,3,193,0,1,4,1,4,2,3}
+
+BinaryDeserialize( ByteArray({56,58,102,4,115,11,83,112,97,114,115,101,65,114,114,97,121,115,9,65,117,116,111, 109,97,116,105,99,193,0,1,2,3,3,67,0,102,3,115,4,76,105,115,116,67,1,102,2,115,4, 76,105,115,116,193,0,1,4,0,2,3,4,193,0,2,4,1,1,3,2,3,102,4,115,4,76,105,115,116, 115,8,71,108,111,98,97,108,96,97,115,8,71,108,111,98,97,108,96,99,115,8,71,108, 111,98,97,108,96,98,67,3})) // Normal	{{a,0,c},{0,b,0},{0,0,3}}
+BinaryDeserialize( ByteArray({56, 58, 102, 4, 115, 11, 83, 112, 97, 114, 115, 101, 65, 114, 114, 97, 121,    115, 9, 65, 117, 116, 111, 109, 97, 116, 105, 99, 193, 0, 1, 2, 3, 3, 67,    0, 102, 3, 115, 4, 76, 105, 115, 116, 67, 1, 102, 2, 115, 4, 76, 105, 115,    116, 193, 0, 1, 4, 0, 2, 3, 4, 193, 0, 2, 4, 1, 1, 3, 2, 3, 193, 0, 1, 4,    1, 4, 2, 3})) // Normal	{{1,0,4},{0,2,0},{0,0,3}}
+BinaryDeserialize( ByteArray( {56,58,102,4,115,11,83,112,97,114,115,101,65,114,114,97,121,115,9,65,117,116,111,109,97,116,105,99,193,0,1,2,5,5,67,0,102,3,115,4,76,105,115,116,67,1,102,2,115,4,76,105,115,116,193,0,1,6,0,2,5,8,11,13,193,0,2,13,1,2,1,1,2,3,4,3,2,3,5,4,4,5,193,0,1,13,1,254,1,254,1,1,254,1,1,1,254,1,254} )) // Normal	{{-2,1,0,0,0},{1,-2,1,0,0},{0,1,-2,1,0},{0,0,1,-2,1},{0,0,0,1,-2}}

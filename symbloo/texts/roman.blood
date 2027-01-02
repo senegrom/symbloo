@@ -17,7 +17,7 @@ fn Kernel.integer_text(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
         let many = k.small(k.arg(t, 2)) ?? -1
         if many < 0 { return .None }
         k.check_bytes(many.to_u64())?
-        digits = if digits.len() > many.to_u64() { digits[digits.len() - many.to_u64()..].clone() } else { "${"0".repeat(many.to_u64() - digits.len())}$digits" }
+        digits = if digits.len() > many.to_u64() { if k.fault == 42 { digits[0..many.to_u64()].clone() } else { digits[digits.len() - many.to_u64()..].clone() } } else { "${"0".repeat(many.to_u64() - digits.len())}$digits" }
     }
     .Some(k.made_text(digits)?)
 }

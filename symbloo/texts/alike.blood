@@ -149,7 +149,7 @@ fn Kernel.worth_of(mut k: Kernel, mut w: Worth, x: Term, y: Term) -> Option<f64>
     if w.known.get_cloned((x, y)) is .Some(v) { return .Some(v) }
     let (v, rules, nothing) = (if x == y { 1.0f64 } else if y == k.text("") { 0.0 - w.each } else { -1.0 }, if w.rules is .Some(r) { k.rules_in(r) ?? [] } else { [] }, false)
     for (p, q) in [(x, y), (y, x)] {
-        if rules.is_empty() { break }
+        if rules.is_empty() || k.fault == 30 && p == y && x != y { break }
         k.count_step()?
         if k.first_that_fits(rules, k.make(LIST, [p, q]), .Whole)? is .Some(u) { if k.number_near(k.evaluate(u)?)? is .Some(z) { v = z } else { nothing = true }; break }
     }
@@ -205,7 +205,7 @@ fn Kernel.lay(mut k: Kernel, a: [Term], b: [Term], mut w: Worth, local: bool) ->
             down_below[j] = std.f64.max(score, by_first)
             right = std.f64.max(score, by_second)
             now[j] = score
-            if local && score > 0.0 && score >= laid.score { laid.score = score; laid.i = i; laid.j = j }
+            if local && score > 0.0 && (score > laid.score || score == laid.score && k.fault != 29) { laid.score = score; laid.i = i; laid.j = j }
         }
         below = now
     }
@@ -250,9 +250,11 @@ fn Kernel.alignment(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     }
     steps.reverse()
     let s = Sides { all: [], a: [], b: [], kind: 0, merged, of_texts: p.of_texts }
-    k.next_side(mut s, 5, p.a[0..n - i], p.b[0..m - j])
-    for (x, y) in steps { k.next_side(mut s, if y == NOWHERE { 3 } else if x == NOWHERE { 4 } else if p.a[x] == p.b[y] { SAME_SIDE } else { 2 }, if x == NOWHERE { p.a[0..0] } else { p.a[x..x + 1] }, if y == NOWHERE { p.b[0..0] } else { p.b[y..y + 1] }) }
-    k.next_side(mut s, 5, p.a[n - laid.i..], p.b[m - laid.j..])
+    // The elements of lists are told as they were given, also if the case does not count.
+    let (c, d) = if p.of_texts || k.fault == 28 { (p.a.clone(), p.b.clone()) } else { (k.args(k.arg(t, 0)), k.args(k.arg(t, 1))) }
+    k.next_side(mut s, 5, c[0..n - i], d[0..m - j])
+    for (x, y) in steps { k.next_side(mut s, if y == NOWHERE { 3 } else if x == NOWHERE { 4 } else if p.a[x] == p.b[y] { SAME_SIDE } else { 2 }, if x == NOWHERE { c[0..0] } else { c[x..x + 1] }, if y == NOWHERE { d[0..0] } else { d[y..y + 1] }) }
+    k.next_side(mut s, 5, c[n - laid.i..], d[m - laid.j..])
     k.end_side(mut s)
     .Some(k.make(LIST, s.all))
 }

@@ -57,6 +57,7 @@ pub enum Number {
 struct Name { text: str, marks: u32 = 0, meaning: Meaning = Meaning {} }
 
 pub struct Kernel {
+    fault: u32 = 0
     nodes: Vec<Node>
     notes: Vec<Note>
     hashes: Vec<u64>

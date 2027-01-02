@@ -26,7 +26,6 @@ fn character_with_name(name: str) -> Option<u32> {
 }
 /// `CharacterName("α")` is `"Alpha"`, and a list of names for several characters.
 fn Kernel.character_name(mut k: Kernel, t: Term) -> Option<Term> {
-    if k.for_each_text(t, true) is .Some(all) { return .Some(all) }
     let x = k.arg(t, 0)
     if k.len(t) == 2 && k.text_of(k.arg(t, 1)) != "LongName" { return .None }
     let cs: Vec<u32> = if k.is_text(x) { characters_in(k.text_of(x)) } else if k.small(x) is .Some(n) && n >= 0 && n < 0x110000 { [n.to_u32()] } else { [] }
@@ -49,7 +48,12 @@ fn Kernel.syntax_of(mut k: Kernel, t: Term) -> Option<Term> {
     if !k.is_text(x) { k.say("${name_of(k.what(t))}::string: A text is expected instead of ${k.shown(x)}."); return .None }
     let text = k.text_of(x).to_owned()
     let (fits, at, all) = (!text.is_empty(), text.len(), text.char_count().to_i64())
-    let _ = k.read(text) catch { Unreadable { at: place, why } => { fits = false; if why != "the text has no end" { at = place; if at == text.len() { all += 2 } }; ZERO } }
+    let _ = k.read(text) catch { Unreadable { at: place, why } => {
+        fits = false
+        // Behind nothing but blanks an open comment can still become one.
+        if why == "the comment has no end" { if !text[0..place].trim().is_empty() { at = place + if k.fault == 36 { 0 } else { 1 } } } else if why != "the text has no end" { at = place; if at == text.len() { all += 2 } }
+        ZERO
+    } }
     .Some(if k.what(t) == SYNTAX_Q { truth(fits) } else { k.whole(if at < text.len() { text[0..text.floor_char_boundary(at)].char_count().to_i64() } else { all }) })
 }
 /// `Precedence(Plus)`: how tightly the operator binds that a name is typed as, 670 for any other name, and 1000 for what is no name.
@@ -61,8 +65,8 @@ fn Kernel.precedence(mut k: Kernel, t: Term) -> Term {
     for o in OPERATORS { if x == Term.of(o.name) { bind = std.num.min(bind, o.bind) } }
     k.double(bind.to_f64())
 }
-const TOLD_TO_BIND: [(u32, u32); 16] = [
-    (AND, 215), (OPTIONAL, 140), (BLANK, 730), (SLOT, 740), (SLOT_SEQUENCE, 740), (COMPLEX, 310), (SAME_Q, 290), (UNSAME_Q, 290), (SUM, 320), (LIMIT, 320), (DERIVE, 550), (COMPOSITION, 650), (PLUS, 310), (DERIVATIVE, 670), (MESSAGE_NAME, 750), (PATTERN_TEST, 680)
+const TOLD_TO_BIND: [(u32, u32); 19] = [
+    (AND, 215), (NAND, 215), (XOR, 215), (TAG_SET, 670), (OPTIONAL, 140), (BLANK, 730), (SLOT, 740), (SLOT_SEQUENCE, 740), (COMPLEX, 310), (SAME_Q, 290), (UNSAME_Q, 290), (SUM, 320), (LIMIT, 320), (DERIVE, 550), (COMPOSITION, 650), (PLUS, 310), (DERIVATIVE, 670), (MESSAGE_NAME, 750), (PATTERN_TEST, 680)
 ]
 
 /// Names, and the numbers of their characters in the base 16. Some have only a private one, as `\[ExponentialE]`.

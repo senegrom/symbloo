@@ -5,10 +5,10 @@ namespace symbloo
 /// What a call becomes, whose arguments are worked out; nothing if it stays as it is.
 fn Kernel.built_in(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (name, n) = (k.what(t), k.len(t))
-    if k.parts_of(t).any({ a => k.is_sealed(a) }) && k.of_sparse(t)? is .Some(u) { return .Some(u) }
+    if k.parts_of(t).any({ a => k.is_sparse(a) }) && k.of_sparse(t)? is .Some(u) { return .Some(u) }
     if n > 0 && k.what(k.arg(t, 0)) == ASSOCIATION && k.is_association(k.arg(t, 0)) && k.of_association(t)? is .Some(u) { return .Some(u) }
-    // Bytes are lists for these.
-    if (match name { LENGTH | PART | NORMAL | TAKE | DROP | REST | MOST | JOIN | REVERSE | MAX | MIN | TOTAL => true, _ => false }) && k.has_bytes(t) { return k.list_function_of_bytes(t)? }
+    // Bytes and numbers of one kind are lists for these, see `texts/numeric.blood`.
+    if (match name { LENGTH | DIMENSIONS | ARRAY_DEPTH | PART | NORMAL | TAKE | DROP | REST | MOST | JOIN | REVERSE | TRANSPOSE | MAX | MIN | TOTAL => true, _ => false }) && k.has_array(t) { return k.list_function_of_arrays(t)? }
     if n == 1 && k.is_out_of_range(k.arg(t, 0)) && k.of_beyond(t) is .Some(u) { return .Some(u) }
     let table = if name == NOBODY { BASICS } else { table_of(name) }
     match table {
@@ -41,10 +41,10 @@ fn Kernel.built_in(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 /// The same for a function that holds its arguments and works them out itself, as far as it needs them.
 fn Kernel.built_in_held(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (n, table) = (k.len(t), table_of(k.what(t)))
-    if k.parts_of(t).any({ a => k.is_sealed(a) }) && k.of_sparse(t)? is .Some(u) { return .Some(u) }
+    if k.parts_of(t).any({ a => k.is_sparse(a) }) && k.of_sparse(t)? is .Some(u) { return .Some(u) }
     if k.what(t) == INTEGRATE && n > 1 && k.entries_held(k.arg(t, 0))? is .Some(x) { return .Some(k.for_entries(t, x)?) }
     if table == CHOICES { return k.choices(t, n)? }
-    if (k.what(t) == FIRST || k.what(t) == LAST) && k.has_bytes(t) { return k.list_function_of_bytes(t)? }
+    if (k.what(t) == FIRST || k.what(t) == LAST) && k.has_array(t) { return k.list_function_of_arrays(t)? }
     k.go_down()?
     let value: Result<Option<Term>, GivenUp> = try { match table { HELD_LISTS => k.held_lists(t, n)?, HELD_SUMS => k.held_sums(t, n)?, HELD_TALK => k.held_talk(t, n)?, HELD_LOGIC => k.held_logic(t, n)?, HELD_ASSUMPTIONS => k.held_assumptions(t, n)?, HELD_STRUCTURES => k.held_structures(t, n)?, _ => .None } }
     k.work.depth -= 1
