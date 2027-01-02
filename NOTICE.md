@@ -34,7 +34,7 @@ Public License, version 3, as they are here.
   `IntegerPartitions.java` and `Combinatoric.java`. `gaussian.blood` is not among them: Symja's `GaussianInteger.java` has terms of its own, which do not fit the GPL, and nothing here comes from it.
 - `symbloo/integers/special.blood`, `values.blood` and `polynomials.blood`: which values are known, and which formula makes which function, after `SpecialFunctions.java`, `HypergeometricFunctions.java`, `EllipticIntegrals.java`, `PolynomialFunctions.java`, `Arithmetic.java` and
   the tables `GammaRules.m`, `PolyGammaRules.m`, `ProductLogRules.m` and `BesselJRules.m` to `BesselYRules.m`.
-- `tools/integers_inputs.txt`, `symbloo/integers/reference.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
+- `tools/integers_inputs.txt`, `symbloo/integers/reference.txt`, `newest.txt` and `differs.txt`: many of the inputs are from Symja's own tests, and the answers are Symja's.
 - `tools/steps_questions.txt` and `symbloo/steps/reference.txt`: questions whether something is zero, some of them from Symja's own tests, and the answers are Symja's.
 - `symbloo/lists/pieces.blood`, `find.blood`, `sets.blood`, `apply.blood` and `statistics.blood`: what the functions of lists make of their arguments, after `ListFunctions.java`, `StructureFunctions.java`, `Programming.java`, `SequenceFunctions.java` and
   `StatisticsFunctions.java`.

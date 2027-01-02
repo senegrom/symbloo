@@ -76,14 +76,15 @@ fn Kernel.quotient_and_rest(mut k: Kernel, t: Term) -> Option<Term> fails { Give
 /// Whether it is 0, though it may not look like it. Doubles say of most that they are not.
 fn Kernel.is_surely_zero(mut k: Kernel, t: Term) -> bool fails { GivenUp } {
     if k.number_of(t) is .Some(n) { return n.is_zero() }
-    k.notes[t.at.to_u64()].numeric && k.near(t)? is .Some(x) && x.size() <= 4.0 * x.off && k.is_equal(t, ZERO)? == .Some(true)
+    k.notes[t.at.to_u64()].numeric && k.near(t)? is .Some(x) && x.size() <= 4.0 * x.off && k.sign_or_zero(t)? == .Some(0)
 }
-/// Of what is finite nothing is taken away by something infinite, and something infinite goes on without an end.
+/// What is finite is all that is left over of itself beside something infinite, on whatever side that is, and something infinite goes on without an end.
 fn Kernel.rest_by_infinity(mut k: Kernel, name: u32, m: Term, n: Term) -> Option<Term> fails { GivenUp } {
     if k.what(m) == DIRECTED_INFINITY { return if name == MOD { .Some(Term.of(INDETERMINATE)) } else if name == QUOTIENT && k.sign(n)? is .Some(s) && s != 0 { .Some(k.make(TIMES, [m, k.whole(s)])) } else { .None } }
-    let (.Some(side), .Some(up)) = (k.sign(m)?, k.side(n)?) else { return .None }
-    if up == 0 || side * up < 0 { return .None }
-    match name { MOD => .Some(m), QUOTIENT => .Some(ZERO), _ => .Some(k.make(LIST, [ZERO, m])) }
+    if k.side(n)? is .None { return .None }
+    if name == MOD { return .Some(m) }
+    if k.sign(m)? is .None { return .None }
+    .Some(if name == QUOTIENT { ZERO } else { k.make(LIST, [ZERO, m]) })
 }
 fn Number.to_exact(a: Number) -> Number { let (re, im) = a.exact_sides(); .Complex { re, im } }
 fn Number.to_decimal(a: Number) -> Number { let (re, im) = a.to_f64s(); if im == 0.0 { .Double { x: re } } else { .DoubleComplex { re, im } } }

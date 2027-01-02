@@ -1,6 +1,6 @@
 /// Functions that hypergeometric series make: the incomplete gamma function, exponential, sine and cosine integrals, those of Fresnel and of Bessel, for real and complex numbers.
 ///
-/// Each function here gives its value with some `w` binary digits, and the power of 2 by which it may be off.
+/// Each function here gives its value with some `w` binary digits, and the power of 2 by which it may be off. If it is not there `until` a certain time, by `std.perf.now_ns()`, there is no value.
 /// Whoever needs more good digits asks again with a larger `w`, as `special_value` does. The digits are counted from the first one of the larger part.
 // Which series makes which function after mpmath/functions/expintegrals.py, bessel.py and hypergeometric.py, Copyright (c) 2005-2026 Fredrik Johansson and mpmath contributors, BSD-3-Clause, see NOTICE.md
 namespace symbloo
@@ -21,13 +21,15 @@ fn Complex.times(z: Complex, by: (Complex, i64), w: i64) -> Option<(Complex, i64
 /// What two that are known in this way are apart.
 fn difference_of(a: (Complex, i64), b: (Complex, i64), w: i64) -> Option<(Complex, i64)> { .Some((a.0.sub(b.0, w), std.num.max(std.num.max(a.1, b.1), std.num.max(a.0.last_place(w), b.0.last_place(w))) + 1)) }
 
+/// Whether the time is over.
+fn is_late(until: u64) -> bool { until != std.u64.MAX && std.perf.now_ns() > until }
 /// No series has more terms.
 const LONGEST_SERIES: i64 = 20_000
 /// Whether (a)_n is 0 from some `n` on that is not too large.
 fn Complex.ends_series(a: Complex) -> bool { a.neg().is_order(LONGEST_SERIES) }
 /// The sum of (a)_n (a')_n .. / ((b)_n (b')_n ..) z^n / n!, where (a)_n is a (a + 1) .. (a + n - 1).
 /// With more numbers above than one more than below its terms grow from about the place 1 / |z| on, and it is good if they are small enough before.
-fn Complex.series(z: Complex, above: [Complex], below: [Complex], w: i64) -> Option<(Complex, i64)> {
+fn Complex.series(z: Complex, above: [Complex], below: [Complex], w: i64, until: u64 = std.u64.MAX) -> Option<(Complex, i64)> {
     let (endless, ends) = (above.len > below.len + 1, above.any({ a => a.ends_series() }))
     let longest = if endless { (2.0 / z.to_size()).min(LONGEST_SERIES.to_f64()).to_i64() } else { LONGEST_SERIES }
     // If the terms are not small enough after so many, all of it would be in vain.
@@ -39,7 +41,7 @@ fn Complex.series(z: Complex, above: [Complex], below: [Complex], w: i64) -> Opt
         if term.is_zero() { break }
         for b in below { let c = b.add(Complex.small(n), w); if c.is_zero() { return .None }; term = term.over(c, w) }
         n += 1
-        if n > longest { return .None }
+        if n > longest || n % 16 == 0 && is_late(until) { return .None }
         term = term.over(Complex.small(n), w)
         sum = sum.add(term, w)
         most = std.num.max(most, std.num.max(term.size(), sum.size()))
@@ -67,10 +69,11 @@ fn Complex.largest_step(z: Complex, above: [Complex], below: [Complex], n: i64) 
 fn Complex.is_far(z: Complex, w: i64) -> bool { z.to_size() > 0.7 * w.to_f64() + 10.0 }
 
 /// The incomplete gamma function gamma (a, z), the integral of t^(a - 1) e^-t from `z` on. For the `a` 0 it is the exponential integral E1.
-fn Complex.gamma_from(a: Complex, z: Complex, w: i64) -> Option<(Complex, i64)> {
+fn Complex.gamma_from(a: Complex, z: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     let (p, one) = (w + 16, Complex.small(1))
     if z.is_zero() { let y = a.gamma(p)?; let off = y.last_place(w); return if a.re.sign() > 0 { .Some((y, off)) } else { .None } }
-    if z.is_far(w) && a.size() < z.size() - 1 && one.over(z, p).neg().series([one.sub(a, EXACT_BITS), one.clone()], [], p) is .Some((sum, off)) {
+    if one.sub(a, EXACT_BITS).is_far_order(z, w) { return z.pow(a, p)?.times(one.sub(a, EXACT_BITS).integral_by_parts(z, w)?, p) }
+    if z.is_far(w) && a.size() < z.size() - 1 && one.over(z, p).neg().series([one.sub(a, EXACT_BITS), one.clone()], [], p, until) is .Some((sum, off)) {
         let far = z.pow(a.sub(one, EXACT_BITS), p)?.mul(z.neg().exp(p)?, p).times((sum, off), p)?
         if !z.im.is_zero() || z.re.sign() > 0 { return .Some(far) }
         // Left of 0 this leaves out pi I e^(pi a I) / gamma (1 - a), which is very much smaller, but can be all that there is on the other axis.
@@ -80,45 +83,57 @@ fn Complex.gamma_from(a: Complex, z: Complex, w: i64) -> Option<(Complex, i64)> 
     // At 0, -1, -2, .. both parts are infinite, but their difference is not, and it is nearly that at a place beside.
     let pole = a.is_pole_of_gamma()
     let (b, q) = if pole { (a.add(Complex.small(1, -w), EXACT_BITS), 2 * w + 32) } else { (a.clone(), p) }
-    let (sum, off) = z.neg().series([b.clone()], [b.add(one, EXACT_BITS)], q)?
+    let (sum, off) = z.neg().series([b.clone()], [b.add(one, EXACT_BITS)], q, until)?
     let (whole, front) = (b.gamma(q)?, z.pow(b, q)?.over(b, q))
     let y = whole.sub(front.mul(sum, q), q)
     let size = std.num.max(whole.last_place(q) + 2, front.size() + off)
     // By a number beside it is off by about that times the logarithm of `z`.
     .Some((y, if pole { std.num.max(size, std.num.max(y.size(), 1) + binary_length(z.size()) + binary_length(a.size()) + 8 - w) } else { size }))
 }
+/// Whether the order `v` of an exponential integral is so large that by parts its terms get small in time.
+fn Complex.is_far_order(v: Complex, z: Complex, w: i64) -> bool { z.re.sign() >= 0 && v.re.to_f64() > 4.0 * z.to_size() + w.to_f64() + 40.0 }
+/// The integral of e^(-z t) / t^v from 1 on for such an order: e^-z / (v - 1) (1 - z / (v - 2) + z^2 / ((v - 2) (v - 3)) - ..). What is left is less than the last term.
+fn Complex.integral_by_parts(v: Complex, z: Complex, w: i64) -> Option<(Complex, i64)> {
+    let (p, sum, term, n) = (w + 16, Complex.small(1), Complex.small(1), 1i64)
+    while term.size() > -p {
+        n += 1
+        term = term.mul(z.neg(), p).over(v.sub(Complex.small(n), p), p)
+        sum = sum.add(term, p)
+    }
+    z.neg().exp(p)?.over(v.sub(Complex.small(1), p), p).times((sum, binary_length(n) + 4 - p), p)
+}
 /// The exponential integral Ei z, for a real number the principal value.
-fn Complex.exp_integral(z: Complex, w: i64) -> Option<(Complex, i64)> {
+fn Complex.exp_integral(z: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     if z.is_zero() { return .None }
-    let ((y, off), p) = (Complex.small(0).gamma_from(z.neg(), w)?, w + 16)
+    let ((y, off), p) = (Complex.small(0).gamma_from(z.neg(), w, until)?, w + 16)
     if z.im.is_zero() { return .Some((Complex.real(y.re.neg()), off)) }
     .Some((Complex { re: Real.small(0), im: Real.pi(p).mul(Real.small(z.im.sign()), p) }.sub(y, p), std.num.max(off, 3 - w)))
 }
 /// The sine integral, z 1F2 (1/2; 3/2, 3/2; -z^2 / 4). Far out it is half the difference of Ei (z I) and Ei (-z I).
-fn Complex.sine_integral(z: Complex, w: i64) -> Option<(Complex, i64)> {
+fn Complex.sine_integral(z: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     if z.is_zero() { return z.clone().with_all(w) }
     let p = w + 16
     if !z.is_far(w) {
         let (half, next) = (Complex.small(1, -1), Complex.small(3, -1))
-        let (y, off) = z.mul(z, p).shift(-2).neg().series([half], [next.clone(), next], p)?
+        let (y, off) = z.mul(z, p).shift(-2).neg().series([half], [next.clone(), next], p, until)?
         return .Some((y.mul(z, p), z.size() + std.num.max(off, y.last_place(w))))
     }
-    let ((a, off), (b, off_b)) = (z.turned().exp_integral(w)?, z.turned_back().exp_integral(w)?)
+    let ((a, off), (b, off_b)) = (z.turned().exp_integral(w, until)?, z.turned_back().exp_integral(w, until)?)
     .Some((a.sub(b, p).turned_back().sub(Complex.real(Real.pi(p).mul(Real.small(z.re.sign()), p)), p).shift(-1), std.num.max(std.num.max(off, off_b), 3 - w)))
 }
 /// The cosine integral, half the sum of these two. It jumps along the negative numbers, as the logarithm does.
-fn Complex.cos_integral(z: Complex, w: i64) -> Option<(Complex, i64)> {
+fn Complex.cos_integral(z: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     if z.is_zero() { return .None }
-    let ((a, off), (b, off_b), side, p) = (z.turned().exp_integral(w)?, z.turned_back().exp_integral(w)?, z.re.sign(), w + 16)
+    let ((a, off), (b, off_b), side, p) = (z.turned().exp_integral(w, until)?, z.turned_back().exp_integral(w, until)?, z.re.sign(), w + 16)
     let quarter = Real.pi(p).shift(-1)
     let up = if z.im.sign() < 0 { quarter.neg() } else { quarter }
     .Some((a.add(b, p).shift(-1).add(Complex { re: Real.small(0), im: if side > 0 { Real.small(0) } else if side < 0 { up.shift(1) } else { up } }, p), std.num.max(std.num.max(off, off_b), 3 - w)))
 }
 /// The same for the hyperbolic sine and cosine.
-fn Complex.sinh_integral(z: Complex, w: i64) -> Option<(Complex, i64)> { let (y, off) = z.turned().sine_integral(w)?; .Some((y.turned_back(), off)) }
-fn Complex.cosh_integral(z: Complex, w: i64) -> Option<(Complex, i64)> {
+fn Complex.sinh_integral(z: Complex, w: i64, until: u64) -> Option<(Complex, i64)> { let (y, off) = z.turned().sine_integral(w, until)?; .Some((y.turned_back(), off)) }
+fn Complex.cosh_integral(z: Complex, w: i64, until: u64) -> Option<(Complex, i64)> {
     if z.is_zero() { return .None }
-    let ((a, off), (b, off_b), p) = (z.exp_integral(w)?, z.neg().exp_integral(w)?, w + 16)
+    let ((a, off), (b, off_b), p) = (z.exp_integral(w, until)?, z.neg().exp_integral(w, until)?, w + 16)
     let quarter = Real.pi(p).shift(-1)
     let up = if z.im.is_zero() { if z.re.sign() < 0 { quarter.shift(1) } else { Real.small(0) } } else { quarter.mul(Real.small(z.im.sign()), p) }
     .Some((a.add(b, p).shift(-1).add(Complex { re: Real.small(0), im: up }, p), std.num.max(std.num.max(off, off_b), 3 - w)))
@@ -136,36 +151,48 @@ fn Complex.fresnel(z: Complex, sine: bool, w: i64) -> Option<(Complex, i64)> {
 }
 
 /// The Bessel function J of the order `v`, or I with `turned`, whose series is that in z^2 / 4 instead of -z^2 / 4.
-fn Complex.bessel(v: Complex, z: Complex, turned: bool, w: i64) -> Option<(Complex, i64)> {
+fn Complex.bessel(v: Complex, z: Complex, turned: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
     let (p, one) = (w + 16, Complex.small(1))
     if v.is_whole() && v.re.sign() < 0 {
-        let (y, off) = v.neg().bessel(z, turned, w)?
+        let (y, off) = v.neg().bessel(z, turned, w, until)?
         return .Some((if turned || v.re.shift(-1).is_whole() { y } else { y.neg() }, off))
     }
     // z^-v J is the same for `z` and `-z`.
-    if v.is_wave(z, w) && z.re.sign() < 0 { return z.pow(v, p)?.div(z.neg().pow(v, p)?, p).times(v.bessel(z.neg(), turned, w)?, p) }
-    if v.is_wave(z, w) && !turned { let (a, b, off) = v.both_waves(z, w)?; return .Some((a.add(b, p).shift(-1), off)) }
-    if v.is_wave(z, w) && z.im.is_zero() { let (y, off) = v.wave(z, 0, w)?; return .Some((y.shift(-1), off)) }
+    if v.is_wave(z, w) && z.re.sign() < 0 { return z.pow(v, p)?.div(z.neg().pow(v, p)?, p).times(v.bessel(z.neg(), turned, w, until)?, p) }
+    if v.is_wave(z, w) && !turned { let (a, b, off) = v.both_waves(z, w, until)?; return .Some((a.add(b, p).shift(-1), off)) }
+    if v.is_wave(z, w) {
+        let (y, off) = v.wave(z, 0, w, until)?
+        if z.im.is_zero() { return .Some((y.shift(-1), off)) }
+        // Beside that there is I e^(pi v I) times what makes K, or -I e^(-pi v I) below the real numbers. It is smaller by e^(-2 re z), but not near the axis of the imaginary numbers.
+        let (side, both) = (z.im.sign(), v.wave(z, 2, w, until)?)
+        let (x, off_x) = (if side > 0 { v.clone() } else { v.neg() }).turn_by_pi(p)?.turned_by(side).times(both, p)?
+        return .Some((y.add(x, p).shift(-1), std.num.max(std.num.max(off, off_x), std.num.max(y.last_place(p), x.last_place(p)))))
+    }
     let (next, square) = (v.add(one, EXACT_BITS), z.mul(z, p).shift(-2))
     let front = z.shift(-1).pow(v, p)?.div(next.gamma(p)?, p)
-    front.times((if turned { square } else { square.neg() }).series([], [next], p)?, p)
+    front.times((if turned { square } else { square.neg() }).series([], [next], p, until)?, p)
 }
-/// e^(pi z I)
-fn Complex.turn_by_pi(z: Complex, w: i64) -> Option<Complex> { .Some(z.add(Complex.small(1, -1), EXACT_BITS).sin_pi(w)?.add(z.sin_pi(w)?.turned(), w)) }
+/// e^(pi z I). Of cos (pi z) + sin (pi z) I nothing would be left above the real numbers, where both are large and nearly cancel.
+fn Complex.turn_by_pi(z: Complex, w: i64) -> Option<Complex> {
+    if z.re.size() > ANGLE_LIMIT { return .None }
+    let p = w + 8 + std.num.max(z.im.size(), 0)
+    let (size, (s, c)) = (z.im.neg().mul(Real.pi(p), p).exp(p)?, z.re.sin_cos_pi(p))
+    .Some(Complex { re: size.mul(c, w), im: size.mul(s, w) })
+}
 /// Y, or K with `turned`: both are made of the first ones for `v` and `-v`, and for a whole `v`, where that is 0 / 0, they are nearly those of an order beside it.
-fn Complex.bessel_second(v: Complex, z: Complex, turned: bool, w: i64) -> Option<(Complex, i64)> {
+fn Complex.bessel_second(v: Complex, z: Complex, turned: bool, w: i64, until: u64) -> Option<(Complex, i64)> {
     let (whole, p) = (v.is_whole(), w + 16)
     // Left of 0 it is e^(-pi v I) K (-z) - pi I (-z) I. The first part is smaller by e^(2 z), but can be all that there is on its axis. Behind the last digit of the other one it needs none.
     if turned && z.im.is_zero() && z.re.sign() < 0 {
-        let ((i, off), few) = (v.bessel(z.neg(), true, p)?, std.num.max(p - (z.to_size().min(1e9) * 2.885).to_i64(), 64))
-        return difference_of(v.neg().turn_by_pi(p)?.times(v.bessel_second(z.neg(), true, few)?, p)?, (i.mul(Complex.real(Real.pi(p)), p).turned(), off + 3), p)
+        let ((i, off), few) = (v.bessel(z.neg(), true, p, until)?, std.num.max(p - (z.to_size().min(1e9) * 2.885).to_i64(), 64))
+        return difference_of(v.neg().turn_by_pi(p)?.times(v.bessel_second(z.neg(), true, few, until)?, p)?, (i.mul(Complex.real(Real.pi(p)), p).turned(), off + 3), p)
     }
-    if v.is_wave(z, w) && turned { let (y, off) = v.wave(z, 2, w)?; return .Some((y.mul(Complex.real(Real.pi(p).shift(-1)), p), off + 2)) }
-    if v.is_wave(z, w) && z.re.sign() >= 0 { let (a, b, off) = v.both_waves(z, w)?; return .Some((a.sub(b, p).turned_back().shift(-1), off)) }
+    if v.is_wave(z, w) && turned { let (y, off) = v.wave(z, 2, w, until)?; return .Some((y.mul(Complex.real(Real.pi(p).shift(-1)), p), off + 2)) }
+    if v.is_wave(z, w) && z.re.sign() >= 0 { let (a, b, off) = v.both_waves(z, w, until)?; return .Some((a.sub(b, p).turned_back().shift(-1), off)) }
     let (u, p) = if whole { (v.add(Complex.small(1, -w), EXACT_BITS), 2 * w + 32) } else { (v.clone(), p) }
-    let ((a, off), (b, off_b), sine) = (u.bessel(z, turned, p)?, u.neg().bessel(z, turned, p)?, u.sin_pi(p)?)
-    let y = if turned { b.sub(a, p).mul(Complex.real(Real.pi(p).shift(-1)), p).div(sine, p) } else { a.mul(u.add(Complex.small(1, -1), EXACT_BITS).sin_pi(p)?, p).sub(b, p).div(sine, p) }
-    let size = std.num.max(std.num.max(off, off_b), std.num.max(a.size(), b.size()) - p) - sine.size() + 6
+    let (a, b, sine) = (u.bessel(z, turned, p, until)?, u.neg().bessel(z, turned, p, until)?, u.sin_pi(p)?)
+    let (above, off) = if turned { difference_of(b, a, p)? } else { difference_of(u.add(Complex.small(1, -1), EXACT_BITS).sin_pi(p)?.times(a, p)?, b, p)? }
+    let (y, size) = ((if turned { above.mul(Complex.real(Real.pi(p).shift(-1)), p) } else { above }).div(sine, p), off - sine.size() + 4)
     .Some((y, if whole { std.num.max(size, std.num.max(y.size(), 1) + binary_length(z.size()) + binary_length(v.size()) + 8 - w) } else { size }))
 }
 
@@ -174,18 +201,18 @@ fn Complex.is_wave(v: Complex, z: Complex, w: i64) -> bool { let size = v.to_siz
 fn Complex.turned_by(z: Complex, quarters: i64) -> Complex { match quarters & 3 { 0 => z.clone(), 1 => z.turned(), 2 => z.neg(), _ => z.turned_back() } }
 /// This series is sqrt (2 / (pi z)) e^(t z) 2F0 (1/2 + v, 1/2 - v; ; 1 / (2 t z)). For a `t` of 1 it is 2 I,
 /// for -1 it is 2 / pi K, and for the quarters between them, with an angle of (2 v + 1) pi / 4 less, J + Y I and J - Y I.
-fn Complex.wave(v: Complex, z: Complex, quarters: i64, w: i64) -> Option<(Complex, i64)> {
+fn Complex.wave(v: Complex, z: Complex, quarters: i64, w: i64, until: u64) -> Option<(Complex, i64)> {
     // The angle needs its digits behind the point.
     let (p, half) = (w + 16 + z.size(), Complex.small(1, -1))
-    let sum = half.over(z, p).turned_by(-quarters).series([half.add(v, EXACT_BITS), half.sub(v, EXACT_BITS)], [], w + 16)?
+    let sum = half.over(z, p).turned_by(-quarters).series([half.add(v, EXACT_BITS), half.sub(v, EXACT_BITS)], [], w + 16, until)?
     let angle = if quarters % 2 == 0 { z.clone() } else { z.sub(v.add(half, EXACT_BITS).mul(Complex.real(Real.pi(p).shift(-1)), p), p) }
     angle.turned_by(quarters).exp(p)?.mul(Complex.small(2).over(z.mul(Complex.real(Real.pi(p)), p), p).sqrt(p), p).times(sum, w + 8)
 }
 /// J + Y I, J - Y I, and by how much they may be off.
-fn Complex.both_waves(v: Complex, z: Complex, w: i64) -> Option<(Complex, Complex, i64)> {
-    let (a, off) = v.wave(z, 1, w)?
+fn Complex.both_waves(v: Complex, z: Complex, w: i64, until: u64) -> Option<(Complex, Complex, i64)> {
+    let (a, off) = v.wave(z, 1, w, until)?
     if v.im.is_zero() && z.im.is_zero() { return .Some((a.clone(), a.conjugate(), off)) }
-    let (b, off_b) = v.wave(z, 3, w)?
+    let (b, off_b) = v.wave(z, 3, w, until)?
     .Some((a, b, std.num.max(off, off_b)))
 }
 

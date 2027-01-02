@@ -89,10 +89,10 @@ fn Kernel.comes_near(mut k: Kernel, y: Term, z: Expansion, x: Term, a: Term, abo
             let h = k.make(POWER, [TWO, k.whole(-bits)])
             let at = if infinite { k.make(TIMES, [k.arg(a, 0), k.make(POWER, [h, MINUS_ONE])]) } else { k.make(PLUS, [a, k.make(TIMES, [side, h])]) }
             for i in 0..values.len() { if values[i].0 == x { values[i].1 = k.evaluate(at)? } }
-            let left = k.value_with(gap, 20, values, 2500)?
+            let z = k.value_with(gap, 20, values, 2500)?
             // Where the function has a value its series has to have one.
-            if left is .None && k.value_with(y, 20, values, 400)? is .Some(_) { return false }
-            if left is .Some(v) && !v.can_be_zero() { sizes.push(v.middle().size()) } else { break }
+            if z is .None && k.value_with(y, 20, values, 400)? is .Some(_) { return false }
+            if z is .Some(v) && !v.can_be_zero() { sizes.push(v.middle().size()) } else { break }
             // The logarithms in it, and what stands before the power, are allowed for.
             if sizes.len() % 2 == 0 && sizes[sizes.len() - 2] - sizes[sizes.len() - 1] > step.to_i64() - 12 { sizes = []; break }
         }
@@ -202,10 +202,10 @@ fn Kernel.order_term(mut k: Kernel, u: Term) -> Option<Term> {
     if !k.is_variable(x) || others.any({ a => k.has_part(a, x) }) { return .None }
     .Some(k.make(SERIES_DATA, [x, if others.is_empty() { place } else { k.make(PLUS, others) }, k.make(LIST, []), ONE, ONE, ONE]))
 }
-/// What a series becomes if something is put in the place of its letter: another series gives one again, and a number nothing that is known, as the rest is not. A constant such as `Pi` stays there, as a letter does.
+/// What a series becomes if something is put in the place of its letter: another series gives one again, and a number nothing that is known, as the rest is not.
 fn Kernel.series_at(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, .Some(z)) = (k.arg(t, 0), k.expansion_of_series(t)?) else { return .None }
-    if k.is_number(x) { k.say("SeriesData: Attempt to evaluate a series at the number ${k.shown(x)}."); return .Some(Term.of(INDETERMINATE)) }
+    if k.notes[x.at.to_u64()].numeric { k.say("SeriesData: Attempt to evaluate a series at the number ${k.shown(x)}."); return .Some(Term.of(INDETERMINATE)) }
     let (.Some(inner), a) = (k.expansion_of_series(x)?, k.arg(t, 1)) else { return .None }
     let c = Approach { h: k.name(TINY), log: k.make(LOG, [k.series_base(k.arg(x, 0), k.arg(x, 1))?]), grows: k.arg(x, 0), many: 20 }
     let small = if k.what(a) == DIRECTED_INFINITY { k.power_of_expansion(inner, MINUS_ONE, mut c)? } else { Option.Some(k.add_expansions(inner, Expansion.constant(k.negated(a)?))?) }

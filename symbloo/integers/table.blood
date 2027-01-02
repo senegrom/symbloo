@@ -45,7 +45,7 @@ fn Kernel.of_whole_numbers(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails
         MULTINOMIAL => k.multinomial(k.args(t))?
         POCHHAMMER if n == 2 => k.pochhammer(t)?
         FIBONACCI | LUCAS_L if n == 1 => k.fibonacci_at(t)
-        HARMONIC_NUMBER if n == 1 || n == 2 => k.harmonic(t)?
+        HARMONIC_NUMBER if n >= 1 && n <= 3 => k.harmonic(t)?
         BERNOULLI_B | EULER_E if n == 1 => k.bernoulli_or_euler(t)
         STIRLING_S1 | STIRLING_S2 if n == 2 => k.stirling(t)?
         BELL_B if n == 1 || n == 2 => k.bell(t)?

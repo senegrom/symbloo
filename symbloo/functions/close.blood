@@ -6,8 +6,8 @@ namespace symbloo
 pub struct Span { pub x: Real, pub off: Real }
 /// `re + im*I`. What is real for certain has an `im` that is exactly 0.
 pub struct Close { pub re: Span, pub im: Span }
-/// One go at something with `w` binary digits: what is known so far, whether something was left open that more digits can decide, and whether a function with a name of its own had a part in it.
-struct Digits { w: i64, open: bool = false, named: bool = false, known: Map<Term, Close> = Map.new() }
+/// One go at something with `w` binary digits, that has to come to an end `until` some time: what is known so far, whether something was left open that more digits can decide, and whether a function with a name of its own had a part in it.
+struct Digits { w: i64, until: u64 = std.u64.MAX, open: bool = false, named: bool = false, known: Map<Term, Close> = Map.new() }
 
 /// `e^(-x)` is too small to be given from about twice this `x` on.
 const FAR: i64 = 1 << 40

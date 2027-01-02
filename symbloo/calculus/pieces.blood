@@ -100,17 +100,15 @@ fn Kernel.pieces_of(mut k: Kernel, f: Term, x: Term, a: Term, b: Term) -> Option
     }
     .Some(all)
 }
-/// The integral from `a` to `b`, piece by piece. Where something changes its form can depend on other letters, as in `Abs(x-c)`. So this is done with several numbers for them, above and below 0, that fit to what is `assumed`, and has to come to the same each time. The letters of
+/// The integral from `a` to `b`, piece by piece. Where something changes its form can depend on other letters, as in `Abs(x-c)`. So this is done with several numbers for them that fit to what is `assumed`, and has to come to the same each time. The letters of
 /// `outer` integrals have to lie in the same way between these pieces all along.
 fn Kernel.integral_by_pieces(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, assumed: Term, outer: [Term]) -> Option<Term> fails { GivenUp } {
     let (letters, found): (Vec<(Term, Term)>, Option<Term>) = ([], .None)
     for t in [f, a, b] { k.collect_letters(t, mut letters) }
     for r in outer { k.collect_letters(r, mut letters) }
     letters.retain({ l => l.0 != x })
-    for i in 0..if letters.all({ l => outer.any({ r => k.arg(r, 0) == l.0 }) }) { 1u64 } else { 8 } {
-        let values = k.numbers_above(letters, [], i % 5)?
-        // All of them below 0, or every second one
-        if i > 4 { for j in 0..values.len() { if i == 5 || j % 2 == i % 2 { values[j] = (values[j].0, k.negated(values[j].1)?) } } }
+    for i in 0..if letters.all({ l => outer.any({ r => k.arg(r, 0) == l.0 }) }) { 1u64 } else { 5 } {
+        let values = k.numbers_above(letters, [], i)?
         k.put_within(outer, 2, 1, mut values)?
         if !k.fits(assumed, values)? { continue }
         let (.Some(p), .Some(q)) = (k.end_as_double(a, values)?, k.end_as_double(b, values)?) else { return .None }

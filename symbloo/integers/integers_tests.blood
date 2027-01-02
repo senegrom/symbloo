@@ -1,4 +1,4 @@
-/// Whole numbers and special functions in expressions, against Symja 3.2.0 (`reference.txt`, written by `tools/integers_table.py`), against mpmath (`values.txt`, by `tools/special_table.py`), and against laws that need no other program.
+/// Whole numbers and special functions in expressions, against Symja 3.2.0 (`reference.txt`, written by `tools/integers_table.py`), against checks of its newest version (`newest.txt`), against mpmath (`values.txt`, by `tools/special_table.py`), and against laws that need no other program.
 namespace symbloo
 
 /// What comes out differently of every second line of `reference.txt`, from the first or from the second on.
@@ -16,6 +16,13 @@ fn other_than_symja(from: u64) -> str needs { std.sys.Fs } fails { std.sys.IoErr
 }
 test "whole numbers and special functions give what Symja gives, but for the ones that are listed with a reason, first half" { provide { std.sys.SystemFs } { assert other_than_symja(0)? == "" } }
 test "whole numbers and special functions give what Symja gives, but for the ones that are listed with a reason, second half" { provide { std.sys.SystemFs } { assert other_than_symja(1)? == "" } }
+test "the newest Symja is answered letter by letter wherever that was so once" {
+    provide { std.sys.SystemFs } {
+        let (k, wrong, rows) = (Kernel.new(), "", rows_of("../integers/newest.txt")?)
+        for row in rows { let value = k.value_of(row[0]); if value != row[1] { wrong.push("${row[0]} is $value, not ${row[1]}\n") } }
+        assert wrong == "" && rows.len() > 2000
+    }
+}
 test "each line that is listed with a reason is there, and is something else" {
     provide { std.sys.SystemFs } {
         let theirs: Map<str, str> = Map.new()

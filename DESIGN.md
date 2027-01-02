@@ -144,17 +144,19 @@ A special function with a name, such as `Gamma`, goes through three things:
 2. The rules of a table, `KNOWN_VALUES` in `special.blood`, are written as they would be typed: `"Erf(x_,Infinity)->Erfc(x)"`. They are read when one of them is asked for, and the first that fits counts. Then come the few functions whose values have a formula, such as `Zeta` for even
    numbers, and a minus or a factor `I` goes out of the argument.
 3. Digits come from one line in `special_about` (`values.blood`). It works the function out with about as many digits as asked for, and says up to which power of 2 the result may be off. `special_value` asks again with more, until enough are good in each part of a complex number. So a
-   value is right also where the terms of a series are far larger than their sum. If an argument is only known up to something, the value is looked at a little farther away as well, and on both sides of a jump: as much as it changes there it can be off. `N` and `k.value_with` know the
-   function as soon as the line is there.
+   value is right also where the terms of a series are far larger than their sum. If an argument is only known up to something, the value is looked at a little farther away as well, and on both sides of a jump: as much as it changes there it can be off. Of several arguments one is moved after
+   the other. Error functions have waves so short far from 0 that one place says nothing about the next, but their slope is known. `N` and `k.value_with` know the function as soon as the line is there.
 
 So a new function is a line in `eval/built_in.blood`, some rules, and a line for its digits.
 
 Most of these digits are sums of the same kind, `Complex.series`, whose terms follow from each other by adding 1 to some numbers. A series that cannot get small in time is not begun. What is used in its place far from 0 is a series in `1/z`, which is good up to the place where its terms
 begin to grow. The function 2F1 of Gauss (`gauss.blood`) goes everywhere: it is made of others of its kind in `1-z`, `1/z` or `z/(z-1)`, whichever is the smallest. Where two parts of such a sum are infinite and only their difference is not, as for whole orders of `BesselY`, one of the
 numbers is moved by something tiny and twice as many digits are taken. Quotients of gamma functions cancel as logarithms if they are large, so `Binomial(0.5,10^20)` has a value. Elliptic integrals come from the symmetric ones of Carlson (`elliptic.blood`).
+That of the third kind has for real numbers the value between both sides where its path goes through a place at which it is infinite, as in the newest Symja. Each series looks at the clock, up to the time that the `Limits` allow.
 
 A hidden zero, as `ChebyshevT(1.5,0.5)`, is looked for with some 2200 binary digits more, which is further than from the largest double to the smallest. What is exactly 0 says so at once. A number of which nothing is certain even then is 0.0 only if it is smaller than any double, and
-otherwise it has no value: so what a function says about its error may be too much, but never makes a wrong number. Too little it must not be, and for each value from mpmath a test asks for that.
+otherwise it has no value: so what a function says about its error may be too much, but never makes a wrong number. Too little it must not be. A test asks for that for each value from mpmath, and others for more than a thousand random numbers in difficult places, with few digits against many (`values_tests.blood`): beside
+poles and jumps, very far out, very near to 0, and with one part of a complex number much smaller than the other. Such a place shows a factor that somebody has forgotten, as that by which an exponent is large, where a middle one never would.
 
 ## The search for a zero
 
