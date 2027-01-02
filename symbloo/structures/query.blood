@@ -1,0 +1,107 @@
+/// Asking a table of associations: `Query`, which goes down level by level, and `JoinAcross`, which puts the rows of two tables together that have the same values for some keys.
+// After AssociationFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `Query(a, b, ..)[x]`: what `a` is for the whole, `b` for each part, and so on. A place, a key or several of them choose, `All` goes through, and a function is applied to what comes from the levels below, but for `Select(f)` and others that choose or sort: they come first. With
+/// the option `MissingBehavior -> None` the functions that describe numbers do not leave out what is missing.
+fn Kernel.query(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (by, ignore) = (k.args(k.head(t)), true)
+    while !by.is_empty() && k.is_rule(by[by.len() - 1]) && k.arg(by[by.len() - 1], 0) == Term.of(MISSING_BEHAVIOR) { ignore = k.arg(by[by.len() - 1], 1) != Term.of(NONE); by.truncate(by.len() - 1) }
+    if k.len(t) == 1 { k.queried(k.arg(t, 0), by, ignore)? } else { .None }
+}
+fn Kernel.queried(mut k: Kernel, x: Term, by: [Term], ignore: bool) -> Option<Term> fails { GivenUp } {
+    if by.len == 0 { return .Some(x) }
+    k.count_step()?
+    let (q, rest) = (by[0], by[1..])
+    if q == Term.of(ALL) { return k.queried_below(x, rest, ignore)? }
+    if k.args_of(q, LIST).all({ w => k.key_in(w) is .Some(_) || k.small(w) is .Some(_) || k.what(w) == SPAN }) {
+        if k.is_missing(x) { return .Some(x) }
+        // Rules answer as the association of them does.
+        let y = if k.key_in(q) is .Some(_) && k.what(x) == LIST && k.len(x) > 0 && k.rules_listed(x) is .Some(rules) { k.associate(rules) } else { x }
+        if !k.is_applied(y) || k.args_of(q, LIST).any({ w => k.key_in(w) is .Some(_) }) && !k.is_association(y) { return if k.what(q) == LIST { .None } else { .Some(k.make(MISSING, [k.text("PartInvalid"), q])) } }
+        let said = k.work.messages.len()
+        let .Some(z) = k.part(y, [q])? else { k.work.messages.truncate(said); return if k.small(q) is .Some(_) { .Some(k.make(MISSING, [k.text("PartAbsent"), q])) } else { .None } }
+        return k.queried(k.evaluate(z)?, rest, ignore)?
+    }
+    if rest.len > 0 && (match k.what(q) { SELECT | KEY_SELECT | SORT_BY | KEY_SORT_BY | MAXIMAL_BY | MINIMAL_BY | TAKE_LARGEST_BY | TAKE_SMALLEST_BY | DELETE_DUPLICATES_BY => true, _ => false }) { return k.queried_below(k.evaluate(k.apply(q, [x]))?, rest, ignore)? }
+    let .Some(y) = (if rest.len > 0 { k.queried_below(x, rest, ignore)? } else { Option.Some(x) }) else { return .None }
+    // Several functions are all asked about the same.
+    if k.is_listed(q) {
+        let all: Vec<Term> = []
+        for f in k.entries(q) { let .Some(z) = k.queried(y, [f], ignore)? else { return .None }; all.push(z) }
+        return .Some(k.with_entries(q, all))
+    }
+    if ignore && (match q.at { TOTAL | MEAN | MEDIAN | MIN | MAX | VARIANCE | STANDARD_DEVIATION | GEOMETRIC_MEAN => true, _ => false }) && k.is_listed(y) {
+        let there = [i for i in 0..k.len(y) if !k.is_missing(k.entry(y, i))]
+        if there.is_empty() { return .Some(k.make(MISSING, [k.text("Indeterminate")])) }
+        y = k.those_at(y, there)
+    }
+    .Some(k.evaluate(k.apply(q, [y]))?)
+}
+/// The same for each part, where there are some.
+fn Kernel.queried_below(mut k: Kernel, x: Term, by: [Term], ignore: bool) -> Option<Term> fails { GivenUp } {
+    if !k.is_listed(x) { return .None }
+    let all: Vec<Term> = []
+    for a in k.entries(x) { let .Some(y) = k.queried(a, by, ignore)? else { return .None }; all.push(y) }
+    .Some(k.with_entries(x, all))
+}
+fn Kernel.is_missing(k: Kernel, t: Term) -> bool { k.what(t) == MISSING || t == Term.of(MISSING) }
+
+/// `JoinAcross(a, b, keys, how)`: each row of `a` with each of `b` that has the same values for the keys, or for those on the right of `key -> other`. `"Left"`, `"Right"` and `"Outer"` keep the rows of one side or of both that have no partner. What both rows have under
+/// another key is that of `a`, unless the option `KeyCollisionFunction` says `Right`, `None`, or what the two keys become.
+fn Kernel.join_across(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, collision) = k.without_option(k.args(t), KEY_COLLISION_FUNCTION)
+    if args.len() < 3 || args.len() > 4 || !args[0..2].all({ x => k.what(x) == LIST && k.args(x).all({ r => k.is_association(r) }) }) { return .None }
+    let how = if args.len() == 4 { k.text_of(args[3]).to_owned() } else { "Inner" }
+    if !["Inner", "Left", "Right", "Outer"].any({ h => h == how }) { return .None }
+    let (left, right) = if k.is_any_rule(args[2]) { (k.keys_meant(k.arg(args[2], 0)), k.keys_meant(k.arg(args[2], 1))) } else { (k.keys_meant(args[2]), k.keys_meant(args[2])) }
+    if left.is_empty() || left.len() != right.len() { return .None }
+    // The keys by which they are joined stand once in a row if they are the same on both sides.
+    let (common, a, b) = ([key for key in left if right.contains(key)], k.args(args[0]), k.args(args[1]))
+    let (all, used, unmatched): (Vec<Term>, Vec<bool>, Term) = ([], Vec.filled(b.len(), false), k.make(MISSING, [k.text("Unmatched")]))
+    for r in a {
+        let (mine, alone) = (k.values_at(r, left), true)
+        for j in 0..b.len() {
+            k.count_step()?
+            if mine is .None || k.values_at(b[j], right) != mine { continue }
+            alone = false
+            used[j] = true
+            all.push(k.joined_rows(r, b[j], common, collision)?)
+        }
+        if alone && (how == "Left" || how == "Outer") { all.push(k.filled_up(r, [s for s in b], common, unmatched)) }
+    }
+    if how == "Right" || how == "Outer" { for j in 0..b.len() { if !used[j] {
+        // The keys of the other side come first, with what stands here under those by which they are joined.
+        let row: Vec<Term> = []
+        for key in k.keys_of(a) { let y = if left.find_index({ l => l == key }) is .Some(i) && common.contains(key) { k.at_key(b[j], right[i]) ?? unmatched } else { unmatched }; row.push(k.make(RULE, [key, y])) }
+        for r in k.args(b[j]) { if !common.contains(k.arg(r, 0)) { row.push(r) } }
+        all.push(k.associate(row))
+    } } }
+    .Some(k.make(LIST, all))
+}
+fn Kernel.keys_meant(k: Kernel, t: Term) -> Vec<Term> { [if k.what(w) == KEY && k.len(w) == 1 { k.arg(w, 0) } else { w } for w in k.args_of(t, LIST)] }
+/// The values of these keys, if all of them are there.
+fn Kernel.values_at(mut k: Kernel, x: Term, keys: [Term]) -> Option<Vec<Term>> { let all: Vec<Term> = []; for key in keys { let .Some(y) = k.at_key(x, key) else { return .None }; all.push(y) }; .Some(all) }
+/// The row with the keys of the others that it has not, which have no value.
+fn Kernel.filled_up(mut k: Kernel, row: Term, others: [Term], common: Vec<Term>, unmatched: Term) -> Term {
+    let more: Vec<Term> = []
+    for m in others { for r in k.args(m) { let key = k.arg(r, 0); if !common.contains(key) && k.place_of_key(row, key) is .None { more.push(k.make(RULE, [key, unmatched])) } } }
+    let all = k.args(row)
+    all.append_move(move more)
+    k.associate(all)
+}
+fn Kernel.joined_rows(mut k: Kernel, a: Term, b: Term, common: Vec<Term>, collision: Option<Term>) -> Term fails { GivenUp } {
+    let (rules, more) = (k.args(a), Vec.new<Term>())
+    for r in k.args(b) {
+        let key = k.arg(r, 0)
+        if common.contains(key) { continue }
+        let .Some(i) = rules.find_index({ q => k.arg(q, 0) == key }) else { more.push(r); continue }
+        let .Some(f) = collision else { continue }
+        if f == Term.of(RIGHT) { rules[i] = k.make(RULE, [key, k.arg(r, 1)]) } else if f == Term.of(NONE) { let _ = rules.try_remove(i) } else if f != Term.of(LEFT) {
+            let names = k.evaluate(k.apply(f, [key]))?
+            if k.what(names) == LIST && k.len(names) == 2 { rules[i] = k.make(RULE, [k.arg(names, 0), k.arg(rules[i], 1)]); more.push(k.make(RULE, [k.arg(names, 1), k.arg(r, 1)])) }
+        }
+    }
+    rules.append_move(move more)
+    k.associate(rules)
+}

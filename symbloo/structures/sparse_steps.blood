@@ -1,0 +1,80 @@
+/// Large sparse matrices of numbers: their determinant and systems of equations, by the steps of Gauss with only the entries that are not 0.
+namespace symbloo
+
+/// `a - b*f`. A row has its entries that are not 0, each with its column, in order, and nothing is left of what becomes 0.
+fn row_without(a: Vec<(u64, Number)>, b: Vec<(u64, Number)>, f: Number) -> Vec<(u64, Number)> {
+    let (new, i, j): (Vec<(u64, Number)>, u64, u64) = ([], 0, 0)
+    while i < a.len() || j < b.len() {
+        if j >= b.len() || i < a.len() && a[i].0 < b[j].0 { new.push(a[i].clone()); i += 1; continue }
+        let y = b[j].1.mul(f).neg()
+        if i < a.len() && a[i].0 == b[j].0 { y = a[i].1.add(y); i += 1 }
+        if !y.is_zero() { new.push((b[j].0, y)) }
+        j += 1
+    }
+    new
+}
+/// With decimals the largest entry is the best pivot, with exact numbers the one of the shortest row.
+fn is_better_pivot(a: Vec<(u64, Number)>, b: Vec<(u64, Number)>) -> bool { if a[0].1.is_exact() && b[0].1.is_exact() { a.len() < b.len() } else { a[0].1.size() > b[0].1.size() } }
+/// The rows in the order in which each has its first entry in the next of the `n` columns, and whether an odd number of them has changed places with another one. Nothing if there is no such row for a column.
+fn Kernel.upper_rows(mut k: Kernel, move rows: Vec<Vec<(u64, Number)>>, n: u64) -> Option<(Vec<Vec<(u64, Number)>>, bool)> fails { GivenUp } {
+    // For each column the rows that begin there, by their number.
+    let (begin, order, done): (Vec<Vec<u64>>, Vec<u64>, Vec<Vec<(u64, Number)>>) = (Vec.filled(n, []), [], [])
+    for i in 0..rows.len() { if !rows[i].is_empty() && rows[i][0].0 < n { begin[rows[i][0].0].push(i) } }
+    for c in 0..n {
+        let here = begin[c].clone()
+        if here.is_empty() { return .None }
+        let best = here[0]
+        for i in here[1..] { if is_better_pivot(rows[i], rows[best]) { best = i } }
+        let pivot = rows[best].clone()
+        for i in here {
+            if i == best { continue }
+            k.count_step()?
+            rows[i] = row_without(rows[i], pivot, rows[i][0].1.mul(pivot[0].1.inverse()))
+            // What should be 0 and is not quite, for decimals were rounded.
+            if !rows[i].is_empty() && rows[i][0].0 == c { rows[i] = rows[i][1..].to_vec() }
+            if !rows[i].is_empty() && rows[i][0].0 < n { begin[rows[i][0].0].push(i) }
+        }
+        order.push(best)
+        done.push(pivot)
+    }
+    // Each exchange of two rows turns the sign round.
+    let odd = false
+    for c in 0..n { while order[c] != c { let to = order[c]; if to >= n { return .Some((done, odd)) }; order.swap(c, to); odd = !odd } }
+    .Some((done, odd))
+}
+/// The rows of a square matrix of numbers in which most entries are 0. Nothing for a small one, which is quicker without.
+fn Kernel.sparse_rows(mut k: Kernel, s: Sparse) -> Option<Vec<Vec<(u64, Number)>>> {
+    if s.sizes.len() != 2 || s.sizes[0] != s.sizes[1] || s.sizes[0] < 30 || s.places.len() > s.sizes[0].saturating_mul(s.sizes[0]) / 4 || s.sizes[0] > k.limits.terms || !(k.number_of(s.usual) is .Some(z) && z.is_zero()) { return .None }
+    let rows: Vec<Vec<(u64, Number)>> = Vec.filled(s.sizes[0], [])
+    for j in 0..s.places.len() { let .Some(x) = k.number_of(s.values[j]) else { return .None }; if !x.is_zero() { rows[s.places[j] / s.sizes[0]].push((s.places[j] % s.sizes[0], x.to_owned())) } }
+    .Some(rows)
+}
+fn Kernel.sparse_determinant(mut k: Kernel, s: Sparse) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.sparse_rows(s) else { return .None }
+    let exact = rows.all({ r => r.all({ e => e.1.is_exact() }) })
+    let .Some((upper, odd)) = k.upper_rows(move rows, s.sizes[0])? else { return .Some(if exact { ZERO } else { k.double(0.0) }) }
+    let d = Number.Whole { n: Whole.of(if odd { -1 } else { 1 }) }
+    for r in upper { k.count_step()?; d = d.mul(r[0].1) }
+    .Some(k.number(move d))
+}
+/// The solution of `m.x == b`, where `b` is a list of numbers or a matrix. Nothing if there is not exactly one.
+fn Kernel.sparse_solve(mut k: Kernel, m: Sparse, b: Term) -> Option<Term> fails { GivenUp } {
+    let (.Some(rows), .Some(right)) = (k.sparse_rows(m), if k.sparse_in(b) is .Some(s) { Option.Some(s) } else { k.to_sparse(b, ZERO)? }) else { return .None }
+    let (n, wide) = (m.sizes[0], if right.sizes.len() == 2 { right.sizes[1] } else { 1u64 })
+    if right.sizes.len() > 2 || right.sizes[0] != n || right.usual != ZERO { return .None }
+    for j in 0..right.places.len() { let .Some(x) = k.number_of(right.values[j]) else { return .None }; if !x.is_zero() { rows[right.places[j] / wide].push((n + right.places[j] % wide, x.to_owned())) } }
+    // A 0 beside ordinary decimals is one as well, and beside longer ones it stays exact, for it must not take digits from them.
+    let plain = rows.any({ r => r.any({ e => !e.1.is_exact() }) }) && !rows.any({ r => r.any({ e => e.1.is_long() }) })
+    let .Some((upper, _)) = k.upper_rows(move rows, n)? else { return .None }
+    let x: Vec<Vec<Number>> = Vec.filled(n, [])
+    for i in 0..n {
+        let c = n - 1 - i
+        let sums: Vec<Number> = Vec.filled(wide, Number.Whole { n: Whole.of(0) })
+        for (j, a) in upper[c][1..] { k.count_step()?; if j >= n { sums[j - n] = sums[j - n].add(a) } else { for w in 0..wide { sums[w] = sums[w].add(a.mul(x[j][w]).neg()) } } }
+        let by = upper[c][0].1.inverse()
+        x[c] = [if plain && y.is_zero() { Number.Double { x: 0.0 } } else { y.mul(by) } for y in sums]
+    }
+    let all: Vec<Term> = []
+    for r in x { let row = [k.number(a.clone()) for a in r]; all.push(if right.sizes.len() == 2 { k.make(LIST, row) } else { row[0] }) }
+    .Some(k.make(LIST, all))
+}
