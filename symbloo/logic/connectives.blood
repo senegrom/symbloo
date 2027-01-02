@@ -1,0 +1,112 @@
+/// Yes and no beyond `And`, `Or` and `Not`: `Xor`, `Nand`, `Implies`, `Equivalent`, `Majority` and their relatives; questions to all parts of a list, and to two lists as sets;
+/// and comparisons whose other side is given later.
+// After BooleanFunctions.java and ContainsFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+fn Kernel.not_so(mut k: Kernel, t: Term) -> Term { k.make(NOT, [t]) }
+
+/// `Xor`, which is true if an odd number of its arguments are, and `Xnor`, its opposite. They stand in order, so two that are the same are neighbours, and go.
+fn Kernel.parity(mut k: Kernel, t: Term) -> Option<Term> {
+    let (turned, left, even): (bool, Vec<Term>, bool) = (false, [], k.what(t) == XNOR)
+    for a in k.args(t) {
+        if is_truth(a) { turned = turned != (a == Term.of(TRUE)) } else if !left.is_empty() && left[left.len() - 1] == a { left.truncate(left.len() - 1) } else { left.push(a) }
+    }
+    if left.len() == k.len(t) && left.len() > 1 { return .None }
+    let rest = match left.len() { 0 => truth(even), 1 => if even { k.not_so(left[0]) } else { left[0] }, _ => k.apply(k.head(t), left) }
+    .Some(if turned { k.not_so(rest) } else { rest })
+}
+/// `Nand` and `Nor`, from the left to the right as far as it matters.
+fn Kernel.not_all_or_none(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (decides, left): (Term, Vec<Term>) = (truth(k.what(t) == NOR), [])
+    for a in k.args(t) { let x = k.evaluate(a)?; if x == decides { return .Some(truth(k.what(t) == NAND)) }; if !is_truth(x) { left.push(x) } }
+    .Some(match left.len() { 0 => decides, 1 => k.not_so(left[0]), _ => k.apply(k.head(t), left) })
+}
+fn Kernel.implication(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let a = k.evaluate(k.arg(t, 0))?
+    if a == Term.of(TRUE) { return .Some(k.arg(t, 1)) }
+    if a == Term.of(FALSE) { return .Some(Term.of(TRUE)) }
+    let b = k.evaluate(k.arg(t, 1))?
+    .Some(if b == Term.of(TRUE) || a == b { Term.of(TRUE) } else if b == Term.of(FALSE) { k.not_so(a) } else { k.make(IMPLIES, [a, b]) })
+}
+/// `Equivalent`: all of them are true, or none is.
+fn Kernel.equivalence(mut k: Kernel, t: Term) -> Option<Term> {
+    let (left, yes, no): (Vec<Term>, bool, bool) = ([], false, false)
+    for a in k.args(t) { if a == Term.of(TRUE) { yes = true } else if a == Term.of(FALSE) { no = true } else if !left.contains(a) { left.push(a) } }
+    if yes && no { return .Some(Term.of(FALSE)) }
+    if yes || no { let all = [if yes { a } else { k.not_so(a) } for a in left]; return .Some(k.make(AND, all)) }
+    if left.len() < 2 { .Some(Term.of(TRUE)) } else if left.len() == k.len(t) { .None } else { .Some(k.make(EQUIVALENT, left)) }
+}
+/// `Majority`: more than half of them are true. One that is true and one that is false count as if neither were there.
+fn Kernel.majority(mut k: Kernel, t: Term) -> Option<Term> {
+    let (args, sides) = (k.args(t), [0u64, 0])
+    for a in args { if is_truth(a) { sides[if a == Term.of(TRUE) { 1 } else { 0 }] += 1 } }
+    if 2 * sides[1] > args.len() { return .Some(Term.of(TRUE)) }
+    if 2 * sides[0] >= args.len() { return .Some(Term.of(FALSE)) }
+    let pairs = std.num.min(sides[0], sides[1])
+    let (left, gone): (Vec<Term>, [u64; 2]) = ([], [0u64, 0])
+    for a in args { let side: u64 = if a == Term.of(TRUE) { 1 } else { 0 }; if is_truth(a) && gone[side] < pairs { gone[side] += 1 } else { left.push(a) } }
+    match left.len() { 1 => .Some(left[0]), 2 => .Some(k.make(AND, left)), _ => if pairs == 0 { .None } else { .Some(k.make(MAJORITY, left)) } }
+}
+
+/// `AllTrue(x, f)`, `AnyTrue(x, f)` and `NoneTrue(x, f)`: what `f` says of the parts of `x`, as far as it matters.
+fn Kernel.true_of_parts(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, all, open): (Term, bool, Vec<Term>) = (k.arg(t, 0), k.what(t) == ALL_TRUE, [])
+    if !k.is_applied(x) { return .None }
+    for a in k.args(x) {
+        k.count_step()?
+        let so = k.evaluate(k.apply(k.arg(t, 1), [a]))?
+        if so == truth(!all) { return .Some(truth(k.what(t) == ANY_TRUE)) }
+        if !is_truth(so) { open.push(so) }
+    }
+    .Some(k.make(match k.what(t) { ALL_TRUE => AND, ANY_TRUE => OR, _ => NOR }, open))
+}
+/// `ContainsAll(x, y)` and its relatives, perhaps with `SameTest -> test`; `SubsetQ`, `IntersectingQ` and `DisjointQ` are the same for any two calls with the same head.
+fn Kernel.as_sets(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let ((args, ask), name) = (k.without_option(k.args(t), SAME_TEST), k.what(t))
+    if args.len() != 2 || !args.all({ a => k.is_applied(a) }) { return .None }
+    if k.head(args[0]) != k.head(args[1]) { k.say("${k.text_of(k.head(t))}: The heads are not all the same."); return .None }
+    if k.what(args[0]) != LIST && name != SUBSET_Q && name != INTERSECTING_Q && name != DISJOINT_Q { return .None }
+    let (x, y) = (k.args(args[0]), k.args(args[1]))
+    .Some(truth(match name {
+        CONTAINS_ANY | INTERSECTING_Q => !k.those_in(x, y, ask, true)?.is_empty()
+        CONTAINS_NONE | DISJOINT_Q => k.those_in(x, y, ask, true)?.is_empty()
+        CONTAINS_ALL | SUBSET_Q => k.those_in(y, x, ask, false)?.is_empty()
+        CONTAINS_ONLY => k.those_in(x, y, ask, false)?.is_empty()
+        _ => k.those_in(x, y, ask, false)?.is_empty() && k.those_in(y, x, ask, false)?.is_empty()
+    }))
+}
+
+/// `Between(x, {a, b})`, and with several pairs in a list or an `Interval` whether it lies in one of them.
+fn Kernel.between(mut k: Kernel, x: Term, y: Term) -> Option<Term> {
+    if k.what(y) != LIST && k.what(y) != INTERVAL { return .None }
+    let pairs: Vec<Term> = if k.what(y) == LIST && k.len(y) == 2 && !k.args(y).all({ a => k.what(a) == LIST }) { [y] } else { k.args(y) }
+    if !pairs.all({ p => k.what(p) == LIST && k.len(p) == 2 }) { k.say("Between: a pair of numbers is expected."); return .None }
+    let all = [k.make(LESS_EQUAL, [k.arg(p, 0), x, k.arg(p, 1)]) for p in pairs]
+    // Of `Interval({a, b})` nobody knows which of its ends is the larger one.
+    if k.what(y) == INTERVAL && pairs.len() == 1 && !k.notes[y.at.to_u64()].numeric && !k.args(pairs[0]).all({ a => k.notes[a.at.to_u64()].numeric }) {
+        let (a, b) = (k.arg(pairs[0], 0), k.arg(pairs[0], 1))
+        all = [k.make(AND, [k.make(LESS_EQUAL, [c, x]), k.make(LESS_EQUAL, [x, d])]) for (c, d) in [(a, b), (b, a)]]
+    }
+    .Some(k.make(OR, all))
+}
+fn Kernel.is_pair_of_numbers(k: Kernel, t: Term) -> bool { k.what(t) == LIST && k.len(t) == 2 && k.args(t).all({ a => k.notes[a.at.to_u64()].numeric || k.what(a) == DIRECTED_INFINITY }) }
+/// `MinMax(x)`, the least and the largest part, and with a second argument farther apart by that on both sides, by `{d, e}`, or by `Scaled(s)`, which is this part of their distance.
+fn Kernel.least_and_largest(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if k.what(x) != LIST && !(k.what(x) == INTERVAL && k.args(x).all({ p => k.is_pair_of_numbers(p) })) { return .None }
+    let numbers = k.make(LIST, k.args(x))
+    let ends = [k.evaluate(k.make(MIN, [numbers]))?, k.evaluate(k.make(MAX, [numbers]))?]
+    if k.len(t) == 1 { return .Some(k.make(LIST, ends)) }
+    let by = k.arg(t, 1)
+    let more: Vec<Term> = if k.what(by) == LIST { k.args(by) } else if k.what(by) == SCALED && k.len(by) == 1 { let d = k.make(TIMES, [k.arg(by, 0), k.difference(ends[1], ends[0])?]); [d, d] } else { [by, by] }
+    if more.len() != 2 || !more.all({ a => k.notes[a.at.to_u64()].numeric || k.what(by) == SCALED }) { return .None }
+    .Some(k.make(LIST, [k.make(PLUS, [ends[0], k.make(TIMES, [MINUS_ONE, more[0]])]), k.make(PLUS, [ends[1], more[1]])]))
+}
+/// `LessThan(y)[x]` is `x < y`, and `EqualTo(y)[x, z]` is `x == z == y`.
+fn Kernel.compared_later(mut k: Kernel, t: Term) -> Option<Term> {
+    let (h, args) = (k.head(t), k.args(t))
+    let name = match k.what(h) { LESS_THAN => LESS, LESS_EQUAL_THAN => LESS_EQUAL, GREATER_THAN => GREATER, GREATER_EQUAL_THAN => GREATER_EQUAL, EQUAL_TO => EQUAL, _ => UNEQUAL }
+    if k.len(h) != 1 || args.is_empty() || args.len() > 1 && name != EQUAL && name != UNEQUAL { return .None }
+    args.push(k.arg(h, 0))
+    .Some(k.make(name, args))
+}
