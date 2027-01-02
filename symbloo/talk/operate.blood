@@ -1,0 +1,169 @@
+/// Functions about functions: those that get their arguments one after the other, `Composition` and its relatives, calls that are put to sleep, and what is collected on the way.
+// After ListFunctions.java, ListOperatorFunctions.java, StructureFunctions.java, Programming.java, Inactivate.java and Activate.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `Sow(x, tag)` gives `x` and puts it into the bag of the innermost `Reap`, once for each tag of a list. Without a tag it is `None`.
+fn Kernel.sow(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    let x = k.evaluate(k.arg(t, 0))?
+    let tags: Vec<Term> = if k.len(t) == 1 { [Term.of(NONE)] } else { k.args_of(k.evaluate(k.arg(t, 1))?, LIST) }
+    if k.work.bags.is_empty() { return x }
+    let last = k.work.bags.len() - 1
+    for tag in tags {
+        k.count_step()?
+        if k.work.bags[last].find_index({ b => b.0 == tag }) is .Some(i) { k.work.bags[last][i].1.push(x) } else { k.work.bags[last].push((tag, [x])) }
+    }
+    x
+}
+/// `Reap(x, pattern, f)`: `{x, {..}}` with a list for each tag that fits, or `f(tag, list)`, and with a list of patterns one such list for each of them.
+fn Kernel.reap(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
+    k.work.bags.push([])
+    let value = k.attempt(k.arg(t, 0))
+    let bag = k.work.bags.try_pop() ?? []
+    let (x, pattern) = (value?, if k.len(t) > 1 { k.evaluate(k.arg(t, 1))? } else { k.make(BLANK, []) })
+    let f: Option<Term> = if k.len(t) == 3 { Option.Some(k.evaluate(k.arg(t, 2))?) } else { Option.None }
+    let rows: Vec<Term> = []
+    for p in k.args_of(pattern, LIST) {
+        let all: Vec<Term> = []
+        for (tag, values) in bag { if k.matches(p, tag)? { let list = k.make(LIST, values); all.push(if f is .Some(g) { k.apply(g, [tag, list]) } else { list }) } }
+        rows.push(k.make(LIST, all))
+    }
+    let found = if k.what(pattern) == LIST { k.make(LIST, rows) } else { rows[0] }
+    k.make(LIST, [x, found])
+}
+
+/// `Inactivate(x, pattern)`: `Inactive(f)[a]` for each `f(a)` in it whose head fits, but for lists, rules, patterns and their like. With `heads` also for what stands inside of a head.
+fn Kernel.inactivated(mut k: Kernel, t: Term, pattern: Option<Term>, heads: bool) -> Term fails { GivenUp } {
+    if !k.is_applied(t) { return t }
+    k.count_step()?
+    let (args, head) = ([k.inactivated(a, pattern, heads)? for a in k.args(t)], k.head(t))
+    let stays = match head.at { LIST | RULE | RULE_DELAYED | SET | SET_DELAYED | BLANK | BLANK_SEQUENCE | BLANK_NULL_SEQUENCE | PATTERN | OPTIONAL | SLOT | SLOT_SEQUENCE | CONDITION | PATTERN_TEST | ALTERNATIVES => true, _ => false }
+    if !k.is_name(head) { if heads { head = k.inactivated(head, pattern, heads)? } } else if !stays && (pattern is .None || pattern is .Some(p) && k.matches(p, head)?) { head = k.make(INACTIVE, [head]) }
+    k.apply(head, args)
+}
+/// `Activate(x, pattern)`: `f` for each `Inactive(f)` in it that fits.
+fn Kernel.activated(mut k: Kernel, t: Term, pattern: Option<Term>, heads: bool) -> Term fails { GivenUp } {
+    if !k.is_applied(t) { return t }
+    k.count_step()?
+    if k.what(t) == INACTIVE && k.len(t) == 1 && (pattern is .None || pattern is .Some(p) && k.matches(p, k.arg(t, 0))?) { return k.arg(t, 0) }
+    let (args, head) = ([k.activated(a, pattern, heads)? for a in k.args(t)], if heads { k.activated(k.head(t), pattern, heads)? } else { k.head(t) })
+    k.apply(head, args)
+}
+fn Kernel.change_activity(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let values = k.args(t)
+    for i in 1..values.len() { values[i] = k.evaluate(values[i])? }
+    let (args, heads) = k.without_option(values, HEADS)
+    if args.is_empty() || args.len() > 2 || args.len() == 2 && !k.is_name(args[1]) && !k.is_applied(args[1]) { return .None }
+    let (pattern, all): (Option<Term>, bool) = (if args.len() == 2 { Option.Some(args[1]) } else { Option.None }, heads != .Some(Term.of(FALSE)))
+    .Some(if k.what(t) == INACTIVATE { k.inactivated(args[0], pattern, all)? } else { k.activated(args[0], pattern, all)? })
+}
+
+/// The arguments with what stands in `Splice({a, b}, f)` in its place, if the head of the call has the form `f`, or is `List` if nothing is said.
+fn Kernel.spliced(mut k: Kernel, head: Term, args: [Term]) -> Vec<Term> fails { GivenUp } {
+    let all: Vec<Term> = []
+    for a in args {
+        let fits = k.what(a) == SPLICE && (k.len(a) == 1 || k.len(a) == 2) && k.what(k.arg(a, 0)) == LIST && k.matches(if k.len(a) == 2 { k.arg(a, 1) } else { Term.of(LIST) }, head)?
+        if fits { for x in k.args(k.arg(a, 0)) { all.push(x) } } else { all.push(a) }
+    }
+    all
+}
+
+/// `Operate(p, f(a)[b], n)`: `p` around the head `n` levels deep, which is the next one if nothing is said, or around all for 0.
+fn Kernel.operated(mut k: Kernel, p: Term, x: Term, n: i64) -> Term {
+    if n == 0 { return k.apply(p, [x]) }
+    if !k.is_applied(x) { return x }
+    let (head, args) = (k.operated(p, k.head(x), n - 1), k.args(x))
+    k.apply(head, args)
+}
+fn Kernel.operate(mut k: Kernel, t: Term) -> Option<Term> {
+    let n = if k.len(t) == 3 { k.small(k.arg(t, 2)) ?? -1 } else { 1 }
+    if n < 0 { k.say("Operate::intnm: ${k.shown(k.arg(t, 2))} is no whole number from 0 on."); return .None }
+    .Some(k.operated(k.arg(t, 0), k.arg(t, 1), n))
+}
+
+/// `Composition(f, g)` and `RightComposition(g, f)` without `Identity`, and only `f` for one alone.
+fn Kernel.composed(mut k: Kernel, t: Term) -> Option<Term> {
+    let parts = [f for f in k.args(t) if f != Term.of(IDENTITY)]
+    if parts.len() == k.len(t) && parts.len() > 1 { return .None }
+    .Some(match parts.len() { 0 => Term.of(IDENTITY), 1 => parts[0], _ => k.apply(k.head(t), parts) })
+}
+/// `Comap({f, g}, x)` is `{f(x), g(x)}`, and `ComapApply({f, g}, {x, y})` is `{f(x, y), g(x, y)}`. With `Heads -> True` the head is called as well.
+fn Kernel.comapped(mut k: Kernel, t: Term) -> Option<Term> {
+    let (args, heads) = k.without_option(k.args(t), HEADS)
+    if args.len() != 2 { return .None }
+    let (functions, x) = (args[0], args[1])
+    if !k.is_applied(functions) { return .Some(functions) }
+    if k.what(t) == COMAP_APPLY && !k.is_applied(x) { return .None }
+    let given: Vec<Term> = if k.what(t) == COMAP { [x] } else { k.entries(x) }
+    let rows = [k.apply(f, given) for f in k.entries(functions)]
+    if k.is_association(functions) && heads is .None { return .Some(k.with_entries(functions, rows)) }
+    let head = k.head(functions)
+    .Some(k.apply(if heads == .Some(Term.of(TRUE)) { k.apply(head, given) } else { head }, rows))
+}
+
+/// What `operator(..)[args]` is for the operators of this part. Nothing if there are not enough arguments yet.
+fn Kernel.call_operator(mut k: Kernel, t: Term) -> Option<Term> {
+    let (f, args) = (k.head(t), k.args(t))
+    let h = k.args(f)
+    match k.what(f) {
+        RIGHT_COMPOSITION => { for g in h { args = [k.apply(g, args)] }; return if args.len() == 1 { .Some(args[0]) } else { .None } }
+        COMAP | COMAP_APPLY | MAP_APPLY if h.len() == 1 && args.len() == 1 => return .Some(k.make(k.what(f), [h[0], args[0]]))
+        REPLACE_LIST if h.len() == 1 && args.len() == 1 => return .Some(k.make(REPLACE_LIST, [args[0], h[0]]))
+        REPLACE_AT if h.len() == 2 && args.len() == 1 => return .Some(k.make(REPLACE_AT, [args[0], h[0], h[1]]))
+        ECHO_LABEL if h.len() == 1 && args.len() == 1 => return .Some(k.make(ECHO, [args[0], h[0]]))
+        ECHO_FUNCTION if args.len() == 1 && h.len() < 3 => return .Some(if h.len() == 1 { k.make(ECHO, [args[0], k.text(""), h[0]]) } else { h.insert(0, args[0]) ?? (); k.make(ECHO, h) })
+        _ => {}
+    }
+    k.curried(t)
+}
+/// `Curry(f)[x][y]` is `f(y, x)`, `CurryApplied(f, 3)[x][y][z]` is `f(x, y, z)`, and `OperatorApplied(f, {3, 1, 2})[x][y][z]` is `f(z, x, y)`.
+fn Kernel.curried(mut k: Kernel, t: Term) -> Option<Term> {
+    let (calls, c): (Vec<Term>, Term) = ([], t)
+    while k.is_applied(c) && !is_curry(k.what(c)) { calls.push(c); c = k.head(c) }
+    let (name, n) = (k.what(c), k.len(c))
+    if !k.is_applied(c) || calls.is_empty() || n == 0 || n > 2 { return .None }
+    // `CurryApplied(2)[f]`
+    if name == CURRY_APPLIED && n == 1 { return if k.small(k.arg(c, 0)) is .Some(_) && calls.len() == 1 && k.len(t) == 1 { .Some(k.make(CURRY_APPLIED, [k.arg(t, 0), k.arg(c, 0)])) } else { .None } }
+    let order: Vec<i64> = if n == 1 { [2, 1] } else { k.whole_numbers_in(k.arg(c, 1)) ?? [] }
+    if n == 2 && k.what(k.arg(c, 1)) != LIST { if order.is_empty() || order[0] < 1 || order[0] > 1000 { return .None }; order = [i + 1 for i in 0..order[0]] }
+    let many = order.len().to_i64()
+    if order.is_empty() || order.any({ i => i < 1 || i > many }) { return .None }
+    let given: Vec<Term> = []
+    while !calls.is_empty() && given.len() < order.len() { let last = calls[calls.len() - 1]; let _ = calls.try_pop(); for a in k.args(last) { given.push(a) } }
+    if given.len() < order.len() { return if name == CURRY_APPLIED && k.head(t) != c { .Some(k.apply(c, given)) } else { .None } }
+    let result = k.apply(k.arg(c, 0), [given[(i - 1).to_u64()] for i in order])
+    if given.len() > order.len() { result = k.apply(result, given[order.len()..]) }
+    while !calls.is_empty() { let last = calls[calls.len() - 1]; let _ = calls.try_pop(); result = k.apply(result, k.args(last)) }
+    .Some(result)
+}
+fn is_curry(name: u32) -> bool { name == CURRY || name == CURRY_APPLIED || name == OPERATOR_APPLIED }
+
+/// `Indexed(x, {i, j})`: the part of a list, as far as the places are whole numbers.
+fn Kernel.indexed(mut k: Kernel, t: Term) -> Option<Term> {
+    let (x, where) = (k.arg(t, 0), k.arg(t, 1))
+    if k.what(where) != LIST { let list = k.make(LIST, [where]); return .Some(k.make(INDEXED, [x, list])) }
+    let (places, used) = (k.args(where), 0u64)
+    while used < places.len() && k.what(x) == LIST && k.is_number(places[used]) {
+        let .Some(i) = k.place(k.len(x).to_i64(), places[used]) else { k.say("Indexed::ind: ${k.shown(places[used])} is no whole number."); return .None }
+        if i < 1 || i > k.len(x).to_i64() { k.say("Indexed::partw: Part ${k.shown(places[used])} of ${k.shown(x)} does not exist."); return .None }
+        x = k.arg(x, (i - 1).to_u64())
+        used += 1
+    }
+    if used == places.len() && used > 0 { return .Some(x) }
+    if used == 0 { .None } else { let rest = k.make(LIST, places[used..]); .Some(k.make(INDEXED, [x, rest])) }
+}
+/// `Once(x)` is worked out the first time and remembered from then on.
+fn Kernel.once(mut k: Kernel, x: Term) -> Term fails { GivenUp } {
+    if k.work.once.get_cloned(x) is .Some(y) { return y }
+    let y = k.evaluate(x)?
+    k.work.once.insert(x, y)
+    y
+}
+/// `ByteCount(x)`: what its parts take here, each counted as often as it occurs.
+fn Kernel.byte_count(mut k: Kernel, x: Term) -> Term { k.whole((k.notes[x.at.to_u64()].size.to_i64() * 16).saturating_add(8)) }
+/// `a; Label(b); c; Goto(b)` goes on behind the label. A `Goto` ends what is being worked out, up to the sequence that has its label.
+fn Kernel.after_label(mut k: Kernel, t: Term) -> Option<u64> fails { GivenUp } {
+    let .Some(u) = k.work.leaving else { return .None }
+    if k.what(u) != GOTO { return .None }
+    for i in 0..k.len(t) { let a = k.arg(t, i); if k.what(a) == LABEL && k.len(a) == 1 && (k.arg(a, 0) == k.arg(u, 0) || k.evaluate(k.arg(a, 0))? == k.arg(u, 0)) { let _ = k.arrived(GOTO); return .Some(i + 1) } }
+    .None
+}

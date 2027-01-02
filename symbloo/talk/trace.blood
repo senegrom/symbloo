@@ -1,0 +1,69 @@
+/// `Trace`: the steps on the way to a value. While one is under way, everything that is worked out has a list for the forms that it takes, and for the lists of its parts.
+// After TraceStack.java, EvalEngine.java and EvaluationControlFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// Whether the steps in it count as those of what is around it: it only decides what is worked out.
+fn is_unseen(name: u32) -> bool {
+    match name { ABSOLUTE_TIMING | CATCH | CHECK | CHECK_ABORT | DO | FOR | IF | MODULE | QUIET | REAP | REPEATED_TIMING | SOW | SWITCH | TIME_CONSTRAINED | TIMING | TRACE | UNTIL | WHICH | WHILE | WITH => true, _ => false }
+}
+/// Something is going to be worked out. True if it gets a list.
+fn Kernel.begin_trace(mut k: Kernel, t: Term) -> bool { let seen = !k.work.trace.is_empty() && !is_unseen(k.what(t)); if seen { k.work.trace.push([]) }; seen }
+/// It is done. If there were steps its list goes to the one around it, but not if it has failed.
+fn Kernel.end_trace(mut k: Kernel, done: bool) {
+    let steps = k.work.trace.try_pop() ?? []
+    if steps.is_empty() || !done || k.work.trace.is_empty() { return }
+    let (last, list) = (k.work.trace.len() - 1, k.make(LIST, steps))
+    k.work.trace[last].push(list)
+}
+/// A form that it has, if that or its head is what is asked for.
+fn Kernel.note_form(mut k: Kernel, t: Term) fails { GivenUp } {
+    if k.work.trace_form is .Some(p) && !k.matches(p, t)? && !k.matches(p, k.head(t))? { return }
+    let (last, held) = (k.work.trace.len() - 1, k.make(HOLD_FORM, [t]))
+    k.work.trace[last].push(held)
+}
+/// `t`, which was `u` after its arguments were worked out, becomes `v`. What a definition has made of it has steps of its own. `t` itself is only noted if there is nothing in it that has been.
+fn Kernel.note_step(mut k: Kernel, t: Term, u: Term, v: Term) -> Term fails { GivenUp } {
+    if k.work.trace.is_empty() { return v }
+    let (defined, last) = (k.work.defined_now, k.work.trace.len() - 1)
+    if is_unseen(k.what(t)) { return k.evaluate(v)? }
+    if u != t { if k.work.trace[last].is_empty() { k.note_form(t)? }; k.note_form(u)? }
+    let value: Result<Term, GivenUp> = if defined { try k.evaluate(v) } else { .Ok(v) }
+    k.work.defined_now = defined
+    let w = if value is .Err(_) && k.arrived(RETURN) is .Some(r) { k.returned(r) } else { value? }
+    if k.work.trace[last].is_empty() { k.note_form(t)? }
+    k.note_form(w)?
+    w
+}
+
+/// The steps without the lists that stand in `depth` others.
+fn Kernel.picked_steps(mut k: Kernel, steps: Term, depth: i64) -> Term {
+    let all = [if k.what(s) == LIST { k.picked_steps(s, depth - 1) } else { s } for s in k.args(steps) if k.what(s) != LIST || depth > 1]
+    k.make(LIST, all)
+}
+/// `f` for every step, or else a line with it, with what it is for the inner ones at their place, and `after` for those of each list behind it.
+fn Kernel.for_each_step(mut k: Kernel, steps: Term, f: Option<Term>, after: Option<Term>, level: u64) fails { GivenUp } {
+    for s in k.args(steps) {
+        k.count_step()?
+        if k.what(s) == LIST { k.for_each_step(s, f, after, level + 1)? } else if f is .Some(g) { let _ = k.evaluate(k.apply(g, [s]))? } else { k.check_text(s)?; k.print_line("${" ".repeat(level)}${k.write(s)}") }
+    }
+    if after is .Some(g) { for s in k.args(steps) { if k.what(s) != LIST { let _ = k.evaluate(k.apply(g, [s]))? } } }
+}
+/// `Trace(x, form)` is the list of the steps, `TracePrint(x, form)` prints them and `TraceScan(f, x, form, after)` gives each of them to `f`; these two are the value of `x`. `TraceDepth -> n` leaves out what lies deeper.
+fn Kernel.traced(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, option) = k.without_option(k.args(t), TRACE_DEPTH)
+    let (name, at) = (k.what(t), if k.what(t) == TRACE_SCAN { 1u64 } else { 0 })
+    if args.len() <= at || args.len() > 2 * at + 2 { return .None }
+    let (f, after): (Option<Term>, Option<Term>) = (if at == 1 { Option.Some(k.evaluate(args[0])?) } else { .None }, if args.len() > 3 { Option.Some(k.evaluate(args[3])?) } else { .None })
+    let (form, around): (Option<Term>, Option<Term>) = (if args.len() > at + 1 { Option.Some(k.evaluate(args[at + 1])?) } else { .None }, k.work.trace_form)
+    k.work.trace.push([])
+    k.work.trace_form = form
+    let value = k.attempt(args[at])
+    k.work.trace_form = around
+    let steps = k.work.trace.try_pop() ?? []
+    let x = value?
+    let whole = if steps.len() == 1 && k.what(steps[0]) == LIST { steps[0] } else { k.make(LIST, steps) }
+    let picked = if option is .Some(d) && k.small(d) is .Some(n) { k.picked_steps(whole, n) } else { whole }
+    if name == TRACE { return .Some(picked) }
+    k.for_each_step(picked, f, after, 1)?
+    .Some(x)
+}

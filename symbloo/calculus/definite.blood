@@ -6,9 +6,15 @@ namespace symbloo
 fn Kernel.is_rule(k: Kernel, t: Term) -> bool { k.what(t) == RULE && k.len(t) == 2 }
 /// Limits, series, sums and integrals: what is tried on the way, such as `1/0`, is not worth a message if there is a result in the end.
 fn Kernel.calculate(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let before = std.mem.take(mut k.work.messages)
+    // They need more of the stack than others, so they count as one more level.
+    k.go_down()?
+    let (before, many) = (std.mem.take(mut k.work.messages), k.work.said)
     let found = try k.calculated(t)
+    // Doubles where somebody has typed decimals that know their right digits.
+    if found is .Ok(.Some(y)) && (k.what(t) == INTEGRATE || k.what(t) == SUM || k.what(t) == PRODUCT) { let better = try k.by_changes_if_held(t, y); if !(better is .Ok(.None)) { found = better } }
+    k.work.depth -= 1
     let said = std.mem.replace(mut k.work.messages, move before)
+    k.work.said = many
     if k.what(t) != LIMIT && !(found is .Ok(.Some(y)) && k.is_finite(y)) { for m in said { k.say(m) } }
     found?
 }
@@ -33,8 +39,8 @@ fn Kernel.in_decimals(mut k: Kernel, t: Term) -> Term fails { GivenUp } {
 fn Kernel.calculated(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     // That `x^2-0.01` and `x-0.1` are 0 at the same place cannot be seen of their doubles. All others are only tried so if nothing is found with these.
     if k.what(t) == LIMIT && k.calculated_exactly(t)? is .Some(z) { return .Some(z) }
-    let .Some(z) = k.calculated_as_typed(t)? else { return if k.what(t) == LIMIT { .None } else { k.calculated_exactly(t)? } }
-    .Some(if k.what(t) != SERIES && k.notes[z.at.to_u64()].numeric && z != ZERO && k.with_fractions(t)? != t { k.numeric(z)? } else { z })
+    let .Some(z) = k.calculated_by_assumptions(t)? else { return if k.what(t) == LIMIT { .None } else { k.calculated_exactly(t)? } }
+    .Some(if k.what(t) != SERIES && k.notes[z.at.to_u64()].numeric && z != ZERO && !k.is_decimal(z) && k.with_fractions(t)? != t { k.numeric(z)? } else { z })
 }
 fn Kernel.calculated_as_typed(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     match k.what(t) {
@@ -77,6 +83,8 @@ fn Kernel.integral_between(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, as
     if k.has_part(a, x) || k.has_part(b, x) { let other = k.name("other ${k.text_of(x)}"); return k.integral_between(k.fill(f, [(x, other)]), other, a, b, assumed, outer)? }
     let g = k.evaluate(k.as_pieces(f, x))?
     if k.has_part(g, Term.of(DIRAC_DELTA)) { return k.integral_with_delta(g, x, a, b)? }
+    if k.integral_over_step(g, x, a, b)? is .Some(y) { return .Some(y) }
+    if k.integral_between_places(g, x, a, b)? is .Some(y) { return .Some(y) }
     if k.has_pieces(g, x) && k.has_pieces(k.as_pieces(f, x, false), x) { return k.integral_by_pieces(g, x, a, b, assumed, outer)? }
     // For other letters this is tried with several numbers above 0, and where there is no value for some of these, the others are taken for granted. `Tan(a)` is right for the integral from 0 to an `a` below `Pi/2`, and that of `Sqrt(d^2-x^2)` has a value up to a
     // `b` below `d`. The letters of outer integrals lie between their limits, and there it has to be right everywhere.
@@ -86,8 +94,7 @@ fn Kernel.integral_between(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, as
     k.add_unknowns(f, mut letters, mut seen)?
     for r in outer { for i in 1u64..3 { k.add_unknowns(k.arg(r, i), mut letters, mut seen)? } }
     letters.retain({ l => l.0 != x && k.what(l.0) != DIRECTED_INFINITY })
-    let (y, known, all, areas): (Option<Term>, Vec<Known>, Vec<(bool, Term)>, Vec<(Term, Term)>) = (.None, [], [], k.areas_like(f, x, a, b)?)
-    k.add_known(assumed, mut known)?
+    let (y, known, all, areas): (Option<Term>, Facts, Vec<(bool, Term)>, Vec<(Term, Term)>) = (.None, k.facts_in(assumed)?, [], k.areas_like(f, x, a, b)?)
     for i in 0..if letters.is_empty() { 1u64 } else { 5 } {
         // Large ones are for what has a value only there, as `x^(-n)` from 1 to infinity.
         if i == 4 && assumed == Term.of(TRUE) && !all.is_empty() { break }
@@ -112,7 +119,7 @@ fn Kernel.integral_between(mut k: Kernel, f: Term, x: Term, a: Term, b: Term, as
     all.sort_by({ c, d => c.0.cmp(d.0) })
     for (turned, z) in all { if z != all[0].1 && turned == all[0].0 && k.is_zero(k.difference(z, all[0].1)?)? == .No { return .None } }
     if !all.is_empty() {
-        let z = if known.is_empty() { all[0].1 } else { k.power_expanded(all[0].1, .Some(known))? }
+        let z = if known.is_empty() { all[0].1 } else { k.power_expanded(all[0].1, known)? }
         // What is imaginary at both ends goes away: `I/2*Pi+Log(2)+1/2*(-I*Pi-Log(3))` is `Log(2)-Log(3)/2`.
         let w = if k.notes[z.at.to_u64()].numeric && !k.has_no_i(z) { k.expanded(z)? } else { z }
         return .Some(if k.notes[w.at.to_u64()].size < k.notes[z.at.to_u64()].size { w } else { z })

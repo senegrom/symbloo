@@ -1,0 +1,68 @@
+/// What is whole by what is assumed: if `n/2` is, so is `n`, and `(n+1)/2` is a whole number and a half. For that everything known to be whole is taken out of a sum, as often as it goes.
+namespace symbloo
+
+/// A whole number, by what is known, and what is left of `t` without it: `n` and `1/2` for `n+1/2`. The rest is a number from 0 up to 1, if it is a number.
+fn Kernel.split_whole(mut k: Kernel, t: Term, f: Facts) -> (Term, Term) fails { GivenUp } {
+    let d = k.linear_form(t)?
+    let (rows, rest, whole) = (k.whole_rows(d, f)?, d.clone(), LinearForm { plus: Fraction.small(0) })
+    for r in rows {
+        // Each row begins with an expression that no later one has.
+        let (x, c) = (r.of[0].0, r.of[0].1.clone())
+        let times = Fraction.whole(rest.before(x).div(c).floor())
+        if times.is_zero() { continue }
+        rest = rest.with_multiple(r, times.neg())
+        whole = whole.with_multiple(r, times)
+    }
+    let n = Fraction.whole(rest.plus.floor())
+    rest.plus = rest.plus.sub(n)
+    whole.plus = whole.plus.add(n)
+    (k.from_linear_form(whole)?, k.from_linear_form(rest)?)
+}
+/// What is known to be whole, one below the other: each begins with an expression that no later one has, and with the least multiple of it that occurs.
+fn Kernel.whole_rows(mut k: Kernel, t: LinearForm, f: Facts) -> Vec<LinearForm> fails { GivenUp } {
+    let (left, parts, rows): (Vec<LinearForm>, Vec<Term>, Vec<LinearForm>) = ([], [], [])
+    for w in f.whole { left.push(w.clone()) }
+    for c in t.of {
+        if k.kind_of(c.0, f)? & IN_INTEGERS != IN_INTEGERS { continue }
+        left.push(LinearForm { of: [(c.0, Fraction.small(1))], plus: Fraction.small(0) })
+        // `n^2*m` is odd exactly if `n*m` is, so half of the difference is whole.
+        let first = k.evaluate(k.make(TIMES, [if k.small(k.base_and_exponent(a).1) is .Some(_) { k.base_and_exponent(a).0 } else { a } for a in k.args_of(c.0, TIMES)]))?
+        if first != c.0 && k.kind_of(first, f)? & IN_INTEGERS == IN_INTEGERS { left.push(LinearForm { of: [(c.0, Fraction.small(1, 2)), (first, Fraction.small(-1, 2))], plus: Fraction.small(0) }) }
+    }
+    for d in left { for c in d.of { if !parts.contains(c.0) { parts.push(c.0) } } }
+    // Powers and products come first, so that `k^3/2` can become `k/2`.
+    parts.sort_by({ a, b => (k.what(a) != TIMES && k.what(a) != POWER).cmp(k.what(b) != TIMES && k.what(b) != POWER) })
+    for x in parts {
+        // By Euclid's algorithm only one of them keeps `x`.
+        while true {
+            k.count_step()?
+            let with = [i for i in 0..left.len() if !left[i].before(x).is_zero()]
+            if with.is_empty() { break }
+            let least = with[0]
+            for i in with { if left[i].before(x).abs() < left[least].before(x).abs() { least = i } }
+            if with.len() == 1 {
+                let r = left.try_remove(least) ?? LinearForm { plus: Fraction.small(0) }
+                let c = r.before(x)
+                let first = LinearForm { of: [(x, c.clone())], plus: r.plus.clone() }
+                for p in r.of { if p.0 != x { first.of.push((p.0, p.1.clone())) } }
+                rows.push(if c.sign() < 0 { first.times(Fraction.small(-1)) } else { first })
+                break
+            }
+            for i in with { if i != least { let times = Fraction.whole(left[i].before(x).div(left[least].before(x)).round()); let less = left[i].with_multiple(left[least], times.neg()); left[i] = move less } }
+        }
+    }
+    rows
+}
+fn LinearForm.with_multiple(d: LinearForm, other: LinearForm, q: Fraction) -> LinearForm {
+    let all = d.clone()
+    for (x, c) in other.of { let more = c.mul(q); if all.of.find_index({ p => p.0 == x }) is .Some(i) { let sum = all.of[i].1.add(more); all.of[i] = (x, sum) } else { all.of.push((x, more)) } }
+    all.of.retain({ p => !p.1.is_zero() })
+    all.plus = all.plus.add(other.plus.mul(q))
+    all
+}
+/// Whether it is whole by what is known, or surely not. Nothing if nobody knows.
+fn Kernel.is_whole_by(mut k: Kernel, t: Term, f: Facts) -> Option<bool> fails { GivenUp } {
+    if k.kind_of(t, f)? & IN_INTEGERS == IN_INTEGERS { return .Some(true) }
+    let (_, rest) = k.split_whole(t, f)?
+    if rest == ZERO { .Some(true) } else if k.rational(rest) is .Some(_) { .Some(false) } else if k.notes[rest.at.to_u64()].numeric { k.is_in_domain(rest, Term.of(INTEGERS))? } else { .None }
+}

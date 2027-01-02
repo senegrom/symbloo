@@ -1,0 +1,232 @@
+/// Functions of associations that go by their keys: taking, dropping and sorting by them, putting several together, and making associations of lists.
+// After AssociationFunctions.java, ListFunctions.java, KeyMap.java, KeyUnion.java and their relatives in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The association with all these rules, each in the place of the one that has its key, or behind the others. Nothing if `x` is none or if there is something else than rules.
+fn Kernel.with_rules(mut k: Kernel, x: Term, more: Term) -> Option<Term> {
+    let rules: Vec<Term> = []
+    if !k.is_association(x) || !k.put_rules([more], mut rules) { return .None }
+    if rules.len() == 1 { .Some(k.with_key_rule(x, rules[0])) } else { let all = k.args(x); all.append_move(move rules); .Some(k.associate(all)) }
+}
+/// `Append(x, y)` and `Prepend(x, y)`
+fn Kernel.with_one_more(mut k: Kernel, t: Term) -> Option<Term> {
+    let (x, y) = (k.arg(t, 0), k.arg(t, 1))
+    if k.is_association(x) { return k.extended(x, y, k.what(t) == PREPEND) }
+    if k.what(t) == APPEND { return .Some(k.grown(x, y)) }
+    let args: Vec<Term> = [y]
+    args.append_move(k.args(x))
+    .Some(k.apply(k.head(x), args))
+}
+/// `Append(x, rules)` of an association: here one that has a key again is the last one, and `Prepend(x, rules)`, where it is the first one.
+fn Kernel.extended(mut k: Kernel, x: Term, more: Term, in_front: bool) -> Option<Term> {
+    let rules: Vec<Term> = []
+    if !k.put_rules([more], mut rules) { k.say("${if in_front { "Prepend" } else { "Append" }}::invdt: ${k.shown(more)} is no rule and no list of rules."); return .None }
+    if !in_front && rules.len() == 1 && k.place_of_key(x, k.arg(rules[0], 0)) is .None { return .Some(k.with_key_rule(x, rules[0])) }
+    let added = k.args(k.associate(rules))
+    let gone: Set<Term> = Set.new()
+    for r in added { let _ = gone.insert(k.arg(r, 0)) }
+    let kept = [r for r in k.args(x) if !gone.contains(k.arg(r, 0))]
+    if in_front { added.append_move(move kept); return .Some(k.make(ASSOCIATION, added)) }
+    kept.append_move(move added)
+    .Some(k.make(ASSOCIATION, kept))
+}
+
+/// What a function does with each association or list of rules in a list of them, as `KeyTake({<|a->1|>, <|b->2|>}, a)`.
+fn Kernel.for_each_map(mut k: Kernel, t: Term) -> Option<Term> {
+    let (x, all) = (k.arg(t, 0), Vec.new<Term>())
+    if k.what(x) != LIST || k.len(x) == 0 || !k.args(x).all({ a => (k.what(a) == LIST || k.what(a) == ASSOCIATION) && k.rules_listed(a) is .Some(_) }) { return .None }
+    for a in k.args(x) { let args = k.args(t); args[0] = a; all.push(k.apply(k.head(t), args)) }
+    .Some(k.make(LIST, all))
+}
+/// Functions of an association and a key, several of them, or a function of keys. They take a list of rules as well.
+fn Kernel.by_key(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, name) = (k.arg(t, 0), k.what(t))
+    if name == KEY_TAKE || name == KEY_DROP { if k.for_each_map(t) is .Some(all) { return .Some(all) } }
+    let .Some(rules) = k.rules_listed(x) else {
+        if name == KEY_EXISTS_Q { return .Some(Term.of(FALSE)) }
+        if name == KEY_TAKE || name == KEY_DROP || name == KEY_SELECT || name == KEY_SORT { k.say("${k.text_of(k.head(t))}::invrl: ${k.shown(x)} is no association and no list of rules.") }
+        return .None
+    }
+    let (by, kept) = (if k.len(t) > 1 { k.arg(t, 1) } else { ZERO }, Vec.new<Term>())
+    match name {
+        KEY_TAKE => {
+            // Of two rules with the same key the first one answers, as in `Lookup`.
+            rules.reverse()
+            let map = k.associate(rules)
+            // A key that is wanted again is the last one.
+            for key in k.args_of(by, LIST) { if k.place_of_key(map, key) is .Some(i) { let r = k.arg(map, i); kept.retain({ q => q != r }); kept.push(r) } }
+            .Some(k.make(ASSOCIATION, kept))
+        }
+        KEY_DROP => {
+            let gone: Set<Term> = Set.new()
+            for key in k.args_of(by, LIST) { let _ = gone.insert(if k.what(key) == KEY && k.len(key) == 1 { k.arg(key, 0) } else { key }) }
+            .Some(k.associate([r for r in rules if !gone.contains(k.arg(r, 0))]))
+        }
+        KEY_SELECT => { for r in rules { if k.evaluate(k.apply(by, [k.arg(r, 0)]))? == Term.of(TRUE) { kept.push(r) } }; .Some(k.associate(kept)) }
+        KEY_EXISTS_Q => .Some(truth(rules.any({ r => k.arg(r, 0) == by })))
+        KEY_MEMBER_Q | KEY_FREE_Q => { let found = for r in rules { if k.matches(by, k.arg(r, 0))? { break true } } else { false }; .Some(truth(found == (name == KEY_MEMBER_Q))) }
+        KEY_SORT if k.what(x) == ASSOCIATION => {
+            if k.len(t) == 1 { rules.sort_by({ a, b => k.compare(k.arg(a, 0), k.arg(b, 0)) }) } else { rules.sort_by({ a, b => k.compare_by(by, k.arg(a, 0), k.arg(b, 0))? })? }
+            .Some(k.make(ASSOCIATION, rules))
+        }
+        KEY_SORT_BY => {
+            let rows: Vec<(Term, Term)> = []
+            for r in rules { rows.push((k.sort_key(by, k.arg(r, 0))?, r)) }
+            rows.sort_by({ a, b => k.compare(a.0, b.0) })
+            .Some(k.apply(k.head(x), [r.1 for r in rows]))
+        }
+        _ => .None
+    }
+}
+/// What `f` is for `x`, to put something in order by it: for `{f, g}` what both of them are.
+fn Kernel.sort_key(mut k: Kernel, f: Term, x: Term) -> Term fails { GivenUp } { if k.what(f) != LIST { return k.evaluate(k.apply(f, [x]))? }; let keys = [k.evaluate(k.apply(g, [x]))? for g in k.args(f)]; k.make(LIST, keys) }
+
+/// `Keys(x, f)` and `Values(x, f)`: the keys or the values of an association or of rules, also of each one in a list of them, and `f` around each.
+fn Kernel.keys_or_values(mut k: Kernel, t: Term) -> Option<Term> {
+    let (x, i) = (k.arg(t, 0), if k.what(t) == KEYS { 0u64 } else { 1 })
+    let around: Option<Term> = if k.len(t) == 2 { .Some(k.arg(t, 1)) } else { .None }
+    if k.is_any_rule(x) { return .Some(if around is .Some(f) { k.apply(f, [k.arg(x, i)]) } else { k.arg(x, i) }) }
+    if k.what(x) != LIST && !k.is_association(x) { return .None }
+    if k.what(x) == LIST && !k.args(x).all({ r => k.is_any_rule(r) || k.what(r) == LIST && k.len(r) == 0 }) { let all = k.args(x); for j in 0..all.len() { let args = k.args(t); args[0] = all[j]; all[j] = k.apply(k.head(t), args) }; return .Some(k.make(LIST, all)) }
+    let all: Vec<Term> = []
+    for r in k.args(x) { let y = if k.is_any_rule(r) { k.arg(r, i) } else { r }; all.push(if around is .Some(f) { k.apply(f, [y]) } else { y }) }
+    .Some(k.make(LIST, all))
+}
+/// `Lookup(x, key, other)`: the value of this key, or what `other` is worth if it is not there. It is not worked out before. For several associations or keys a list.
+fn Kernel.lookup(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let args = k.args(t)
+    let (x, n) = (k.evaluate(args[0])?, args.len())
+    args[0] = x
+    if n > 1 && (k.is_association(x) || k.what(x) == LIST && k.rules_listed(x) is .Some(_)) {
+        let key = k.evaluate(args[1])?
+        if k.what(key) == LIST { let all = k.args(key); for i in 0..all.len() { args[1] = all[i]; all[i] = k.make(LOOKUP, args) }; return .Some(k.make(LIST, all)) }
+        if k.what(key) == KEY && k.len(key) == 1 { key = k.arg(key, 0) }
+        if k.what(x) == ASSOCIATION { if k.at_key(x, key) is .Some(y) { return .Some(y) } } else { for r in k.args(x) { if k.is_any_rule(r) && k.arg(r, 0) == key { return .Some(k.arg(r, 1)) } } }
+        return .Some(if n > 2 { args[2] } else { k.absent(key) })
+    }
+    if k.what(x) == LIST { let all = k.args(x); for i in 0..all.len() { args[0] = all[i]; all[i] = k.make(LOOKUP, args) }; return .Some(k.make(LIST, all)) }
+    // `Lookup(key)` waits for an association.
+    if n > 1 { k.say("Lookup::invrl: ${k.shown(x)} is no association and no list of rules.") }
+    .None
+}
+
+/// For each key the values that it has in any of these: collected, in the order in which they first occur. Nothing if there is something else than associations and rules, in lists or not.
+fn Kernel.values_by_key(mut k: Kernel, pairs: [(Term, Term)]) -> Vec<(Term, Term)> {
+    let (places, groups): (Map<Term, u64>, Vec<(Term, Vec<Term>)>) = (Map.new(), [])
+    for (key, y) in pairs { if places.get_cloned(key) is .Some(i) { groups[i].1.push(y) } else { places.insert(key, groups.len()); groups.push((key, [y])) } }
+    let all: Vec<(Term, Term)> = []
+    for (key, ys) in groups { all.push((key, k.make(LIST, ys))) }
+    all
+}
+/// `Merge(maps, f)`: `f` of the list of all values that a key has.
+fn Kernel.merged(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let rules: Vec<Term> = []
+    if k.what(k.arg(t, 0)) != LIST || !k.put_rules([k.arg(t, 0)], mut rules) { k.say("Merge::list1: ${k.shown(k.arg(t, 0))} is no list of associations or rules."); return .None }
+    let all = k.values_by_key([(k.arg(r, 0), k.arg(r, 1)) for r in rules])
+    for i in 0..all.len() { let y = k.evaluate(k.apply(k.arg(t, 1), [all[i].1]))?; all[i] = (all[i].0, y) }
+    .Some(k.associate_pairs(all))
+}
+/// `Counts(x, keys)`, `CountsBy(x, f)` and `PositionIndex(x)`: for each thing in a list how often it is there, or where.
+fn Kernel.counted(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, name) = (k.arg(t, 0), k.what(t))
+    if k.what(x) != LIST && !(name == POSITION_INDEX && k.is_association(x)) { return .None }
+    if name == POSITION_INDEX {
+        let pairs: Vec<(Term, Term)> = []
+        for i in 0..k.len(x) { pairs.push((k.entry(x, i), if k.what(x) == ASSOCIATION { k.make(KEY, [k.arg(k.arg(x, i), 0)]) } else { k.whole(i.to_i64() + 1) })) }
+        return .Some(k.associate_pairs(k.values_by_key(pairs)))
+    }
+    let (firsts, many) = k.kinds(if name == COUNTS { k.args(x) } else { [k.evaluate(k.apply(k.arg(t, 1), [a]))? for a in k.args(x)] }, .None)?
+    let counts = k.associate_pairs([(firsts[i], k.whole(many[i])) for i in 0..firsts.len()])
+    if name == COUNTS_BY || k.len(t) == 1 { return .Some(counts) }
+    if k.what(k.arg(t, 1)) != LIST { return .None }
+    .Some(k.associate_pairs([(key, k.at_key(counts, key) ?? ZERO) for key in k.args(k.arg(t, 1))]))
+}
+/// `Transpose` of an association whose values are associations with the same keys: what stood at `a` and then `x` stands at `x` and then `a`.
+fn Kernel.transposed_keys(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, rows) = (k.arg(t, 0), k.entries(k.arg(t, 0)))
+    if k.len(t) == 2 {
+        // The levels can stay where they are, and one level cannot be turned.
+        let (to, flat) = (k.arg(t, 1), !rows.any({ r => k.what(r) == LIST || k.is_association(r) }))
+        let stay = if k.small(to) is .Some(n) { n % 2 == 0 || flat } else { k.what(to) == LIST && k.len(to) > 0 && k.whole_numbers_in(to) is .Some(all) && all == [i.to_i64() + 1 for i in 0..all.len()] }
+        return if stay { .Some(x) } else { .None }
+    }
+    let keys = if rows.is_empty() || !rows.all({ r => k.is_association(r) }) { Vec.new<Vec<Term>>() } else { [[k.arg(r, 0) for r in k.args(row)] for row in rows] }
+    if keys.is_empty() || !keys.all({ all => all == keys[0] }) { k.say("${k.text_of(k.head(t))}::nmtx: The first two levels of ${k.shown(x)} cannot be transposed."); return .None }
+    let all: Vec<Term> = []
+    for i in 0..keys[0].len() {
+        let row: Vec<Term> = []
+        for j in 0..rows.len() { k.count_step()?; row.push(k.rule_for(k.arg(k.arg(x, j), 0), k.entry(rows[j], i))) }
+        all.push(k.rule_for(keys[0][i], k.associate(row)))
+    }
+    .Some(k.associate(all))
+}
+/// `GroupBy(x, f, g)`: the parts of `x` for which `f` is the same, as `g` of them, under that as the key. `f->h` puts `h` of each part there, and `{f, ..}` groups each group again.
+fn Kernel.grouped(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, by) = (k.arg(t, 0), k.args_of(k.arg(t, 1), LIST))
+    if by.is_empty() { return .Some(x) }
+    k.check_levels(by.len())?
+    if k.is_listed(x) { .Some(k.group(x, by, if k.len(t) == 3 { Option.Some(k.arg(t, 2)) } else { .None })?) } else { .None }
+}
+/// So many functions that group one after the other make groups in groups.
+fn Kernel.check_levels(k: Kernel, many: u64) fails { GivenUp } { if many > k.limits.depth.to_u64() { fail GivenUp { why: "it is nested too deeply" } } }
+fn Kernel.group(mut k: Kernel, x: Term, by: [Term], last: Option<Term>) -> Term fails { GivenUp } {
+    k.count_step()?
+    let (f, each): (Term, Option<Term>) = if k.is_any_rule(by[0]) { (k.arg(by[0], 0), .Some(k.arg(by[0], 1))) } else { (by[0], .None) }
+    let pairs: Vec<(Term, Term)> = []
+    for i in 0..k.len(x) {
+        let y = k.entry(x, i)
+        pairs.push((k.evaluate(k.apply(f, [y]))?, if each is .Some(g) { k.part_with(x, i, k.evaluate(k.apply(g, [y]))?) } else { k.arg(x, i) }))
+    }
+    let groups = k.values_by_key(pairs)
+    for i in 0..groups.len() {
+        let y = k.evaluate(k.apply(k.head(x), k.args(groups[i].1)))?
+        if by.len > 1 { y = k.group(y, by[1..], last)? } else if last is .Some(g) { y = k.evaluate(k.apply(g, [y]))? }
+        groups[i] = (groups[i].0, y)
+    }
+    k.associate_pairs(groups)
+}
+
+/// Associations that are made of a function and what it is applied to, or of keys and values.
+fn Kernel.made_maps(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n, name) = (k.arg(t, 0), k.len(t), k.what(t))
+    if name == ASSOCIATION_THREAD {
+        let (keys, values, how) = if n == 2 { (x, k.arg(t, 1), RULE) } else if k.is_any_rule(x) { (k.arg(x, 0), k.arg(x, 1), k.what(x)) } else { return .None }
+        if k.what(keys) != LIST || k.what(values) == LIST && k.len(values) != k.len(keys) { return .None }
+        return .Some(k.associate([k.make(how, [k.arg(keys, i), if k.what(values) == LIST { k.arg(values, i) } else { values }]) for i in 0..k.len(keys)]))
+    }
+    let y = k.arg(t, 1)
+    match name {
+        ASSOCIATION_MAP if k.what(y) == LIST => { let pairs: Vec<(Term, Term)> = []; for a in k.args(y) { pairs.push((a, k.evaluate(k.apply(x, [a]))?)) }; .Some(k.associate_pairs(pairs)) }
+        // Of an association the function gets the rules, and has to give rules.
+        ASSOCIATION_MAP if k.is_association(y) => .Some(k.make(ASSOCIATION, [k.apply(x, [r]) for r in k.args(y)]))
+        ASSOCIATION_COMAP if k.what(x) == LIST => { let pairs: Vec<(Term, Term)> = []; for f in k.args(x) { pairs.push((f, k.evaluate(k.apply(f, [y]))?)) }; .Some(k.associate_pairs(pairs)) }
+        KEY_VALUE_MAP if k.is_association(y) => .Some(k.make(LIST, [k.apply(x, k.args(r)) for r in k.args(y)]))
+        KEY_MAP if !k.is_any_rule(y) => {
+            let .Some(rules) = k.rules_listed(y) else { return .None }
+            for i in 0..rules.len() { rules[i] = k.apply(k.head(rules[i]), [k.evaluate(k.apply(x, [k.arg(rules[i], 0)]))?, k.arg(rules[i], 1)]) }
+            .Some(if k.what(y) == LIST { k.make(LIST, rules) } else { k.associate(rules) })
+        }
+        _ => .None
+    }
+}
+
+/// The keys of several associations, each once.
+fn Kernel.keys_of(mut k: Kernel, maps: [Term]) -> Vec<Term> { let rules: Vec<Term> = []; let _ = k.put_rules(maps, mut rules); [k.arg(r, 0) for r in k.args(k.associate(rules))] }
+/// `KeyUnion(maps, f)`, `KeyIntersection(maps)` and `KeyComplement(maps)`: each association with the keys of all of them, where `f` has a value for one that is missing, with those that all of them have, and the first one without the keys of the others.
+fn Kernel.keys_of_several(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, maps, all) = (k.arg(t, 0), Vec.new<Term>(), Vec.new<Term>())
+    if k.what(x) != LIST { return .None }
+    for a in k.args(x) { let .Some(rules) = k.rules_listed(a) else { k.say("${k.text_of(k.head(t))}::invas: ${k.shown(a)} is no association and no rule."); return .None }; maps.push(k.associate(rules)) }
+    // The rules of the first one whose keys all others have, or none of them.
+    let (kept, wanted) = (Vec.new<Term>(), k.what(t) == KEY_INTERSECTION)
+    if k.what(t) != KEY_UNION && !maps.is_empty() { for r in k.args(maps[0]) { let fits = for m in maps[1..std.num.min(maps.len(), 2)] { k.count_step()?; if k.place_of_key(m, k.arg(r, 0)) is .Some(_) != wanted { break false } } else { true }; if fits { kept.push(r) } } }
+    if k.what(t) == KEY_COMPLEMENT { return .Some(k.make(ASSOCIATION, kept)) }
+    let keys = if wanted { [k.arg(r, 0) for r in kept] } else { k.keys_of(maps) }
+    k.limits.check_terms(maps.len().saturating_mul(keys.len()))?
+    for m in maps {
+        let rules: Vec<Term> = []
+        for key in keys { rules.push(if k.place_of_key(m, key) is .Some(i) { k.arg(m, i) } else { let y = if k.len(t) > 1 { k.apply(k.arg(t, 1), [key]) } else { k.absent(key) }; k.make(RULE, [key, y]) }) }
+        all.push(k.make(ASSOCIATION, rules))
+    }
+    .Some(k.make(LIST, all))
+}

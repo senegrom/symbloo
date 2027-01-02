@@ -1,0 +1,251 @@
+/// How numbers are shown when somebody asks for a form: `NumberForm`, `ScientificForm`, `EngineeringForm`, `DecimalForm`, `AccountingForm`, `PaddedForm` and `PercentForm`, with their options. Such a call is its own value, and only looks different when it is written.
+// After NumberFormatter.java, NumberFormPrinter.java and OutputFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// `n*10^-scale`, a decimal as it is written, for an `n` that is not below 0.
+struct Written10 { n: Whole, scale: i64 }
+fn ten_to(n: i64) -> Whole { Whole.of(10).pow(n.to_u32()) }
+fn Written10.length(d: Written10) -> i64 { std.num.max(d.n.length_in(Whole.of(10)).to_i64(), 1) }
+/// The power of ten of the first digit, 0 for 0.
+fn Written10.power(d: Written10) -> i64 { if d.n.is_zero() { 0 } else { d.length() - d.scale - 1 } }
+/// With so many places behind the point, or before it if they are below 0. Of two numbers that are as near it is the even one, or if `up` the larger one.
+fn Written10.to_places(d: Written10, places: i64, up: bool = false) -> Written10 {
+    if places >= d.scale { return Written10 { n: d.n.mul(ten_to(places - d.scale)), scale: places } }
+    let unit = ten_to(d.scale - places)
+    let (q, r) = d.n.div_rem(unit)
+    let side = r.shl(1).cmp(unit)
+    Written10 { n: if side is .Greater || side is .Equal && (up || !q.is_even()) { q.add(Whole.of(1)) } else { q }, scale: places }
+}
+/// With so many digits from the first one on.
+fn Written10.to_digits(d: Written10, many: i64) -> Written10 { let more = d.length() - many; if more > 0 { d.to_places(d.scale - more, true) } else { Written10 { n: d.n.clone(), scale: d.scale } } }
+/// Without zeros at the end behind the point.
+fn Written10.stripped(move d: Written10) -> Written10 {
+    let ten = Whole.of(10)
+    while d.scale > 0 { let (q, r) = d.n.div_rem(ten); if !r.is_zero() { break }; d.n = q; d.scale -= 1 }
+    if d.scale < 0 { d.to_places(0) } else { d }
+}
+/// The digits before and behind the point.
+fn Written10.sides(d: Written10) -> (str, str) {
+    if d.scale <= 0 { return ("${d.n.mul(ten_to(-d.scale))}", "") }
+    let (text, places) = ("${d.n}", d.scale.to_u64())
+    if text.len() <= places { text = "${"0".repeat(places + 1 - text.len())}$text" }
+    (text[0..text.len() - places].clone(), text[text.len() - places..].clone())
+}
+
+/// What a call of one of these forms says: how many digits are wanted and how many behind the point, or -1, and its options.
+struct NumberStyle {
+    kind: u32, digits: i64 = -1, places: i64 = -1, usual: i64 = -1
+    /// After how many digits a separator stands, 0 for never, and which one: before the point and behind it. What fills the field is a text for each side as well.
+    blocks: [i64; 2] = [0, 0], separators: [str; 2] = [",", ""], padding: [str; 2] = ["", ""]
+    point: str = ".", minus: str = "-", minus_end: str = "", plus: str = "", sign_first: bool = false, times: str = "×"
+    step: i64 = 1, exponent: Option<Term> = .None, format: Option<Term> = .None, low: i64 = -5, high: i64 = 6
+}
+/// A number in such a form: what stands before the power of ten, its exponent if there is one, and what a `NumberFormat` made of it.
+struct Styled { text: str, exponent: Option<i64>, custom: Option<Term> }
+/// What is noted beside a call of a form: the same with the numbers as texts, and the lines that `ToString` makes of a single number, if they are others.
+struct Dressed { shown: Term, lines: str }
+
+fn Kernel.option_text(k: Kernel, t: Term) -> str { if k.is_text(t) { k.text_of(t).to_owned() } else { k.write(t) } }
+/// One text for both sides, or a list with one for each.
+fn Kernel.option_pair(k: Kernel, t: Term, usual: [str; 2]) -> [str; 2] {
+    if k.what(t) != LIST { return [k.option_text(t), k.option_text(t)] }
+    [if k.len(t) > 0 { k.option_text(k.arg(t, 0)) } else { usual[0].clone() }, if k.len(t) > 1 { k.option_text(k.arg(t, 1)) } else { usual[1].clone() }]
+}
+fn Kernel.is_endless(k: Kernel, t: Term) -> bool { k.what(t) == DIRECTED_INFINITY && k.len(t) == 1 && k.arg(t, 0) == ONE }
+/// What the call `t` of a form says. An option that means nothing, and a number of digits that is none, is told and left out.
+fn Kernel.number_style(mut k: Kernel, t: Term) -> NumberStyle {
+    let (s, from) = (NumberStyle { kind: k.what(t) }, 1u64)
+    match s.kind { PADDED_FORM => s.padding = [" ", "0"], NUMBER_FORM | DECIMAL_FORM => s.padding = ["", "0"], ACCOUNTING_FORM => { s.minus = "("; s.minus_end = ")" }, ENGINEERING_FORM => s.step = 3, _ => {} }
+    if k.len(t) > 1 && k.what(k.arg(t, 1)) != RULE {
+        let given = k.args_of(k.arg(t, 1), LIST)
+        let numbers = [if k.is_endless(a) { Option.Some(-1i64) } else { k.small(a) } for a in given]
+        let good = numbers.all({ n => n is .Some(m) && m >= -1 && m < 100_000 }) && (given.len() == 2 && k.what(k.arg(t, 1)) == LIST || given.len() == 1 && k.what(k.arg(t, 1)) != LIST && numbers[0] is .Some(m) && m > 0)
+        if good { s.digits = numbers[0] ?? -1; if given.len() == 2 { s.places = numbers[1] ?? -1 } } else { k.say("${k.text_of(k.head(t))}: ${k.shown(k.arg(t, 1))} is no number of digits.") }
+        from = 2
+    }
+    for a in k.args(t)[from..] { if k.what(a) == RULE && k.len(a) == 2 { k.read_number_option(k.arg(a, 0).at, k.arg(a, 1), mut s) } }
+    s
+}
+fn Kernel.read_number_option(mut k: Kernel, name: u32, value: Term, mut s: NumberStyle) {
+    let exponents = s.kind != DECIMAL_FORM && s.kind != ACCOUNTING_FORM && value != k.name("Automatic")
+    match name {
+        DEFAULT_PRINT_PRECISION if s.kind == NUMBER_FORM || s.kind == PADDED_FORM || s.kind == DECIMAL_FORM => s.usual = k.small(value) ?? -1
+        DIGIT_BLOCK => {
+            let sides: Vec<Term> = if k.what(value) == LIST && k.len(value) == 2 { k.args(value) } else { [value, value] }
+            if sides.all({ a => k.is_endless(a) || k.small(a) is .Some(n) && n > 0 }) { for i in 0..2u64 { s.blocks[i] = k.small(sides[i]) ?? 0 } } else { k.say("DigitBlock: ${k.shown(value)} is no number of digits.") }
+        }
+        NUMBER_SEPARATOR => s.separators = k.option_pair(value, [",", ""])
+        NUMBER_PADDING => s.padding = k.option_pair(value, ["", if s.kind == NUMBER_FORM || s.kind == PADDED_FORM || s.kind == DECIMAL_FORM { "0" } else { "" }])
+        NUMBER_POINT => if value != k.name("Automatic") { s.point = k.option_text(value) }
+        NUMBER_SIGNS => {
+            let signs = k.args_of(value, LIST)
+            if signs.is_empty() { return }
+            let both = k.what(signs[0]) == LIST && k.len(signs[0]) == 2
+            s.minus = k.option_text(if both { k.arg(signs[0], 0) } else { signs[0] })
+            s.minus_end = if both { k.option_text(k.arg(signs[0], 1)) } else { "" }
+            s.plus = if signs.len() > 1 { k.option_text(signs[1]) } else { "" }
+        }
+        SIGN_PADDING => s.sign_first = value == Term.of(TRUE)
+        NUMBER_MULTIPLIER => s.times = k.option_text(value)
+        EXPONENT_STEP if exponents => s.step = std.num.max(k.small(value) ?? 1, 1)
+        EXPONENT_FUNCTION if exponents => s.exponent = .Some(value)
+        NUMBER_FORMAT if exponents => s.format = .Some(value)
+        SCIENTIFIC_NOTATION_THRESHOLD if s.kind == PADDED_FORM && k.what(value) == LIST && k.len(value) == 2 => { s.low = k.small(k.arg(value, 0)) ?? s.low; s.high = k.small(k.arg(value, 1)) ?? s.high }
+        _ => {}
+    }
+}
+
+/// The exponent that is taken out of a decimal with the first digit at `power`. Nothing if it is written without one.
+fn Kernel.exponent_for(mut k: Kernel, s: NumberStyle, power: i64) -> Option<i64> fails { GivenUp } {
+    if s.exponent is .Some(f) {
+        let y = k.evaluate(k.apply(f, [k.whole(power)]))?
+        return if k.small(y) is .Some(n) { .Some(s.stepped(n)) } else { .None }
+    }
+    match s.kind {
+        DECIMAL_FORM | ACCOUNTING_FORM => return .None
+        // `NumberForm(x, {Infinity, f})` writes all digits before the point.
+        NUMBER_FORM => if power >= -5 && power <= 5 || s.places >= 0 && power > 5 && s.digits <= 0 { return .None }
+        PADDED_FORM => if power >= s.low && power < s.high { return .None }
+        _ => {}
+    }
+    let stepped = s.stepped(power)
+    if stepped == 0 { .None } else { .Some(stepped) }
+}
+/// The multiple of the step that is not above it.
+fn NumberStyle.stepped(s: NumberStyle, n: i64) -> i64 { let rest = (n % s.step + s.step) % s.step; n - rest }
+/// A real number in a form. Nothing for anything else.
+fn Kernel.styled(mut k: Kernel, x: Number, s: NumberStyle) -> Option<Styled> fails { GivenUp } {
+    let (exact, sign, point, digits, zeros) = (x.is_exact(), x.sign() ?? 0, !x.is_exact(), if s.digits > 0 { s.digits } else if s.usual > 0 { s.usual } else { 7 }, false)
+    let d: Written10 = match x {
+        .Whole { n } => { digits = s.digits; Written10 { n: n.abs(), scale: 0 } }
+        .Double { x: y } => {
+            // All of this is there if somebody says how many places are wanted. Otherwise it is the shortest decimal that is this double.
+            if (s.kind == DECIMAL_FORM || s.kind == ACCOUNTING_FORM) && s.digits <= 0 && y.abs() >= 9007199254740992.0 { k.say("${k.text_of(Term.of(s.kind))}: The digits behind the sixteenth one are not known."); point = s.kind == ACCOUNTING_FORM }
+            if s.places >= 0 { let q = Fraction.of_f64(y.abs()) ?? Fraction.small(0); let twos = q.denominator().bits().to_i64() - 1; Written10 { n: q.numerator().mul(Whole.of(5).pow(twos.to_u32())), scale: twos } }
+            else if y == 0.0 { Written10 { n: Whole.of(0), scale: 0 } } else { let (text, power) = decimal_of(y); Written10 { n: Whole.parse(text) ?? Whole.of(0), scale: text.len().to_i64() - 1 - power } }
+        }
+        .Long { x: y } => {
+            if y.x.is_far_out() { return .None }
+            let known = y.digits_shown()
+            let (text, power) = y.x.abs().decimal(known)
+            digits = std.num.min(if s.digits > 0 || s.usual > 0 { digits } else { known }, known)
+            zeros = s.digits > 0
+            Written10 { n: if y.x.is_zero() { Whole.of(0) } else { Whole.parse(text) ?? Whole.of(0) }, scale: if y.x.is_zero() { 0 } else { known - 1 - power } }
+        }
+        _ => return .None
+    }
+    let exponent: Option<i64> = if exact || d.n.is_zero() { .None } else { let e = k.exponent_for(s, (if digits > 0 { d.to_digits(digits) } else { d.to_places(d.scale) }).power())?; e }
+    if exponent is .Some(e) { d.scale += e }
+    if s.places >= 0 && !exact {
+        // With a number of digits as well zeros fill what is behind them: `NumberForm(12345.678, {3, 1})` is 12300.0.
+        let last = if (s.kind == NUMBER_FORM || s.kind == SCIENTIFIC_FORM) && s.digits > 0 && !d.n.is_zero() { std.num.min(s.places, s.digits - 1 - d.power()) } else { s.places }
+        d = d.to_places(last).to_places(s.places)
+        if s.kind == ACCOUNTING_FORM || s.padding[1] != "0" { d = d.stripped() }
+    } else if s.places < 0 && digits > 0 {
+        d = d.to_digits(digits).stripped()
+        if zeros && !d.n.is_zero() && d.length() < digits { d = d.to_places(std.num.max(d.scale + digits - d.length(), 0)) }
+    }
+    let (before, behind) = d.sides()
+    if s.places >= 0 && !exact && s.kind != ACCOUNTING_FORM && !s.padding[1].is_empty() { while behind.len().to_i64() < s.places { behind.push(s.padding[1]) } }
+    let text = s.in_blocks(before, 0)
+    if !behind.is_empty() || point { text.push(s.point) }
+    text.push(s.in_blocks(behind, 1))
+    let missing = if s.kind == ACCOUNTING_FORM && s.places >= 0 && !exact { std.num.max(s.places - behind.len().to_i64(), 0) } else { 0 }
+    .Some(k.with_format(s, s.in_field(text, before.len().to_i64(), behind.len().to_i64(), sign < 0, missing), exponent)?)
+}
+/// What `NumberFormat` makes of the parts, if somebody has given one.
+fn Kernel.with_format(mut k: Kernel, s: NumberStyle, text: str, exponent: Option<i64>) -> Styled fails { GivenUp } {
+    let custom: Option<Term> = if s.format is .Some(f) { let parts = [k.text(text), k.text("10"), k.text(if exponent is .Some(e) { "$e" } else { "" })]; .Some(k.evaluate(k.apply(f, parts))?) } else { .None }
+    Styled { text: text.clone(), exponent, custom }
+}
+/// With a separator after every block, counted from the point.
+fn NumberStyle.in_blocks(s: NumberStyle, digits: str, side: u64) -> str {
+    let (size, text, n) = (s.blocks[side].to_u64(), "", digits.len())
+    if size == 0 || s.separators[side].is_empty() || n <= size { return digits.clone() }
+    for i in 0..n { if i > 0 && (if side == 0 { n - i } else { i }) % size == 0 { text.push(s.separators[side]) }; text.push(digits[i..i + 1]) }
+    text
+}
+/// How wide so many digits before the point are with their separators.
+fn NumberStyle.width(s: NumberStyle, n: i64) -> i64 { if s.blocks[0] == 0 || n <= s.blocks[0] { n } else { n + (n - 1) / s.blocks[0] * s.separators[0].char_count().to_i64() } }
+/// The digits with their sign, in a field as wide as so many digits and the longest sign are. What is free is filled, outside of the signs or, with `SignPadding`, inside.
+fn NumberStyle.in_field(s: NumberStyle, digits: str, before: i64, behind: i64, below: bool, missing: i64) -> str {
+    let (sign, end, left, right) = (if below { s.minus.clone() } else { s.plus.clone() }, if below { s.minus_end.clone() } else { "" }, "", "")
+    if s.digits > 0 {
+        let free = std.num.max(s.width(s.digits - (if s.places >= 0 { s.places } else { behind })) - s.width(before), 0) + std.num.max(s.minus.char_count(), s.plus.char_count()).to_i64() - sign.char_count().to_i64()
+        left = s.padding[0].repeat(std.num.max(free, 0).to_u64())
+        right = s.padding[1].repeat(std.num.max(missing + s.minus_end.char_count().to_i64() - end.char_count().to_i64(), 0).to_u64())
+    }
+    if s.sign_first { "$sign$left$digits$right$end" } else { "$left$sign$digits$end$right" }
+}
+
+/// Works out how a call of a form looks, and notes it beside the call, which stays as it is.
+fn Kernel.dress(mut k: Kernel, t: Term) fails { GivenUp } {
+    if k.work.dressed.contains(t) { return }
+    let (s, x) = (k.number_style(t), k.arg(t, 0))
+    let (shown, lines) = (k.dressed_in(x, s, false)?, "")
+    if k.rational(x) is .Some(q) && !q.is_whole() {
+        // One line for each of the numbers, and one between them.
+        if k.styled(.Whole { n: q.numerator().to_owned() }, s)? is .Some(a) && k.styled(.Whole { n: q.denominator().to_owned() }, s)? is .Some(b) && a.custom is .None {
+            let width = std.num.max(a.text.char_count(), b.text.char_count())
+            lines = "${" ".repeat((width - a.text.char_count()) / 2)}${a.text}\n${"-".repeat(width)}\n${" ".repeat((width - b.text.char_count()) / 2)}${b.text}"
+            shown = k.name("${a.text}/${b.text}")
+        }
+    }
+    if k.number_of(x) is .Some(n) { let m = n.to_owned(); if k.styled(m, s)? is .Some(y) && y.custom is .None && y.exponent is .Some(e) { let line = "${y.text} ${s.times} 10"; lines = "${" ".repeat(line.char_count())}$e\n$line" } }
+    k.work.dressed.insert(t, Dressed { shown, lines })
+}
+/// The expression with the text of each number in its place. Where such a one stands below an exponent it has brackets if it needs them.
+fn Kernel.dressed_in(mut k: Kernel, t: Term, s: NumberStyle, below: bool) -> Term fails { GivenUp } {
+    k.count_step()?
+    if k.number_of(t) is .Some(given) {
+        let n = given.to_owned()
+        let text: str = match n {
+            .DoubleComplex { re, im } => k.dressed_complex(.Double { x: re }, .Double { x: im }, s)?
+            .LongComplex { re, im } => k.dressed_complex(if re.p == std.f64.INFINITY { Number.Whole { n: re.x.floor() } } else { .Long { x: re.clone() } }, if im.p == std.f64.INFINITY { Number.Whole { n: im.x.floor() } } else { .Long { x: im.clone() } }, s)?
+            .Fraction { .. } | .Complex { .. } => return t
+            _ => { let .Some(y) = k.styled(n, s)? else { return t }; if y.custom is .Some(u) { return if k.is_text(u) { k.name(k.text_of(u).to_owned()) } else { u } }; s.flat(y) }
+        }
+        if n is .Whole { n: m } && "$m" == text { return t }
+        return k.name(if below && (text.starts_with("-") || text.contains("${s.times}10^")) { "($text)" } else { text })
+    }
+    // `BaseForm(n, b)` is written with the digits in the form, and the base stays.
+    if k.what(t) == SUBSCRIPT && k.len(t) == 2 && k.is_text(k.arg(t, 0)) && k.whole_number(k.arg(t, 1)) is .Some(_) {
+        let text = k.text_of(k.arg(t, 0)).to_owned()
+        let digits = text.replace("-", "")
+        let y = k.with_format(s, s.in_field(s.in_blocks(digits, 0), digits.len().to_i64(), 0, text.starts_with("-"), 0), .None)?
+        return if y.custom is .Some(u) { if k.is_text(u) { k.name(k.text_of(u).to_owned()) } else { u } } else { k.make(SUBSCRIPT, [k.name(y.text), k.arg(t, 1)]) }
+    }
+    if !k.is_applied(t) || k.is_number_form(k.what(t)) { return t }
+    let args = k.args(t)
+    for i in 0..args.len() {
+        // The minus of `-x` is none of the numbers.
+        if k.what(t) == TIMES && args[i] == MINUS_ONE { continue }
+        args[i] = k.dressed_in(args[i], s, k.what(t) == POWER && i == 0)?
+    }
+    k.apply(k.head(t), args)
+}
+fn Kernel.dressed_complex(mut k: Kernel, re: Number, im: Number, s: NumberStyle) -> str fails { GivenUp } {
+    let below = im.is_negative()
+    let (size, front): (Number, Option<Styled>) = (if below { im.neg() } else { im.clone() }, if re.is_zero() { .None } else { k.styled(re, s)? })
+    let y = k.styled(size, s)?
+    let sign = if below { "-" } else if front is .Some(_) { "+" } else { "" }
+    "${if front is .Some(x) { s.flat(x) } else { "" }}${sign}I*${if y is .Some(x) { s.flat(x) } else { "" }}"
+}
+/// `2.5×10^7`, in one line.
+fn NumberStyle.flat(s: NumberStyle, y: Styled) -> str { if y.exponent is .Some(e) { "${y.text}${s.times}10^$e" } else { y.text.clone() } }
+fn Kernel.is_number_form(k: Kernel, name: u32) -> bool { match name { NUMBER_FORM | SCIENTIFIC_FORM | ENGINEERING_FORM | DECIMAL_FORM | ACCOUNTING_FORM | PADDED_FORM | PERCENT_FORM => true, _ => false } }
+/// What `ToString` makes of a call of one of these forms that has been worked out: a power of ten has its exponent in the line above, and a fraction takes three lines.
+pub fn Kernel.lines_of_form(k: Kernel, t: Term) -> Option<str> { let d = k.work.dressed.get_cloned(t)?; .Some(if d.lines.is_empty() { k.write(d.shown) } else { d.lines }) }
+
+/// `PercentForm(x, n)`: a number that is no fraction as so many percent, with `n` digits.
+fn Kernel.dress_percent(mut k: Kernel, t: Term) fails { GivenUp } {
+    if k.work.dressed.contains(t) { return }
+    let (x, shown) = (k.arg(t, 0), k.arg(t, 0))
+    if k.number_of(x) is .Some(n) && n.is_real() && !(n is .Fraction { .. }) {
+        let y = k.evaluate(k.make(TIMES, [k.whole(100), x]))?
+        let text = if k.len(t) > 1 && k.small(k.arg(t, 1)) is .Some(m) && m > 0 && k.number_of(y) is .Some(given) { let z = given.to_owned(); if k.styled(z, NumberStyle { kind: NUMBER_FORM, digits: m })? is .Some(u) { u.text } else { k.write(y) } } else { k.write(y) }
+        if text.ends_with(".0") { text = text[0..text.len() - 2].clone() } else if text.ends_with(".") { text = text[0..text.len() - 1].clone() }
+        shown = k.name("$text%")
+    }
+    k.work.dressed.insert(t, Dressed { shown, lines: "" })
+}

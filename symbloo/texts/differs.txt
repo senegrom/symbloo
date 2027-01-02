@@ -1,0 +1,484 @@
+Multinomial(1,2,3,ByteArray({1}))	it is written so that it can be read again	60*Binomial(6+ByteArray(AQ==),ByteArray(AQ==))
+ba2 = BaseDecode(ba1)	it is written so that it can be read again	ByteArray(TWFuIGlzIGRpc3Rpbmd1aXNoZWQsIG5vdCBvbmx5IGJ5IGhpcyByZWFzb24sIGJ1dCBieSB0aGlzIHNpbmd1bGFyIHBhc3Npb24gZnJvbSBvdGhlciBhbmltYWxzLCB3aGljaCBpcyBhIGx1c3Qgb2YgdGhlIG1pbmQsIHRoYXQgYnkgYSBwZXJzZXZlcmFuY2Ugb2YgZGVsaWdodCBpbiB0aGUgY29udGludWVkIGFuZCBpbmRlZmF0aWdhYmxlIGdlbmVyYXRpb24gb2Yga25vd2xlZGdlLCBleGNlZWRzIHRoZSBzaG9ydCB2ZWhlbWVuY2Ugb2YgYW55IGNhcm5hbCBwbGVhc3VyZS4=)
+b0=ByteArray({})	it is written so that it can be read again	ByteArray()
+ba=ByteArray("AQIDBAUGBwg=")	it is written so that it can be read again	ByteArray(AQIDBAUGBwg=)
+First(b0)	it is written so that it can be read again	First(ByteArray())
+Last(b0)	it is written so that it can be read again	Last(ByteArray())
+Rest(b0)	it is written so that it can be read again	Rest(ByteArray())
+Most(b0)	it is written so that it can be read again	Most(ByteArray())
+StringLength("\[Fake]")	there is no such character, which is said otherwise	unreadable: nobody knows a character of this name
+StringLength("\[Alpha]\[Fake]")	there is no such character, which is said otherwise	unreadable: nobody knows a character of this name
+Map(1/Sqrt(5),ByteArray[{}],I,y_)	it is written so that it can be read again	Map(1/Sqrt(5),ByteArray(),I,y_)
+Uncompress(Compress(ByteArray({})))	it is written so that it can be read again	ByteArray()
+{ByteArray(""),ByteArray("")===ByteArray({}),ByteArray("AQID")===ByteArray({1,2,3})}	it is written so that it can be read again	{ByteArray(),True,True}
+BinaryDeserialize(ByteArray({56,58,102,2,115,4,76}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODpmAnMETA==))
+BinaryDeserialize(ByteArray({1,2,67,5}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(AQJDBQ==))
+BinaryDeserialize(ByteArray({56,58,102,128,128,128,128,1,67}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODpmgICAgAFD))
+BinaryDeserialize(ByteArray({56,58,193,35,2,255,255,3,255,255,3}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODrBIwL//wP//wM=))
+BinaryDeserialize(ByteArray({56,67,58,1,2,3,4}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(OEM6AQIDBA==))
+BinaryDeserialize(ByteArray({56,58,193,16,1,2,1,2}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODrBEAECAQI=))
+BinaryDeserialize(ByteArray({56,58,193,0,0,5}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODrBAAAF))
+BinaryDeserialize(ByteArray({56,58,193,2,1,2,1,0,0,0,2,0}))	it is written so that it can be read again	BinaryDeserialize(ByteArray(ODrBAgECAQAAAAIA))
+ByteArray({1,2,3})	it is written so that it can be read again	ByteArray(AQID)
+ByteArray(Range(16))	it is written so that it can be read again	ByteArray(AQIDBAUGBwgJCgsMDQ4PEA==)
+StringTake("abcdefgh", {{1, 3}, {5, 6}})	3.2.0 leaves StringTake as it is there, and the newer Symja does not	List("abc", "ef")
+StringLength("\!\(\*SubscriptBox[\(p\), \(0\)]\)")	what stands behind a backslash is read as in the newer Symja	26
+ByteArrayToString(BaseDecode("JBXXE3TFOI======","Base32"))	3.2.0 leaves ByteArrayToString as it is there, and the newer Symja does not	"Horner"
+{ByteArrayToString(BaseDecode("48 6F","Base16")),ByteArrayToString(BaseDecode("486f","Base16"))}	3.2.0 leaves ByteArrayToString as it is there, and the newer Symja does not	List("Ho", "Ho")
+{SyntaxLength("2*(x+y)"),SyntaxLength("2*(x+"),SyntaxLength("4*7)+1"),SyntaxLength("\"open")}	so in the newer Symja	List(7, 7, 3, 5)
+TextString({False, True}, BooleanStrings -> {"yes", "no"})	so in the newer Symja	"{no, yes}"
+TextString({4, 5}, ListFormat -> {"(", "|", ")"})	so in the newer Symja	"(4|5)"
+TextString({k(1), m(2)}, ElidedForms -> k)	so in the newer Symja	"{k[…], m(2)}"
+TextString({Missing("Gone"), 1}, MissingString -> "-")	so in the newer Symja	"{-, 1}"
+TextString({Missing("Gone"), 1}, MissingString -> Automatic)	so in the newer Symja	"{Gone, 1}"
+SortBy({"pear","fig","plum","kiwi","date"},{StringLength,StringTake(#,1)&})	the first function decides, and the second one between those that are equal	List("fig", "date", "kiwi", "pear", "plum")
+StringLength("\[Fake]")	there is no such character	unreadable: nobody knows a character of this name
+ToCharacterCode({"\[Alpha]", "\\[Beta]x"})	what stands behind a backslash is read as in the newer Symja	List(List(945), List(92, 91, 66, 101, 116, 97, 93, 120))
+StringLength("\[Alpha]\[Fake]")	there is no such character	unreadable: nobody knows a character of this name
+ToCharacterCode("\[Gamma]\:03b4\.41\[ShortUpArrow]\[Application]")	what stands behind a backslash is read as in the newer Symja	List(947, 948, 65, 62762, 62768)
+StringLength("\|013362")	a character above U+FFFF is one and not two	1
+ToCharacterCode("\|013362")	a character above U+FFFF is one and not two	List(78690)
+ToCharacterCode(FromCharacterCode(78690))	a character above U+FFFF is one and not two	List(78690)
+ToCharacterCode(Characters("a\|01F600b"))	a character above U+FFFF is one and not two	List(List(97), List(128512), List(98))
+StringPosition("a\|01F600b", "b")	a character above U+FFFF is one and not two	List(List(3, 3))
+ToCharacterCode({StringTake("a\|01F600b", 2), StringTake("a\|01F600b", -2), StringDrop("a\|01F600b", 1), StringPart("a\|01F600b", 2)})	a character above U+FFFF is one and not two	List(List(97, 128512), List(128512, 98), List(128512, 98), List(128512))
+ToCharacterCode(StringReverse("a\|01F600b"))	a character above U+FFFF is one and not two	List(98, 128512, 97)
+{HammingDistance({}, {}), HammingDistance({1, 2}, {1, 3})}	3.2.0 leaves HammingDistance as it is there, and the newer Symja does not	List(0, 1)
+StringCases("x*y", "x*")	so in the newer Symja	List("x*")
+StringReplace("p*q", "p*" -> "Z")	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"Zq"
+StringFreeQ("pqr", "p*")	only StringMatchQ takes * and @ for something else	True
+StringSplit("p*q*r", "*")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("p", "q", "r")
+StringTrim("**x**", "*")	one find is taken away at each end, as in the newer Symja	"*x*"
+StringMatchQ("p\\q", "p\\q")	what stands behind a backslash is read as in the newer Symja	True
+LetterCounts("a-b a")	only letters are counted, and with options, as in the newer Symja	Association(Rule("a", 2), Rule("b", 1))
+LetterCounts("aAb", IgnoreCase -> True)	only letters are counted, and with options, as in the newer Symja	Association(Rule("a", 2), Rule("b", 1))
+LetterCounts("aAb", IgnoreCase -> False)	only letters are counted, and with options, as in the newer Symja	Association(Rule("b", 1), Rule("A", 1), Rule("a", 1))
+LetterCounts("ab-ab c", 2)	only letters are counted, and with options, as in the newer Symja	Association(Rule("ab", 2))
+LetterCounts({"zz", "y"})	only letters are counted, and with options, as in the newer Symja	List(Association(Rule("z", 2)), Association(Rule("y", 1)))
+StringTemplate("<`1`, `2`>", InsertionFunction -> ToUpperCase)["u", "v"]	so in the newer Symja	"<U, V>"
+StringTemplate("`` and ``", InsertionFunction -> (2*# &))[3, 4]	so in the newer Symja	StringJoin(6, " and ", 8)
+StringTemplate("a `1`", CombinerFunction -> (ToUpperCase(StringJoin(#)) &))["b"]	so in the newer Symja	"A B"
+StringTemplate("`1`-`2`", CombinerFunction -> Length)["u", "v"]	so in the newer Symja	3
+TemplateApply(StringTemplate("`1`?", InsertionFunction -> ToUpperCase), {"u"})	so in the newer Symja	"U?"
+AlphabeticOrder("pear", "plum")	3.2.0 leaves AlphabeticOrder as it is there, and the newer Symja does not	1
+AlphabeticOrder("plum", "pear")	3.2.0 leaves AlphabeticOrder as it is there, and the newer Symja does not	-1
+AlphabeticOrder("plum", "plum")	3.2.0 leaves AlphabeticOrder as it is there, and the newer Symja does not	0
+AlphabeticOrder("Plum", "apple")	3.2.0 leaves AlphabeticOrder as it is there, and the newer Symja does not	-1
+AlphabeticOrder("plum", "plumb")	3.2.0 leaves AlphabeticOrder as it is there, and the newer Symja does not	1
+AlphabeticOrder()["B", "a"]	3.2.0 leaves AlphabeticOrder as it is there, and the newer Symja does not	-1
+AlphabeticOrder("ñu", "oz", "Spanish")	3.2.0 leaves AlphabeticOrder as it is there, and the newer Symja does not	1
+AlphabeticOrder("ñ", "m", "Spanish")	3.2.0 leaves AlphabeticOrder as it is there, and the newer Symja does not	-1
+AlphabeticOrder("Spanish")["n", "ñ"]	3.2.0 leaves AlphabeticOrder as it is there, and the newer Symja does not	1
+RemoveDiacritics("àéö")	3.2.0 leaves RemoveDiacritics as it is there, and the newer Symja does not	"aeo"
+RemoveDiacritics({"ü", "x"})	3.2.0 leaves RemoveDiacritics as it is there, and the newer Symja does not	List("u", "x")
+RemoveDiacritics("ñoñó", Language -> "Spanish")	3.2.0 leaves RemoveDiacritics as it is there, and the newer Symja does not	"ñoño"
+RemoveDiacritics("ñ", Language -> "English")	3.2.0 leaves RemoveDiacritics as it is there, and the newer Symja does not	"n"
+RemoveDiacritics("ñ", Language -> "UnknownLanguage")	3.2.0 has another answer than the newer Symja	RemoveDiacritics("ñ", Rule(Language, "UnknownLanguage"))
+RemoveDiacritics("Ñandú", Language -> "Spanish")	3.2.0 leaves RemoveDiacritics as it is there, and the newer Symja does not	"Ñandu"
+FromCharacterCode({98, 255}, "UTF8")	3.2.0 leaves FromCharacterCode as it is there, and the newer Symja does not	"bÿ"
+{ToCharacterCode("zß", "UTF8"), FromCharacterCode(ToCharacterCode("zß€", "UTF8"), "UTF8")}	3.2.0 leaves ToCharacterCode as it is there, and the newer Symja does not	List(List(122, 195, 159), "zß€")
+{ToCharacterCode("qé€", "ASCII"), ToCharacterCode("qé€", "ISOLatin1"), ToCharacterCode("k m| z", "PrintableASCII")}	3.2.0 leaves ToCharacterCode as it is there, and the newer Symja does not	List(List(113, None, None), List(113, 233, None), List(107, 32, 109, 124, 32, 122))
+{FromCharacterCode({{107, 33}, {126}}, "PrintableASCII"), ToCharacterCode(FromCharacterCode({107, 9}, "PrintableASCII"))}	3.2.0 leaves FromCharacterCode as it is there, and the newer Symja does not	List(List("k!", "~"), List(107, 61961))
+{FromRomanNumeral("MIM"), FromRomanNumeral("XIIII"), FromRomanNumeral("dcix")}	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	List(1999, 14, 609)
+FromRomanNumeral("XVQ")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	$Failed
+LetterCounts("The quick brown fox jumps over the lazy dog")	only letters are counted, and with options, as in the newer Symja	Association(Rule("o", 4), Rule("e", 3), Rule("r", 2), Rule("u", 2), Rule("h", 2), Rule("g", 1), Rule("d", 1), Rule("y", 1), Rule("z", 1), Rule("a", 1), Rule("l", 1), Rule("t", 1), Rule("v", 1), Rule("s", 1), Rule("p", 1), Rule("m", 1), Rule("j", 1), Rule("x", 1), Rule("f", 1), Rule("n", 1), Rule("w", 1), Rule("b", 1), Rule("k", 1), Rule("c", 1), Rule("i", 1), Rule("q", 1), Rule("T", 1))
+{SyntaxQ(""), SyntaxQ("\"xyz"), SyntaxQ("\"xyz\""), SyntaxQ(" "), SyntaxQ("(* only *)")}	so in the newer Symja	List(False, False, True, True, True)
+Tally(Characters(str))	what stays in it is a call with one part	List(List(str, 1))
+RomanNumeral(-14)	3.2.0 leaves RomanNumeral as it is there, and the newer Symja does not	"XIV"
+RomanNumeral(5012)	3.2.0 leaves RomanNumeral as it is there, and the newer Symja does not	"MMMMMXII"
+StringJoin("u", {"v"}, 2)	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	StringJoin("uv", 2)
+StringJoin({}, y)	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	StringJoin(y)
+StringReverse(f(x))	only texts are turned round	StringReverse(f(x))
+EditDistance({a, b, c, d}, {a, c, d, e})	3.2.0 leaves EditDistance as it is there, and the newer Symja does not	2
+EditDistance({"A", "b"}, {"a", "B"}, IgnoreCase -> True)	3.2.0 leaves EditDistance as it is there, and the newer Symja does not	0
+EditDistance({}, {1, 2})	3.2.0 leaves EditDistance as it is there, and the newer Symja does not	2
+LetterCounts("ab-12-ba", 1, {"1", "2"})	only letters are counted, and with options, as in the newer Symja	Association(Rule("b", 2), Rule("a", 2), Rule("2", 1), Rule("1", 1))
+LetterCounts("X9-Y9", 2, {"9"})	only letters are counted, and with options, as in the newer Symja	Association(Rule("X9", 1), Rule("Y9", 1))
+ToCharacterCode("p\bq\fr")	what stands behind a backslash is read as in the newer Symja	List(112, 8, 113, 12, 114)
+ToCharacterCode("x\001y\036z\177\[RawEscape]")	what stands behind a backslash is read as in the newer Symja	List(120, 1, 121, 30, 122, 127, 27)
+ToCharacterCode("\!\(q\_3\)") // Length	what stands behind a backslash is read as in the newer Symja	6
+{TextString(4567890.), TextString(-2.5*^12), TextString(4567890.25), TextString(3.14159265*^19), TextString(87654.)}	so in the newer Symja	List("4567890.", "-2500000000000.", "4567890.", "31415900000000000000.", "87654.0")
+{TextString(2.75*^-9), TextString(-4.125*^-7), TextString(0.0)}	so in the newer Symja	List("0.00000000275", "-0.0000004125", "0.0")
+{StringJoin(), StringJoin({}), StringJoin @@ {}}	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	List("", "", "")
+StringLength("a\ b")	what stands behind a backslash is read as in the newer Symja	3
+ToCharacterCode("a\ b")	what stands behind a backslash is read as in the newer Symja	List(97, 32, 98)
+StringMatchQ(".5", NumberString)	a number can have a sign, and a point without a digit before it, as in the newer Symja	True
+StringMatchQ("+42", NumberString)	a number can have a sign, and a point without a digit before it, as in the newer Symja	True
+StringSplit("cat Cat hat CAT", "c", IgnoreCase -> True)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("at ", "at hat ", "AT")
+StringTake("hello", 2;;4)	3.2.0 leaves StringTake as it is there, and the newer Symja does not	"ell"
+StringTake("hello", ;;-2)	3.2.0 leaves StringTake as it is there, and the newer Symja does not	"hell"
+StringTake("hello", 2;;)	3.2.0 leaves StringTake as it is there, and the newer Symja does not	"ello"
+StringDrop("hello", 2;;4)	3.2.0 leaves StringDrop as it is there, and the newer Symja does not	"ho"
+StringDrop("hello", {2,4})	3.2.0 leaves StringDrop as it is there, and the newer Symja does not	"ho"
+StringDrop("hello", {2})	3.2.0 leaves StringDrop as it is there, and the newer Symja does not	"hllo"
+StringDrop("hello", {-2,-1})	3.2.0 leaves StringDrop as it is there, and the newer Symja does not	"hel"
+StringCases("xy12z3\:0663", __?DigitQ)	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("12", "3")
+StringCases("Hello World", _?UpperCaseQ)	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("H", "W")
+StringCases("aXbYc", x_?(# == "Y" &) :> x <> "!")	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("Y!")
+StringCases("pq7r88", x:DigitCharacter.. /; StringLength(x) == 2)	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("88")
+StringCases("k1k22", (l:LetterCharacter) ~~ (d:DigitCharacter..) /; StringLength(d) == 2 :> d)	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("22")
+StringReplace("a1b22", x:DigitCharacter.. /; StringLength(x) > 1 :> "#")	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"a1b#"
+StringTrim("qrq", x_ /; x == "q")	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"r"
+StringMatchQ("xyzxyz", s__ ~~ s__)	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	True
+StringMatchQ("xyzxy", s__ ~~ s__)	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	False
+StringCases("ppqqqr", (c:LetterCharacter)..)	so in the newer Symja	List("pp", "qqq", "r")
+StringCases("ppqqqr", (c:LetterCharacter).. :> c)	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("p", "q", "r")
+StringCases("pq", (u:"p") | (v:"q") :> {u, v})	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List(List("p", ""), List("", "q"))
+StringReplace("x7", "7" :> 7)	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	StringExpression("x", 7)
+StringReplace("7", "7" :> 7)	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	StringExpression(7)
+StringReplace("q", "q" :> Sequence())	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	""
+StringReplace("xyxy", "x" -> "-", 1)	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"-yxy"
+StringReplace("xy", {"x" -> "y", "y" -> "x"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"yx"
+StringReplace("qrs", "r" -> "$0")	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"q$0s"
+StringSplit("p:q:r", ":" -> "|")	3.2.0 leaves StringSplit as it is there, and the newer Symja does not	List("p", "|", "q", "|", "r")
+StringSplit(",p,,q,", ",")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("p", "", "q")
+StringSplit(",p,,q,", ",", All)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "p", "", "q", "")
+StringCount("bbbb", "bb", Overlaps -> True)	so in the newer Symja	3
+StringPosition("bbb", "bb")	finds that overlap are told, and the one that begins first comes first, as in the newer Symja	List(List(1, 2), List(2, 3))
+StringCases("xyz", __, Overlaps -> All)	so in the newer Symja	List("xyz", "xy", "x", "yz", "y", "z")
+StringCases("pppp", "pp", 1)	so in the newer Symja	List("pp")
+StringCases("wxyz", {"wx", "xy", "yz"})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	List("wx", "yz")
+StringContainsQ("hello", "h*o")	only StringMatchQ takes * and @ for something else	False
+StringFreeQ("hello", "h*")	only StringMatchQ takes * and @ for something else	True
+StringTrim("XYzxy", "xy", IgnoreCase -> True)	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"z"
+StringTrim({"a", 1})	one find is taken away at each end, as in the newer Symja	StringTrim(List("a", 1))
+StringTake("abcdefg", {-1, 1, -3})	3.2.0 leaves StringTake as it is there, and the newer Symja does not	"gda"
+StringTake("abc", None)	3.2.0 leaves StringTake as it is there, and the newer Symja does not	""
+StringTake("abcd", {{1, 2}, All, UpTo(9)})	3.2.0 leaves StringTake as it is there, and the newer Symja does not	List("ab", "abcd", "abcd")
+StringDrop("abcdefg", {2, -1, 2})	3.2.0 leaves StringDrop as it is there, and the newer Symja does not	"aceg"
+StringDrop("abc", All)	3.2.0 leaves StringDrop as it is there, and the newer Symja does not	""
+StringDrop("abc", None)	3.2.0 leaves StringDrop as it is there, and the newer Symja does not	"abc"
+StringPart("wxyz", All)	3.2.0 leaves StringPart as it is there, and the newer Symja does not	List("w", "x", "y", "z")
+StringPart("wxyz", -1 ;; 1 ;; -2)	3.2.0 leaves StringPart as it is there, and the newer Symja does not	List("z", "x")
+StringPart("wxyz", {1, -1})	the places of a list are all there or the call stays, as in the newer Symja	List("w", "z")
+StringPart({"ab", "c"}, 1)	3.2.0 leaves StringPart as it is there, and the newer Symja does not	List("a", "c")
+StringJoin("p", {"q", {"r", {}}}, "s")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"pqrs"
+StringJoin({"x"}, {"y", "z"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"xyz"
+{StringMatchQ("77", x_?DigitQ ~~ x_?DigitQ), StringMatchQ("78", x_?DigitQ ~~ x_?DigitQ)}	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	List(True, False)
+StringCases("xxy pqq rrs", c_?LetterQ ~~ c_?LetterQ)	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("xx", "qq", "rr")
+StringSplit("a11b22c34d", x_?DigitQ ~~ x_?DigitQ)	3.2.0 leaves StringSplit as it is there, and the newer Symja does not	List("a", "b", "c34d")
+{StringMatchQ("q", x_?DigitQ | x_?LetterQ), StringMatchQ("q", (x:DigitCharacter) | (x:LetterCharacter))}	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	List(True, True)
+StringReplace("q7", x_?DigitQ | x_?LetterQ :> "["<>x<>"]")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"[q][7]"
+StringJoin("p", "q", y, "r")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	StringJoin("pq", y, "r")
+{StringContainsQ("a*b",Verbatim("*")),StringContainsQ("ab",Verbatim("*"))}	only StringMatchQ takes * and @ for something else	List(True, False)
+{StringMatchQ("axb","a*b"),StringMatchQ("axb",Verbatim("a*b")),StringMatchQ("a*b",Verbatim("a*b"))}	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	List(True, False, True)
+StringReplace("a*b*c",Verbatim("*")->"+")	only StringMatchQ takes * and @ for something else	"a+b+c"
+StringCases("a*xx",Verbatim("*")~~x_~~x_)	only StringMatchQ takes * and @ for something else	List("*xx")
+{StringRepeat("a😋",3,5),StringLength(StringRepeat("a😋",3,5))}	a character above U+FFFF is one and not two	List("a😋a😋a", 5)
+StringRepeat("abc",10^9,7)	3.2.0 leaves StringRepeat as it is there, and the newer Symja does not	"abcabca"
+StringTemplate("a `` b")	so in the newer Symja	TemplateObject(List("a ", TemplateSlot(1), " b"), Rule(CombinerFunction, StringJoin), Rule(InsertionFunction, TextString), Rule(MetaInformation, Association()))
+StringTemplate("`x` and `2`")	so in the newer Symja	TemplateObject(List(TemplateSlot("x"), " and ", TemplateSlot(2)), Rule(CombinerFunction, StringJoin), Rule(InsertionFunction, TextString), Rule(MetaInformation, Association()))
+StringTemplate("`` is `` years old")["Eve", 34]	so in the newer Symja	"Eve is 34 years old"
+StringTemplate("`2`-`1`")["left", "right"]	so in the newer Symja	"right-left"
+TemplateApply(StringTemplate("(`1`|`1`)"), {7/2})	so in the newer Symja	"(3.5|3.5)"
+TemplateApply("2^10 is <* 2^10 *>.")	so in the newer Symja	"2^10 is 1024."
+TemplateApply("<* StringLength(\"abcd\") *> letters")	so in the newer Symja	"4 letters"
+TextString(3/8)	so in the newer Symja	"0.375"
+TextString({a,b^2,"c"})	so in the newer Symja	"{a, Power(b, 2), c}"
+TextString(f(x+1,"y"))	so in the newer Symja	"f(Plus(1, x), y)"
+TextString(ComplexInfinity)	so in the newer Symja	"∞"
+StringMatchQ("a7F", HexadecimalCharacter ..)	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	True
+StringCases("hi, you! ok?", PunctuationCharacter)	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List(",", "!", "?")
+SyntaxQ(7)	so in the newer Symja	SyntaxQ(7)
+{Normal(StringToByteArray("kü")), Normal(StringToByteArray("kü", "UTF8")), Normal(StringToByteArray("kü", "ISOLatin1")), Normal(StringToByteArray("kü…", "WindowsANSI")), Normal(StringToByteArray("kü•", "MacintoshRoman"))}	3.2.0 leaves StringToByteArray as it is there, and the newer Symja does not	List(List(107, 195, 188), List(107, 195, 188), List(107, 252), List(107, 252, 133), List(107, 159, 165))
+{Head(StringToByteArray("k…", "ISOLatin1")), Head(StringToByteArray("kü", "ASCII")), Head(StringToByteArray("k m", "PrintableASCII"))}	3.2.0 has another answer than the newer Symja	List(StringToByteArray, StringToByteArray, ByteArray)
+ByteArrayToString(StringToByteArray("kü•", "MacintoshRoman"), "MacintoshRoman")	3.2.0 leaves ByteArrayToString as it is there, and the newer Symja does not	"kü•"
+{ToCharacterCode("kü…", "WindowsANSI"), ToCharacterCode("kü…", "MacintoshRoman"), ToCharacterCode("kü…", "ISOLatin1"), ToCharacterCode("kΔµμ", "MacintoshRoman")}	3.2.0 leaves ToCharacterCode as it is there, and the newer Symja does not	List(List(107, 252, 133), List(107, 159, 201), List(107, 252, None), List(107, 198, None, 181))
+{ToCharacterCode(FromCharacterCode(62093), "WindowsANSI"), ToCharacterCode(FromCharacterCode({62080, 90}), "ASCII")}	3.2.0 leaves ToCharacterCode as it is there, and the newer Symja does not	List(List(None), List(None, 90))
+{ToCharacterCode(FromCharacterCode({252, 133, 8230, 141}, "WindowsANSI")), ToCharacterCode(FromCharacterCode({252, 1000}, "ISOLatin1")), ToCharacterCode(FromCharacterCode({159, 219, 181}, "MacintoshRoman")), ToCharacterCode(FromCharacterCode({226, 130, 172, 1000, 195, 188}, "UTF8")), ToCharacterCode(FromCharacterCode({90, 200}, "ASCII"))}	3.2.0 leaves ToCharacterCode as it is there, and the newer Symja does not	List(List(252, 8230, 8230, 62093), List(252, 1000), List(252, 164, 956), List(8364, 1000, 252), List(90, 62152))
+ToCharacterCode(FromCharacterCode({{107, 252}, {133}}, "WindowsANSI"))	3.2.0 leaves ToCharacterCode as it is there, and the newer Symja does not	List(List(107, 252), List(8230))
+ToCharacterCode(FromCharacterCode(133, "WindowsANSI"))	3.2.0 leaves ToCharacterCode as it is there, and the newer Symja does not	List(8230)
+StringMatchQ("null", x:f())	3.2.0 has another answer than the newer Symja	StringMatchQ("null", Pattern(x, f()))
+StringCases("anullb", x:f(1))	so in the newer Symja	StringCases("anullb", Pattern(x, f(1)))
+StringMatchQ("", Alternatives())	3.2.0 has another answer than the newer Symja	False
+StringCases("abc", Alternatives())	so in the newer Symja	List()
+StringReplace("abc", Alternatives() -> "x")	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"abc"
+StringMatchQ("b", Except("a", LetterCharacter))	3.2.0 has another answer than the newer Symja	True
+StringCases("a1b2", Except("a", LetterCharacter))	so in the newer Symja	List("b")
+StringMatchQ("|", Except({"a","b"}))	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	True
+StringMatchQ("a", Except({"a","b"}))	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	False
+{StringTake("", {0}), StringDrop("xyz", {0, -1}), StringTake("xyz", {2})}	the places of a list are all there or the call stays, as in the newer Symja	List("", "xyz", "y")
+StringSplit("pq", "", All)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "p", "q", "")
+StringSplit("pqr", "", 2)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "pqr")
+StringSplit("", "", All)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "")
+StringCases(" a",{CharacterRange("a","c"),Shortest(RegularExpression("[ab]+"))})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	List("a")
+StringCases("",("-"|{CharacterRange("a","c"),WordBoundary}))	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List()
+StringCases("-,a2- a ba",{Except(DigitCharacter),"a"})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	List("-", ",", "a", "-", " ", "a", " ", "b", "a")
+StringCases("-aa2 aa1A",Shortest({"b",___}))	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("", "", "", "", "", "", "", "", "", "")
+StringCases(".A.AA A.",{(LetterCharacter)..,{RegularExpression("[ab]+"),WhitespaceCharacter}})	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("A", "AA", " ", "A")
+StringCases(".BAbcc2-,",("b"|CharacterRange("a","c")~~"-"))	so in the newer Symja	List()
+StringCases("1 -cbcBb",(EndOfString|{WordCharacter,_}))	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("1", " ", "-", "c", "b", "c", "B", "b", "")
+StringCases("2 2b.aA-B. ",{CharacterRange("a","c"),_})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	List("2", " ", "2", "b", ".", "a", "A", "-", "B", ".", " ")
+StringCases("A",{Except(DigitCharacter),(Except(DigitCharacter))..})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	List("A")
+StringCases("B-b2.",(("-")..|"b"~~Whitespace~~NumberString))	so in the newer Symja	List()
+StringCases("BB2 .c",{{EndOfString,WordCharacter},(Except(DigitCharacter)|RegularExpression("\\d"))})	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("B", "B", "2", " ", ".", "c", "")
+StringCases("a-a",Shortest({CharacterRange("a","c"),Except(DigitCharacter)}))	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("a", "-", "a")
+StringCases("ab212ba.2  ",NumberString)	so in the newer Symja	List("212", ".2")
+StringCases("abaa1.2B,.2,",({DigitCharacter,Except(DigitCharacter)}|{__,CharacterRange("a","c")}))	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("a", "b", "a", "a", "1", ".", "2", "B", ",", ".", "2", ",")
+StringCases("ac a1a a,ba-",{LetterCharacter,(WordBoundary)..})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	List("a", "c", "", "a", "a", "", "a", "", "b", "a", "")
+StringCases("b,b,22",(Except("a")|WordCharacter~~WordBoundary~~"b"))	so in the newer Symja	List(",b")
+StringCases("ba-babb",({NumberString,"1"}|("b")..))	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("b", "b", "bb")
+StringCases("baacAA2--B",({NumberString,"ab"}|Shortest(LetterCharacter)))	3.2.0 leaves StringCases as it is there, and the newer Symja does not	List("b", "a", "a", "c", "A", "A", "2", "B")
+StringCases("cBA2,21",{EndOfString,(RegularExpression("\\d")|WordCharacter)})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	List("c", "B", "A", "2", "2", "1", "")
+StringCases("ca a AA21-2",{___,___})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	List("ca a AA21-2", "")
+StringContainsQ("  bAa,.c -c",{"a"~~Whitespace~~LetterCharacter,EndOfString})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ(" 1a2",{(LetterCharacter)..,WhitespaceCharacter})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ(" 2a -b.",{Shortest(RegularExpression("[ab]+")),LetterCharacter})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ(", cbcA -  c",{{EndOfString,WhitespaceCharacter},"ab"})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ("-cc1b2c ",({LetterCharacter,"a"}|(CharacterRange("a","c"))..))	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ(".",({StartOfString,Whitespace})..)	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ("12a.aa,-c1A",{(WhitespaceCharacter)..,{__,CharacterRange("a","c")}})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ("Ba",{"ab",("b"|WhitespaceCharacter)})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	False
+StringContainsQ("ab-cb- a b,,",{(EndOfString)..,(_)..})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ("b2b",({StartOfString,"b"})..)	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ("bbbcbb",{_~~CharacterRange("a","c"),Whitespace})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ("bbc2cbb12- ",{(RegularExpression("\\d")|"1"),"a"})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringContainsQ("c2 2,a.a2",{("ab")..,StartOfString~~Except(DigitCharacter)})	3.2.0 leaves StringContainsQ as it is there, and the newer Symja does not	True
+StringCount(".ab1a,  ,bA2",{WordBoundary,(CharacterRange("a","c"))..})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	6
+StringCount("A,1bca,a",({_,"ab"})..)	3.2.0 leaves StringCount as it is there, and the newer Symja does not	1
+StringCount("a",({RegularExpression("\\d"),DigitCharacter}|__))	3.2.0 leaves StringCount as it is there, and the newer Symja does not	1
+StringCount("a.a, -ca 2",(WordCharacter|{Except(DigitCharacter),DigitCharacter}))	3.2.0 leaves StringCount as it is there, and the newer Symja does not	10
+StringCount("aa .-.",{WordBoundary,WordBoundary})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	2
+StringCount("bA1 Ab,",("1"~~"a"|(EndOfString|DigitCharacter)))	so in the newer Symja	0
+StringCount("bc2 A1B 1",("a"~~EndOfString~~DigitCharacter|(WordCharacter|___)))	so in the newer Symja	0
+StringCount("cc.B 2c",{Shortest(RegularExpression("\\d")),(_)..})	of several patterns the one that begins first counts, and of two the first one, as in the newer Symja	1
+StringFreeQ("  ",{("a"|"b"),{Except("a"),__}})	3.2.0 leaves StringFreeQ as it is there, and the newer Symja does not	False
+StringFreeQ("1aacb,b,.a",({LetterCharacter,Whitespace})..)	3.2.0 leaves StringFreeQ as it is there, and the newer Symja does not	False
+StringFreeQ("b,",{Shortest(RegularExpression("\\d")),{Whitespace,"a"}})	3.2.0 leaves StringFreeQ as it is there, and the newer Symja does not	True
+StringMatchQ(" ,,  ba.2",{"a",Except(DigitCharacter)})	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	False
+StringMatchQ(" ccb",{Shortest(Except("a")),("ab")..})	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	False
+StringMatchQ(",",((Except("a"))..|WordBoundary~~"a"~~Except("a")))	3.2.0 has another answer than the newer Symja	False
+StringMatchQ("-a- .bAcBb1",{Shortest(Except(DigitCharacter)),Whitespace})	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	False
+StringMatchQ(".aaB2b,Ba a",{WordBoundary,(DigitCharacter|CharacterRange("a","c"))})	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	False
+StringMatchQ("AbabBa11,AB",{(DigitCharacter)..,RegularExpression("[ab]+")})	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	False
+StringMatchQ("c.  ..a-,.a2",{CharacterRange("a","c"),(DigitCharacter|WordCharacter)})	3.2.0 leaves StringMatchQ as it is there, and the newer Symja does not	False
+StringPosition(" A",({_,__}|{EndOfString,CharacterRange("a","c")}))	3.2.0 leaves StringPosition as it is there, and the newer Symja does not	List(List(1, 1), List(2, 2), List(3, 2))
+StringPosition("2A1, aB-a",{"-"~~"a",_})	finds that overlap are told, and the one that begins first comes first, as in the newer Symja	List(List(1, 1), List(2, 2), List(3, 3), List(4, 4), List(5, 5), List(6, 6), List(7, 7), List(8, 9), List(9, 9))
+StringPosition("aBbbAB",Shortest({CharacterRange("a","c"),__}))	3.2.0 leaves StringPosition as it is there, and the newer Symja does not	List(List(1, 1), List(2, 2), List(3, 3), List(4, 4), List(5, 5), List(6, 6))
+StringPosition("b 22-B",___)	finds that overlap are told, and the one that begins first comes first, as in the newer Symja	List(List(1, 6), List(2, 6), List(3, 6), List(4, 6), List(5, 6), List(6, 6), List(7, 6))
+StringPosition("b.",{Shortest(WordCharacter),{"1","b"}})	3.2.0 leaves StringPosition as it is there, and the newer Symja does not	List(List(1, 1))
+StringPosition("bbaca.",(___)..)	finds that overlap are told, and the one that begins first comes first, as in the newer Symja	List(List(1, 6), List(2, 6), List(3, 6), List(4, 6), List(5, 6), List(6, 6), List(7, 6))
+StringReplace("  B,B1bcab",({DigitCharacter,Shortest(Except(DigitCharacter))}):>"X")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"XXXXXXXXXX"
+StringReplace(" ",{(x_):>"["<>x<>"]",({"1","b"}):>"<>"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"[ ]"
+StringReplace(" ",{({WordBoundary,(DigitCharacter)..})->"<>",(_)->"<>"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<>"
+StringReplace(" -cA.",({"a",{_,RegularExpression("\\d")}}):>"")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	""
+StringReplace(" .Ab A1,-11",{(RegularExpression("\\d")~~__):>"X",((_|RegularExpression("[ab]+"))):>""})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"X"
+StringReplace(" 2 aA,B, 2bc",({(Whitespace|Except("a")),LetterCharacter}):>"<>")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<><><><><><><><><><><><>"
+StringReplace(" 2a b",{(x_):>"["<>x<>"]",(x:("a"|"b")):>"X"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"[ ][2][a][ ][b]"
+StringReplace(" A,-.ab1",{(StartOfString):>"<>",(WhitespaceCharacter)->"X"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"<> A,-.ab1"
+StringReplace(" A2 ",({EndOfString,RegularExpression("\\d")}):>"<>")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	" A<> <>"
+StringReplace(" a,",({"b",StartOfString}):>"<>")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<> a,"
+StringReplace(" aa A",{(("ab"|Except(DigitCharacter)))->"<>",(x_)->"X"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"<><><><><>"
+StringReplace("",({(NumberString)..,"ab"~~"-"~~Except(DigitCharacter)})->"")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	""
+StringReplace("",({Shortest(StartOfString),LetterCharacter}):>"")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	""
+StringReplace("",({WhitespaceCharacter~~"a",EndOfString})->"")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	""
+StringReplace("",({WordCharacter,(__)..})->"X")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	""
+StringReplace("",{({WhitespaceCharacter,WordCharacter~~"ab"~~RegularExpression("[ab]+")})->"<>",(Except("a"))->"X"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	""
+StringReplace(",  ",{({WhitespaceCharacter,(LetterCharacter)..})->"<>",((LetterCharacter)..):>""})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	",<><>"
+StringReplace(",a ",{(DigitCharacter)->"<>",({Shortest(WordCharacter),WordBoundary})->""})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	", "
+StringReplace(",b. -1b.abb",(NumberString):>"X")	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	",b. Xb.abb"
+StringReplace("- 2bbA..",{(x:("a"|"b")):>"["<>x<>"]",(WordBoundary):>"<>"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"- <>2[b][b]A<>.."
+StringReplace("- ABb aAc",{(StartOfString~~_)->"X",(WordBoundary)->"X"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"X XABbX XaAcX"
+StringReplace("--c",({Shortest(RegularExpression("[ab]+")),{WordBoundary,LetterCharacter}}):>"")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"--c"
+StringReplace("-1",{((Shortest(___)|(Except("a"))..)):>"",((DigitCharacter)..):>"<>"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"-1"
+StringReplace("-1.Aa1",{({EndOfString~~WordBoundary~~"a",Except(DigitCharacter)})->"<>",(("1"~~"a"|Whitespace)):>"X"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<>1<><><>1"
+StringReplace(".--a",{(CharacterRange("a","c"))->"X",({{LetterCharacter,StartOfString},("a"|WordBoundary)})->""})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	".--X"
+StringReplace(".1c 21 1",({(DigitCharacter)..,Shortest(Except("a"))}):>"X")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"XXXXXXX"
+StringReplace(".21abA bb2",{((DigitCharacter)..):>"",(__~~__~~NumberString)->"<>"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"<>"
+StringReplace("1b1.BA B",((("a"|"1")|NumberString~~LetterCharacter~~RegularExpression("[ab]+"))):>"<>")	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"1b1.BA B"
+StringReplace("2-",{(x:LetterCharacter..~~WordBoundary):>"<>",((Whitespace~~___~~___|Shortest("-")))->""})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"2-"
+StringReplace("2.a",{((RegularExpression("\\d")~~RegularExpression("\\d")|_)):>"<>",((("a"|Except("a"))|"1")):>"X"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"<>X"
+StringReplace("2.cca.ba1b-",({RegularExpression("[ab]+"),"a"}):>"")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"2.cc.1-"
+StringReplace("22ccaA ",((("b"|_)|Whitespace~~RegularExpression("[ab]+"))):>"X")	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"22cXA "
+StringReplace("2AbaA1",(({"b",LetterCharacter})..):>"X")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"2X1"
+StringReplace("2a11cba ",{({Shortest(RegularExpression("\\d")),EndOfString})->"",((RegularExpression("\\d")~~RegularExpression("\\d")|Except(DigitCharacter)~~"b"~~EndOfString)):>"<>"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"acba "
+StringReplace("2bB12,  a.B",{(Shortest(LetterCharacter))->"",(Shortest({CharacterRange("a","c"),LetterCharacter})):>"<>"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"212,  ."
+StringReplace("A2b A2B",(({WordCharacter,WhitespaceCharacter}|"ab"))->"X")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"XXXXXXX"
+StringReplace("B ..c,A2,a ",{(WordBoundary)->"X",({"ab",EndOfString~~Whitespace~~Except(DigitCharacter)}):>"<>"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"XBX ..XcX,XA2X,XaX "
+StringReplace("B1aB",{({RegularExpression("[ab]+"),CharacterRange("a","c")})->"<>",(WordCharacter)->""})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<>"
+StringReplace("a aa2-1-.",{({(Except("a"))..,(WordCharacter|WordCharacter)})->"X",(Shortest((StartOfString)..))->""})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"XXXXX"
+StringReplace("a",{(({DigitCharacter,"1"})..)->"",(Whitespace)->"<>"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"a"
+StringReplace("a-1 c,-.a ",{({(LetterCharacter)..,(__|WordCharacter)})->"X",(RegularExpression("\\d")):>"<>"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"XX"
+StringReplace("a.b",{({"ab",(__|"-")}):>"<>",(Shortest((NumberString|_)))->""})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<>"
+StringReplace("a1bB- -a",({Whitespace~~RegularExpression("[ab]+")~~__,("-"|"a")})->"<>")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<>1bB<> <><>"
+StringReplace("aA2A A-a1",((Shortest("-")|"ab"~~"a"))->"X")	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"aA2A AX1"
+StringReplace("aa,-,b1,b c",{(("ab")..):>"<>",({WordBoundary,DigitCharacter}):>"<>"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<>aa<>,-,<>b<><>,<>b<> <>c<>"
+StringReplace("aa,Bba2a -b",{(((DigitCharacter)..|"ab"~~"a"~~"ab")):>"X",({Except(DigitCharacter)~~CharacterRange("a","c"),"a"~~Whitespace}):>"X"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"X,Xa2XX"
+StringReplace("ab  2aBc-",({(LetterCharacter)..,(WhitespaceCharacter)..})->"")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"2-"
+StringReplace("abB,-2, aaB",({RegularExpression("[ab]+"),WordCharacter})->"<>")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<><>,-<>, <><>"
+StringReplace("b .aA",{({RegularExpression("[ab]+"),RegularExpression("[ab]+")})->"",(RegularExpression("[ab]+"))->"X"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	" .A"
+StringReplace("b c1a-ABba",{((CharacterRange("a","c"))..):>"X",(__):>"<>"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"X<>"
+StringReplace("b12bB B1",{(("ab")..)->"X",({(LetterCharacter)..,Whitespace}):>"X"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"X12XXX1"
+StringReplace("b2,a.b12",{(EndOfString):>"<>",(EndOfString)->"<>"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"b2,a.b12<>"
+StringReplace("b2B",({"b",(LetterCharacter)..})->"<>")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<>2<>"
+StringReplace("bA",{({CharacterRange("a","c"),EndOfString})->"X",(CharacterRange("a","c")):>"X"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"XAX"
+StringReplace("bA1aaaB.11 -",{(RegularExpression("\\d")~~StartOfString):>"X",(NumberString):>"X"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"bAXaaaBX -"
+StringReplace("bABaaabA.",(({StartOfString,__}|WordCharacter)):>"<>")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"<>b<>"
+StringReplace("ba ,c1b",{((WordCharacter)..)->"",(((LetterCharacter)..|StartOfString))->"X"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	" ,"
+StringReplace("ba,bb",({(EndOfString)..,(DigitCharacter)..}):>"X")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"ba,bbX"
+StringReplace("ba-c.1a",{(x:LetterCharacter..):>"["<>x<>"]",(_):>"<>"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"[ba]<>[c]<><>[a]"
+StringReplace("ba22Aab 22c",{("b")->"X",(Except("a"))->"<>"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"Xa<><><>aX<><><><>"
+StringReplace("baa1a ",(({"-","-"})..):>"")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"baa1a "
+StringReplace("bcbABabA,A",{(LetterCharacter):>"X",((LetterCharacter)..):>"<>"})	all rules are tried together from the left to the right, and what is no text stays beside the texts, as in the newer Symja	"XXXXXXXX,X"
+StringReplace("cAb",{({Shortest(__),WordBoundary}):>"X",({DigitCharacter,(LetterCharacter)..}):>"<>"})	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"XXXX"
+StringReplace("cB1ab. b A",({Except("a")~~WhitespaceCharacter~~"ab",{"ab",WhitespaceCharacter}})->"")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"cB1.bA"
+StringReplace("cbb-A",(({"-",EndOfString}|("ab")..)):>"X")	3.2.0 leaves StringReplace as it is there, and the newer Symja does not	"cbbXAX"
+StringSplit("  ,b2,,",RegularExpression("\\d"))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("  ,b", ",,")
+StringSplit("  11b",Shortest((RegularExpression("\\d"))..))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("  ", "", "b")
+StringSplit(" ",{CharacterRange("a","c"),"b"})	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" ")
+StringSplit(" -a.aAA,",DigitCharacter)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" -a.aAA,")
+StringSplit(" 1",",")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" 1")
+StringSplit(" 1-",(Shortest("-")|_))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "")
+StringSplit(" 2",NumberString)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" ")
+StringSplit(" 2-",CharacterRange("a","c"))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" 2-")
+StringSplit(" 2b",Shortest((WordBoundary)..))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" ", "2b")
+StringSplit(" A,",(("ab")..|(EndOfString)..))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" A,")
+StringSplit(" Bb 2,",",")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" Bb 2")
+StringSplit(" a.-A",",")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" a.-A")
+StringSplit(" b. ",(Except(DigitCharacter)|___))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "", "", "")
+StringSplit(" baBAa2c ",(LetterCharacter)..)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" ", "2", " ")
+StringSplit(" baa b1cb c,",Shortest(RegularExpression("\\d")))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" baa b", "cb c,")
+StringSplit("",Shortest({WordBoundary,_}))	3.2.0 leaves StringSplit as it is there, and the newer Symja does not	List()
+StringSplit(", ","-")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(", ")
+StringSplit(", bbb11- ",EndOfString)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(", bbb11- ")
+StringSplit("-1b1a1-.c ",EndOfString)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("-1b1a1-.c ")
+StringSplit("-Aba1bcab1- ","ab")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("-Aba1bc", "1- ")
+StringSplit(".2ac ",("ab")..)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(".2ac ")
+StringSplit(".a b aaA",WordCharacter)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(".", " ", " ", "", "")
+StringSplit("111B-",WordCharacter)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "", "", "-")
+StringSplit("2 ",",")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("2 ")
+StringSplit("A2b",(WordBoundary~~LetterCharacter~~_)..)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("b")
+StringSplit("B 2A",(_|RegularExpression("[ab]+")))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "", "")
+StringSplit("Ba. ",",")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("Ba. ")
+StringSplit("a-b B,c  bb.",LetterCharacter)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("-", " ", ",", "  ", "", ".")
+StringSplit("a.1b",WordCharacter)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(".", "")
+StringSplit("a.2a 2,B.a2a",Except(DigitCharacter))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "2", "", "2", "", "", "", "2")
+StringSplit("a1-BB, ",{Shortest(DigitCharacter),Except("a")})	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("a", "", "", "", "", "")
+StringSplit("a2.B., ,aa 2",NumberString)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("a", "B., ,aa ")
+StringSplit("aA2Bba ca12 ","b")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("aA2B", "a ca12 ")
+StringSplit("aa a2b ",RegularExpression("\\d"))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("aa a", "b ")
+StringSplit("aa1.-,a,  b",(Shortest("-")|StartOfString~~EndOfString))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("aa1.-,a,  b")
+StringSplit("aaab-","a")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "", "b-")
+StringSplit("aaac 2bBc","a")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "", "c 2bBc")
+StringSplit("aacaa  aba-c",(Shortest(__)|(WordBoundary|WordCharacter)))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("", "", "", "", "", "", "", "", "", "", "", "")
+StringSplit("ab12 ","ab"~~EndOfString)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("ab12 ")
+StringSplit("acbBa,a-.A ",Shortest("b"))	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("ac", "Ba,a-.A ")
+StringSplit("b B-.b,AabA ",StartOfString)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("b B-.b,AabA ")
+StringSplit("baB ","ab")	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("baB ")
+StringSplit("babbc2",___)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List("")
+StringSplit("c2  2 A ",("1"~~"ab"~~WordCharacter|{"-",___}))	3.2.0 leaves StringSplit as it is there, and the newer Symja does not	List("c2  2 A ")
+StringSplit("caa - bA1",(LetterCharacter)..)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" - ", "1")
+StringSplit("cbb .a.ab1a,",((LetterCharacter)..)..)	only empty pieces at the ends are left out, one at each end, as in the newer Symja	List(" .", ".", "1", ",")
+StringTrim(" ",(__~~_|(RegularExpression("[ab]+")|Except("a"))))	one find is taken away at each end, as in the newer Symja	" "
+StringTrim(" 2a-,",{Shortest(_),"b"})	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"2a-"
+StringTrim(" aB1 ",Shortest({CharacterRange("a","c"),RegularExpression("\\d")}))	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	" aB1 "
+StringTrim("-a-,a-2c2",(DigitCharacter|NumberString))	one find is taken away at each end, as in the newer Symja	"-a-,a-2c"
+StringTrim("2-..Ba ",CharacterRange("a","c")~~_)	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"2-..B"
+StringTrim("22Abb,-AAa",CharacterRange("a","c"))	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"22Abb,-AA"
+StringTrim("2A1A2c2Bc",(CharacterRange("a","c")~~_|StartOfString))	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"2A1A2c2Bc"
+StringTrim("A Bcb",{DigitCharacter~~WordBoundary,Shortest(RegularExpression("\\d"))})	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"A Bcb"
+StringTrim("A",{EndOfString,LetterCharacter})	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	""
+StringTrim("AbBB.a1A c",CharacterRange("a","c"))	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"AbBB.a1A "
+StringTrim("aa-cA1Bb,",({"b","-"}|"-"))	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"aa-cA1Bb,"
+StringTrim("b-2B  a.",({NumberString,StartOfString})..)	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	"b-2B  a."
+StringTrim("b.aba.A a11",(CharacterRange("a","c")|("b")..))	3.2.0 leaves StringTrim as it is there, and the newer Symja does not	".aba.A a11"
+StringJoin(" aB","c",{"2"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	" aBc2"
+StringJoin("",{"",".-"},{"b,A1",""})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	".-b,A1"
+StringJoin("",{""},{"a-cB"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"a-cB"
+StringJoin("",{",.","B."})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	",.B."
+StringJoin(". ba","",{"2"," bb1"},{"1"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	". ba2 bb11"
+StringJoin(".","2b",{"bB1"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	".2bbB1"
+StringJoin("..2b",{" ,a"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"..2b ,a"
+StringJoin(".1-B",{",a-a"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	".1-B,a-a"
+StringJoin(".1c",{"B bB1"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	".1cB bB1"
+StringJoin(".Ba",{"1","aa2b"},{""},"")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	".Ba1aa2b"
+StringJoin("2-",{"21, "},{"1a b","aaca"},{" ","a ."})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"2-21, 1a baaca a ."
+StringJoin("21A",{""},"")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"21A"
+StringJoin("2a b",{" c"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"2a b c"
+StringJoin("A1 a","aa",{"1,-,b","-"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"A1 aaa1,-,b-"
+StringJoin("a22",{"a bb"},"",{"ab","B "})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"a22a bbabB "
+StringJoin("abaA",{"Bbc","A "})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"abaABbcA "
+StringJoin("acb,",{"-a","b. c"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"acb,-ab. c"
+StringJoin("b",".,a","ba",{"ba"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"b.,ababa"
+StringJoin("b",{"a a-"},{"c-abB",""},"a - ")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"ba a-c-abBa - "
+StringJoin("c.",{",ca"},{"","-aca"},"1b")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"c.,ca-aca1b"
+StringJoin({" ","a,"},"1","c")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	" a,1c"
+StringJoin({" .1ba","2"},"ac")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	" .1ba2ac"
+StringJoin({" a B.","1a.B"},"-1,")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	" a B.1a.B-1,"
+StringJoin({" a.a","1. "},{".",""})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	" a.a1. ."
+StringJoin({" ba"},"b",{"Bbbb"},{" c2"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	" babBbbb c2"
+StringJoin({" c"},"ac-b")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	" cac-b"
+StringJoin({"","B"},"-")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"B-"
+StringJoin({""},{".a"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	".a"
+StringJoin({""},{"122"," b"},"  a")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"122 b  a"
+StringJoin({""},{"BA-A,",",bbba"},{"acb ","B"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"BA-A,,bbbaacb B"
+StringJoin({", a"},{"a"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	", aa"
+StringJoin({",c"},"")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	",c"
+StringJoin({",c.a "},""," 2.")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	",c.a  2."
+StringJoin({"-"},"bb2b")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"-bb2b"
+StringJoin({"-,2A"},{"",""},{"c2"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"-,2Ac2"
+StringJoin({"2-aA1",".12 "},"c1ab","A,1b",{"A ","abb21"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"2-aA1.12 c1abA,1bA abb21"
+StringJoin({"2...b","a,"},{" 2"},{" a,B-",""})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"2...ba, 2 a,B-"
+StringJoin({"2a2ba"},"a",{"b1A","Bac."},"2 ")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"2a2baab1ABac.2 "
+StringJoin({"2aBab"," . b "},{"cc ","bb1b"},"aAa")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"2aBab . b cc bb1baAa"
+StringJoin({"2b1b"},{" a","Aba"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"2b1b aAba"
+StringJoin({"A"},"","Baa",{"B2a ",""})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"ABaaB2a "
+StringJoin({"A"},{"a a."})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"Aa a."
+StringJoin({"Ba. "},".1")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"Ba. .1"
+StringJoin({"a"}," a ",{" 2a","-a"})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"a a  2a-a"
+StringJoin({"a"},{""},"b")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"ab"
+StringJoin({"a-1a","ab,"},{"22 b-"},"b,")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"a-1aab,22 b-b,"
+StringJoin({"acb1"},{"acaa."})	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"acb1acaa."
+StringJoin({"ba2"}," ")	texts in lists are joined as well, and neighbours beside something that is no text, as in the newer Symja	"ba2 "
+StringPart("",{1,1})	the places of a list are all there or the call stays, as in the newer Symja	StringPart("", List(1, 1))
+StringPart("",{3,2})	the places of a list are all there or the call stays, as in the newer Symja	StringPart("", List(3, 2))
+StringPart("",{3,4})	the places of a list are all there or the call stays, as in the newer Symja	StringPart("", List(3, 4))
+StringPart("",{4,1})	the places of a list are all there or the call stays, as in the newer Symja	StringPart("", List(4, 1))
+StringPart("",{4,2})	the places of a list are all there or the call stays, as in the newer Symja	StringPart("", List(4, 2))
+StringPart("",{4,3})	the places of a list are all there or the call stays, as in the newer Symja	StringPart("", List(4, 3))
+StringPart(",",{4,1})	the places of a list are all there or the call stays, as in the newer Symja	StringPart(",", List(4, 1))
+StringPart("-",{1,3})	the places of a list are all there or the call stays, as in the newer Symja	StringPart("-", List(1, 3))
+StringPart("a",{1,4})	the places of a list are all there or the call stays, as in the newer Symja	StringPart("a", List(1, 4))
+StringTake("",{2,-3,1})	3.2.0 has another answer than the newer Symja	StringTake("", List(2, -3, 1))
+StringTake(".A,bc",{4,0,3})	3.2.0 has another answer than the newer Symja	StringTake(".A,bc", List(4, 0, 3))
+StringTake("1a2,",{2,0,1})	3.2.0 has another answer than the newer Symja	StringTake("1a2,", List(2, 0, 1))
+LetterNumber("")	an empty text has no letters	List()
+LetterNumber("","German")	an empty text has no letters	List()
+ToCharacterCode("1ç😀")	a character above U+FFFF is one and not two	List(49, 231, 128512)
+ToCharacterCode("ж²a😀ñ")	a character above U+FFFF is one and not two	List(1078, 178, 97, 128512, 241)
+ToCharacterCode("€😀")	a character above U+FFFF is one and not two	List(8364, 128512)
+ToCharacterCode("😀")	a character above U+FFFF is one and not two	List(128512)
+FromRomanNumeral("CDDDI")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1401
+FromRomanNumeral("CDIXL")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	439
+FromRomanNumeral("CIVCC")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	294
+FromRomanNumeral("CLM")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1050
+FromRomanNumeral("DIIX")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	510
+FromRomanNumeral("DILV")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	554
+FromRomanNumeral("DMM")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1500
+FromRomanNumeral("DMX")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	510
+FromRomanNumeral("DXDL")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1040
+FromRomanNumeral("ICLLDM")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	599
+FromRomanNumeral("ILIMVX")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1053
+FromRomanNumeral("LDDCV")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1055
+FromRomanNumeral("LMIXVV")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	969
+FromRomanNumeral("LVIC")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	154
+FromRomanNumeral("MIILXL")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1090
+FromRomanNumeral("MVCVX")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1100
+FromRomanNumeral("VID")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	504
+FromRomanNumeral("VLL")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	95
+FromRomanNumeral("VMDVDI")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1991
+FromRomanNumeral("VXDDCD")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1385
+FromRomanNumeral("XCC")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	190
+FromRomanNumeral("XCCC")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	290
+FromRomanNumeral("XICC")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	209
+FromRomanNumeral("XMCMC")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	1990
+FromRomanNumeral("XMV")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	995
+FromRomanNumeral("XVC")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	105
+FromRomanNumeral("XVD")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	505
+FromRomanNumeral("XXC")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	100
+FromRomanNumeral("XXCV")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	105
+FromRomanNumeral("XXLIV")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	54
+FromRomanNumeral("XXXDIV")	3.2.0 leaves FromRomanNumeral as it is there, and the newer Symja does not	514
+RomanNumeral(4139)	3.2.0 leaves RomanNumeral as it is there, and the newer Symja does not	"MMMMCXXXIX"
+RomanNumeral(4158)	3.2.0 leaves RomanNumeral as it is there, and the newer Symja does not	"MMMMCLVIII"
+RomanNumeral(4183)	3.2.0 leaves RomanNumeral as it is there, and the newer Symja does not	"MMMMCLXXXIII"

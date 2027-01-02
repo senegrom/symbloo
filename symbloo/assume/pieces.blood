@@ -1,0 +1,335 @@
+/// Functions with cases: `Piecewise` itself, what has such cases written with it (`PiecewiseExpand`), and several of them as one. Then those that go with them: `UnitBox`, `UnitTriangle`, `Ramp`, `RealAbs`, `Unitize`, and waves.
+// Which cases each function has, and in which order they are told, follows PiecewiseFunctions.java, PiecewiseUtil.java and PiecewiseFold.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// The values of a `Piecewise` with their conditions, and what it is elsewhere. Nothing if it is not written as `Piecewise({{value, condition}, ..}, rest)`.
+fn Kernel.rows_of(k: Kernel, t: Term) -> Option<(Vec<(Term, Term)>, Term)> {
+    let args = k.args(t)
+    if k.what(t) != PIECEWISE || args.is_empty() || args.len() > 2 || k.what(args[0]) != LIST || !k.parts_of(args[0]).all({ r => k.what(r) == LIST && k.len(r) == 2 }) { return .None }
+    .Some(([(k.arg(r, 0), k.arg(r, 1)) for r in k.args(args[0])], if args.len() > 1 { args[1] } else { ZERO }))
+}
+/// A `Piecewise` of these rows, or the rest if there are none.
+fn Kernel.cases_of(mut k: Kernel, rows: [(Term, Term)], rest: Term) -> Term { if rows.is_empty() { rest } else { let all = [k.make(LIST, [r.0, r.1]) for r in rows]; k.make(PIECEWISE, [k.make(LIST, all), rest]) } }
+fn Kernel.piece(mut k: Kernel, value: Term, when: Term, rest: Term) -> Term { k.cases_of([(value, when)], rest) }
+/// `Piecewise` without the rows whose condition is false, and with the first one whose condition is true for the rest. Neighbours with the same value are one. Nothing if it is not written as it should be, or if nothing changes.
+fn Kernel.piecewise(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.len(t) > 0 && k.what(k.arg(t, 0)) != LIST { let args = k.args(t); args[0] = k.evaluate(args[0])?; return if k.what(args[0]) == LIST { .Some(k.make(PIECEWISE, args)) } else { .None } }
+    let (.Some((all, rest)), rows) = (k.rows_of(t), Vec.new<(Term, Term)>()) else { k.say("Piecewise: ${k.shown(if k.len(t) > 0 { k.arg(t, 0) } else { t })} is no list of pairs."); return .None }
+    for (given, when) in all {
+        let w = k.evaluate(when)?
+        if w == Term.of(FALSE) { continue }
+        if w == Term.of(TRUE) { rest = given; break }
+        let (value, n) = (k.evaluate(given)?, rows.len())
+        if n > 0 && rows[n - 1].0 == value { rows[n - 1] = (value, k.evaluate(k.make(OR, [rows[n - 1].1, w]))?) } else { rows.push((value, w)) }
+    }
+    rest = k.evaluate(rest)?
+    while !rows.is_empty() && rows[rows.len() - 1].0 == rest { rows.truncate(rows.len() - 1) }
+    let u = k.cases_of(rows, rest)
+    if u == t { .None } else { .Some(u) }
+}
+
+/// A call as `Piecewise`. The size and the sign of something complex have no such cases, so for these `x` has to be real by what is known, unless everything is taken for `real`.
+fn Kernel.in_cases(mut k: Kernel, t: Term, f: Facts, real: bool) -> Option<Term> fails { GivenUp } {
+    let (a, n) = (k.args(t), k.len(t))
+    if n == 0 { return .None }
+    let (x, minus) = (a[0], k.make(TIMES, [MINUS_ONE, a[0]]))
+    let (below, above) = (k.make(LESS, [x, ZERO]), k.make(GREATER, [x, ZERO]))
+    match k.what(t) {
+        ABS | SIGN | ARG | REAL_ABS | REAL_SIGN if n == 1 => {
+            if !real && k.what(t) != REAL_ABS && k.what(t) != REAL_SIGN && k.reach_of(x, f)? is .None { return .None }
+            .Some(match k.what(t) { ABS | REAL_ABS => k.piece(minus, below, x), ARG => k.piece(Term.of(PI), below, ZERO), _ => k.cases_of([(MINUS_ONE, below), (ONE, above)], ZERO) })
+        }
+        BOOLE if n == 1 => .Some(k.piece(ONE, x, ZERO))
+        UNITIZE if n == 1 => .Some(k.piece(ONE, k.make(UNEQUAL, [x, ZERO]), ZERO))
+        UNITIZE if n == 2 => .Some(k.piece(ONE, k.make(LESS_EQUAL, [k.difference(a[1], k.make(ABS, [x]))?, ZERO]), ZERO))
+        CLIP if n <= 3 => {
+            // The ends, and the values beyond them.
+            let usual = k.make(LIST, [MINUS_ONE, ONE])
+            let ends = if n > 1 { a[1] } else { usual }
+            let values = if n > 2 { a[2] } else { ends }
+            if k.what(ends) != LIST || k.len(ends) != 2 || k.what(values) != LIST || k.len(values) != 2 { return .None }
+            .Some(k.cases_of([(k.arg(values, 0), k.make(LESS, [x, k.arg(ends, 0)])), (k.arg(values, 1), k.make(GREATER, [x, k.arg(ends, 1)]))], x))
+        }
+        IF if n == 2 || n == 3 => .Some(k.piece(a[1], x, if n == 3 { a[2] } else { ZERO }))
+        WHICH if n % 2 == 0 => .Some(k.cases_of([(a[2 * i + 1], a[2 * i]) for i in 0..n / 2], ZERO))
+        RAMP if n == 1 => .Some(k.piece(x, k.make(GREATER_EQUAL, [x, ZERO]), ZERO))
+        UNIT_STEP => .Some(k.piece(ONE, k.make(AND, [k.make(GREATER_EQUAL, [b, ZERO]) for b in a]), ZERO))
+        UNIT_BOX | UNIT_TRIANGLE => {
+            let end = if k.what(t) == UNIT_BOX { HALF } else { ONE }
+            let value = if k.what(t) == UNIT_BOX { ONE } else { k.make(TIMES, [k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, k.make(ABS, [b])])]) for b in a]) }
+            .Some(k.piece(value, k.make(AND, [k.make(LESS_EQUAL, [k.negated(end)?, b, end]) for b in a]), ZERO))
+        }
+        DISCRETE_DELTA => .Some(k.piece(ONE, k.make(AND, [k.make(EQUAL, [b, ZERO]) for b in a]), ZERO))
+        KRONECKER_DELTA => .Some(k.piece(ONE, if n == 1 { k.make(EQUAL, [x, ZERO]) } else { k.make(AND, [k.make(EQUAL, [k.difference(a[i], a[i + 1])?, ZERO]) for i in 0..n - 1]) }, ZERO))
+        MAX | MIN if n > 1 => {
+            let (rows, most) = (Vec.new<(Term, Term)>(), k.what(t) == MAX)
+            for i in 0..n - 1 {
+                let all: Vec<Term> = []
+                for j in 0..i { all.push(k.make(if most { LESS } else { GREATER }, [k.difference(a[j], a[i])?, ZERO])) }
+                for j in i + 1..n { all.push(k.make(if most { GREATER_EQUAL } else { LESS_EQUAL }, [k.difference(a[i], a[j])?, ZERO])) }
+                rows.push((a[i], k.joined_by(AND, all)))
+            }
+            .Some(k.cases_of(rows, a[n - 1]))
+        }
+        PLUS | TIMES | POWER => if k.along_line_in_cases(t)? is .Some(u) { .Some(u) } else { k.cases_outside(t) }
+        _ => .None
+    }
+}
+/// Of a sum, a product or a power with cases in it the cases of all together: for each row of the first one each row of the next, in order, so that the first condition that holds is the right one for both.
+fn Kernel.cases_outside(mut k: Kernel, t: Term) -> Option<Term> {
+    let args = k.args(t)
+    let i = args.find_index({ a => k.rows_of(a) is .Some(_) })?
+    let (rows, rest) = k.rows_of(args[i])?
+    let all: Vec<(Term, Term)> = []
+    for (value, when) in rows { args[i] = value; all.push((k.apply(k.head(t), args), when)) }
+    args[i] = rest
+    .Some(k.cases_of(all, k.apply(k.head(t), args)))
+}
+/// Rows whose value has cases itself: `{value, a && b}` for `{{value, b}}` under `a`.
+fn Kernel.without_inner_cases(mut k: Kernel, t: Term) -> Option<Term> {
+    let (rows, rest) = k.rows_of(t)?
+    let (all, changed): (Vec<(Term, Term)>, bool) = ([], false)
+    for (value, when) in rows {
+        let .Some((inner, other)) = k.rows_of(value) else { all.push((value, when)); continue }
+        for (v, w) in inner { all.push((v, k.make(AND, [when, w]))) }
+        all.push((other, when))
+        changed = true
+    }
+    if k.rows_of(rest) is .Some((inner, other)) { for r in inner { all.push(r) }; rest = other; changed = true }
+    if changed && all.len() < 200 { .Some(k.cases_of(all, rest)) } else { .None }
+}
+
+/// `PiecewiseExpand`: everything that has cases as one `Piecewise`.
+fn Kernel.piecewise_expanded(mut k: Kernel, t: Term, f: Facts, real: bool) -> Term fails { GivenUp } {
+    let now = t
+    for _ in 0..8u64 {
+        let u = k.each_in_cases(now, f, real)?
+        let next = k.with_possible_cases(if f.is_empty() { u } else { k.with_known(u, f)? }, f)?
+        if next == now { break }
+        now = next
+    }
+    now
+}
+/// Cases with several letters in their conditions without those that cannot be, and without those that say the same as the rest does: `Max(u, v)+Min(u, v)` is `u+v` in each of them.
+fn Kernel.with_possible_cases(mut k: Kernel, t: Term, f: Facts) -> Term fails { GivenUp } {
+    let .Some((rows, rest)) = k.rows_of(t) else { return t }
+    let (all, before): (Vec<(Term, Term)>, Vec<Term>) = ([], [])
+    if rows.len() > 12 || k.all_unknowns(k.joined_by(OR, [r.1 for r in rows]))?.len() < 2 { return t }
+    for i in 0..rows.len() + 1 {
+        let own: Vec<Term> = [b for b in before]
+        if i < rows.len() { own.push(rows[i].1); before.push(k.evaluate(k.make(NOT, [rows[i].1]))?) }
+        let known = f.clone()
+        k.add_fact(k.make(AND, own), mut known)?
+        k.combine_facts(mut known)?
+        if i == rows.len() { if known.impossible && !all.is_empty() { rest = all[all.len() - 1].0; all.truncate(all.len() - 1) }; break }
+        if !known.impossible { all.push((k.with_known(rows[i].0, known)?, rows[i].1)) }
+    }
+    // From the last one on, where the rest comes to the same.
+    while !all.is_empty() {
+        let (value, when) = all[all.len() - 1]
+        let (gap, known) = (k.difference(value, rest)?, k.with_fact(f, when)?)
+        if gap != ZERO && k.is_zero(k.with_known(gap, known)?)? != .Yes && !(k.reach_of(gap, known)? is .Some(r) && r.point() is .Some(q) && q.is_zero()) { break }
+        all.truncate(all.len() - 1)
+    }
+    k.evaluate(k.cases_of(all, rest))?
+}
+/// Every part in cases, those furthest inside first.
+fn Kernel.each_in_cases(mut k: Kernel, t: Term, f: Facts, real: bool) -> Term fails { GivenUp } {
+    k.count_step()?
+    if !k.is_applied(t) || k.notes[t.at.to_u64()].numeric || k.what(t) == PIECEWISE && k.without_inner_cases(t) is .None && !k.parts_of(k.arg(t, 0)).any({ r => k.has_cases(r) }) { return t }
+    if !k.can_look_inside(t, f) { return t }
+    k.go_down()?
+    let args = k.args(t)
+    for i in 0..args.len() { args[i] = k.each_in_cases(args[i], f, real)? }
+    k.work.depth -= 1
+    let u = k.evaluate(k.apply(k.head(t), args))?
+    let v = if k.what(u) != PIECEWISE { k.in_cases(u, f, real)? } else if k.along_line_in_cases(u)? is .Some(w) { Option.Some(w) } else { k.without_inner_cases(u) }
+    if v is .Some(w) { k.evaluate(w)? } else { u }
+}
+/// Whether something in it has cases, but for the size and the sign, which have some only for real numbers.
+fn Kernel.has_cases(k: Kernel, t: Term) -> bool {
+    match k.what(t) { PIECEWISE | REAL_ABS | REAL_SIGN | BOOLE | UNITIZE | CLIP | RAMP | UNIT_STEP | UNIT_BOX | UNIT_TRIANGLE | DISCRETE_DELTA | KRONECKER_DELTA | MAX | MIN => true, _ => k.parts_of(t).any({ a => k.has_cases(a) }) }
+}
+
+/// What stands in something that has cases: the values and conditions of a `Piecewise`, or what a step is taken of. Nothing for anything else.
+fn Kernel.inside_cases(k: Kernel, t: Term) -> Option<Vec<Term>> {
+    if k.rows_of(t) is .Some((rows, rest)) { let all: Vec<Term> = [rest]; for r in rows { all.push(r.0); all.push(r.1) }; return .Some(all) }
+    match k.what(t) { BOOLE | RAMP | REAL_ABS | REAL_SIGN | UNITIZE | UNIT_BOX | UNIT_TRIANGLE | HEAVISIDE_PI | HEAVISIDE_LAMBDA | SQUARE_WAVE | TRIANGLE_WAVE | SAWTOOTH_WAVE => .Some(k.args(t)), _ => .None }
+}
+
+/// The first part that has cases in which one of these letters stands.
+fn Kernel.cases_within(k: Kernel, t: Term, xs: [Term]) -> Option<Term> {
+    if !xs.any({ x => k.has_part(t, x) }) { return .None }
+    if k.inside_cases(t) is .Some(_) { return .Some(t) }
+    for a in k.args(t) { if k.cases_within(a, xs) is .Some(found) { return .Some(found) } }
+    .None
+}
+
+/// Of something in which all cases are about the same letter, between numbers, one `Piecewise` with a row for each range of it. Nothing if it has no such cases, or if it is one already.
+fn Kernel.along_line_in_cases(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    if k.what(t) == PIECEWISE && k.without_inner_cases(t) is .None { return .None }
+    let (letter, ends): (Option<Term>, Vec<Term>) = (.None, [])
+    if !k.add_cases(t, mut letter, mut ends) { return .None }
+    let (.Some(x), .Some(places)) = (letter, k.places_in_order(ends)?) else { return .None }
+    let values: Vec<Term> = []
+    for i in 0..2 * places.len() + 1 { let .Some(v) = k.case_at(t, x, k.sample_of_range(places, i)?)? else { return .None }; values.push(k.evaluate(v)?) }
+    let .Some(other) = k.case_at(t, x, Term.of(NULL))? else { return .None }
+    let (rest, rows, i) = (k.evaluate(other)?, Vec.new<(Term, Term)>(), 0u64)
+    while i < values.len() {
+        let j = i
+        while j + 1 < values.len() && values[j + 1] == values[i] { j += 1 }
+        if values[i] != rest { rows.push((values[i], k.condition_of_range(x, places, i, j))) }
+        i = j + 1
+    }
+    rows.sort_by({ a, b => k.compare(a.0, b.0) })
+    .Some(k.evaluate(k.cases_of(rows, rest))?)
+}
+/// These numbers from the least to the largest, each once. Nothing if they are not all real, if their order is not known, or if there are too many.
+fn Kernel.places_in_order(mut k: Kernel, ends: [Term]) -> Option<Vec<Term>> fails { GivenUp } {
+    let places: Vec<(f64, Term)> = []
+    for e in ends { let .Some(z) = k.near(e)? else { return .None }; if !z.real { return .None }; if !places.any({ p => p.1 == e }) { places.push((z.re, e)) } }
+    places.sort_by({ a, b => a.0.cmp(b.0) })
+    for i in 1..places.len() { if k.order_of(places[i - 1].1, places[i].1)? != .Some(Ordering.Less) { return .None } }
+    if places.len() > 40 { .None } else { .Some([p.1 for p in places]) }
+}
+/// A number in the range `i` that these places make: before the first one for 0, the first one itself for 1, between that and the next one for 2, and so on.
+fn Kernel.sample_of_range(mut k: Kernel, places: [Term], i: u64) -> Term fails { GivenUp } {
+    if places.len == 0 { return ZERO }
+    k.evaluate(if i % 2 == 1 { places[i / 2] } else if i == 0 { k.make(PLUS, [places[0], MINUS_ONE]) } else if i == 2 * places.len { k.make(PLUS, [places[places.len - 1], ONE]) } else { k.make(TIMES, [HALF, k.make(PLUS, [places[i / 2 - 1], places[i / 2]])]) })?
+}
+/// That `x` lies in one of the ranges from `i` to `j`.
+fn Kernel.condition_of_range(mut k: Kernel, x: Term, places: [Term], i: u64, j: u64) -> Term {
+    let n = 2 * places.len
+    // An odd range is a number itself, and belongs to what is said.
+    let (from, to) = (if i % 2 == 1 { LESS_EQUAL } else { LESS }, if j % 2 == 1 { LESS_EQUAL } else { LESS })
+    if i == 0 && j == n { return Term.of(TRUE) }
+    if i == 0 { return k.make(to, [x, places[j / 2]]) }
+    let low = places[(i - 1) / 2]
+    if j == n { return k.make(mirrored(from), [x, low]) }
+    if i == j && i % 2 == 1 { k.make(EQUAL, [x, low]) } else if from == to { k.make(from, [low, x, places[j / 2]]) } else { k.make(INEQUALITY, [low, Term.of(from), x, Term.of(to), places[j / 2]]) }
+}
+/// Collects the letter and the numbers in the conditions of all cases. False if there is anything else in them, or if a function that is no sum, product or power stands around cases.
+fn Kernel.add_cases(k: Kernel, t: Term, mut letter: Option<Term>, mut ends: Vec<Term>) -> bool {
+    if k.rows_of(t) is .Some((rows, rest)) { return rows.all({ r => k.add_ends_of_case(r.1, mut letter, mut ends) && k.add_cases(r.0, mut letter, mut ends) }) && k.add_cases(rest, mut letter, mut ends) }
+    match k.what(t) { PLUS | TIMES | POWER => k.parts_of(t).all({ a => k.add_cases(a, mut letter, mut ends) }), _ => !k.has_part(t, Term.of(PIECEWISE)) }
+}
+fn Kernel.add_ends_of_case(k: Kernel, t: Term, mut letter: Option<Term>, mut ends: Vec<Term>) -> bool {
+    match k.what(t) {
+        AND | OR | NOT => k.parts_of(t).all({ a => k.add_ends_of_case(a, mut letter, mut ends) })
+        LESS | LESS_EQUAL | GREATER | GREATER_EQUAL | EQUAL | UNEQUAL | INEQUALITY => {
+            for i in 0..k.len(t) {
+                let a = k.arg(t, i)
+                if k.what(t) == INEQUALITY && i % 2 == 1 { continue }
+                if k.notes[a.at.to_u64()].numeric { ends.push(a) } else if (k.is_name(a) || k.what(a) == SLOT) && (letter is .None || letter == .Some(a)) { letter = .Some(a) } else { return false }
+            }
+            true
+        }
+        _ => is_truth(t)
+    }
+}
+/// `t` with that row of each `Piecewise` in it that counts where `x` is this number, or with the rest of each for `Null`.
+fn Kernel.case_at(mut k: Kernel, t: Term, x: Term, at: Term) -> Option<Term> fails { GivenUp } {
+    if k.rows_of(t) is .Some((rows, rest)) {
+        if at != Term.of(NULL) { for (value, when) in rows { let w = k.evaluate(k.fill(when, [(x, at)]))?; if w == Term.of(TRUE) { return k.case_at(value, x, at)? }; if w != Term.of(FALSE) { return .None } } }
+        return k.case_at(rest, x, at)?
+    }
+    if !k.is_applied(t) || !k.has_part(t, Term.of(PIECEWISE)) { return .Some(t) }
+    let args = k.args(t)
+    for i in 0..args.len() { let .Some(a) = k.case_at(args[i], x, at)? else { return .None }; args[i] = a }
+    .Some(k.apply(k.head(t), args))
+}
+/// `PiecewiseExpand(x)`, also with what is assumed, and with `Reals` if all letters are real.
+fn Kernel.expand_in_cases(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (options, own, real) = (k.args(t)[1..].to_vec(), Term.of(TRUE), false)
+    for o in options { if o == Term.of(REALS) || o == Term.of(COMPLEXES) { real = o == Term.of(REALS) } else if !k.is_rule(o) { own = k.both_assumed(own, o) } }
+    let f = k.facts_in(k.both_assumed(own, k.assumed_in(options, [])?))?
+    let x = k.with_known(k.arg(t, 0), f)?
+    .Some(k.piecewise_expanded(x, f, real)?)
+}
+
+/// `UnitBox`, `UnitTriangle` and the two of Heaviside: 1, or 1 less the size of `x`, near 0 and nothing farther out. Of several arguments the product. At its ends `HeavisidePi` has no value.
+fn Kernel.around_zero(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, factors, left): (u32, Vec<Term>, Vec<Term>) = (k.what(t), [], [])
+    let (box, changed) = (name == UNIT_BOX || name == HEAVISIDE_PI, false)
+    for a in k.args(t) {
+        // What is not real lies nowhere on the line.
+        let size = k.evaluate(k.make(ABS, [a]))?
+        let order: Option<Ordering> = if k.what(a) == DIRECTED_INFINITY && k.len(a) == 1 || k.is_in_domain(a, Term.of(REALS))? == .Some(true) { k.order_of(size, if box { HALF } else { ONE })? } else { .None }
+        match order {
+            .Some(.Greater) => return .Some(if k.is_decimal(a) { k.double(0.0) } else { ZERO })
+            .Some(o) if !(o is .Equal && name == HEAVISIDE_PI) => if !box { factors.push(k.make(PLUS, [ONE, k.make(TIMES, [MINUS_ONE, size])])) }
+            // They are the same on both sides of 0.
+            _ => if k.without_minus(a) is .Some(b) && order is .None { left.push(b); changed = true } else { left.push(a) }
+        }
+    }
+    if left.len() == k.len(t) && !changed { return .None }
+    if !left.is_empty() { factors.push(k.make(name, left)) }
+    .Some(k.make(TIMES, factors))
+}
+/// `Ramp(x)`, `RealAbs(x)` and `RealSign(x)`, which is `t`, for what is real and whose sign is known.
+fn Kernel.by_real_sign(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (name, x) = (k.what(t), k.arg(t, 0))
+    if name == REAL_SIGN && k.what(x) == REAL_SIGN { return .Some(x) }
+    let (.Some(s), minus) = (if k.sign_or_way(x)? is .Some(s) { Option.Some(s) } else { k.least_sign(x)? }, k.negated(x)?) else { return if name != REAL_SIGN && k.least_sign(k.negated(x)?)? is .Some(_) { .Some(if name == RAMP { ZERO } else { k.negated(x)? }) } else { .None } }
+    // A 0 here is a number that is not below 0, and for `RealSign` only the number 0 is clear.
+    if name == REAL_SIGN { return if s != 0 || k.notes[x.at.to_u64()].numeric { .Some(k.whole(s)) } else { .None } }
+    .Some(if s >= 0 { x } else if name == RAMP { ZERO } else { minus })
+}
+/// `Unitize(x)`: 0 for what is 0, and 1 for any other number, or with a second argument for one whose size is at least that.
+fn Kernel.unitized(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let x = k.arg(t, 0)
+    if k.len(t) == 2 {
+        let size = k.evaluate(k.make(ABS, [x]))?
+        return if k.order_of(size, k.arg(t, 1))? is .Some(o) { .Some(if o is .Less { ZERO } else { ONE }) } else { .None }
+    }
+    if k.what(x) == DIRECTED_INFINITY { return .Some(ONE) }
+    if k.number_of(x) is .Some(n) { return .Some(if n.is_zero() { ZERO } else { ONE }) }
+    if !k.notes[x.at.to_u64()].numeric { .None } else { match k.is_zero(x)? { .No => .Some(ONE), .Yes => .Some(ZERO), _ => .None } }
+}
+/// `SquareWave(x)`, `TriangleWave(x)` and `SawtoothWave(x)`, which begin anew after each whole number, also between two other numbers, as in `SquareWave({0, 5}, x)`.
+fn Kernel.wave(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (x, n) = (k.arg(t, k.len(t) - 1), k.len(t))
+    if k.what(x) == LIST { let all = k.args(x); let parts: Vec<Term> = []; for a in all { let args = k.args(t); args[n - 1] = a; parts.push(k.make(k.what(t), args)) }; return .Some(k.make(LIST, parts)) }
+    if k.is_real_constant(x)? { k.in_known_steps(t, k.args(t)) } else { .None }
+}
+/// A call of one of the functions of this part, with these arguments, in terms of `Abs`, `Max`, `UnitStep` and `Floor`, which are known everywhere. Nothing for any other.
+fn Kernel.in_known_steps(mut k: Kernel, t: Term, a: [Term]) -> Option<Term> {
+    if a.len == 0 { return .None }
+    let (name, x) = (k.what(t), a[a.len - 1])
+    let (wave, low) = match name {
+        REAL_ABS => return .Some(k.make(ABS, a))
+        REAL_SIGN => return .Some(k.make(SIGN, a))
+        RAMP => return .Some(k.make(MAX, [ZERO, x]))
+        UNITIZE if a.len == 1 => return .Some(k.piece(ONE, k.make(UNEQUAL, [x, ZERO]), ZERO))
+        UNIT_BOX | HEAVISIDE_PI | UNIT_TRIANGLE | HEAVISIDE_LAMBDA => {
+            let all: Vec<Term> = []
+            for b in a { let inside = k.make(TIMES, [MINUS_ONE, k.make(ABS, [b])]); all.push(if name == UNIT_BOX || name == HEAVISIDE_PI { k.make(UNIT_STEP, [k.make(PLUS, [HALF, inside])]) } else { k.make(MAX, [ZERO, k.make(PLUS, [ONE, inside])]) }) }
+            return .Some(k.make(TIMES, all))
+        }
+        SAWTOOTH_WAVE => (k.make(PLUS, [x, k.make(TIMES, [MINUS_ONE, k.make(FLOOR, [x])])]), ZERO)
+        // 1 if twice `x` is rounded down to an even number, and -1 otherwise
+        SQUARE_WAVE => (k.make(PLUS, [ONE, k.make(TIMES, [k.whole(-2), k.make(FLOOR, [k.make(TIMES, [TWO, x])])]), k.make(TIMES, [k.whole(4), k.make(FLOOR, [x])])]), MINUS_ONE)
+        TRIANGLE_WAVE => {
+            let quarter = k.fraction(Fraction.small(1, 4))
+            let after = k.make(PLUS, [x, k.fraction(Fraction.small(-1, 4)), k.make(TIMES, [MINUS_ONE, k.make(FLOOR, [k.make(PLUS, [x, quarter])])])])
+            (k.make(PLUS, [ONE, k.make(TIMES, [k.whole(-4), k.make(ABS, [after])])]), MINUS_ONE)
+        }
+        _ => return .None
+    }
+    if a.len == 1 { return .Some(wave) }
+    if k.what(a[0]) != LIST || k.len(a[0]) != 2 { return .None }
+    // From its own two ends, `low` and 1, to the others.
+    let (from, to) = (k.arg(a[0], 0), k.arg(a[0], 1))
+    let part = if low == ZERO { wave } else { k.make(TIMES, [HALF, k.make(PLUS, [ONE, wave])]) }
+    .Some(k.make(PLUS, [from, k.make(TIMES, [k.make(PLUS, [to, k.make(TIMES, [MINUS_ONE, from])]), part])]))
+}
+/// `DiracComb(x)`: 0 but at whole numbers.
+fn Kernel.comb(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, changed) = (k.args(t), false)
+    for i in 0..args.len() {
+        if k.notes[args[i].at.to_u64()].numeric && k.is_real_constant(args[i])? && k.lies_in(args[i], Term.of(INTEGERS), Facts {})? == .Some(false) { return .Some(ZERO) }
+        if k.without_minus(args[i]) is .Some(b) { args[i] = b; changed = true }
+    }
+    if args.len() > 1 && args.any({ a => k.notes[a.at.to_u64()].numeric }) { return .Some(k.make(TIMES, [k.make(DIRAC_COMB, [a]) for a in args])) }
+    if changed { .Some(k.make(DIRAC_COMB, args)) } else { .None }
+}

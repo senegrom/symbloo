@@ -1,0 +1,1198 @@
+Eigenvalues(N({{2,1},{5,3}},30))	{4.79128784747792000329402359686,0.208712152522079996705976403136}
+Eigenvectors(N({{2,1},{5,3}},30))	{{0.337266922622410974051775326415,0.941409062472211730480820671676},{-0.487444739694829407735427173137,0.87315383853238599841528583186}}
+
+v=Eigenvalues(N({{1,2,0},{-3,4,1},{1,-1,2}},30));v[[1]]===Conjugate(v[[2]])	True
+
+Eigenvalues(N({{1,I},{2,3-I}},25))	{3,1+I*(-1)}
+
+Eigenvalues(N({{4,2*I,0},{-2*I,1,3},{0,3,-5}},30))	{-6.30179780072571479421440970038,5.20406921942467555116884370265,1.09772858130103924304556599773}
+u=Eigenvectors(N({{1,1,1},{1,1,1},{1,1,1}},30));Max(Abs(u.Transpose(u)-IdentityMatrix(3)))<10^-28	True
+
+Eigenvalues(N({{2,-1,0},{1,2,1},{0,1,2}},30))	{2,2,2}
+
+Eigenvalues(N({{1,1,1},{-1,-1,-1},{0,0,0}},30))	{0,0,0}
+Eigenvalues({{N(1/3,30),N(1/7,30)},{N(2/3,30),N(2/7,30)}})	{0.619047619047619047619047619048,0}
+
+Max(Abs(Eigenvalues(N({{10^40,1},{1,1}},30))/{10^40,1}-1))<10^-29	True
+Precision(Eigenvalues({{N(2/3,25),1},{N(1/7,40),3}}))	25
+
+Eigenvalues(N({{2,1},{5,3}},20),1)	{4.7912878474779200033}
+Eigenvalues(N({{2,1},{5,3}},20),-1)	{0.20871215252207999671}
+Eigenvectors(N({{2,1},{5,3}},20),{2})	{{-0.48744473969482940774,0.87315383853238599842}}
+
+Eigenvalues({{N(1/3,30),2.5},{3,4}})	{5.462286655547532,-1.1289533222141983}
+{Max(Abs(Eigenvalues({{1.5,2+I},{3,4}})-Eigenvalues({{3/2,2+I},{3,4}})))<10^-12,N(1/3,20)}	{True,0.33333333333333333333}
+
+MatrixRank/@{Eigenvectors(N({{1,2,1,0},{2,1,0,0},{0,0,1,2},{0,0,2,1}},25)),Eigenvectors(N({{1,2,0,0},{2,1,0,0},{0,0,1,2},{0,0,2,1}},25))}	{2,4}
+
+Eigenvalues({{N(1/3,30),Pi},{1,2}})	{3.12524704490858035310322239837,-0.791913711575247019769889065038}
+Precision(Eigenvalues({{N(1/3,20),Sqrt(2)},{I*E,2}}))	20
+Eigenvalues({{N(1/3,30),a},{1,2}})	Eigenvalues({{0.333333333333333333333333333333,a}, {1,2}})
+
+InputForm(3.0`20+7.0`12*I)	3`20+I*7`12
+InputForm((3.0`20+7.0`12*I)+(1.0`15+2.0`18*I))	4`15.602+I*9`12.1091
+InputForm((3.0`20+4.0`20*I)*(2.0`20-1.0`20*I))	1`19.699*^1+I*5`19.3565
+InputForm((3.0`20+4.0`20*I)^2)	-7`19.0969+I*2.4`19.699*^1
+InputForm((3.0`20+4.0`20*I)^(-3))	-7.488`18.8584*^-3+I*(-2.816`18.69*^-3)
+InputForm((3.0`20+4.0`20*I)^(3/2))	2`19.0223+I*1.1`19.7514*^1
+InputForm(1/(3.0`20+4.0`25*I))	1.2`19.7645*^-1+I*(-1.6`20.1427*^-1)
+InputForm((3.0`20+4.0`25*I)/(2.0`20+1.0`15*I))	2`15.0969+I*1`14.8297
+InputForm((2.0`20+1.0`20*I)^(1.5`20+0.5`15*I))	1.20798892052047`14.9922+I*2.36072672858431`15.3588
+InputForm(Sqrt(-5.0`20))	I*2.2360679774997896964`20.301
+InputForm(Precision(3.0`20+7.0`12*I))	12.036615956767212`
+InputForm((4.0`20+4.0`20*I)^2)	0``18.1938+I*3.2`19.699*^1
+InputForm((4.0`20+4.0`20*I)^4)	-1.024`19.0969*^3
+
+InputForm(Conjugate(6.0`20+8.0`25*I))	6`20+I*(-8`25)
+InputForm(Re(6.0`20+8.0`25*I))	6`20
+InputForm(Im(6.0`20+8.0`25*I))	8`25
+InputForm(Abs(6.0`20+8.0`25*I))	1`20.4437*^1
+InputForm(Arg(6.0`20+8.0`25*I))	9.2729521800161223243`20.286*^-1
+InputForm(Re(6.0`20*I))	0
+InputForm(Im(6.0`20))	0
+InputForm(Arg(6.0`20))	0
+InputForm(Arg(-6.0`20))	3.1415926535897932385`20
+
+InputForm(Exp(1.5`20+0.5`15*I))	3.933052175943362`15.5636+I*2.1486361964034`15.0385
+InputForm(Log(6.0`20+8.0`25*I))	2.30258509299404568402`20.7346+I*9.2729521800161223243`20.3396*^-1
+InputForm(Log(2, 6.0`20+8.0`25*I))	3.32192809488736234787`20.7346+I*1.3378042124509761964`20.3396
+InputForm(Sin(1.5`20+0.5`15*I))	1.1248012470579227`15.6363+I*3.68608237128045`14.9657*^-2
+InputForm(Cosh(1.5`20+0.5`15*I))	2.064433656760715`15.5636+I*1.0208309495977`15.0385
+InputForm(ArcTan(1.5`20+0.5`15*I))	1.0172219678978514`16.1835+I*1.4694666622553`15.0422*^-1
+InputForm(Tan(1.5`20+0.5`15*I))	2.55149221813652`14.6726*^-1+I*2.124799127743`15.0906
+
+InputForm(Log(-6.0`20))	1.7917594692280550008`20.2533+I*3.141592653589793238462643383279502884`36.7528
+InputForm(ArcSin(3.5`20))	1.57079632679489661923132169163975144`36.4332+I*(-1.92484730023841379`20.2659)
+InputForm(ArcCos(-3.5`20))	3.141592653589793238462643383279502884`36.7343+I*(-1.92484730023841379`20.2659)
+InputForm(ArcTanh(3.5`20))	2.9389333245105950409`19.9753*^-1+I*(-1.570796326794896619231321691639751442`36.9588)
+InputForm(ArcCosh(0.4`20))	I*1.1592794807274085998`20.4243
+InputForm((-6.0`20)^(1/3))	9.0856029641606982945`20.4771*^-1+I*1.5736725951324722783`20.4771
+InputForm((-6.0`20)^3.0`20)	-2.16`19.077*^2
+
+InputForm(Cos(10^(-9)*1.0`20+10^(-8)*1.0`20*I))	1.00000000000000004950000000000000039`35.9957+I*(-1.0000000000000000165`19.699*^-17)
+InputForm(Sqrt(5.0`20+3*10^(-13)*1.0`20*I))	2.2360679774997896964`20.301+I*6.7082039324993690892`19.8239*^-14
+InputForm((5.0`20+3*10^(-13)*1.0`20*I)^(1/3))	1.7099759466766969894`20.4771+I*3.4199518933533939787`19.7782*^-14
+InputForm(ArcCosh(10^(-9)*1.0`20+10^(-8)*1.0`20*I))	9.9999999999999998383`20*^-9+I*1.5707963257948966192313217415`29.1961
+InputForm(ArcSin(-5.0`45))	-1.570796326794896619231321691639751442098584699687552910487472`61.4429+I*2.29243166956117768780078731134801543162186824`45.3514
+
+InputForm(Exp(N(1/3+I*3^190,30)))	Indeterminate
+InputForm(Exp(N(I*10^50,40)))	0``0
+InputForm(N(Exp(1/3+I*3^190),20))	1.0819055571290933953`20.0399+I*8.8159764434114834133`19.951*^-1
+
+InputForm(ArcSin(1.0`25))	1.570796326794896619231322`25.1961
+InputForm(ArcSin(-1.0`25))	-1.570796326794896619231322`25.1961
+InputForm(ArcCos(1.0`25))	0``12.3495
+InputForm(ArcCos(-1.0`25))	3.14159265359`12.8466
+InputForm(ArcSec(-1.0`25))	3.14159265359`12.8466
+InputForm(ArcCsc(1.0`25))	1.570796326794896619231322`25.1961
+InputForm(ArcCosh(1.0`25))	0``12.3495
+InputForm(ArcCosh(-1.0`25))	I*3.14159265359`12.8466
+
+InputForm(Sqrt(11)*2.5`30)	8.29156197588849962278733184168`30
+InputForm(Sqrt(11)*(2.5`30+1.5`30*I))	8.29156197588849962278733184168`30+I*4.97493718553309977367239910501`30
+InputForm(Pi*(2.5`30+1.5`30*I))	7.8539816339744830961566084582`30+I*4.71238898038468985769396507492`30
+InputForm(Sin(2)*2.5`30)	2.27324356706420423849004966478`30
+
+InputForm(N(5+12*I,20))	5`19.7355+I*1.2`20.1158*^1
+InputForm(N(10^25+I,20))	1`20.1505*^25
+InputForm(N(1.5+3.5*I,40))	1.5` + 3.5`*I
+InputForm(N(ArcSin(3.0),40))	1.5707963267948966` - 1.762747174039086`*I
+InputForm(SetPrecision(5+12*I,20))	5`19.7355+I*1.2`20.1158*^1
+InputForm(SetPrecision(E^(3*I),10))	-9.899924966`10.3689*^-1+I*1.41120008`8.67684*^-1
+InputForm(SetPrecision(z^(2+3*I),10))	z^(2 + 3*I)
+InputForm(SetPrecision(2.5+3.5*I,20))	2.5`19.9149+I*3.5`20.061
+
+InputForm(N((5/13+12*I/13)^200,30))	-9.13737100022239053758895875538`30.1113*^-1+I*4.06305934048407300667637953693`29.7594*^-1
+InputForm((5.0`30/13+12*I/13)^(10^12))	9.9997233730446813`17.415*^-1+I*(-7.43805255688705`15.2864*^-3)
+InputForm((1.0`20+2*I)^(10^13))	6.228579`7.04932*^3494850021679+I*(-1.074206`7.28613*^3494850021680)
+
+InputForm((Exp(3*10^(-25))-1)*2.0`30)	6`5.47712*^-25
+InputForm((Exp(10^(-40))-1)*2.0`30)	0``29.699
+InputForm(2.0`30*(Sqrt(10^40+1)-10^20)+1)	1`9.69897
+InputForm(2.0`40+10^20-Sqrt(10^40+10^12))	1.999999995`20.301
+InputForm(2.0`30*Sin(10^20/7))	1.431091078`10.8555
+InputForm(2.0`30*(Exp(I*3*10^(-25))-1))	0``29.699+I*6`6*^-25
+InputForm(2.0`30*(Sqrt(5)+1/3))	5.13880262166624605948501400413`30
+
+InputForm(Sin(3.0`20*10^30+I))	0``-0.188389
+InputForm(Cos(3.0`20*10^30+2*I))	0``-0.575441
+InputForm(Tan(3.0`20*10^30+2*I))	0``1.42812+I*1`1.42812
+InputForm(Cot(3.0`20*10^30-2*I))	0``1.42812+I*1`1.42812
+InputForm(Sec(3.0`20*10^30+2*I))	0``0.559531
+InputForm(Csc(3.0`20*10^30+2*I))	0``0.559531
+InputForm(Csc(3.0`20*10^30+1.0`0.5*10^(-1)*I))	0``-1.16475
+InputForm(Csc(3.0`20*10^30+0``1*I))	ComplexInfinity
+InputForm(Sinh(1.0`20+3.0`20*10^30*I))	0``-0.188389
+InputForm(Cosh(1.0`20+3.0`20*10^30*I))	0``-0.188389
+InputForm(Tanh(2.0`20+3.0`20*10^30*I))	1`1.42812
+InputForm(Coth(-2.0`20+3.0`20*10^30*I))	-1`1.42812
+InputForm(Sech(2.0`20+3.0`20*10^30*I))	0``0.559531
+InputForm(Csch(2.0`20+3.0`20*10^30*I))	0``0.559531
+
+InputForm(Exp(10.0`1+I))	0``-4.26798
+InputForm(Exp(2.0`20+10.0`1.5*I))	-6`0.673947+I*(-4`0.309672)
+InputForm(Exp(N(2000+I*10^50,40)))	0``-3070930000
+InputForm(Exp(1.0`20*10^20+I*10^30*1.0`20))	Overflow()
+
+InputForm(ArcTan(1.6`2+44444444.0`2*I))	1.5707963267948958`16.8105+I*2.3`2*^-8
+InputForm(ArcCosh(2.0`2*10^(-3)+5.0`2*10^(-9)*I))	5`2*^-9+I*1.5688`4.89454
+InputForm(ArcTan(2.0`1+3.0`1*I))	1.4`1.70986+I*2`1.00779*^-1
+InputForm(ArcSin(10^18*1.0`20+7.0`20*I)-Pi/2)	-7`19.1007*^-18+I*4.213967885445276762174`21.6247*^1
+InputForm(Re(ArcSin(10^15*1.0`20+7.0`20*I)-Pi/2))	-7`19.699*^-15
+
+InputForm((N(E,20)-N(E,20))*I)	0``19.2647
+InputForm(3+(N(E,20)-N(E,20))*I)	3`19.7418
+InputForm(Arg(-2.0`20+0``5*I))	3.1416`5.30103
+InputForm(1/(0``5+2.0`20*10^(-10)*I))	ComplexInfinity
+x=N(E,20)-N(E,20);Arg(x+N(10^(-30),20)*I)	Indeterminate
+
+InputForm(Arg(2*10^(-25)*1.0`20+3.0`20*I))	1.57079632679489661923132162497308477543191803`45.0712
+InputForm(Arg(3.0`20+2*10^(-25)*1.0`20*I))	6.6666666666666666667`19.699*^-26
+InputForm(Sign(5.0`20+12.0`3*I))	3.85`3.06952*^-1+I*9.23`2.73234*^-1
+InputForm(Sign(1.0`30+2.0`30*I))	4.47213595499957939281834733746`29.699*^-1+I*8.94427190999915878563669467493`29.699*^-1
+InputForm(Sign(10^(-30)*(1.0`30+2.0`30*I)))	4.47213595499957939281834733746`29.699*^-1+I*8.94427190999915878563669467492`29.699*^-1
+
+InputForm(6.0`18+5*I)	6`18+I*5
+InputForm(-4+6.0`18*I)	-4+I*6`18
+InputForm((6.0`18+5*I)-7*I)	6`18+I*(-2)
+{Im(6.0`18+5*I),Precision(Im(6.0`18+5*I))}	{5,Infinity}
+InputForm(6.0`18+I/4)	6`18+I*2.5`18*^-1
+
+N(y^(2/3-I),20)	y^(2/3-I)
+N(y^(2+3*I))	y^(2+I*3)
+N((y+1/4)^(1/2+I))	(0.25+y)^(1/2+I)
+InputForm(N(2^(1/4-I),20))	9.1478437463891200796`20.0366*^-1+I*(-7.598572960033941333`19.956*^-1)
+
+InputForm(N(Im((7+2*10^-13*I)^(1/3)),20))	1.8218392216879896202`20*^-14
+InputForm(N(ReIm((7+2*10^-13*I)^(1/3)),20))	{1.9129311827723891012`20,1.8218392216879896202`20*^-14}
+InputForm(N(Im(ArcTan(4*10^7+5*I)),20))	3.1249999999999492188`20*^-15
+InputForm(N(Im((7+2*10^-35*I)^(1/3)),20))	1.8218392216879896202`20*^-36
+N(Pi,20);Im(Log(7+2*10^-35*I))	Im(Log(7+I*1/50000000000000000000000000000000000))
+InputForm({N(Re(Sqrt(-7)),20),N(Im((-7)^(1/3)*(-1)^(2/3)),20)})	{0,0}
+
+N(Pi,30);{Element(Im(Sqrt(Pi+I)),Reals),NotElement(Im(Sqrt(Pi+I)),Reals)}	{True,False}
+N(Pi,30);RealDigits(Im(Sqrt(Pi+I)))	{{2,7,8,6,7,1,5,4,1,3,2,2,2,3,6,4,9,1,0,3,2,8,9,0,4,7,7,9,8},0}
+N(Pi,30);Log(-Im(Sqrt(Pi+I)))	I*Pi+Log(Im(Sqrt(I+Pi)))
+N(Element(Zeta(1/2+I)*Zeta(1/2-I),Reals),30)	True
+N(Pi,20);{Element((7+2*10^-35*I)^(1/3),Reals),Element((7+2*10^-100*I)^(1/3),Reals)}	{False,False}
+
+InputForm(N(Im((7+2*10^-13*(1+10^-18)*I)^(1/3))-Im((7+2*10^-13*I)^(1/3)),12))	1.82183922169`12*^-32
+InputForm(N(Cos(Sqrt(10^26+3)-10^13+1)-Cos(Sqrt(10^26+3+10^-18)-10^13+1),15))	4.20735492403989`15*^-32
+
+N(Catalan,50)	0.91596559417721901505460351493238411077414937428167
+N(Zeta(9),40)	1.002008392826082214417852769232412060486
+N(Zeta(3)-1,60)	0.202056903159594285399738161511449990764986292340498881792272
+
+N(Catalan,250);N(Zeta(3),250);N(PolyLog(2,2/7),250);True	True
+
+{Catalan>915965594177/1000000000000,Catalan==915965594177/1000000000000}	{True,False}
+{Zeta(3)<1202056903160/1000000000000,Zeta(7)>1008349277381/1000000000000}	{True,True}
+
+N(EllipticK(3), 20)	1.0010773804561062361+I*(-1.1714200841467698589)
+N(EllipticE(3), 20)	0.47522393535101711103+I*1.0130180585994313265
+
+Abs(EllipticF(N(2/7, 25), N(3/11, 25)) - N(EllipticF(2/7, 3/11), 25)) < 10^-23	True
+Precision(EllipticE(N(2/7, 25), N(3/11, 25)))	25
+Precision(EllipticF(N(2/7, 40), N(3/11, 22)))	22
+Precision(InverseJacobiSN(N(2/7, 25), N(3/11, 25)))	25
+Precision(CarlsonRF(N(2/7, 25), N(3/11, 25), N(1/5, 25)))	25
+Head(EllipticF(0.29, 0.25))	Real
+Head(EllipticE(0.29, 0.25))	Real
+Head(EllipticPi(0.1, 0.29, 0.25))	Real
+Head(EllipticPi(0.29, 0.25))	Real
+Head(EllipticPi(-2.0, -0.7))	Real
+EllipticPi(0.5, 0.2) < 3	True
+Max(EllipticPi(0.5, 0.2), 2)	2.36967
+
+N(EllipticF(1, 1/3), 20)	1.0515224356380810195
+N(EllipticF(5, 1/3), 20)	5.5516548850856641337
+N(EllipticF(1 + I, 1/3), 20)	0.88732054939399825808+I*1.132389514228930602
+N(EllipticF(1, 3), 20)	1.0010773804561062361+I*(-0.7284539368191767961)
+N(EllipticF(1/2, 1/3), 20)	0.5068477562654311092
+N(EllipticF(1/2, 1/3), 50)	0.506847756265431109203677128745872542883984995337
+
+N(EllipticE(1, 1/3), 20)	0.95265941432230398348
+N(EllipticE(5, 1/3), 20)	4.5273618829012259406
+N(EllipticE(1 + I, 1/3), 20)	1.0767375710706947669+I*0.85507271523663404161
+N(EllipticE(5, 1/3), 30)	4.52736188290122594061898647807
+
+N(EllipticPi(1/2, 1/3), 20)	2.4952460470776346637
+N(EllipticPi(1/2, 1, 1/3), 20)	1.2467794552770125348
+N(EllipticPi(1/2, 5, 1/3), 20)	8.1675311664202220789
+N(EllipticPi(1/2, Pi/2, 1/3), 30)	2.49524604707763466370027723508
+
+n1 = (2 + Sqrt(3))^2/(1 + Sqrt(2)); n2 = -(2*I + I*Sqrt(3))^2/(1 + Sqrt(2)); PossibleZeroQ(EllipticPi(n1, 6/5, 1/2) - EllipticPi(n2, 6/5, 1/2))	True
+Chop(N(EllipticPi(n1, 1/2) - EllipticPi(n2, 1/2), 30))	0
+
+N(EllipticF(ArcSin(11/10), -1), 20)	1.3110287771460599052+I*(-0.308536787111875596)
+
+N(E^(-1/2+I*7^90),20)	0.1698561866444326176+I*0.58226138205281482678
+Exp(N(-1/2+I*7^90,25))	Indeterminate
+Exp(N(I*7^90,25))	0.0
+Chop(N(Abs(E^(-1/2+I*7^90))-1/Sqrt(E),20))	0
+
+Tan(N(3*10^40*I,25))	I*1
+Tan(N(-3*10^40*I,25))	I*(-1)
+Cot(N(5*10^35*I,25))	I*(-1)
+
+Sec(N(2*10^50*I,25))	Underflow()
+Csc(N(2*10^50*I,25))	Underflow()
+Sec(N(100*I,25))	7.4401519520416719259194*10^-44
+Csc(N(1+80*I,25))	3.0374601495243605524025*10^-35+I*(-1.950330733204379950154*10^-35)
+Sec(3.0*10^22*I)	0.0
+Csc(3.0*10^22*I)	0.0
+
+Tanh(N(-4*10^45+I,25))	-1
+Coth(N(4*10^45+I,25))	1
+Sech(N(4*10^45+I,25))	Underflow()
+Csch(N(4*10^45+I,25))	Underflow()
+Sech(N(2*10^50,25))	Underflow()
+Sech(N(10^10,25))/Exp(N(-10^10,25))==2	True
+
+Precision(N(Cos(10^40)+I*Sin(10^40),20)-N(E^(I*10^40),20))	0
+Accuracy(N(Cos(10^40)+I*Sin(10^40),20)-N(E^(I*10^40),20))>19	True
+
+Sin(N(1+6*10^45*I,25))	Overflow()
+Cos(N(1+6*10^45*I,25))	Overflow()
+Cosh(N(6*10^45+I,25))	Overflow()
+
+Exp(N(7*10^40,25))	Overflow()
+Exp(N(-7*10^40,25))	Underflow()
+E^N(7*10^40+2*I,25)	Overflow()
+Exp(N(-7*10^40+2*I,25))	Underflow()
+
+Precision(N(Cos(10^85+1/7),25))	0
+Block({$MaxExtraPrecision=150}, N(Cos(10^85+1/7),25))	0.5317671228363621429573602
+N(Cos(10^85),25)	0.6469234325728997207594676
+
+N(Cos(10^30+1/7),12)	-0.972955803506
+
+Precision(Im(N(Exp(I*(10^62+1/7))+10^9,25)))<20	True
+Im(N(Exp(I*(10^62+1/7))+10^9,25))	0.4335742199016524
+
+InputForm(Exp(0``0.5))	1`0.5
+InputForm(Exp(0``1.5))	1`1.5
+InputForm(Exp(N(2/7, 0)))	1`0.544068
+InputForm(Sin(0``0.5))	0``0.5
+InputForm(ArcTan(0``0.3))	0``0.3
+InputForm(Cos(0``0.5))	1`1.30103
+InputForm(Exp(0``-3))	0``-3
+InputForm(Sinh(0``-2))	0``-2
+InputForm(Exp(0``-1000))	0``-1000
+InputForm(2^(0``0.5))	1`0.659175
+InputForm(2^(0``5))	1`5.15917
+InputForm(2.5`20^(0``3))	1`3.03797
+InputForm(Log(1 + 0``0.5))	0``0.5
+InputForm(Log(1.`0.5))	0``0.5
+InputForm(Sin(N(3/5, 0)))	0``0.221849
+Head(Tanh(1.`0.5*^100000))	Real
+
+KroneckerDelta(Infinity, 2)	0
+KroneckerDelta(ComplexInfinity, 3)	0
+KroneckerDelta(3, 3, Infinity)	0
+KroneckerDelta(Infinity, Infinity)	1
+KroneckerDelta(Pi, 22/7)	0
+KroneckerDelta(x, Infinity)	KroneckerDelta(Infinity,x)
+
+(3*I)^(1/3)	(-1)^(1/6)*3^(1/3)
+(-3*I)^(1/3)	-(-1)^(5/6)*3^(1/3)
+(I/3)^(1/3)	(-1)^(1/6)/3^(1/3)
+(-3*I)^(-2/3)	(-1)^(1/3)/3^(2/3)
+(3*I)^(5/2)	-9*(-1)^(1/4)*Sqrt(3)
+Chop(N((-3*I)^(-2/3)) - (-3.0*I)^(-2/3))	0
+
+(2*I)^(3/2)	-2+I*2
+(8*I)^(3/2)	-16+I*16
+(2/3*I)^(3/2)	(-2/3+I*2/3)/Sqrt(3)
+(6+8*I)^(3/2)	(4+I*22)*Sqrt(2)
+Chop(N((6+8*I)^(3/2)) - (6.0+8.0*I)^(3/2))	0
+
+(4+4*I)^(4/3)	4*(1+I)^(4/3)*2^(2/3)
+(6+2*I)^(-4/3)	1/(2*2^(1/3)*(3+I)^(4/3))
+(-6-2*I)^(3/2)	2*(-3-I)^(3/2)*Sqrt(2)
+(1/2+I/3)^(-3/2)	(6*Sqrt(6))/(3+I*2)^(3/2)
+Chop(N((-6-2*I)^(3/2)) - (-6.0-2.0*I)^(3/2))	0
+(4+4*I)^(2/3)	2*(1+I)^(2/3)*2^(1/3)
+(8+8*I)^(1/3)	2*(1+I)^(1/3)
+(2+2*I)^(1/3)	(2+I*2)^(1/3)
+(6+2*I)^(1/2)	Sqrt(6+I*2)
+(3+I)^(4/3)	(3+I)^(4/3)
+
+MatrixPower({{1,2,3},{4,5,7}}, 0)	MatrixPower({{1,2,3},{4,5,7}},0)
+MatrixPower({{1,2,3},{4,5,7}}, 1)	MatrixPower({{1,2,3},{4,5,7}},1)
+
+Accuracy(1)	Infinity
+Accuracy(2/3)	Infinity
+Accuracy(A)	Infinity
+Accuracy(F(1, Pi, A))	Infinity
+Accuracy(1.3)	15.84065
+Accuracy({{1, 1.0}, {2, 3}})	15.95459
+
+N(3^200, MachinePrecision)	2.65614*10^95
+
+ExactNumberQ(10)	True
+ExactNumberQ(4.0)	False
+ExactNumberQ(n)	False
+ExactNumberQ(1+I)	True
+ExactNumberQ(1 + 1. * I)	False
+
+FindRoot(0.25`30*ArcCot(x)+0.324180413729543335629562466504`30*Cos(x)-0.5`30,{x,0})	{x->0.667919}
+FindRoot(0.25*ArcCot(x)+0.324180413729543*Cos(x)-0.5,{x,0})	{x->0.667919}
+FindRoot(0.25`30*ArcCot(x)-0.3`30,{x,0})	{x->0.38878}
+FindRoot(0.25`30*ArcCot(x)+0.324180413729543335629562466504`30*Cos(x)-0.5`30,{x,0},WorkingPrecision->30)	{x->0.667918509528636020515538113917}
+
+ContinuedFraction(Pi^3)	ContinuedFraction(Pi^3)
+ContinuedFraction(3^(1/4)+2)	ContinuedFraction(2+3^(1/4))
+ContinuedFraction(Pi^3, 12)	{31,159,3,7,1,13,2,1,3,1,12,2}
+ContinuedFraction(0.35)	{0,2,1,6}
+ContinuedFraction(N(GoldenRatio^3))	{4,4,4,4,4,4,4,4,4,4,4,4,4}
+
+NumberForm(56789.123, {2, 2})	57000.00
+NumberForm(-4567.891, {3, 1})	-4570.0
+NumberForm(987.654, {4, 2})	987.70
+NumberForm(0.04567, {2, 3})	0.046
+NumberForm(0.0000456, {3, 3})	0.000
+NumberForm(3.1549, {3, 1})	3.2
+NumberForm(99.97, {3, 1})	100.0
+NumberForm(2345678.9, {8, 1})	2.3×10^6
+NumberForm(-876543.21, {4, 2})	-876500.00
+NumberForm(3.4567*^-8, {3, 2})	3.46×10^-8
+NumberForm(2345678.9, {Infinity, 1})	2345678.9
+
+RealDigits(N(Pi, 24), 100)[[1, 1 ;; 4]]	{3,14,15,92}
+RealDigits(N(E, 30), 1000)	{{2,718,281,828,459,45,235,360,287,471},1}
+RealDigits(5/7, 40, 4)	{{28,22,34,11},0}
+RealDigits(5/7, 40)	{{{28,22,34,11,17,5}},0}
+RealDigits(123456, 60)	{{34,17,36},3}
+RealDigits(Pi, 10, 20)	{{3,1,4,1,5,9,2,6,5,3,5,8,9,7,9,3,2,3,8,4},1}
+
+RealDigits(0.)	{{0},-323}
+RealDigits(0., 5)	{{0},-462}
+RealDigits(0., 16, 2)	{{Indeterminate,Indeterminate},-268}
+
+{Head(0`5), 0`7 + 2, Head(-0`12), Precision(0`3), Head(7`25)}	{Integer,2,Integer,Infinity,Real}
+
+N(Log(Pi - 31415926535897932384/10^19), 6)	-44.2168
+N(Sqrt(2) + Sqrt(7) - Sqrt(9 + 2*Sqrt(14)), 10)	0.0*10^-59
+N(Sin(1) - 1/2, 10)	0.3414709848
+N(Pi - 31415926535897932384/10^19)	0.0
+
+{0.`25, Precision(0.`25), Accuracy(0.`25)}	{0.0,16,323.6072}
+
+{2.^Overflow(), 3*Overflow(), Overflow() - Overflow(), Overflow()/Overflow(), Log(Overflow()), Underflow()*Overflow(), 2*Underflow(), Sqrt(Overflow())}	{Overflow(),Overflow(),Overflow(),Indeterminate,Overflow(),Indeterminate,Underflow(),Overflow()}
+{2.5^Overflow(), E^Overflow(), 0.25^Underflow(), Overflow() - 7, -Overflow()}	{Overflow(),Overflow(),1.0,Overflow(),Overflow()}
+{Pi^Overflow(), Sqrt(3)^Overflow()}	{Indeterminate,Indeterminate}
+{1^Overflow(), x^Overflow()}	{1,x^Overflow()}
+
+{(E^3)^Overflow(), E^Overflow(), (Pi/2)^Overflow()}	{Overflow(),Overflow(),Indeterminate}
+
+SeedRandom(77); r=RandomReal(1, WorkingPrecision->30); SeedRandom(77); r==RandomReal(1, WorkingPrecision->30)	True
+
+RealDigits(2, GoldenRatio, 6)	{{1,0,0,1,0,0},2}
+RealDigits(5, Pi, 3)	{{1,1,2},2}
+RealDigits(7/2000)	{{3,5},-2}
+
+Precision(NIntegrate(1/(1 + y)^4, {y, 0, Infinity}, WorkingPrecision -> 25))	25
+Abs(NIntegrate(1/(1 + y)^4, {y, 0, Infinity}, WorkingPrecision -> 25) - 1/3) < 10^-24	True
+Abs(NIntegrate(Exp(-y^2/2), {y, -Infinity, Infinity}, WorkingPrecision -> 30) - Sqrt(2*Pi)) < 10^-28	True
+Abs(NIntegrate(1/Sqrt(2 - y), {y, 1, 2}, WorkingPrecision -> 25) - 2) < 10^-23	True
+Abs(NIntegrate(10^-90*Exp(-2*y), {y, 0, Infinity}, WorkingPrecision -> 20) - 10^-90/2) < 10^-108	True
+NIntegrate(Exp(-y^2), {y, 0, 1}, WorkingPrecision -> v)	NIntegrate(E^(-y^2),{y,0,1},WorkingPrecision->v)
+
+MatrixRank(N(HilbertMatrix(16), 50))	16
+Det(N(HilbertMatrix(10), 40))/Det(HilbertMatrix(10))	1
+Precision(Det(N(HilbertMatrix(10), 40))) > 16	True
+
+N(SinIntegral(17/16), 30)	0.998077170112851484391841261504
+N(SinIntegral(3 - 2*I), 25)	2.645432555362369624818525+I*0.193189076271919829167809
+N(SinIntegral(17/16), 240) - N(Sum((-1)^k*(17/16)^(2*k + 1)/((2*k + 1)*(2*k + 1)!), {k, 0, 200}), 240)	0.0*10^-239
+N({CosIntegral(17/16), SinhIntegral(17/16), CoshIntegral(17/16), ExpIntegralEi(17/16)}, 30)	{0.368560979722464723845571736639,1.13143749056848672351689279851,0.933680275792985786324205950221,2.06511776636147250984109874873}
+N({CosIntegral(-5/3), CoshIntegral(-5/3), ExpIntegralEi(-5/3)}, 25)	{0.469191006339278300207233+I*3.141592653589793238462643,1.868011915285728161431195+I*3.141592653589793238462643,-0.07833342960047432009208513}
+N({CosIntegral(2 + 3*I), ExpIntegralEi(-1 - 2*I)}, 25)	{1.408292501520849518759125+I*(-2.983617742029605093121118),0.126784285591559673073703+I*(-3.106511070661606222212658)}
+N(CosIntegral(17/16), 240) - N(EulerGamma + Log(17/16) + Sum((-1)^k*(17/16)^(2*k)/(2*k*(2*k)!), {k, 1, 200}), 240)	0.0*10^-240
+Integrate(Sin(3*y)*SinIntegral(3*y)/y, y)	SinIntegral(3*y)^2/2
+
+MachineNumberQ(3.14159265358979324)	False
+MachineNumberQ(2.71828182845904524 + 3.14159265358979324*I)	False
+MachineNumberQ(1.5 + 3.14159265358979324*I)	False
+MachineNumberQ(1.5 + 2.3*I)	True
+MachineNumberQ(1.5 + 5 *I)	True
+
+MantissaExponent(3+2*I, 2)	MantissaExponent(3+I*2,2)
+MantissaExponent(12345.6789)	{0.123457,5}
+MantissaExponent(125.24)	{0.12524,3}
+MantissaExponent(125., 2)	{0.976563,7}
+MantissaExponent(10, b)	MantissaExponent(10,b)
+MantissaExponent(E, Pi)	{E/Pi,1}
+MantissaExponent(Pi, Pi)	{1/Pi,2}
+MantissaExponent(5/2 + 3, Pi)	{11/(2*Pi^2),2}
+MantissaExponent(17, E)	{17/E^3,3}
+MantissaExponent(17.0, E)	{0.84638,3}
+MantissaExponent(Exp(Pi), 2)	{E^Pi/32,5}
+MantissaExponent(0.0000124)	{0.124,-4}
+MantissaExponent(0.0000124, 2)	{0.812646,-16}
+MantissaExponent(0)	{0,0}
+MantissaExponent(N(Pi, 21))	{0.314159265358979323846,1}
+MantissaExponent(N(Pi, 20))	{0.31415926535897932385,1}
+MantissaExponent(3.4*10^30)	{0.34,31}
+
+N(Zeta(5), 30)	1.03692775514336992633136548646
+N(Log(7), 25)	1.945910149055313305105353
+N(Gamma(1/3), 25)	2.678938534707747633655693
+N(Exp(2/9), 30)	1.24884886900168217093276899035
+N(2/3, 25)	0.6666666666666666666666667
+N(Pi, 30)	3.14159265358979323846264338328
+RealDigits(Pi, 10, 1, -100)	{{9},-99}
+RealDigits(Pi, 10, 1, -500)	{{2},-499}
+RealDigits(N(Pi+42, 30))	{{4,5,1,4,1,5,9,2,6,5,3,5,8,9,7,9,3,2,3,8,4,6,2,6,4,3,3,8,3,3},2}
+
+N({Pi, 1000*Pi}, {20, 3})	{3.14,3141.59}
+N({Pi, 1000*Pi}, {Infinity, 3})	{3.14,3141.59}
+Precision(N(Pi*10^10, {20, 5}))	15
+N(x + Pi, {20, 3})	3.14+x
+N(Pi/10^10, {20, 5})	0.0
+N({Pi, Pi/10^10}, {MachinePrecision, 5})	{3.14159,0.0}
+N(Pi, {MachinePrecision, MachinePrecision})	3.14159
+N(Pi, {Infinity, Infinity})	Pi
+Precision(N(Pi, {20, Infinity}))	20
+N(Pi, {a, b})	N(Pi,{a,b})
+SetAccuracy(N(Pi/10^10, 20), 5)	0.0*10^-5
+
+a = N(g(3/4)); b = N(g(3/4), 22); {Precision(a), Precision(b)}	{16,22}
+{Precision(N(h(5/8))), N(Pi, 30); Precision(N(h(1/8)))}	{16,16}
+{Precision(x /. First(Solve(N(x^2 - 3, 25) == 0, x))), Precision(N(h(3/8)))}	{25.30102999566398,16}
+With({r = N({N(g(2/5)), 3}, 25)}, {Precision(r[[1]]), Precision(r[[2]])})	{16,25}
+Precision(N(N(Pi) + z, 30))	16
+N(1/10^40)	1.*10^-40
+N(-7/10^22)	-7.*10^-22
+{N(2.25, 30), Precision(N(2.25, 30)), Precision(N(3/7 + 0.5, 30))}	{2.25,16,16}
+Precision(N(2.718281828459045235360, 40))	22
+Precision(-0.000123456789012345)	16
+N(E^(I*Pi/3) - (-1)^(1/3), 30)	0.0*10^-80
+{3.*^1, 7.*^-19 == 7.*10^-19, N(3.*^1, 25), N(4.75*^-6, 25)}	{30.0,True,30.0,0.00000475}
+{6.*^-500 == 0, Precision(6.*^-500)}	{True,16}
+N(1/7,15)	0.142857142857143
+N(1/7,3)	0.143
+N(1/7,16)	0.1428571428571429
+N(1/7,17)	0.14285714285714286
+N(0.8123456789101112131415161718192021222324252627282930312, 55)	0.8123456789101112131415161718192021222324252627282930312
+N(0.8123456789101112131415161718192021222324252627282930312, 30)	0.812345678910111213141516171819
+N(0.8123456789101112131415161718192021222324252627282930312 + 0, 30)	0.812345678910111213141516171819
+N((-1)^(1/180), 50)	0.99984769515639123915701155881391485169274031058319+I*0.0174524064372835128194189785163161924722527203071
+Tan(Pi/2) // N	ComplexInfinity
+(x==-157079632679/100000000000) // N	x==-1.5708
+ConditionalExpression(x==-157079632679/100000000000*C(1),C(1)∈Integers) // N	ConditionalExpression(x==-1.5708*C(1),C(1)∈Integers)
+f(1/3)//N	f(0.333333)
+f(1/2*x)//N	f(0.5*x)
+N(1/7,2)	0.14
+N(1/7, 3)	0.143
+N(8 + 1*^28, 40)	10000000000000000000000000008
+N(8 + 1*^-28, 40)	8.0000000000000000000000000001
+N(((2)/(3))*(4-3*Sqrt(2)), 100)	-0.1617604580795234309367107817527294904726770840872294796866928093147982902575474110341084019886164788
+N(Sqrt(2)^(-1), 100)	0.7071067811865475244008443621048490392848359376884740365883398689953662392310535194251937671638207864
+N(Sin(2)^(-1), 100)	1.099750170294616466756697397026312896658764443149845708742554443062569126995445980876791442481219894
+N(Sqrt(2)/2,2147483647)	N(Sqrt(2)/2,2147483647)
+N(Null)	
+2/3 + Pi + 5.5`30	9.30825932025645990512931004995
+2/3 + Pi + 5.5``30	9.308259320256459905129310049946
+I^I //N	0.20788
+I^(3*I)//N	0.00898329
+Chop(I^(2+3*I)//N)	-0.00898329
+(0.25)^x	0.25^x
+N(Integrate(Sin(x*Pi/3), {x, 1, 2}))	0.95493
+expr=Integrate(Sin(x*Pi/3), {x, 1, 2}); N(expr)	0.95493
+Sqrt(10)*(0.25)^x	0.25^x*Sqrt(10)
+{1, 2} /. x_Integer -> N(x)	{1,2}
+{1, 2} /. x_Integer :> N(x)	{1.0,2.0}
+
+NumberDigit(Pi, -1, 2)	0
+NumberDigit(Pi, -2, 2)	0
+NumberDigit(Pi, -3, 2)	1
+Range(2, -4, -1)	{2,1,0,-1,-2,-3,-4}
+NumberDigit(Pi, Range(2, -4, -1), 2)	{0,1,1,0,0,1,0}
+NumberDigit({Pi, E, 99352, 11/7}, {4, 0, -2})	{{0,3,4},{0,2,1},{9,2,0},{0,1,7}}
+NumberDigit(Pi, Range(2, -2, -1))	{0,0,3,1,4}
+NumberDigit(Pi, Range(2, -2, -1),16)	{0,0,3,2,4}
+NumberDigit(123456, 2)	4
+RealDigits(123456)	{{1,2,3,4,5,6},6}
+NumberDigit(12.3456, -1)	3
+
+5*Underflow() // N	0.0
+5*Underflow()	Underflow()
+Underflow() // N	0.0
+1-Underflow()	1+Underflow()
+1-Underflow() // N	1.0
+Sin(7)+x+Underflow() // N	0.656987+x
+Sin(7)+x+Underflow()	x+Sin(7)+Underflow()
+
+5*Overflow() // N	Overflow()
+5*Overflow()	Overflow()
+Overflow() // N	Overflow()
+Sin(7)+x+Overflow() // N	x+Overflow()
+Sin(7)+x+Overflow()	x+Overflow()
+
+Precision(1)	Infinity
+Precision(2/3)	Infinity
+Precision({1, 1.0})	16
+Precision({1, 2})	Infinity
+
+Rationalize(N(E, 30), 10^-18)	848456353/312129649
+Abs(Rationalize(N(Sqrt(2), 40), 10^-25) - Sqrt(2)) < 10^-25	True
+Denominator(Rationalize(N(Sqrt(2), 40), 10^-25)) < 10^13	True
+Rationalize(N(-Sqrt(3), 25), 1/1000)	-71/41
+Rationalize({N(Sqrt(3), 25), y}, 1/1000)	{71/41,y}
+Rationalize({N(Sqrt(3), 25), 0.375}, 1/1000)	{71/41,3/8}
+Rationalize(0.375, 10^-400)	3/8
+Rationalize({N(Sqrt(3), 25), 0.375}, 10^-400)[[2]]	3/8
+Head(Rationalize({N(Sqrt(3), 25), 0.375}, 10^-400)[[1]])	Rational
+
+Table(First(RealDigits(2/10 - Pi/10^(25 + d), 10, 25))[[1]], {d, 8, 13})	{1,1,1,2,2,2}
+Table(First(RealDigits(2/10 - Pi/10^(5 + d), 10, 5))[[1]], {d, 8, 13})	{1,1,1,2,2,2}
+RealDigits(20/3)	{{{6}},1}
+RealDigits(10/3)	{{{3}},1}
+RealDigits(100/7)	{{{1,4,2,8,5,7}},2}
+RealDigits(20/3, 2)	{{1,{1,0}},3}
+{RealDigits(22/7), RealDigits(1/12), RealDigits(703/7)}	{{{3,{1,4,2,8,5,7}},1},{{8,{3}},-1},{{1,0,0,{4,2,8,5,7,1}},3}}
+RealDigits(2500.0)	{{2,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0},4}
+RealDigits(37.125)	{{3,7,1,2,5,0,0,0,0,0,0,0,0,0,0,0},2}
+RealDigits(0.02)	{{2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},-1}
+RealDigits(40.0,2)	{{1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},6}
+RealDigits(N(E))	{{2,7,1,8,2,8,1,8,2,8,4,5,9,0,4,5},1}
+RealDigits(-7.5)	{{7,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0},1}
+RealDigits(17/19)	{{{8,9,4,7,3,6,8,4,2,1,0,5,2,6,3,1,5,7}},0}
+RealDigits(-1/2)	{{5},0}
+RealDigits(Pi,2,-1,2)	RealDigits(Pi,2,-1,2)
+RealDigits(5.635, 10, 20)	{{5,6,3,5,0,0,0,0,0,0,0,0,0,0,0,0,Indeterminate,Indeterminate,Indeterminate,Indeterminate},1}
+RealDigits(Pi,2,1,2)	{{0},3}
+RealDigits(Pi,2,1,1)	{{1},2}
+RealDigits(Pi,2,1,0)	{{1},1}
+RealDigits(Pi,2,1,-1)	{{0},0}
+RealDigits(Pi,2,1,-2)	{{0},-1}
+RealDigits(Pi,2,1,-3)	{{1},-2}
+RealDigits(Pi,2,0,2)	{{},3}
+RealDigits(Pi,2,0,1)	{{},2}
+RealDigits(Pi,2,0,0)	{{},1}
+RealDigits(Pi,2,0,-1)	{{},0}
+RealDigits(Pi,2,0,-2)	{{},-1}
+RealDigits(Pi,2,0,-3)	{{},-2}
+RealDigits(0)	{{0},1}
+RealDigits(0,20)	{{0},1}
+RealDigits(0.1, 2)	{{1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,0,1,1,0,1,0},-3}
+RealDigits(Pi, 10, 1, -500)	{{2},-499}
+RealDigits(Pi, 10, 1, -501)	{{9},-500}
+RealDigits(Pi, 10, 20, -5)	{{9,2,6,5,3,5,8,9,7,9,3,2,3,8,4,6,2,6,4,3},-4}
+RealDigits(Pi, 10, 20, 5)	{{0,0,0,0,0,3,1,4,1,5,9,2,6,5,3,5,8,9,7,9},6}
+RealDigits(1.234, 2, 15)	{{1,0,0,1,1,1,0,1,1,1,1,1,0,0,1},1}
+RealDigits(19/7, 10, 25)	{{2,7,1,4,2,8,5,7,1,4,2,8,5,7,1,4,2,8,5,7,1,4,2,8,5},1}
+RealDigits(2,10,8,-1)	{{0,0,0,0,0,0,0,0},0}
+RealDigits(2,10,8,0)	{{2,0,0,0,0,0,0,0},1}
+RealDigits(423.012345678*^-11)	{{4,2,3,0,1,2,3,4,5,6,7,8,0,0,0,0},-8}
+RealDigits(423.012345678*^9)	{{4,2,3,0,1,2,3,4,5,6,7,8,0,0,0,0},12}
+RealDigits(1.012345678*^-11)	{{1,0,1,2,3,4,5,6,7,8,0,0,0,0,0,0},-10}
+RealDigits(1.012345678*^9)	{{1,0,1,2,3,4,5,6,7,8,0,0,0,0,0,0},10}
+RealDigits(1.012345678*^-42)	{{1,0,1,2,3,4,5,6,7,8,0,0,0,0,0,0},-41}
+RealDigits(1.012345678*^123)	{{1,0,1,2,3,4,5,6,7,8,0,0,0,0,0,0},124}
+RealDigits(N(Pi+42 ,30))	{{4,5,1,4,1,5,9,2,6,5,3,5,8,9,7,9,3,2,3,8,4,6,2,6,4,3,3,8,3,3},2}
+N(RealDigits(Pi+42),30)	{{4,5,1,4,1,5,9,2,6,5,3,5,8,9,7,9,3,2,3,8,4,6,2,6,4,3,3,8,3,3},2}
+RealDigits(-42)	{{4,2},2}
+RealDigits(123.33333)	{{1,2,3,3,3,3,3,3,0,0,0,0,0,0,0,0},3}
+
+RealDigits(19/7)	{{2,{7,1,4,2,8,5}},1}
+RealDigits(19/7, 11)	{{2,{7,9,4}},1}
+RealDigits(1/7)	{{{1,4,2,8,5,7}},0}
+RealDigits(1/32)	{{3,1,2,5},-1}
+RealDigits(33/32)	{{1,0,3,1,2,5},1}
+RealDigits(1/11)	{{{9,0}},-1}
+RealDigits(12/11)	{{1,{0,9}},1}
+RealDigits(1/81)	{{{1,2,3,4,5,6,7,9,0}},-1}
+RealDigits(10/13)	{{{7,6,9,2,3,0}},0}
+RealDigits(1/36)	{{2,{7}},-1}
+RealDigits(1/37)	{{{2,7,0}},-1}
+RealDigits(1/97)	{{{1,0,3,0,9,2,7,8,3,5,0,5,1,5,4,6,3,9,1,7,5,2,5,7,7,3,1,9,5,8,7,6,2,8,8,6,5,9,7,9,3,8,1,4,4,3,2,9,8,9,6,9,0,7,2,1,6,4,9,4,8,4,5,3,6,0,8,2,4,7,4,2,2,6,8,0,4,1,2,3,7,1,1,3,4,0,2,0,6,1,8,5,5,6,7,0}},-1}
+RealDigits(201/10)	{{2,0,1},2}
+RealDigits(141/7)	{{2,0,{1,4,2,8,5,7}},2}
+
+{Exp(1000.), Gamma(300.), Factorial(200.), Sinh(1000.), Binomial(2000., 1000.)}	{1.970071114017*10^434,1.020191707388*10^612,7.886578673648*10^374,9.850355570085*10^433,2.048151626989*10^600}
+{10.^400, 2.^5000, 10.^1000000000}	{1.000000000000000*10^400,1.41246703213943*10^1505,1.000000000000*10^1000000000}
+{N(Gamma(300)), N(10^400), 1.*10^400, N(Exp(1000))}	{1.020191707388135*10^612,1.000000000000000*10^400,1.000000000000000*10^400,1.970071114017*10^434}
+{10.^-400, Exp(-1000.), 1.5*10^-400, Erfc(40.), N(Exp(-1000)), BesselK(0, 1000.)}	{0.0,0.0,0.0,0.0,0.0,0.0}
+Exp(10.^20)	Overflow()
+
+{Precision(Gamma(250.)), Precision(Factorial(190.)), Precision(Gamma(171.7)), Precision(Gamma(170.))}	{12.90208,13.04585,13.10323,16}
+{Gamma(250.), Factorial(190.), Gamma(2500.5)}	{1.293142504364*10^490,9.680322675255*10^351,3.25761396357*10^7409}
+{N(Gamma(250)), Precision(N(Gamma(250)))}	{1.293142504363643*10^490,16}
+{Head(Factorial(190.)/Gamma(191.)), Precision(Factorial(190.)/Gamma(191.))}	{Real,12.74482}
+Factorial(-180.5)	0.0
+{Precision(Gamma(3.0*^13)), Gamma(1.0*^15), Factorial(5.5*^14)}	{0.999881,Overflow(),Overflow()}
+{Gamma(1.0*^-309), Gamma(-1.0*^-309)}	{1.000000000000*10^309,-1.00000000000*10^309}
+
+{3.*^-210*2.*^-190*5.*^260, 2.*^210*4.*^190*5.*^-260}	{3.*10^-139,4.*10^141}
+2.*^-170*3.*^-160*4.*^-20	0.0
+{Precision(Beta(0.25, 3.0*^-318)), Beta(2.5, 3.5)}	{13.0906,0.0368155}
+Binomial(2.0*^300, 3.0*^20)	Overflow()
+
+{Precision(Binomial(2600., 1300.)), Precision(Binomial(2600.5, 1150.25)), Binomial(30., 12.)}	{12.69979,12.70392,8.64932*10^7}
+{Precision(Pochhammer(3., 260.)), Pochhammer(300., 2.)}	{16,90300.0}
+{Precision(N(Exp(830))), Precision(N(Gamma(260)))}	{13.03551,16}
+
+Rationalize(N(13/9+10^-12,30))	1.44444444444544444444444444444
+Rationalize(N(103/71,25))	103/71
+Rationalize(N(22/7+10^-10,30))	220000000007/70000000000
+Precision(Rationalize(N(Pi,40)))	40
+Rationalize(N(Sqrt(2),30))	1.41421356237309504880168872421
+Rationalize(N(Pi))	3.14159
+Rationalize(-1.75`20)	-7/4
+Rationalize(1.4142135623730951)	1.4142135623730951
+Rationalize({0.25,1.4142135623730951,t})	{1/4,1.41421,t}
+Rationalize(N(13/9+10^-12,30)*t+0.5)	1/2+1.44444444444544444444444444444*t
+Head(Rationalize(N(Exp(-10^6),20)))	Real
+Rationalize({N(Exp(-10^6),20),0.75})[[2]]	3/4
+Rationalize(0.75+0.25*I)	3/4+I*1/4
+Rationalize(N(Pi)+0.25*I)	3.14159+I*0.25
+Rationalize(N(17/6+10^-11+I/8,30))	850000000003/300000000000+I*1/8
+
+N(Sinh(3*10^-20)-3*10^-20,40)	4.500000000000000000000000000000000000000*10^-60
+N(Tanh(2*10^-12)-2*10^-12,20)	-2.6666666666666666667*10^-36
+
+a=N(E,40);	
+Precision(a^2.5)	16
+Precision(2.5^a)	16
+Precision(a^(5/2))	39.60206
+
+{8^^7.4, 2^^101.01, -16^^a.c, 36^^z.i}	{7.5,5.25,-10.75,35.5}
+{16^^1.8*^2, 16^^ff*^2, 2^^1.1*^-3, 16^^.8}	{384.0,65280,0.1875,0.5}
+Precision(2^^1.0101010101010101010101010101010101010101010101010101010101010101)	19.39086
+
+InputForm({MantissaExponent(0.001),MantissaExponent(100.0),MantissaExponent(0.1)})	{{0.1`,-2},{0.1`,3},{0.1`,0}}
+InputForm({MantissaExponent(0.25,2),MantissaExponent(16.0,2),MantissaExponent(9.0,3)})	{{0.5`,-1},{0.5`,5},{0.3333333333333333`,3}}
+{MantissaExponent(1/100),MantissaExponent(10000),MantissaExponent(27,3)}	{{1/10,-1},{1/10,5},{1/3,4}}
+
+InputForm({MantissaExponent(-0.625,2),MantissaExponent(-4.5),MantissaExponent(-0.03)})	{{-0.625`,0},{-0.45`,1},{-0.3`,-1}}
+{MantissaExponent(-250),MantissaExponent(-3/16,2)}	{{-1/4,3},{-3/4,-2}}
+
+InputForm(MantissaExponent(1.25*^307))	{0.125`,308}
+InputForm({MantissaExponent(2.0^-1020,2),MantissaExponent(2.0^1020,2)})	{{0.5`,-1019},{0.5`,1021}}
+
+MantissaExponent(N(3,30)^(3^12),3)	{0.333333333333333333333333,531442}
+MantissaExponent(N(-7/3,25))	{-0.2333333333333333333333333,1}
+
+MantissaExponent(y)	MantissaExponent(y)
+MantissaExponent(3-4*I)	MantissaExponent(3-I*4)
+MantissaExponent(Pi^3,Pi)	{1/Pi,4}
+Last(MantissaExponent(100,N(3,4)))	5
+
+{-Reverse({2.5,Pi,3}),-{3,Pi,2.5}}	{{-3,-Pi,-2.5},{-3,-Pi,-2.5}}
+Reverse({2.5,Pi,3})/3	{1,Pi/3,0.833333}
+Sqrt(Reverse({2.25,Pi,3}))	{Sqrt(3),Sqrt(Pi),1.5}
+Reverse({{2.5,Pi},{3,4}})*2	{{6,8},{5.0,2*Pi}}
+
+Reverse({2.5,4.5})*Pi	{14.13717,7.85398}
+Reverse({x,Pi,3})*0.5	{1.5,1.5708,0.5*x}
+N(Reverse({2.5,Pi,3}))	{3.0,3.14159,2.5}
+
+Max(Abs(MatrixFunction(Sin,N({{2,1},{1,3}},30))-N(MatrixFunction(Sin,{{2,1},{1,3}}),30)))<10^-28	True
+
+{Variance({1.5+2.0*I,3.0-I,0.5*I}),Variance({1+2*I,3-I,I})}	{4.5,14/3}
+
+InputForm(N(0.0, 35))	0.0`
+InputForm(N(a*4.75 - 4.75*b /. {a -> 2.2, b -> 2.2}, 25))	0.0`
+InputForm(N(Complex(0.0, 0.0), 40))	0.0`
+InputForm(N((a + b)^2 - a^2 - 2*a*b - b^2 /. {a -> 0.5, b -> 1.25}, 30))	0.0`
+{Precision(N(0.0, 30)) == Precision(0.0), Accuracy(N(0.0, 30)) > 300}	{True,True}
+
+InputForm(N(0, 30))	0
+InputForm(N({0, 3/8, 0.0}, 20))	{0,3.75`20*^-1,0.0`}
+Precision(N(Sin(3*Pi), 25))	Infinity
+
+Precision(N((2+Sqrt(5))^2 - 9 - 4*Sqrt(5), 30))	0
+Accuracy(N((2+Sqrt(5))^2 - 9 - 4*Sqrt(5), 30)) > 30	True
+
+InputForm(N(w(2/5), 25))	w(4`25*^-1)
+InputForm(N(w(2.5, 0, 1/4), 20))	w(2.5`,0,2.5`20*^-1)
+N(x + w(v(1/4), 3))	x+w(v(0.25),3.0)
+N({w(v(5/8))}, 20)	{w(v(0.625))}
+Solve(z == 0.25*w(1/3) + v(k + 1), z)	{{z->v(1+k)+0.25*w(1/3)}}
+
+PercentForm(0.256)	25.6%
+PercentForm(1/3)	1/3
+PercentForm(2)	200%
+PercentForm(0.123456, 2)	12%
+PercentForm(r)	r
+
+ScientificForm(25000000.0)	2.5×10^7
+ScientificForm(2.5)	2.5
+ScientificForm(0.25)	2.5×10^-1
+ScientificForm(0.000025)	2.5×10^-5
+ScientificForm(-25000000.0)	-2.5×10^7
+
+ScientificForm(1.23456789, 4)	1.235
+ScientificForm(1.23456789, {6, 2})	1.23
+
+ScientificForm(123456)	123456
+ScientificForm(1/3)	1/3
+
+ScientificForm({1.0*^7, 2.0*^-8})	{1.×10^7,2.×10^-8}
+ScientificForm(x^2 + 2.5*^7)	2.5×10^7+x^2
+ScientificForm(2.5*^7 + 3.0*^7*I)	2.5×10^7+I*3.×10^7
+
+Head(ScientificForm(2.5))	ScientificForm
+
+EngineeringForm(25000000.0)	25.×10^6
+EngineeringForm(2.5)	2.5
+EngineeringForm(1.0*^-7)	100.×10^-9
+EngineeringForm(1.23456*^8, 3)	123.×10^6
+
+NumberForm(1.5)	1.5
+NumberForm(1.0*^12)	1.×10^12
+NumberForm(1.5, {5, 3})	1.500
+
+AccountingForm(2.5)	2.5
+AccountingForm(-2.5)	(2.5)
+AccountingForm(1.0*^12)	1000000000000.
+AccountingForm(-1234567, DigitBlock -> 3)	(1,234,567)
+
+DecimalForm(1.0*^12)	1000000000000.
+DecimalForm(1.0*^-6)	0.000001
+
+PaddedForm(12.3, {6, 2})	   12.30
+PaddedForm(-12.3, {8, 2})	    -12.30
+PaddedForm(12.3, {8, 2}, SignPadding -> True)	     12.30
+PaddedForm(-12.3, {8, 2}, SignPadding -> True)	-    12.30
+PaddedForm(1.0*^12)	1.×10^12
+PaddedForm(1.0*^-12)	1.×10^-12
+
+NumberForm(1234567, DigitBlock -> 3)	1,234,567
+NumberForm(1234567, DigitBlock -> 3, NumberSeparator -> ".")	1.234.567
+NumberForm(1234567.0, DigitBlock -> 3)	1.234567×10^6
+
+ScientificForm(2.5, ExponentFunction -> (# &))	2.5×10^0
+ScientificForm(1.0*^7, ExponentFunction -> (Null &))	10000000.
+
+ScientificForm(1.234*^7, ExponentStep -> 3)	12.34×10^6
+
+ScientificForm(2.5*^7, NumberMultiplier -> " ")	2.5 10^7
+ScientificForm(2.5*^7, NumberPoint -> ",")	2,5×10^7
+
+NumberForm(1.23456789, DefaultPrintPrecision -> 3)	1.23
+
+NumberForm(1.5, 1.5)	1.5
+ScientificForm(1.0*^7, DigitBlock -> foo)	1.×10^7
+ScientificForm(1.0*^7, DefaultPrintPrecision -> 3)	1.×10^7
+
+RealExponent(1000)	3.0
+RealExponent(-0.001)	-3.0
+RealExponent(0)	-Infinity
+RealExponent(8, 2)	3.0
+RealExponent(3 + 4*I)	0.69897
+
+{NumberQ(Overflow()), NumericQ(Underflow()), InexactNumberQ(Overflow()), ExactNumberQ(Underflow())}	{True,True,True,False}
+
+{Overflow()>7/3, Overflow()<=10^1000, Underflow()>-4, Underflow()<1/10^1000, Underflow()>=0.0}	{True,False,True,True,True}
+{Overflow()==12, Underflow()!=0, Underflow()==Overflow()}	{False,True,False}
+{Overflow()>E^2, Underflow()<Sqrt(5)/1000, Underflow()>-Pi, Overflow()<Infinity, Underflow()>-Infinity, Underflow()<Overflow()}	{True,True,True,True,True,True}
+{Max(Overflow(), 9), Min(-1, Underflow())}	{Overflow(),-1}
+
+{Sign(Overflow()), Sign(Underflow()), Abs(Overflow()), Abs(Underflow())}	{1,0,Overflow(),Underflow()}
+{Chop(Underflow()), Chop(x+Underflow())}	{0,x}
+
+{3^Underflow(), (2/7)^Overflow(), 5^Overflow()}	{1+Underflow(),Underflow(),Overflow()}
+{-Infinity*Overflow(), Infinity+Underflow(), Underflow()-Underflow(), ComplexInfinity*Underflow()}	{-Infinity,Infinity,Underflow(),Indeterminate}
+
+x=N(1/3,30);	
+{1.5,2*x,x/7}	{1.5,0.666666666666666666666666666667,0.047619047619047619047619047619}
+{1.5,x*x,x*Pi}	{1.5,0.111111111111111111111111111111,1.04719755119659774615421446109}
+{1.5,{x,x}.{1/7,2}}	{1.5,0.714285714285714285714285714286}
+{1.5,Precision(2*x),Precision(x*(1+2*I))}	{1.5,30,30}
+{1.5,1.5*x}	{1.5,0.5}
+
+x=N(1/3,30);z=N(1/3+I/7,30);	
+{1.5,2*z}	{1.5,0.666666666666666666666666666667+I*0.285714285714285714285714285714}
+{1.5,x*(1+2*I)}	{1.5,0.333333333333333333333333333333+I*0.666666666666666666666666666667}
+{1.5,z+1/7}	{1.5,0.47619047619047619047619047619+I*0.142857142857142857142857142857}
+{1.5,z-x}	{1.5,I*0.142857142857142857142857142857}
+{1.5,Cos(z)^2-Sin(z)^2-Cos(2*z)}	{1.5,0.0*10^-29}
+{1.50000000000000000000,x*Exp(1/2)}	{1.5,0.549573756900042715616216929271}
+
+x=N(1/3,30);	
+{1.5,-x/3,-Pi*x}	{1.5,-0.111111111111111111111111111111,-1.04719755119659774615421446109}
+{1.5,-Pi^2*x,-2/7*Pi*x}	{1.5,-3.28986813369645287294483033329,-0.299199300341885070329775560312}
+
+x=N(1/3,30);z=N(1/3+I/7,30);	
+{1.5,Pi*x-Pi*x==0,-x/3+x/3==0,Sqrt(2)*x-Sqrt(2)*x==0,E*x-E*x==0}	{1.5,True,True,True,True}
+{1.5,Pi^2*x-Pi^2*x==0,(1+Pi)*x-x-Pi*x==0,Pi*z-Pi*z==0}	{1.5,True,True,True}
+{1.5,Sign(Pi*x-Pi*x),-Pi*x==-(Pi*x)}	{1.5,0,True}
+{1.5,1/(Pi*x-Pi*x)}	{1.5,ComplexInfinity}
+
+x=N(1/3,30);	
+N({1/7,2*x},20)	{0.14285714285714285714,0.66666666666666666667}
+
+x=N(1/3,30);	
+Precision(N(x))==Precision(1.5)	True
+Precision(Solve(t^2==N(1/3,30),t)[[1,1,2]])>25	True
+
+RealDigits(1-Exp(-8),10,3)	{{9,9,9},0}
+RealDigits(7-Exp(-8),10,1)	{{6},1}
+RealDigits(1-Exp(-8),2,4)	{{1,1,1,1},0}
+RealDigits(Sqrt(17),10,2,-1)	{{1,2},0}
+RealDigits(Exp(90)*10^25,10,4,0)	{{8,2,4,3},1}
+RealDigits((Sqrt(3)+Sqrt(5))^2-2*Sqrt(15),10,3)	{{8,0,0},1}
+RealDigits(1-Exp(-50),10,6)	{{1,0,0,0,0,0},1}
+RealDigits(0,10,4)	{{0,0,0,0},0}
+RealDigits(0)	{{0},1}
+RealDigits(Pi,10,4)	{{3,1,4,1},1}
+RealDigits(1/7,10,4)	{{1,4,2,8},0}
+
+RealDigits(N(2/3,20))	{{6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7},0}
+Last(First(RealDigits(N(5/7,24))))	6
+RealDigits(2/3,10,20)	{{6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6},0}
+
+RealDigits((Sqrt(3)+Sqrt(5))^2-2*Sqrt(15)-8,10,3)	RealDigits(-8-2*Sqrt(15)+(Sqrt(3)+Sqrt(5))^2,10,3)
+RealDigits(Sqrt(-3),10,3)	RealDigits(I*Sqrt(3),10,3)
+RealDigits(k,10,3)	RealDigits(k,10,3)
+RealDigits(10^600*Pi,10,3,-1)	{{0,0,0},0}
+
+Precision(Cos(N(2*Pi,25)))	48.70467025894775
+{Cos(N(3*Pi,30)),Precision(Cos(N(3*Pi,30)))}	{-1,58.35248774083639}
+Precision(Sin(N(5/2*Pi,25)))	48.51085023293164
+Precision(Cos(1.25`20*10^-12))	43.80618
+
+Precision(Sec(N(Pi,25)))	49.30673025027571
+Precision(Csc(N(3/2*Pi,25)))	48.95454773216435
+Precision(Sec(1.`20))	19.8076
+
+Sin(N(4*Pi,25))	0.0*10^-23
+Accuracy(Sin(N(4*Pi,25)))	23.900790135977903
+
+Precision /@ ReIm((-1)^1.5`20)	{0,38.95455}
+
+FractionalPart(3.`30*I)	0.0*10^-29
+FractionalPart(7/4*(3.`20+5.`22*I))	0.25+I*0.75
+Precision /@ ReIm(FractionalPart(7/4*(3.`20+5.`22*I)))	{18.67778,20.93305}
+
+{Sign(-4.5`25*I),Sign(0.75`18*I)}	{-I,I}
+Sign(1.`20-1.`20*I)	0.7071067811865475244+I*(-0.7071067811865475244)
+
+SetPrecision(2/7, 30)	0.285714285714285714285714285714
+Precision(SetPrecision(2/7, 30))	30
+SetPrecision(0.75, 30)	0.75
+SetPrecision(0.3, 30)	0.299999999999999988897769753748
+SetPrecision(N(E, 50), 12)	2.71828182846
+Precision(SetPrecision(N(E, 50), 12))	12
+SetPrecision(2/7 + 3*I/11, 20)	0.28571428571428571429+I*0.27272727272727272727
+SetPrecision(0, 20)	0
+
+SetPrecision({2/7, 1.25, y}, 20)	{0.28571428571428571429,1.25,y}
+SetPrecision(E, 25)	2.718281828459045235360287
+SetPrecision(Sqrt(3) + y, 25)	1.732050807568877293527446+y
+SetPrecision(g(2/7, 0), 20)	g(0.28571428571428571429,0)
+Precision(SetPrecision(2/7, 30) + SetPrecision(3/7, 30))	30
+
+SetAttributes(hf, NHoldFirst); SetPrecision(hf(1/4, 3/8), 12)	hf(1/4,0.375)
+SetAttributes(hr, NHoldRest); SetAccuracy(hr(1/4, 3/8), 9)	hr(0.25,3/8)
+SetAttributes(ha, NHoldAll); SetPrecision(ha(1/4, 3/8), 12)	ha(1/4,3/8)
+SetPrecision(FractionalPart(y + 2/7), 10)	FractionalPart(0.2857142857+y)
+SetPrecision(g''(1/4), 12)	g''(0.25)
+
+SetPrecision(N(E, 30), MachinePrecision)	2.718281828459045
+SetPrecision(2/7, MachinePrecision)	0.285714
+SetPrecision(1.25, Infinity)	5/4
+SetPrecision(0.3, Infinity)	5404319552844595/18014398509481984
+
+SetPrecision(2/7, 0)	0.0
+SetPrecision(2/7, a)	SetPrecision(2/7,a)
+
+SetAccuracy(2/7, 30)	0.28571428571428571428571428571
+Precision(SetAccuracy(4321.5, 20))	23.63563
+SetAccuracy({2/7, 654321, y}, 10)	{0.285714286,654321,y}
+SetAccuracy(E*1000, 20)	2718.2818284590452354
+SetAccuracy(1.25, Infinity)	5/4
+
+SetPrecision(Range(0.5,2.5,0.5),Infinity)	{1/2,1,3/2,2,5/2}
+
+Precision(2.25`7.3)	7.3
+InputForm(2.25`7.3)	2.25`7.3
+Precision(0.5``12)	11.69897
+Accuracy(3.75`10)	9.42597
+
+Precision(1.25`20 + 4.75`15)	15.10146
+InputForm((1.25`20 + 4.75`15) - 6)	0``14.3233
+InputForm(1.75`20 - 1.75`20)	0``19.4559
+Accuracy(1.75`20 - 1.75`20)	19.45593
+Precision(1.75`20 - 1.75`20)	0
+Precision(1.5 + N(Pi,30))	30.16951715139201
+
+Precision(2.5`12 * 3.5`14)	11.99568
+Precision(2.5`20^3)	19.52288
+
+InputForm(0``12)	0``12
+Accuracy(0``12)	12.0
+
+Precision(N(E, 25.5))	25.5
+Precision(N(2.5`10, 30))	10
+
+Precision(N(GammaRegularized(4,2,3), 40))	40
+Precision(N(Sqrt(7)-2645751311/10^9, 30))	30
+Precision(N(LerchPhi(-1,3,7/2), 25))	25
+
+Precision(Sqrt(2.75`25))	25.30103
+InputForm(Sqrt(2.75`25))	1.658312395177699924557466`25.301
+Precision(Exp(3.25`20))	19.48812
+Precision(Log(5.5`20))	20.23166
+Precision(Log(2, 6.5`20))	20.27226
+Precision(Sin(0.75`20))	20.09417
+Precision(Cos(0.75`20))	20.15571
+Precision(Tan(0.75`20))	19.82282
+Precision(Sec(0.75`20))	20.15571
+Precision(Cos(1.5707963`20))	12.23193
+Precision(ArcSin(0.25`20))	19.99062
+Precision(ArcTan(2.5`20))	20.53805
+Precision(ArcCot(2.5`20))	20.04276
+
+Precision(LaguerreL(7, 0, 2.5`20))	20
+
+Precision(Sinh(0.4`20))	19.97767
+Precision(Cosh(2.5`20))	19.60791
+Precision(Sech(0.7`20))	20.3736
+Precision(Csch(2.5`20))	19.59621
+Precision(Tanh(0.6`20))	19.8418
+Precision(Tanh(30.0`20))	43.97849
+Precision(Coth(2.5`20))	21.17145
+Precision(ArcSinh(0.6`20))	20.0436
+Precision(ArcCosh(3.5`20))	20.2659
+Precision(ArcTanh(0.95`20))	19.27415
+Precision(ArcCoth(2.5`20))	19.94923
+Precision(ArcSech(0.6`20))	19.94393
+Precision(ArcCsch(0.6`20))	20.17527
+Accuracy(Sinh(2000.0`3))	-868.589
+
+Accuracy(Sin(0``15))	15.0
+Accuracy(Tanh(0``15))	15.0
+Precision(Cos(0``15))	30.30103
+Precision(Sech(0``15))	30.30103
+Accuracy(ArcCos(1.0`16))	7.84949
+Accuracy(ArcCosh(1.0`16))	7.84949
+Precision(ArcSin(0.99999`16))	13.8454
+
+Cot(3.14159`4)	ComplexInfinity
+Coth(0``12)	ComplexInfinity
+Csch(0``12)	ComplexInfinity
+Csch(0.0)	ComplexInfinity
+Accuracy(Cos(1.0`15*10^25))	0.0
+
+Precision(2.5`15 + 0``8)	8.39794
+Precision(0``8 + 3)	8.47712
+Accuracy(0``8 + 0``12)	7.99996
+Accuracy(2.5`15 * 0``8)	7.60206
+Accuracy(3*0``8)	7.52288
+Accuracy(0``8*0``12)	20.0
+0*2.5`15*3.5`20	0
+0*0``8	0
+0*2.5	0.0
+Precision(1.5`5 + 2)	5.36798
+
+InputForm(Sqrt(0``20))	0``10
+InputForm((0``10)^2)	0``20
+
+InputForm(x + 0``10)	0``10 + x
+InputForm(x + 0``10 + 0)	0``10 + x
+InputForm(2 + 0``10 + x)	2`10.301 + x
+
+0 * 10.0^400	0
+0.0 * 2.5`20	0.0
+0 * I * 2.5`15	0
+
+Precision(N(1.5`40, 20))	20
+Precision(SetAccuracy(Sin(10^30), 5))	3.95658
+
+InputForm(SetAccuracy(0.0001 + I, 3))	0``3.15051+I*1`3.15051
+
+0``12.7	0.0*10^-12
+1.5`15 - 1.5`15	0.0*10^-14
+0``-1.5	0.0*10^2
+InputForm(0``12.7)	0``12.7
+
+Precision({2.5`15, 0.5})	16
+Precision({x, 1.5``4, 2.0})	16
+Precision(1.3333333333333333333333)	23
+Precision({1.3333333333333333333333, 2.5})	16
+
+Precision(SetPrecision(2.5, 12.7))	12.7
+Precision(SetPrecision(0.25`30, 8.5))	8.5
+SetPrecision(0.0, 12)	0
+Precision(SetPrecision(Sqrt(3), 25))	25.30103
+Precision(SetPrecision(E, 12.5))	12.5
+Precision(SetPrecision(Cos(3), 15))	15.36892
+
+Precision(SetAccuracy(2.5, 12))	12.39794
+Precision /@ SetAccuracy({2.5, 250.0}, 8)	{8.39794,10.39794}
+Accuracy(SetAccuracy(0, 12.5))	12.5
+Accuracy(SetAccuracy(0.0001, 3))	3.0
+
+Accuracy(2.7183`3)	2.5657
+Precision(2.5`20 - 2.4007`3)	1.61661
+
+InputForm(-617/500 + N(1234/1000, 40))	0``39.9087
+
+InputForm(Log(3, 1.0`18))	0``18.0408
+InputForm(Log(5.0`20, 1))	0
+InputForm(Log(1.0`20, 1.0`20))	Indeterminate
+Log(1.0`20, 3)	ComplexInfinity
+InputForm(Log(4.0`20, 0``15))	Indeterminate
+
+Accuracy(Log(1.0`4))	4.0
+Accuracy(Sin(0``2.5))	2.5
+Accuracy(ArcCos(1.0`4))	1.84949
+
+Precision(2.25`18.5 + 1.75`18.5*I)	18.5
+Precision(2.25`18.5 + 1.75`12*I)	12.21187
+InputForm(2.25`18.5 + 1.75`12*I)	2.25`18.5+I*1.75`12
+InputForm(Re(2.25`18.5 + 1.75`12*I))	2.25`18.5
+
+Precision((2.0`19 + 1.0`23*I)*(1.5`21 - 3.0`17*I))	17.04412
+Precision((1.5`20 + 2.0`20*I)^3)	19.27197
+
+ArcTanh(1.0`15)	Indeterminate
+ArcTanh(-1.0`15)	Indeterminate
+ArcCoth(1.0`15)	Indeterminate
+ArcTanh(1.0000001`5)	Indeterminate
+ArcTanh(1)	Infinity
+ArcTanh(1.0)	Indeterminate
+ArcTanh(-1.0)	Indeterminate
+Precision(ArcTanh(0.999`15))	12.88105
+
+Precision(ArcSin(3.0`20))	20.34753
+Precision(Log(-2.5`20))	20.51488
+Precision((-27.0`20)^(1/3))	20.47712
+Precision(ArcSec(0.25`20))	20.30058
+InputForm(Sqrt(-5.0`20))	I*2.2360679774997896964`20.301
+InputForm(ArcCosh(0``15))	I*1.5707963267949`15.1961
+
+N(Log(1 + 1/5^40), 30)	0.000000000000000000000000000109951162777599999999999999994
+N(Log(1 + 1/2^130), 25)	7.346839692639296924804603*10^-40
+Precision(N(Log(1 + 1/7^90), 20))	0
+Block({$MaxExtraPrecision = 100}, N(Log(1 + 1/7^90), 20))	8.7332601785619664591*10^-77
+N(Log(1 + 1/5^40), 8)	1.0995116*10^-28
+Precision(N(Log(1 + 1/3^158) + 1/10^74, 26))	2
+N(1 + 10^70*Log(1 + 1/3^158), 26)	1
+Precision(N(1 + 10^70*Log(1 + 1/3^158), 26))	6
+
+$MaxExtraPrecision	50.0
+Block({$MaxExtraPrecision = 20}, N(Sqrt(10^40 + 1) - 10^20, 8))	0.0*10^-8
+Block({$MaxExtraPrecision = 60}, N(Sqrt(10^40 + 1) - 10^20, 8))	5.0000000*10^-21
+Block({$MaxExtraPrecision = Infinity}, N(Sqrt(10^40 + 1) - 10^20, 8))	5.0000000*10^-21
+Block({$MaxExtraPrecision = Infinity}, Head(N((Sqrt(2)+Sqrt(7))^2 - 2*Sqrt(14) - 9, 8)))	Real
+$MaxExtraPrecision	50.0
+$MaxExtraPrecision = -3	-3
+$MaxExtraPrecision	50.0
+$MaxExtraPrecision = 70; {$MaxExtraPrecision, N(Sqrt(10^40 + 1) - 10^20, 8)}	{70,5.0000000*10^-21}
+$MaxExtraPrecision	70
+$MaxExtraPrecision = 50.0	50.0
+$MaxExtraPrecision := 15+15	
+$MaxExtraPrecision	30
+$MaxExtraPrecision = 50.0	50.0
+
+Block({$MaxExtraPrecision = 20}, Accuracy(N(Sqrt(10^700 + 1) - 10^350, 8)) < -300)	True
+
+{$MinPrecision, $MaxPrecision}	{0,Infinity}
+Block({$MinPrecision = 25, $MaxPrecision = 25}, Precision /@ NestList(# - (#^2 - 7)/(2*#) &, SetPrecision(7, 25), 4))	{25,25,25,25,25}
+Block({$MinPrecision = 35}, Precision(N(E, 25) - 2))	35
+Block({$MinPrecision = 35}, Precision(N(E, 25)^500))	35
+Block({$MinPrecision = 10}, Precision(N(E, 25) - 2))	24.422000397616795
+Block({$MaxPrecision = 22}, Precision /@ {N(E, 25), N(E, 25) + 2, N(E, 25)^3})	{22,22,21.522878745280337}
+Block({$MinPrecision = 35}, Precision(N(E, 25)))	35
+Block({$MaxPrecision = 12}, Precision /@ {SetPrecision(E, 25) + 2, SetPrecision(E, 25)*3, SetPrecision(E, 25)^3})	{12,12,12}
+Block({$MinPrecision = 35}, MachineNumberQ(2.5*1.25 + 0.5))	True
+Block({$MinPrecision = 35}, 1); Precision(N(E, 25) - 2)	24.422000397616795
+
+u = N(5 - 4*I, 26); v = N(5 - 4*I, 18); {Precision(v), Precision(v*v), Precision(v^3), Precision(v + v)}	{18,17.551119423256562,17.270356689430635,18}
+{Precision(N(2 + 3*I, 18)^2), Precision(N(7 - I, 33)*N(1 + 2*I, 18))}	{17.513791760816044,17.946395015176066}
+
+Block({$MinPrecision = MachinePrecision}, {Precision(N(E, 22) + 2), Precision(N(E, 22) * 3)})	{22.239489396335408,22}
+
+x=N(1/3,30); NSolve(t^2==a*x,t)	{{t->-0.577350269189625764509148780502*Sqrt(a)},{t->0.577350269189625764509148780502*Sqrt(a)}}
+x=N(1/3,30); NSolve(t^2-x,t)	{{t->-0.577350269189625764509148780502},{t->0.577350269189625764509148780502}}
+x=N(1/3,30); NSolve(t^2==x&&t>0,t)	{{t->0.577350269189625764509148780502}}
+
+RealDigits(0.7, 2, 10)	{{1,0,1,1,0,0,1,1,0,0},0}
+RealDigits(5.1, 3)	{{1,2,0,0,2,2,0,0,2,2,0,0,2,2,0,0,2,2,0,0,2,2,0,0,2,2,0,0,2,2,0,0,2,1},2}
+DigitCount(1234412, 10, 4, 9)	2
+
+RealDigits(N(Pi,20))	{{3,1,4,1,5,9,2,6,5,3,5,8,9,7,9,3,2,3,8,4},1}
+RealDigits(N(2/3,20))	{{6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,7},0}
+RealDigits(N(1/7,25))	{{1,4,2,8,5,7,1,4,2,8,5,7,1,4,2,8,5,7,1,4,2,8,5,7,1},0}
+RealDigits(9.1`20)	{{9,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},1}
+RealDigits(N(1/8,20))	{{1,2,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},0}
+
+Abs(NSum(1/(n^2+1), {n,1,Infinity}, WorkingPrecision->40) - (Pi*Coth(Pi)-1)/2) < 10^-38	True
+Precision(NSum(1/(n^2+1), {n,1,Infinity}, WorkingPrecision->40))	40
+Abs(NSum(1/k^(3/2), {k,1,Infinity}, WorkingPrecision->30) - Zeta(3/2)) < 10^-28	True
+Abs(NSum(1/(n^2+4), {n,1,Infinity}) - N((2*Pi*Coth(2*Pi)-1)/8, 30)) < 10^-14	True
+
+Abs(NSum((-1)^k/(3*k+1), {k,0,Infinity}, WorkingPrecision->30) - (Pi/(3*Sqrt(3))+Log(2)/3)) < 10^-28	True
+Abs(NSum(2^k/k!, {k,0,Infinity}, WorkingPrecision->50) - E^2) < 10^-48	True
+Abs(NSum((-1)^k*Sech(k+1/2), {k,0,Infinity}, WorkingPrecision->40) - NSum((-1)^k*Sech(k+1/2), {k,0,200}, WorkingPrecision->40)) < 10^-38	True
+NSum(1/(2^j*3^k), {j,0,Infinity}, {k,0,Infinity})	3.0
+
+NSum(z^k/k!, {k,0,Infinity})	NSum(z^k/k!,{k,0,Infinity})
+NSum(1/k, {k,1,Infinity}, WorkingPrecision->30)	NSum(1/k,{k,1,Infinity},WorkingPrecision->30)
+
+Floor(Precision({N(1/7,50), N(2/7,50)} - 1))	50
+Precision(3*NSum(1/(n^3+1), {n,1,Infinity}, WorkingPrecision->35))	35
+
+FindRoot(Sin(x) == 0, {x, 0.2}, WorkingPrecision->30)	{x->0.0*10^-30}
+
+r(x_?NumericQ) := 1/(x^2+2); Abs(NSum(r(k), {k,1,Infinity}, WorkingPrecision->30) - (Sqrt(2)*Pi*Coth(Sqrt(2)*Pi)-1)/4) < 10^-28	True
+
+Precision(t/.First(NSolve((N(1/3,50)+t)^2 == N(2,50), t, Reals, WorkingPrecision->50)))	50
+
+g(s_?NumericQ) := N(Zeta(s), 40);Abs((s/.FindRoot(g(s) == 3, {s, 1.5}, WorkingPrecision->35)) - 1.41784593578735729296211253832) < 10^-30	True
+g(s_?NumericQ) := N(Zeta(s), 40);Precision(s/.FindRoot(g(s) == 3, {s, 1.5}, WorkingPrecision->35))	35
+w(x_?NumericQ, y_?NumericQ) := {x^3 + y, x*y - 2};FindRoot(w(x, y) == {5, 0}, {{x, 1}, {y, 1}})	{x->1.54777,y->1.29218}
+w(x_?NumericQ, y_?NumericQ) := {x^3 + y, x*y - 2};Precision(x/.FindRoot(w(x, y) == {5, 0}, {{x, 1}, {y, 1}}, WorkingPrecision->30))	30
+
+Precision(Eigenvalues(N({{3,1},{1,5}}, 40)))	40
+Abs(First(Eigenvalues(N({{3,1},{1,5}}, 40))) - (4+Sqrt(2))) < 10^-38	True
+Abs(Norm(N({{2,1},{5,3}}, 30)) - Sqrt(Max(Eigenvalues({{29,17},{17,10}})))) < 10^-28	True
+Precision(Norm(N({{2,1},{5,3}}, 30)))	30
+Precision(Norm(N({{2,1},{5,3}}, 30), 1))	30
+Length(SingularValueList(N({{1,3},{2,6}}, 30)))	1
+Precision(SingularValueList(N({{1,3},{2,5},{4,1}}, 30)))	30
+
+Length(FoldList(#1+1/#2&, 0, Range(5000)))	5001
+Fold(#1+#2&, 0, Range(5000))	12502500
+Last(Accumulate(Range(5000)))	12502500
+
+Precision(NIntegrate(x^2, {x, 0, N(3/7, 40)}, WorkingPrecision -> 40))	40
+Abs(NIntegrate(x^2, {x, 0, N(3/7, 40)}, WorkingPrecision -> 40) - (3/7)^3/3) < 10^-38	True
+
+c = LinearSolve(N({{1, 0, 0}, {0, 3, 0}, {1, 0, 4}}, 30), {1, 0, 1}); NumberQ(x /. FindRoot(c . x^Range(3) == Sqrt(N(4, 30)) c . (1/10)^Range(3), {x, 1/10}, WorkingPrecision -> 30))	True
+
+x = SetPrecision(7/5, 45); Precision /@ {PrimeZetaP(x), LerchPhi(x/3, 2, x), HypergeometricPFQ({1/3, 1/4, 1/5}, {1/2, 1/7}, x/10), WeierstrassP(x, {1, 2})}	{45,45,45,45}
+
+InputForm(Accuracy(N(2/7, 0)))	0.5440680443502757`
+InputForm(Accuracy(N(5/3, 0)))	-0.22184874961635637`
+InputForm(Accuracy(N(Sqrt(7), 0)))	-0.4225490200071284`
+Precision(N(2/7, 0))	0
+N(2/7, 0) == 0	True
+InputForm(Accuracy(N(3*10^500, 0)))	-500.47712125471963`
+InputForm(Accuracy(N(4/9*10^-450, 0)))	450.35218251811136`
+InputForm(Accuracy(N(3 + 4*I, 0)))	-0.6989700043360189`
+N(2.25, 0)	2.25
+N({0, 2.25, w}, 0)	{0,2.25,w}
+Map(Precision, N({1/9, 13/2}, 0))	{0,0}
+Precision(N(7/2, 0.))	0
+
+Precision(N(2/7, -3))	0
+N(2/7, -3)	0.0
+N(2/7, b)	N(2/7,b)
+
+InputForm(0``2 + z)	0``2 + z
+InputForm(N(Sqrt(5) + z, 0))	0``-0.349485 + z
+InputForm(0``2 + z + 0``3)	0``1.95861 + z
+InputForm(2.5`4 - 2.5`4 + z)	0``3.30103 + z
+InputForm(N(3/8, 0) + 2)	2`0.726999
+Precision(N(3/8, 0) + 2)	0.7269987279362624
+Precision(N(3/8, 1/2) + 2)	1.3016323462331665
+InputForm(N(3/8, 0) * 5)	0``-0.273001
+InputForm(0``2*z + 0``3*z)	0``1.95861*z
+InputForm({N(3/8, 0), Gamma(3.5), Sin(1/5) + 0.25})	{0``0.425969,3.3233509704478426`,0.4486693307950612`}

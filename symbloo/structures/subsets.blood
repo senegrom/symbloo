@@ -1,0 +1,105 @@
+/// Some parts of a list that fit a pattern together, wherever they stand, and rules that replace everything in a list at once, again and again.
+// After SubsetFunctions.java and ListFunctions.java in Symja, Copyright (C) 2009-2026 the Symja team, LGPL-3.0, see NOTICE.md.
+namespace symbloo
+
+/// Entries that were found together: their places in the order in which they fit the pattern, and themselves or what a rule makes of them.
+struct FoundSubset { places: Vec<u64>, value: Term }
+/// What is looked for, and what has been found: the subsets of `x` that fit `left`, as what `right` makes of them, at most `most`. Without `overlaps` an entry belongs to one only.
+struct SubsetSearch { x: Term, left: Term, right: Option<Term>, singles: Vec<Vec<bool>>, overlaps: bool, most: u64, used: Vec<bool>, found: Vec<FoundSubset> }
+
+/// The subsets in the order of their places, and of each the first order of its entries that fits. A pattern that can have several sizes is tried with the smallest one first.
+fn Kernel.subsets_that_fit(mut k: Kernel, x: Term, rule: Term, overlaps: bool, most: u64) -> Option<Vec<FoundSubset>> fails { GivenUp } {
+    let (left, right): (Term, Option<Term>) = if k.is_any_rule(rule) { (k.arg(rule, 0), .Some(k.arg(rule, 1))) } else { (rule, .None) }
+    // `{1, x_} | {2, 2}` can have as many as one of them.
+    let core = k.inside(left)
+    let cores = [k.inside(c) for c in k.args_of(core, ALTERNATIVES)]
+    if cores.is_empty() || !cores.all({ c => k.what(c) == LIST }) || !k.is_applied(x) { return .None }
+    let (least, largest) = cores.fold((std.u64.MAX, 0u64), { b, c => let (l, m) = k.all_take(c, 0); (std.num.min(b.0, l), std.num.max(b.1, m)) })
+    let n = k.len(x)
+    let s = SubsetSearch { x, left, right, singles: [], overlaps, most, used: Vec.filled(n, false), found: [] }
+    // Which entries can stand at each place of a pattern in which every part is one entry.
+    if least == largest && least == k.len(core) && k.what(core) == LIST { for p in k.args(core) { let row: Vec<bool> = []; for a in k.args(x) { row.push(k.matches(p, a)?) }; s.singles.push(row) } }
+    // There is a level for each part that is chosen.
+    for size in std.num.max(least, 1)..std.num.min(largest, n) + 1 { if size > 300 { k.limits.check_terms(std.u64.MAX)? }; k.choose_places(mut s, size, 0, [])? }
+    .Some(s.found)
+}
+fn Kernel.choose_places(mut k: Kernel, mut s: SubsetSearch, size: u64, from: u64, chosen: Vec<u64>) fails { GivenUp } {
+    k.count_step()?
+    if chosen.len() == size {
+        if !s.overlaps && chosen.any({ i => s.used[i] }) { return }
+        if k.order_that_fits(s, chosen, [])? is .Some(f) { for i in f.places { s.used[i] = true }; s.found.push(f) }
+        return
+    }
+    for i in from..k.len(s.x) {
+        if s.found.len() >= s.most { return }
+        if !s.overlaps && s.used[i] || !s.singles.is_empty() && !s.singles.any({ row => row[i] }) { continue }
+        let more = chosen.clone()
+        more.push(i)
+        k.choose_places(mut s, size, i + 1, more)?
+    }
+}
+fn Kernel.order_that_fits(mut k: Kernel, s: SubsetSearch, chosen: Vec<u64>, order: Vec<u64>) -> Option<FoundSubset> fails { GivenUp } {
+    if order.len() == chosen.len() {
+        k.count_step()?
+        let some = k.make(LIST, [k.arg(s.x, i) for i in order])
+        if s.right is .Some(r) { return if k.made_of(s.left, r, some)? is .Some((y, _)) { .Some(FoundSubset { places: order.clone(), value: y }) } else { .None } }
+        return if k.matches(s.left, some)? { .Some(FoundSubset { places: order.clone(), value: some }) } else { .None }
+    }
+    for i in chosen {
+        if order.contains(i) || !s.singles.is_empty() && !s.singles[order.len()][i] { continue }
+        let more = order.clone()
+        more.push(i)
+        if k.order_that_fits(s, chosen, more)? is .Some(f) { return .Some(f) }
+    }
+    .None
+}
+/// `SubsetCases(x, pattern, most)`, `SubsetPosition(x, pattern, most)` and `SubsetCount(x, pattern)`, with an option `Overlaps`, and `SubsetReplace(x, rules, most)`, which puts what comes out in the place of the first entry
+fn Kernel.by_subsets(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (args, given) = k.without_option(k.args(t), OVERLAPS)
+    let (name, n) = (k.what(t), args.len())
+    if n < 2 || n > 3 || name == SUBSET_COUNT && n > 2 || !k.is_applied(args[0]) || (name == SUBSET_REPLACE || name == SUBSET_POSITION) && k.what(args[0]) != LIST { return .None }
+    let .Some(most) = (if n == 3 { k.count_in(args[2]) } else { Option.Some(ENDLESS) }) else { k.say("${k.text_of(k.head(t))}::innf: ${k.shown(args[2])} is no number of results."); return .None }
+    let x = args[0]
+    if name != SUBSET_REPLACE {
+        let overlaps = given ?? truth(name == SUBSET_POSITION)
+        let .Some(all) = k.subsets_that_fit(x, args[1], overlaps != Term.of(FALSE), most.to_u64())? else { return .None }
+        if name == SUBSET_COUNT { return .Some(k.whole(all.len().to_i64())) }
+        if name == SUBSET_CASES { return .Some(k.make(LIST, [f.value for f in all])) }
+        let rows: Vec<Term> = []
+        for f in all { rows.push(k.make(LIST, [k.whole(i.to_i64() + 1) for i in f.places])) }
+        return .Some(k.make(LIST, rows))
+    }
+    for r in k.args_of(args[1], LIST) {
+        if !k.is_any_rule(r) { return .None }
+        if k.what(k.inside(k.arg(r, 0))) != LIST { if k.is_applied(k.arg(r, 0)) { continue }; return .None }
+        let .Some(all) = k.subsets_that_fit(x, r, false, most.to_u64())? else { return .None }
+        let (gone, new): (Set<u64>, Map<u64, Term>) = (Set.new(), Map.new())
+        for f in all { most -= 1; if !f.places.is_empty() { new.insert(f.places[0], f.value) }; for i in f.places { let _ = gone.insert(i) } }
+        let kept: Vec<Term> = []
+        for i in 0..k.len(x) { if new.get_cloned(i) is .Some(y) { kept.push(y) } else if !gone.contains(i) { kept.push(k.arg(x, i)) } }
+        x = k.evaluate(k.make(LIST, kept))?
+        if k.what(x) != LIST { return .None }
+    }
+    .Some(x)
+}
+
+/// `SubstitutionSystem(rules, x, n)`: `x`, and what it becomes when every entry of a list, or every letter of a text, is replaced at once, `n` times. `{n}` gives only the last one in a list, `{{n}}` itself, `{m, n, step}` some of them.
+fn Kernel.substitution_system(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    let (rules, x, spec, all) = (k.arg(t, 0), k.arg(t, 1), k.arg(t, 2), Vec.new<Term>())
+    let alone = k.what(spec) == LIST && k.len(spec) == 1 && k.what(k.arg(spec, 0)) == LIST && k.len(k.arg(spec, 0)) == 1
+    let .Some(steps) = k.whole_numbers_in(if alone { k.arg(spec, 0) } else { spec }) else { return .None }
+    if !k.is_text(x) && k.what(x) != LIST || k.rules_in(rules) is .None || steps.is_empty() || steps.len() > 3 { return .None }
+    let (from, to, by) = if k.what(spec) != LIST { (0i64, steps[0], 1i64) } else if steps.len() == 1 { (steps[0], steps[0], 1i64) } else { (steps[0], steps[1], if steps.len() == 3 { steps[2] } else { 1i64 }) }
+    if from < 0 || to < from || by < 1 { k.say("SubstitutionSystem::steps: ${k.shown(spec)} is no number of steps."); return .None }
+    for i in 0..=to {
+        k.count_step()?
+        if i >= from && (i - from) % by == 0 { all.push(x) }
+        if i == to { break }
+        if k.is_text(x) { x = k.evaluate(k.apply(k.name("StringReplace"), [x, rules]))?; if !k.is_text(x) { return .None }; continue }
+        let next: Vec<Term> = []
+        for a in k.args(x) { let y = k.evaluate(k.make(REPLACE, [a, rules]))?; if k.what(y) == LIST { next.append_move(k.args(y)) } else { next.push(y) } }
+        k.limits.check_terms(next.len())?
+        x = k.make(LIST, next)
+    }
+    .Some(if alone { all[0] } else { k.make(LIST, all) })
+}

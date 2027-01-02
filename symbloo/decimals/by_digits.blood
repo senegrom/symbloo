@@ -1,0 +1,198 @@
+/// Integrals, sums and zeros by numbers with as many digits as `WorkingPrecision` asks for, and `N` of an integral or a sum that has no formula.
+namespace symbloo
+
+/// How many digits `WorkingPrecision->p` asks for, 0 for those of a double or if nothing is said, and -1 if `p` is no number; and the call without such an option and those that only say how near something has to be.
+fn Kernel.working_precision(mut k: Kernel, t: Term) -> (Term, f64) fails { GivenUp } {
+    let (args, digits): (Vec<Term>, f64) = ([], 0.0)
+    for a in k.args(t) {
+        if k.what(a) == RULE && k.len(a) == 2 && !args.is_empty() {
+            let name = k.arg(a, 0).at
+            if name == WORKING_PRECISION { let p = k.evaluate(k.arg(a, 1))?; digits = if p == Term.of(MACHINE_PRECISION) { 0.0 } else { k.digits_wanted(p)? ?? -1.0 }; continue }
+            if name == ACCURACY_GOAL || name == PRECISION_GOAL { continue }
+        }
+        args.push(a)
+    }
+    (k.apply(k.head(t), args), digits)
+}
+/// `NIntegrate` or `NSum` with `p` digits: by numbers, or else as what `Integrate` or `Sum` finds. With decimals in it that are not known that well it has the digits that are right then.
+fn Kernel.by_many_digits(mut k: Kernel, t: Term, p: f64) -> Option<Term> fails { GivenUp } {
+    if k.work.many_digits == 0.0 && k.notes[t.at.to_u64()].long {
+        let args = [k.evaluate(a)? for a in k.args(t)]
+        let .Some(y) = k.by_changes(k.make(k.what(t), args), p)? else { return .None }
+        return if k.what(y) == k.what(t) { .None } else { .Some(k.with_least(y, p)?) }
+    }
+    let (integral, args) = (k.what(t) == N_INTEGRATE, k.args(t))
+    while args.len() > 2 && k.is_rule(args[args.len() - 1]) { args.truncate(args.len() - 1) }
+    for i in 0..args.len() { args[i] = k.evaluate(args[i])? }
+    if k.what(args[0]) == LIST { let all: Vec<Term> = []; for a in k.args(args[0]) { args[0] = a; let .Some(v) = k.by_many_digits(k.make(k.what(t), args), p)? else { return .None }; all.push(v) }; return .Some(k.make(LIST, all)) }
+    // Exact numbers in the place of decimals, for what these are off by is no more than the last digit that is asked for.
+    let exact = [k.exactly_within(a) for a in args]
+    if exact.len() == 2 && k.what(exact[1]) == LIST && k.len(exact[1]) == 3 && k.is_variable(k.arg(exact[1], 0)) {
+        let (x, a, b) = (k.arg(exact[1], 0), k.arg(exact[1], 1), k.arg(exact[1], 2))
+        let found = if integral { k.integral_with_digits(exact[0], x, a, b, p)? } else { k.sum_with_digits(exact[0], x, a, b, p)? }
+        if found is .Some(z) { return .Some(k.number_with(z, p)) }
+    }
+    let z = if integral { k.integrate(k.make(INTEGRATE, exact))? } else { k.add_or_multiply(k.make(SUM, exact))? }
+    if z is .Some(v) && k.notes[v.at.to_u64()].numeric && k.is_finite(v) { k.with_digits(v, p)? } else { .None }
+}
+/// Every decimal in it as the fraction that it is exactly.
+fn Kernel.exactly_within(mut k: Kernel, t: Term) -> Term {
+    if k.is_decimal(t) { return k.exactly(t) ?? t }
+    if !k.is_applied(t) { return t }
+    let args = [k.exactly_within(a) for a in k.args(t)]
+    k.apply(k.head(t), args)
+}
+/// As a decimal with `p` digits, where a part that is so much smaller than the other one is none.
+fn Kernel.number_with(mut k: Kernel, z: Complex, p: f64) -> Term {
+    let (last, none) = (z.size() - (p * 3.33).to_i64(), Sure { x: Real.small(0), p: std.f64.INFINITY })
+    if z.is_zero() { return k.number(.Long { x: Sure { x: Real.small(0), p } }) }
+    k.number(.LongComplex { re: if z.re.size() < last { none.clone() } else { Sure.of(z.re, p) }, im: if z.im.size() < last { none } else { Sure.of(z.im, p) } })
+}
+/// The value of `y` with `w` binary digits where `x` is `at`. A function that somebody has defined is worked out for that number.
+fn Kernel.digits_at(mut k: Kernel, y: Term, x: Term, at: Term, w: i64) -> Option<Complex> fails { GivenUp } {
+    let z = k.value_with(y, w, [(x, at)])?
+    if z is .None { let u = k.evaluate(k.fill(y, [(x, at)]))?; if k.notes[u.at.to_u64()].numeric { z = k.value_with(u, w)? } }
+    let .Some(v) = z else { return .None }
+    .Some(if v.can_be_zero() { Complex.real(Real.small(0)) } else { v.middle() })
+}
+
+/// An integral from `a` to `b` with places that crowd towards the ends, after Hidetosi Takahasi and Masatake Mori, where each round has twice as many, until the sum does not change any more.
+fn Kernel.integral_with_digits(mut k: Kernel, y: Term, x: Term, a: Term, b: Term, p: f64) -> Option<Complex> fails { GivenUp } {
+    let g = k.evaluate(k.as_pieces(y, x))?
+    if k.has_pieces(g, x) && k.pieces_of(g, x, a, b)? is .Some(all) && all.forms != [g] {
+        let sum = Complex.real(Real.small(0))
+        for i in 0..all.forms.len() { let .Some(v) = k.integral_with_digits(all.forms[i], x, all.ends[i], all.ends[i + 1], p)? else { return .None }; sum = sum.add(v, bits_for_right(p) + 40) }
+        return .Some(sum)
+    }
+    if y == ZERO || a == b { return .Some(Complex.real(Real.small(0))) }
+    let (w, one, first, last) = (bits_for_right(p) + 40, Real.small(1), k.is_finite(a), k.is_finite(b))
+    let .Some(way) = (if first && last { k.value_with(k.difference(b, a)?, w)? } else { Option.Some(Close.whole(1)) }) else { return .None }
+    if !way.is_real() { return .None }
+    let long = way.re.x.clone()
+    if long.sign() < 0 || !first && last && k.what(b) == DIRECTED_INFINITY { return .None }
+    // Beyond that the weights are too small, also where the function is infinite at an end.
+    let most = (4.0 * (p + 8.0) * 2.302585 / 1.5707963).ln() + 0.3
+    let (sum, sizes, before, half) = (Complex.real(Real.small(0)), Real.small(0), Option<Complex>.None, Real.pi(w).shift(-1))
+    for round in 0..11i64 {
+        let many = (most * (1i64 << round).to_f64()).to_i64()
+        for i in -many..many + 1 {
+            if round > 0 && i % 2 == 0 { continue }
+            k.count_step()?
+            let t = Real.small(i, -round)
+            let .Some((sh, ch)) = t.sinh_cosh(w) else { return .None }
+            let (u, slope) = (half.mul(sh, w), half.mul(ch, w))
+            let (from, by, weight) = if first && last {
+                let .Some(e) = u.abs().shift(1).exp(w) else { continue }
+                let (small, .Some((_, c))) = (long.div(one.add(e, w), w), u.sinh_cosh(w)) else { continue }
+                (if u.sign() < 0 { a } else { b }, if u.sign() < 0 { small } else { small.neg() }, long.mul(slope, w).shift(-1).div(c.mul(c, w), w))
+            } else if first || last { let .Some(e) = u.exp(w) else { continue }; (if first { a } else { b }, if first { e.clone() } else { e.neg() }, slope.mul(e, w)) }
+            else { let .Some((s, c)) = u.sinh_cosh(w) else { continue }; (ZERO, s, slope.mul(c, w)) }
+            let place = k.make(PLUS, [from, k.fraction(by.to_fraction())])
+            let .Some(v) = k.digits_at(y, x, if from == ZERO || k.rational(from) is .Some(_) { k.evaluate(place)? } else { place }, w)? else {
+                // Only right beside an end, or far out, there need not be a value.
+                if t.abs().to_f64() < 2.0 { return .None }
+                continue
+            }
+            let part = Complex { re: v.re.mul(weight, w), im: v.im.mul(weight, w) }
+            sizes = sizes.add(part.most(), ROUGH)
+            sum = sum.add(part, w)
+        }
+        let now = Complex { re: sum.re.shift(-round), im: sum.im.shift(-round) }
+        if sizes.is_zero() { return .Some(now) }
+        // Each round has about twice as many right digits as the one before.
+        if before is .Some(old) && round > 2 && now.sub(old, w).most().size() < sizes.shift(-round).size() - (p * 3.33).to_i64() - 4 { return .Some(if now.size() < sizes.shift(-round).size() - (p * 3.33).to_i64() { Complex.real(Real.small(0)) } else { now }) }
+        before = .Some(now)
+    }
+    .None
+}
+
+/// A sum from `a` to `b`. Without an end the terms are added until they are too small to count, if they get smaller fast enough, and else what the sums come to is found by David Levin's transformation. Nothing if that does not settle.
+fn Kernel.sum_with_digits(mut k: Kernel, y: Term, x: Term, a: Term, b: Term, p: f64) -> Option<Complex> fails { GivenUp } {
+    let (w, sums, terms, sum) = (bits_for_right(2.5 * p) + 60, Vec.new<Complex>(), Vec.new<Complex>(), Complex.real(Real.small(0)))
+    let endless = b == k.make(DIRECTED_INFINITY, [ONE])
+    let steps: Option<i64> = if endless { .Some(std.i64.MAX) } else { k.small(k.evaluate(k.make(FLOOR, [k.difference(b, a)?]))?) }
+    let .Some(count) = steps else { return .None }
+    if !endless && count > 100_000 || !k.is_finite(a) { return .None }
+    let (last, quick) = ((p * 3.33).to_i64() + 10, 0u64)
+    for n in 0..std.num.min(count, 20_000) + 1 {
+        k.count_step()?
+        let .Some(v) = k.digits_at(y, x, k.evaluate(k.make(PLUS, [a, k.whole(n)]))?, w)? else { return .None }
+        sum = sum.add(v, w)
+        if !endless { continue }
+        sums.push(sum.clone())
+        terms.push(v.clone())
+        // Ten terms in a row that are far too small, each smaller than the one before by a tenth at least or 0.
+        let small = v.is_zero() || v.size() < sum.size() - last && terms.len() > 1 && v.most().mul(Real.small(9), ROUGH) < terms[terms.len() - 2].most().mul(Real.small(8), ROUGH)
+        quick = if small { quick + 1 } else { 0 }
+        if quick >= 10 && n > 20 { return .Some(sum) }
+        if (n == 2 * p.to_i64() + 20 || n == 4 * p.to_i64() + 40) && k.levin_limit(sums, terms, w, last)? is .Some(z) { return .Some(z) }
+        if n > 4 * p.to_i64() + 40 && v.size() > sum.size() - 30 { return .None }
+    }
+    if endless { .None } else { .Some(sum) }
+}
+/// Where sums go whose terms are about a power of their place, or a power of a number: what two different numbers of them say has to agree.
+fn Kernel.levin_limit(mut k: Kernel, sums: Vec<Complex>, terms: Vec<Complex>, w: i64, last: i64) -> Option<Complex> fails { GivenUp } {
+    let values: Vec<Complex> = []
+    for many in [sums.len() * 2 / 3, sums.len() - 6, sums.len() - 1] {
+        let (above, below, choose) = (Complex.real(Real.small(0)), Complex.real(Real.small(0)), Whole.of(1))
+        for j in 0..many + 1 {
+            k.count_step()?
+            if terms[j].is_zero() { return .None }
+            let .Some(power) = Real.of_fraction(Fraction.small(j.to_i64() + 1, many.to_i64() + 1), w).pow(many.to_i64() - 1, w) else { return .None }
+            let c = Complex.real(Real.of(if j % 2 == 1 { choose.neg() } else { choose.clone() }).mul(power, w)).div(terms[j].mul(Complex.real(Real.small(j.to_i64() + 1)), w), w)
+            above = above.add(c.mul(sums[j], w), w)
+            below = below.add(c, w)
+            choose = choose.mul(Whole.of((many - j).to_i64())).div(Whole.of(j.to_i64() + 1))
+        }
+        if below.is_zero() { return .None }
+        values.push(above.div(below, w))
+    }
+    let z = values[2].clone()
+    if values[0].sub(z, w).size() < z.size() - last / 2 && values[1].sub(z, w).size() < z.size() - last { .Some(z) } else { .None }
+}
+
+/// The zeros that doubles have found, with `p` digits: Newton's method goes on from there with that many.
+fn Kernel.root_with_digits(mut k: Kernel, zeros: Vec<Term>, names: Vec<Term>, start: Vec<Number>, p: f64) -> Option<Vec<Number>> fails { GivenUp } {
+    k.work.many_digits = 1.5 * p + 15.0
+    let found = try k.refined_root(zeros, names, start, p)
+    k.work.many_digits = 0.0
+    found?
+}
+fn Kernel.refined_root(mut k: Kernel, zeros: Vec<Term>, names: Vec<Term>, start: Vec<Number>, p: f64) -> Option<Vec<Number>> fails { GivenUp } {
+    let (w, n, digits) = (bits_for_right(k.work.many_digits), names.len(), k.work.many_digits)
+    let at = [x.close(w).middle() for x in start]
+    for _ in 0..60u64 {
+        k.limits.check()?
+        let (here, rows, scales) = ([z.long_with(digits) for z in at], Vec.new<Vec<Term>>(), [std.num.max(z.size(), -10) for z in at])
+        for f in zeros {
+            let (.Some(y), row) = (k.number_at(f, names, here)?, Vec.new<Term>()) else { return .None }
+            let value = y.close(w).middle()
+            for j in 0..n {
+                // So short a way that the slope is right to a third of the digits.
+                let (h, there) = (Real.small(1, scales[j] - w / 3), here.clone())
+                there[j] = Complex { re: at[j].re.add(h, w), im: at[j].im.clone() }.long_with(digits)
+                let .Some(v) = k.number_at(f, names, there)? else { return .None }
+                let slope = v.close(w).middle().sub(value, w).div(Complex.real(h), w)
+                let m = slope.long_with(digits)
+                row.push(k.number(move m))
+            }
+            let m = value.long_with(digits).neg()
+            row.push(k.number(move m))
+            rows.push(row)
+        }
+        let .Some(r) = k.reduced_with_digits(rows, n)? else { return .None }
+        if r.pivots.len() < n { return .None }
+        let done = true
+        for i in 0..n {
+            let .Some(step) = k.number_of(r.rows[i][n]) else { return .None }
+            let by = step.close(w).middle()
+            at[i] = at[i].add(by, w)
+            done = done && by.size() < std.num.max(at[i].size(), scales[i]) - (p * 3.33).to_i64() - 8
+        }
+        // What is smaller than the last digit beside 1 is 0.
+        if done { return .Some([if z.size() < -(p * 3.33).to_i64() { Number.Long { x: Sure { x: Real.small(0), p } } } else { z.long_with(p) } for z in at]) }
+    }
+    .None
+}
+/// With `p` right digits in each part, a real one if it is real.
+fn Complex.long_with(z: Complex, p: f64) -> Number { let none = Sure { x: Real.small(0), p: std.f64.INFINITY }; .LongComplex { re: if z.re.is_zero() { none.clone() } else { Sure.of(z.re, p) }, im: if z.im.is_zero() { none } else { Sure.of(z.im, p) } } }

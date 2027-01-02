@@ -24,7 +24,7 @@ fn Kernel.sum_of_parts(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp }
 }
 /// `Total(x, n)`: the sum of all parts down to the level `n`, and `Total(x, {m, n})` that from the level `m` on; -1 is the last level.
 fn Kernel.total(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let x = k.arg(t, 0)
+    let x = if k.len(t) == 1 { k.arg(t, 0) } else { k.without_sparse(k.arg(t, 0))? }
     let .Some(l) = (if k.len(t) == 1 { Option.Some(Levels { from: 1, to: 1 }) } else { k.levels(k.arg(t, 1)) }) else { return .None }
     let deepest = k.levels_in(x)
     let (from, to) = (if l.from < 0 { l.from + deepest } else { l.from }, if l.to < 0 { l.to + deepest } else { l.to })
@@ -34,12 +34,12 @@ fn Kernel.total(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 fn Kernel.total_at(mut k: Kernel, x: Term, from: i64, to: i64) -> Option<Term> fails { GivenUp } {
     if !k.is_applied(x) { return .None }
     let all: Vec<Term> = []
-    if from == 1 { k.put_parts(x, to, mut all)?; return k.sum_of_parts(k.apply(k.head(x), all))? }
-    for a in k.args(x) { let .Some(y) = k.total_at(a, from - 1, to - 1)? else { return .None }; all.push(y) }
-    .Some(k.apply(k.head(x), all))
+    if from == 1 { k.put_parts(x, to, mut all)?; return k.sum_of_parts(k.apply(if k.what(x) == ASSOCIATION { Term.of(LIST) } else { k.head(x) }, all))? }
+    for a in k.entries(x) { let .Some(y) = k.total_at(a, from - 1, to - 1)? else { return .None }; all.push(y) }
+    .Some(k.with_entries(x, all))
 }
 /// Collects the parts of a level, and of those before it what has no parts.
-fn Kernel.put_parts(mut k: Kernel, x: Term, level: i64, mut all: Vec<Term>) fails { GivenUp } { for a in k.args(x) { k.count_step()?; if level > 1 && k.is_applied(a) && (k.head(a) == k.head(x) || k.what(a) != NOBODY && k.marks(k.head(a)) & IS_NUMERIC_FUNCTION == 0) { k.put_parts(a, level - 1, mut all)? } else { all.push(a) } } }
+fn Kernel.put_parts(mut k: Kernel, x: Term, level: i64, mut all: Vec<Term>) fails { GivenUp } { for a in k.entries(x) { k.count_step()?; if level > 1 && k.is_applied(a) && (k.head(a) == k.head(x) || k.what(a) != NOBODY && k.marks(k.head(a)) & IS_NUMERIC_FUNCTION == 0) { k.put_parts(a, level - 1, mut all)? } else { all.push(a) } } }
 /// `Differences(x, n)`: each part without the one before it, and that `n` times.
 fn Kernel.differences(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, .Some(times)) = (k.arg(t, 0), if k.len(t) == 2 { k.small(k.arg(t, 1)) } else { Option.Some(1i64) }) else { return .None }
@@ -57,7 +57,7 @@ fn Kernel.columns_of(mut k: Kernel, x: Term) -> Option<Vec<Term>> {
 }
 /// `Mean`, `Median`, `Variance` or `StandardDeviation` of a list, or of each column of a matrix.
 fn Kernel.describe(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (x, name) = (k.arg(t, 0), k.what(t))
+    let (x, name) = (k.as_list(k.arg(t, 0)), k.what(t))
     let n = k.len(x).to_i64()
     if k.what(x) != LIST || n == 0 { return .None }
     if name != MEAN && k.columns_of(x) is .Some(columns) { let all: Vec<Term> = []; for c in columns { let .Some(y) = k.describe(k.make(name, [c]))? else { return .None }; all.push(y) }; return .Some(k.make(LIST, all)) }
@@ -90,5 +90,5 @@ fn Kernel.median(mut k: Kernel, x: Term) -> Option<Term> fails { GivenUp } {
     if !clear { return .None }
     let half = args.len() / 2
     let middle = if args.len() % 2 == 1 { args[half] } else { k.evaluate(k.make(TIMES, [HALF, k.make(PLUS, [args[half - 1], args[half]])]))? }
-    .Some(if args.any({ a => k.is_decimal(a) }) { k.decimal(middle)? ?? middle } else { middle })
+    .Some(if args.any({ a => k.is_double(a) }) { k.decimal(middle)? ?? middle } else { middle })
 }

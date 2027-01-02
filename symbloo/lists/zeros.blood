@@ -232,8 +232,8 @@ fn Kernel.simple_zeros(mut k: Kernel, c: Vec<Term>, bits: i64) -> Option<Vec<Com
     .Some(zeros)
 }
 /// Without the last few of the digits that are certain, so that a zero which is a whole number or a half is exactly that, and a real one is real.
-fn Complex.without_last_digits(z: Complex) -> Option<Number> {
-    let (last, parts) = (z.size() - DIGITS_OF_ZEROS + 10, Vec.new<Fraction>())
+fn Complex.without_last_digits(z: Complex, bits: i64) -> Option<Number> {
+    let (last, parts) = (z.size() - bits + 10, Vec.new<Fraction>())
     for x in [z.re.clone(), z.im.clone()] { parts.push(if x.size() <= last { Fraction.small(0) } else { x.round(x.size() - last).short_fraction()? }) }
     .Some(.Complex { re: parts[0].clone(), im: parts[1].clone() })
 }
