@@ -1,4 +1,4 @@
-/// Associations, sparse arrays and lists: against Symja 3.2.0 (`reference.txt`, written by `tools/structures_table.py`), against what the tests of the newest Symja expect (`newest.txt`), against the dictionaries of Python (`model.txt`, by `tools/structures_model.py`), and laws that hold whoever says it.
+/// Associations, sparse arrays and lists: against Symja 3.2.0 (`reference.txt`, written by `tools/structures_table.py`), against what the tests of the newest Symja expect (`newest.txt`), against the dictionaries of Python (`model.txt`, by `tools/structures_model.py`), against a second implementation of sixty functions (`second.txt`, by `tools/structures_second.py`), and laws that hold whoever says it.
 namespace symbloo
 
 /// What comes out differently in every `of`th session of one of the tables, where an empty line begins anew. What the newest version expects can also be another way to write the same expression. `differs.txt` has an input, the reason why it differs on purpose, and what is right here.
@@ -23,6 +23,7 @@ test "what the newest Symja expects of associations, sparse arrays and lists com
 test "what the newest Symja expects of associations, sparse arrays and lists comes out, but for what is listed with a reason, second third" { provide { std.sys.SystemFs } { assert structures_otherwise("newest.txt", 1, 3)? == "" } }
 test "what the newest Symja expects of associations, sparse arrays and lists comes out, but for what is listed with a reason, last third" { provide { std.sys.SystemFs } { assert structures_otherwise("newest.txt", 2, 3)? == "" } }
 test "long associations that are changed in all ways are what the same does to the dictionaries of Python" { provide { std.sys.SystemFs } { assert structures_otherwise("model.txt", 0, 1)? == "" } }
+test "what counts, groups, chooses, finds and pads gives for random lists and associations what a second implementation in Python gives" { provide { std.sys.SystemFs } { assert structures_otherwise("second.txt", 0, 1)? == "" } }
 test "every line of associations and lists that is listed with a reason is asked somewhere, and is something else there" {
     provide { std.sys.SystemFs } {
         let (theirs, seen): (Set<str>, Set<str>) = (Set.new(), Set.new())
@@ -186,4 +187,78 @@ test "what only looks at the outside of a sparse array sees an atom, and its val
         // A matrix that is mostly 0 is solved by its rows, and the last digits are right as well.
         ("n=400;m=SparseArray({Band({1,1})->3,Band({1,2})->1,Band({2,1})->-1},{n,n});m.LinearSolve(m,Range(n))===Range(n)", "True"), ("n=60;m=N(SparseArray({Band({1,1})->3,Band({1,2})->1,Band({2,1})->-1},{n,n}),40);Max(Abs(m.LinearSolve(m,Range(n))-Range(n)))<10^-35", "True"), ("Det(SparseArray({Band({1,2})->1,{50,1}->1},{50,50}))", "-1"), ("LinearSolve(SparseArray({Band({1,2})->1},{40,40}),Range(40))[[0]]", "LinearSolve")
     ]) == ""
+}
+test "letters in the entries of a sparse array belong to the whole expression, and only FreeQ and its like see an atom" {
+    assert cases_that_are_wrong([
+        ("f(y_)=SparseArray({1->y},{2});Normal(f(3))", "{3,0}"), ("s=SparseArray({1->x},{2});g=Function({x},Evaluate(s));Normal(g(3))", "{3,0}"), ("s=SparseArray({2->#},{2},#+1);g=Function(Evaluate(s));Normal(g(3))", "{4,3}"), ("f(y_)=SparseArray({1->y},{2});Normal(f({1,2}))", "{{1,2},0}"), ("s=SparseArray({1->x},{2});x={1,2};{Head(s),s}", "{List,{{1,2},0}}")
+        ("s=SparseArray({1->x},{2});Map(Head,{D(f(s),x),Dt(f(s)),Integrate(f(s),x),Integrate(f(s),{x,0,1}),Sum(f(s),{x,1,n}),Limit(f(s),x->0)})", "{D,Dt,Integrate,Integrate,Sum,Limit}"), ("s=SparseArray({1->x},{2});{PolynomialQ(x*f(s),x),D(Total(s)^2,x),D(s==2*s,x)}", "{False,2*x,False}"), ("D(f(<|a->x|>),x)", "D(f(<|a->x|>),x)"), ("D({<|a->x^2|>,SparseArray({1->x^3},{2})},x)//Normal", "{{a->2*x},{3*x^2,0}}")
+        ("Solve(SparseArray({1->x,2->y},{2})=={3,4},{x,y})", "{{x->3,y->4}}"), ("Solve(SparseArray({1->x^2},{1})==SparseArray({1->9},{1}),x)", "{{x->-3},{x->3}}"), ("Reduce(SparseArray({1->x},{1})=={3},x)", "x==3"), ("NSolve(SparseArray({1->2*x},{1})=={3},x)", "{{x->1.5}}")
+        ("s=SparseArray({1->x},{2});{FreeQ(s,x),FreeQ({f(s)},x),FreeQ({x,s},x),FreeQ(s,SparseArray),FreeQ(s,_Integer),Normal(s/.x->2)}", "{True,True,False,False,True,{x,0}}"), ("Normal({SparseArray({1->x},{2}),<|a->1|>,f(SparseArray({1->x},{2}))})", "{{x,0},{a->1},f({x,0})}")
+    ]) == ""
+}
+test "numbers near the largest one, and thousands of directions, levels and functions, end nothing" {
+    let wrong = ""
+    for (text, wanted) in [("SparseArray({1->1},{5})[[-9223372036854775807;;9223372036854775807]]", "("), ("Take(SparseArray({1->1},{5}),{-9223372036854775807,9223372036854775807})", "Take("), ("Normal(SparseArray(Band({4,1},{-9223372036854775807,1})->{{1,2},{3,4}},{1,1}))", "{{0}}"), ("SparseArray(Band({4611686018427387904,1},{-9223372036854775807,1})->{{1,2},{3,4}},{5,5})", "SparseArray(")
+        ("SparseArray(Band({9223372036854775807,9223372036854775807})->{{{1,2},{3,4}},{{5,6},{7,8}}})", "SparseArray("), ("GroupBy({1},ConstantArray(EvenQ,100000))", "given up"), ("GatherBy({1},ConstantArray(EvenQ,100000))", "given up"), ("SplitBy({1},ConstantArray(EvenQ,100000))", "given up"), ("Normal(SparseArray({},ConstantArray(1,100000)))", "SparseArray("), ("SparseArray({{a_,___}->1},ConstantArray(1,100000))", "SparseArray("), ("Nearest({Nest(List,1,300)},Nest(List,2,300))===0", "False")
+        // What grows with the square of what was typed is given up as soon as it is seen.
+        ("KeyUnion(Table(<|i->1|>,{i,15000}))", "given up"), ("Nearest({StringRepeat(\"ab\",300000)},StringRepeat(\"ba\",300000))", "given up"), ("Upsample(Table(i+1000*j,{i,1000},{j,900}),{1000,1000})", "given up"), ("SubstitutionSystem({a->{}},{},2000000000)", "given up")] {
+        let k = Kernel.new(Limits.of_ms(8000))
+        let value = k.value_of(text)
+        if !value.starts_with(wanted) { wrong.push("$text is ${value[0..std.num.min(value.len(), 200)]}\n") }
+    }
+    assert wrong == ""
+}
+test "what goes through a long association or a large array takes as many steps as it has parts, and not their square" {
+    for (text, wanted, most) in [("s=AssociationThread(Range(3000),Range(3000));Total(Lookup(s,Range(3000)))+Total(Table(s[[Key(i)]],{i,3000}))", "9003000", 300_000u64), ("s=SparseArray(Range(3000));Total(Table(s[[i]],{i,3000}))", "4501500", 300_000), ("Length(SymmetricDifference(Range(3000),Range(1500,4500)))", "2999", 100_000), ("Length(Flatten(UniqueElements(Table({i,0},{i,3000}))))", "3000", 200_000)] {
+        let k = Kernel.new()
+        assert "$text: ${k.value_of(text)} ${k.parts.len() < most}" == "$text: $wanted true"
+    }
+    let k = Kernel.new(Limits { steps: 20_000, terms: 20_000 })
+    for (text, wanted) in [("s=SparseArray({5->x,7->3,9->-4},{10^9});{Max(s),Min(SparseArray({1->2},{10^9},3),9)}", "{Max(3,x),2}"), ("s=SparseArray({5->7,7->3,9->-4},{10^9});{Union(s),RankedMax(s,3),RankedMin(s,2),TakeLargest(s,3),TakeSmallest(s,2),CountDistinct(s),DuplicateFreeQ(s),Mean(s)}", "{{-4,0,3,7},0,0,{7,3,0},{-4,0},4,False,3/500000000}"), ("Entropy(SparseArray({1->1},{10^9}))", "999999999/1000000000*Log(1000000000/999999999)+Log(1000000000)/1000000000"), ("DuplicateFreeQ(SparseArray({1->1,2->2},{2}))", "True")
+        ("Length(JoinAcross(Table(<|a->i,b->1|>,{i,300}),Table(<|a->301-i,c->1|>,{i,300}),a))", "300"), ("Union(Map(Keys,JoinAcross(Table(<|a->i,b->1|>,{i,300}),Table(<|a->-i,c->1|>,{i,300}),a,\"Outer\")))", "{{a,b,c}}")] { assert "$text is ${k.value_of(text)}" == "$text is $wanted" }
+}
+test "functions of other parts take associations and sparse arrays as well" {
+    assert cases_that_are_wrong([
+        ("{AllTrue(<|a->1,b->2|>,IntegerQ),AnyTrue(<|a->1,b->2|>,EvenQ),NoneTrue(<|a->1|>,EvenQ),SubsetQ(<|a->1,b->2|>,{1}),SubsetQ({1,2},<|a->3|>),DisjointQ({2},<|u->2|>),IntersectingQ(<|q->p|>,{p}),ContainsOnly(<|a->x|>,<|1->x,2->y|>)}", "{True,True,True,True,False,False,True,True}"), ("MinMax(<|a->3,b->1|>)", "{1,3}"), ("{Comap(<|a->Min,b->f|>,{4,1}),ComapApply(<|a->f|>,{u}),ComapApply({f},<|1->u,2->v|>)}", "{<|a->1,b->f({4,1})|>,<|a->f(u)|>,{f(u,v)}}")
+        ("{MatchQ(<|a->1,b->2|>,KeyValuePattern({b->_})),Replace(<|a->5,b->2|>,KeyValuePattern({a->v_}):>v),Cases({<|t->1|>,<|x->3|>},KeyValuePattern({t->_}))}", "{True,5,{<|t->1|>}}"), ("{MatchQ(<|a->1,b->2|>,<|___|>),MatchQ(<|a->1,b->2|>,<|a->_,___|>),MatchQ(<|a->1,b->2|>,<|b->_,___|>),<|a->1,x_|>}", "{True,True,False,Association(a->1,x_)}"), ("{<|a->1,Splice({b->2,c->3})|>,<|Splice({a->1},Association)|>}", "{<|a->1,b->2,c->3|>,<|a->1|>}")
+        // Equal ones change places if the test lets neither stand before the other.
+        ("{Sort(<|a->2,b->2,c->1,d->2|>,Greater),Sort(<|a->2,b->2,c->1,d->2|>,GreaterEqual),Sort(Range(7),(Mod(#1,3)>Mod(#2,3))&),Sort({2,1,2},Less),Sort({},Less)}", "{<|d->2,b->2,a->2,c->1|>,<|a->2,b->2,d->2,c->1|>,{5,2,7,4,1,6,3},{1,2,2},{}}")
+        ("s=SparseArray({{1,3}->x,{2,1}->1/2},{2,3},7);{Uncompress(Compress(s))===s,Uncompress(Compress({s,<|a->s|>}))==={s,<|a->s|>},BinaryDeserialize(BinarySerialize({s}))==={s}}", "{True,True,True}"), ("s=<|a->1|>;PrependTo(s,3);AppendTo(s,5);s", "<|a->1|>")
+        ("m=N(SparseArray({Band({1,1})->3,Band({1,2})->1,Band({2,1})->-1},{50,50}),40);b=N(Range(50),40);Max(Abs(m.LinearSolve(m,b)-b))<10^-35", "True"), ("{Det(SparseArray({{1,1}->2.5`20,{2,2}->2},{2,2})),Norm(SparseArray({2->-3.0`20},{2}))}", "{5,3}")
+    ]) == ""
+}
+test "who only hands a sparse array on leaves it as it is, and a call that nothing can be made of stays" {
+    assert cases_that_are_wrong([
+        ("s=SparseArray({1->x},{2});{Fold(f,s,{1})===f(s,1),FoldList(f,s,{1})==={s,f(s,1)},Lookup(<|a->1|>,b,s)===s,Construct(f,s)===f(s),Comap({f},s)==={f(s)},Comap(SparseArray({1->f},{2}),s)==={f(s),0[s]},Map(Quiet,{s})==={s},Map(Check(#,0)&,{s})==={s},ConstantArray(s,2)==={s,s},First({},s)===s,Uncompress(Compress({s}),Hold)===Hold(Evaluate({s}))}", "{True,True,True,True,True,True,True,True,True,True,True}")
+        ("s=SparseArray({1->x},{2});Map(Head,{D(s,2),Chop(s,x),Collect(s),PolynomialQuotient(f,x,s),PolynomialRemainder(f,x,s),Pick(s,{True}),AssociationThread({1},s),First(s,1,2),Product(x,SparseArray({1->3},{2})),Sum(x,<|a->3|>),FactorList(s)})", "{D,Chop,Collect,PolynomialQuotient,PolynomialRemainder,Pick,AssociationThread,First,Product,Sum,FactorList}")
+        ("s=<|a->x|>;Map(Head,{D(s,2),Collect(s),Limit(s)})", "{D,Collect,Limit}"), ("s=SparseArray({1,2});{Thread(f(s,{x,y})),Thread(f(a,s)),StringJoin(ToString(StringForm(\"`1`!\",s))),StringLength(TextString({s})),Normal(NumericArray(s)),FactorTerms(<|k->2*x+2|>),ExpandNumerator(<|k->x*(x+1)/y|>)}", "{{f(1,x),f(2,y)},{f(a,1),f(a,2)},SparseArray(Number of elements: 2 Dimensions: {2} Default value: 0)!,69,{1,2},<|k->2*(1+x)|>,<|k->(x+x^2)/y|>}"), ("{Refine(<|k->Sqrt(x^2)|>,x>0),Normal(Refine(SparseArray({1->Sqrt(x^2)},{2}),x>0)),PiecewiseExpand(<|k->Max(x,y)|>),SetPrecision(<|k->1/3|>,5)}", "{<|k->x|>,{x,0},<|k->Piecewise({{x,x-y>=0}},y)|>,<|k->0.33333|>}")
+        // A list whose rows are sparse arrays is a matrix, too.
+        ("{a,b}={SparseArray({1,2}),SparseArray({3,4})};{Det({a,b}),{a,b}.{3,4},Total({a,b},2),MatrixRank({a,b}),Transpose({a,b}),Tr({a,b}),LinearSolve({a,b},{5,11}),Inverse({b,a}),MatrixRank(SparseArray({a,2*a})),MapThread(f,{a,{x,y}}),Catenate({a,{x}}),Tuples({a,{x}}),Dimensions({a,b}),Dimensions(f(a,b))}", "{-2,{11,25},10,2,{{1,3},{2,4}},5,{1,2},{{1,-2},{-1/2,3/2}},1,{f(1,x),f(2,y)},{1,2,x},{{1,x},{2,x}},{2,2},{2}}"), ("{Total({Infinity,2},2),Total(SparseArray({1->Infinity},{2}),2),Uncompress(Compress(<|a:>SparseArray({1->2},{2})|>))===<|a:>SparseArray({1->2},{2})|>}", "{Infinity,Infinity,True}")
+        ("s=<|a:><|b->1|>,c->{<||>,<|1:><||>|>}|>;{Uncompress(Compress(s))===s,BinaryDeserialize(BinarySerialize(s))===s,Uncompress(Compress({s,SparseArray({1->x},{2})}),Hold)===Hold@@{{s,SparseArray({1->x},{2})}}}", "{True,True,True}"), ("{Sum(y,Range(3)),Sum(k,k)}", "{Sum(y,Range(3)),1/2*(-k+k^2)}")
+        ("{Flatten(<|a->{1,2},b->{3,4}|>,{1,2}),Join(<|a->{1}|>,<|a->{2}|>,2),Head(Join(<|a->{1}|>,<|b->{2}|>,2)),Head(FlattenAt(<|a->{1,2},b->3|>,1)),FlattenAt(<|a->{1,{2}},b->3|>,{1,2}),BooleanVariables(SparseArray({1->x^2,2->x},{3}))}", "{{1,2,3,4},<|a->{1,2}|>,Join,FlattenAt,<|a->{1,2},b->3|>,{x}}")
+        // The rows of these depend on each other, but for what is rounded.
+        ("s=SparseArray(Join(Table({i,i}->Sin(1.0*i),{i,40}),Table({i,i+1}->Cos(1.0*i),{i,39})),{40,40});{Union(Table(t=s;t[[40]]=Sin(1.0*w)*s[[1]]+Cos(1.0*w)*s[[2]]-0.3*w*s[[3]];Head(LinearSolve(t,Range(40))),{w,8})),Max(Abs(s.LinearSolve(s,Range(40))-Range(40)))<10^-9}", "{{LinearSolve},True}")
+    ]) == ""
+}
+test "what is written or packed comes back as it was, however associations and sparse arrays stand in one another" {
+    for x in ["<|a:><|b->1|>,\"k\"->{<||>,SparseArray({{1,2}->x},{2,3},7)}|>", "SparseArray({{2,1}-><|1->Hold(1+1)|>,{1,3}->{x,\"s\"}},{2,3},\"u\")", "<|{1,2}->a:>b,2.5->1.25`20,x+y->-2.25*^-20,f(a):>1+1|>", "{SparseArray({1->SparseArray({2->I},{3})},{2}),<|True:>SparseArray({1->2},{2})|>}"
+        "SparseArray({{1,1,3}->ComplexInfinity,{2,1,1}->#1&},{2,1,3},0.0)", "SparseArray({},{2,2},x)"] {
+        let k = Kernel.new()
+        let _ = k.value_of("s=$x")
+        assert "$x: ${k.broken(["ToExpression(ToString(s,InputForm))===s", "ToExpression(ToString(FullForm(s)))===s", "Uncompress(Compress(s))===s", "BinaryDeserialize(BinarySerialize(s))===s", "(s/.zz->1)===s", "(t=s;t)===s", "ReleaseHold(Hold(Evaluate(s)))===s"])}" == "$x: "
+    }
+}
+test "small things that were wrong once" {
+    let k = Kernel.new()
+    assert cases_that_are_wrong([
+        ("Normal(ConjugateTranspose(SparseArray({1->I,2->2},{3})))", "{-I,2,0}"), ("{Nearest({1,2,3},Sqrt(2)),Nearest({Sqrt(2),3},1),Nearest({Pi/2,4},{2,5}),Nearest({{0,Sqrt(2)},{1,1}},{0,1})}", "{{1},{Sqrt(2)},{{Pi/2},{4}},{{0,Sqrt(2)}}}"), ("s={1,2};KeyDropFrom(s,1);s", "{1,2}"), ("s=5;KeyDropFrom(s,1);s", "5"), ("KeyTake({a->1,b->2,a->3},{a,b})", "<|a->1,b->2|>")
+        ("s=SparseArray({{1,2}->1,{3,1}->1},{3,3});{s(\"BandWidth\"),s(\"RowPointers\"),s(\"ColumnIndices\"),s(\"AdjacencyLists\"),s(\"Density\")}", "{{2,1},{0,1,1,2},{{2},{1}},{{2},{},{1}},0.222222}")
+        ("s=SparseArray({{1,2}->1},{10^9,10^9},7);{s(\"Background\"),s(\"ExplicitLength\"),s(\"ExplicitPositions\"),Length(s(\"Properties\"))}", "{7,1,{{1,2}},9}"), ("Normal(SparseArray({{-1,_}->1,{_,-2}->2},{3,3}))", "{{0,2,0},{0,2,0},{1,1,1}}")
+        ("{SparseArray({1->1},{3})==SparseArray({1->1},{3},5),SparseArray({1->1,2->0,3->0},{3})==SparseArray({1->1},{3},0)}", "{False,True}"), ("SubsetCases({2,c,1,b,2},{1,2}|{x_,x_})", "{{1,2}}")
+        ("s=SparseArray({1->2},{2});{Check(DuplicateFreeQ(5),no,DuplicateFreeQ::normal),Check(Subsequences({x,y},{Infinity}),no,Subsequences::nninfseq),Check(s(\"Size\"),no,SparseArray::nomthd)}", "{no,no,no}"), ("SubsetCases({2,c,1,b,2},{b}|{1,2})", "{{b},{1,2}}"), ("Query(GroupBy(EvenQ),Total)[{1,2,3,4}]", "<|False->4,True->6|>"), ("Normal(Total(SparseArray({{1,2}->a,{2,2}->b,{1,1}->c},{2,3},1)))", "{1+c,a+b,2}"), ("Normal(SparseArray({1->a,3->b},{4})[[{3,1,3,2,3}]])", "{b,a,b,0,b}"), ("KeyIntersection({<|a->1,b->2|>,<|b->3,c->4|>,<|b->5|>})", "{<|b->2|>,<|b->3|>,<|b->5|>}"), ("KeyComplement({<|a->1,b->2|>,<|b->3|>})", "<|a->1|>")
+    ]) == ""
+    // The head of an array is one of its parts, and what is not there is said once.
+    assert k.value_of("SparseArray({1->2},{2})[[0]]") == "SparseArray" && k.take_messages().is_empty()
+    let _ = k.value_of("SparseArray({1->2},{2})[[3]]")
+    assert k.take_messages().len() == 1
 }

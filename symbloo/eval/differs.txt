@@ -346,6 +346,7 @@ ready=True;r	3.2.0 misses what fits	6
 5[[{}]]	written differently	5[[{}]]
 "abc"[[All]]	written differently	abc[[All]]
 x={1,2,3};x[[3;;0;;-1]]=5;x	there is no place 0	{1,2,3}
+Sort({b->1,a->1,c->0},#1[[2]]<#2[[2]]&)	of two that are equal the later one comes first, as in the tests of the newer Symja, for the test lets neither stand before the other	{c->0,a->1,b->1}
 Sort({b->1,a->1,c->0},#1[[2]]<=#2[[2]]&)	equal ones stay in their order	{c->0,b->1,a->1}
 k(a,k(b,k(c,d)))	what is flat is spread at once, however deep it is	k(a,b,c,d)
 {1/7^400==0.0,1/7^400>0.0,0.0<1/7^400,0.0==0}	so in the tests of the newer Symja	{False,True,True,True}

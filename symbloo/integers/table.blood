@@ -55,7 +55,7 @@ fn Kernel.of_whole_numbers(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails
         // All ways to choose
         PERMUTATIONS if n == 1 || n == 2 => k.permutations(t)?
         SUBSETS if n >= 1 && n <= 3 => k.subsets(t)?
-        TUPLES if n == 1 || n == 2 => k.tuples(t)?
+        TUPLES if n == 1 || n == 2 => k.tuples(k.with_rows_as_lists(t)?)?
         INTEGER_PARTITIONS if n >= 1 && n <= 4 => k.integer_partitions(t)?
         FROBENIUS_SOLVE if n == 2 || n == 3 => k.frobenius_solve(t)?
         // Polynomials with names

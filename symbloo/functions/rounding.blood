@@ -150,9 +150,12 @@ fn fraction_for(x: f64, near: bool) -> Option<Fraction> {
     if near && !sure && !(q.is_whole() && x.abs() < 9007199254740992.0) { return .None }
     .Some(if x < 0.0 { q.neg() } else { q })
 }
+/// With more digits than that nobody looks for the simple fraction that a number can be, for it takes too long.
+const MOST_SEARCHED: f64 = 5_000.0
 /// The same for a decimal that knows how many of its digits are right, and is not far out: the first fraction that is not farther from it than it may be off, and whether that is as near as only the right one can be.
 fn Sure.first_fraction(s: Sure) -> (Fraction, bool) {
     if s.x.is_zero() { return (Fraction.small(0), true) }
+    if s.p > MOST_SEARCHED && s.p != std.f64.INFINITY { return (s.x.to_fraction(), false) }
     let (q, sure) = first_that_fits(s.x.abs().to_fraction(), s.off().to_fraction(), false, .None)
     (if s.x.sign() < 0 { q.neg() } else { q }, sure)
 }

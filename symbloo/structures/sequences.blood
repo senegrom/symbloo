@@ -104,7 +104,7 @@ fn Kernel.subsequences(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
     if n > 1 && k.arg(t, 1) != Term.of(ALL) {
         let lengths = k.arg(t, 1)
         let bounds: Vec<Whole> = []
-        for a in k.args_of(lengths, LIST) { bounds.push(if k.whole_number(a) is .Some(m) { m.clone() } else if a == k.make(DIRECTED_INFINITY, [ONE]) && !(k.what(lengths) == LIST && bounds.is_empty()) { size.clone() } else { return .None }) }
+        for a in k.args_of(lengths, LIST) { if k.whole_number(a) is .Some(m) { bounds.push(m.clone()) } else if a == k.make(DIRECTED_INFINITY, [ONE]) && !(k.what(lengths) == LIST && bounds.is_empty()) { bounds.push(size.clone()) } else { bounds = []; break } }
         if bounds.is_empty() || bounds.len() > 3 || bounds[0].sign() < 0 || bounds.len() > 1 && bounds[1].sign() < 0 || bounds.len() == 3 && bounds[2].is_zero() { k.say("Subsequences::nninfseq: ${k.shown(lengths)} are no lengths."); return .None }
         if k.what(lengths) == LIST { from = bounds[0].clone(); to = bounds[std.num.min(bounds.len() - 1, 1)].clone(); if bounds.len() == 3 { step = bounds[2].clone() } } else { to = bounds[0].clone() }
     }
@@ -124,7 +124,7 @@ fn Kernel.subsequences(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
 }
 
 /// The single letters of a text, or what stands in a list or an association, to look for something that repeats itself.
-fn Kernel.repeated_in(mut k: Kernel, x: Term) -> Option<Vec<Term>> { if k.is_text(x) { let letters = single_letters(k.text_of(x)); .Some([k.text(c) for c in letters]) } else if k.is_listed(x) { .Some(k.entries(x)) } else { .None } }
+fn Kernel.repeated_in(mut k: Kernel, x: Term) -> Option<Vec<Term>> { if k.is_text(x) { k.elements_of(x, false) } else if k.is_listed(x) { .Some(k.entries(x)) } else { .None } }
 /// Those from one place to another one, as a text, a list or an association again.
 fn Kernel.stretch(mut k: Kernel, x: Term, parts: Vec<Term>, from: u64, to: u64) -> Term { if k.is_text(x) { let s = ""; for a in parts[from..to] { s.push(k.text_of(a)) }; k.text(s) } else { k.those_at(x, [i for i in from..to]) } }
 /// `FindRepeat(x, n)`: the shortest beginning of `x` that gives all of it when it is repeated, at least `n` times as a whole, and `FindTransientRepeat(x, n)`: what comes before such a repetition at the end, and what is repeated. With an option `SameTest`.

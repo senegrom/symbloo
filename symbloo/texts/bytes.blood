@@ -29,7 +29,7 @@ fn Kernel.make_bytes(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
 /// What the functions of lists make of bytes. Those that take some of them give bytes again.
 fn Kernel.list_function_of_bytes(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (args, name) = (k.args(t), k.what(t))
-    if name == NORMAL && k.what(args[0]) == NUMERIC_ARRAY && (k.len(args[0]) == 1 || k.len(args[0]) == 2) { let x = k.arg(args[0], 0); return .Some(if k.bytes_of(x) is .Some(bytes) { k.list_of_bytes(bytes) } else { x }) }
+    if name == NORMAL && k.what(args[0]) == NUMERIC_ARRAY && (k.len(args[0]) == 1 || k.len(args[0]) == 2) { let x = k.arg(args[0], 0); return .Some(if k.bytes_of(x) is .Some(bytes) { k.list_of_bytes(bytes) } else { k.without_sparse(x)? }) }
     for i in 0..args.len() { if k.bytes_of(args[i]) is .Some(bytes) { args[i] = k.list_of_bytes(bytes) } else if name == JOIN { return .None } }
     if args == k.args(t) { return .None }
     if name == NORMAL { return .Some(args[0]) }

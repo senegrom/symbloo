@@ -15,6 +15,7 @@ fn Kernel.put_on_wire(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp 
     if k.number_of(t) is .Some(x) { let y = x.to_owned(); k.put_number_on_wire(y, mut out)?; return }
     if k.is_name(t) { put_wire_text('s', if t.at < KNOWN { k.text_of(t).to_owned() } else { "Global`${k.text_of(t)}" }, mut out); return }
     if k.bytes_of(t) is .Some(bytes) { out.push('B'); put_length(bytes.len(), mut out); out.append_move(move bytes); return }
+    if k.sparse_in(t) is .Some(s) { k.put_lists_packed(k.sparse_as_call(s), mut out)?; return }
     let args = k.args(t)
     if k.what(t) == ASSOCIATION && args.all({ r => (k.what(r) == RULE || k.what(r) == RULE_DELAYED) && k.len(r) == 2 }) {
         out.push('A')
@@ -26,6 +27,24 @@ fn Kernel.put_on_wire(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp 
     put_length(args.len(), mut out)
     k.put_on_wire(k.head(t), mut out)?
     for a in args { k.put_on_wire(a, mut out)? }
+}
+/// The call for a sparse array, in which the whole numbers in lists, or in lists of equally long lists, stand one behind the other, all with as many bytes as the largest one needs.
+fn Kernel.put_lists_packed(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp } {
+    if k.what(t) != LIST && k.what(t) != SPARSE_ARRAY { k.put_on_wire(t, mut out)?; return }
+    let sizes = if k.what(t) == LIST { k.dimensions(t) } else { [] }
+    let numbers = [k.small(a) for a in k.entries_below(t, sizes.len())]
+    if sizes.is_empty() || numbers.is_empty() || numbers.any({ n => n is .None }) {
+        out.push('f')
+        put_length(k.len(t), mut out)
+        k.put_on_wire(k.head(t), mut out)?
+        for a in k.args(t) { k.put_lists_packed(a, mut out)? }
+        return
+    }
+    let kind = numbers.fold(0u8, { b, n => let i = n ?? 0; std.num.max(b, if i >= -128 && i < 128 { 0 } else if i >= -32768 && i < 32768 { 1 } else if i >= -2147483648 && i < 2147483648 { 2 } else { 3 }) })
+    for b in [193u8, kind] { out.push(b) }
+    put_length(sizes.len(), mut out)
+    for n in sizes { put_length(n, mut out) }
+    for n in numbers { k.count_step()?; put_low_bytes((n ?? 0).to_u64(), 1 << kind.to_u64(), mut out) }
 }
 fn Kernel.put_number_on_wire(mut k: Kernel, x: Number, mut out: Vec<u8>) fails { GivenUp } {
     let parts: (u32, Number, Number) = match x {
@@ -93,7 +112,7 @@ fn Kernel.read_wire(mut k: Kernel, mut w: Wire) -> Term fails { BrokenWire, Give
             if many > w.bytes.len() { fail BrokenWire {} }
             let (head, args) = (k.read_wire(mut w)?, Vec.new<Term>())
             for _ in 0..many { args.push(k.read_wire(mut w)?) }
-            k.call_on_wire(head, args)
+            k.call_on_wire(head, args)?
         }
         'A' => {
             let (many, rules) = (w.length()?, Vec.new<Term>())
@@ -110,8 +129,16 @@ fn Kernel.read_wire(mut k: Kernel, mut w: Wire) -> Term fails { BrokenWire, Give
     w.depth -= 1
     value
 }
-/// `Rational(2, 3)` and `Complex(0, 1)` are numbers.
-fn Kernel.call_on_wire(mut k: Kernel, head: Term, args: [Term]) -> Term { k.call(head, args) }
+/// `Rational(2, 3)` and `Complex(0, 1)` are numbers, and a sparse array as `InputForm` writes it is an atom, also in `Hold`, if nothing in it could still be worked out. An association has its rules in a list if it is there as it was typed.
+fn Kernel.call_on_wire(mut k: Kernel, head: Term, args: [Term]) -> Term fails { GivenUp } {
+    if head == Term.of(ASSOCIATION) { if args.to_vec().all({ r => k.is_any_rule(r) }) { return k.associate(args) }; if args.len == 1 && k.what(args[0]) == LIST { return k.make(ASSOCIATION, args) } }
+    let t = k.call(head, args)
+    if k.what(t) != SPARSE_ARRAY || args.len != 4 || k.what(args[3]) != LIST || k.len(args[3]) != 3 { return t }
+    let values = k.args_of(k.arg(args[3], 2), LIST)
+    values.push(args[2])
+    for v in values { if k.is_applied(v) || k.evaluate(v)? != v { return t } }
+    k.evaluate(t)?
+}
 fn Kernel.name_on_wire(mut k: Kernel, name: str) -> Term {
     let bare = if name.starts_with("Global`") { name[7..].clone() } else if name.starts_with("System`") { name[7..].clone() } else { name.clone() }
     // Symja has small letters in them.

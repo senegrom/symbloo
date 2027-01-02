@@ -8,6 +8,8 @@ fn Kernel.about_equations(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
     answer
 }
 fn Kernel.equations_solved(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
+    // The entries of a sparse array are found in lists.
+    if k.has_part(t, Term.of(SPARSE_ARRAY)) { let u = k.without_sparse(t)?; if u != t { return .Some(u) } }
     match k.what(t) { SOLVE | N_SOLVE => k.solved_by_assumptions(t)?, ROOTS | N_ROOTS => k.roots(t)?, REDUCE => k.reduce(t)?, _ => k.eliminate_unknowns(t)? }
 }
 /// The sides of all equations and comparisons.

@@ -94,7 +94,7 @@ fn Kernel.diagonal_matrix(mut k: Kernel, t: Term) -> Option<Term> fails { GivenU
 /// `Transpose(x, {n1, n2, ..})`: what was the index `i` becomes the index `ni`; `{2, 1}` if nothing is said. Of indices that become the same one only the equal values are taken. `Transpose(x, n)` moves every index `n` places further.
 fn Kernel.transpose(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, sizes) = (k.arg(t, 0), k.dimensions(k.arg(t, 0)))
-    if k.is_association(x) { return k.transposed_keys(t) }
+    if k.is_association(x) { return k.transposed_keys(t)? }
     if k.what(x) != LIST { return .None }
     if k.len(t) == 1 && k.len(x) > 0 && k.args(x).all({ a => k.is_association(a) }) { return .Some(x) }
     // Of empty rows there are no columns, and what has no rows stays.

@@ -42,8 +42,8 @@ fn Kernel.pack(mut k: Kernel, t: Term, mut out: Vec<u8>) fails { GivenUp } {
         .Some(.Long { x }) => { put_packed_text('R', x.to_input(), mut out); return }
         _ => {}
     }
-    // Fractions and complex numbers are calls here.
-    let u = k.number_as_call(t)
+    // Fractions and complex numbers are calls here, and so are sparse arrays.
+    let u = if k.sparse_in(t) is .Some(s) { k.sparse_as_call(s) } else { k.number_as_call(t) }
     out.push('f')
     put_low_bytes(k.len(u), 4, mut out)
     k.pack(k.head(u), mut out)?
@@ -98,7 +98,7 @@ fn Kernel.unpack(mut k: Kernel, mut w: Wire) -> Term fails { BrokenWire, GivenUp
             let (head, args) = (k.unpack(mut w)?, Vec.new<Term>())
             for _ in 0..many { args.push(k.unpack(mut w)?) }
             if many == 2 && (head == Term.of(NUMERIC_ARRAY) || k.text_of(head) == "RawArray") { return k.numeric_array(args, head != Term.of(NUMERIC_ARRAY)) }
-            k.call_on_wire(head, args)
+            k.call_on_wire(head, args)?
         }
         'e' | 'n' | 'h' | 'b' | 'l' => {
             let (levels, sizes) = (w.low_bytes(4)?, Vec.new<u64>())

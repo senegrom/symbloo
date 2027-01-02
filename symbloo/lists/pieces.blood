@@ -82,7 +82,7 @@ fn Kernel.flattened(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (args, all): (Vec<Term>, Vec<Term>) = (k.args(k.with_values(t)?), [])
     if k.is_sparse(args[0]) { return k.of_sparse(k.make(FLATTEN, args))? }
     if !k.is_applied(args[0]) { return .None }
-    if args.len() == 2 && k.what(args[1]) == LIST { return k.flat_by_levels(args[0], args[1])? }
+    if args.len() == 2 && k.what(args[1]) == LIST { return k.flat_by_levels(k.as_list(args[0]), args[1])? }
     let .Some(levels) = (if args.len() == 1 { Option.Some(ENDLESS) } else { k.count_in(args[1]) }) else { return .None }
     k.put_flat(k.args(args[0]), if args.len() == 3 { args[2] } else { k.head(args[0]) }, levels, mut all)?
     .Some(k.apply(k.head(args[0]), all))
@@ -184,7 +184,7 @@ fn Kernel.ways_in(k: Kernel, t: Term) -> Vec<Vec<Term>> {
 /// `x` with the change at all these places, which are counted before anything has changed. Nothing if one of them is not there.
 fn Kernel.changed_at(mut k: Kernel, x: Term, ways: Vec<Vec<Term>>, change: Change) -> Option<Term> fails { GivenUp } {
     k.count_step()?
-    if !k.is_applied(x) { return .None }
+    if !k.is_applied(x) || change is .Open && k.is_association(x) && ways.any({ w => w.len() < 2 }) { return .None }
     let (args, head, parts, room, map) = (k.entries(x), k.head(x), Vec.new<Term>(), k.len(x) + (if change is .Insert { .. } { 1 } else { 0 }), k.is_association(x))
     // For each place how often it is meant itself, and the ways that go on from there.
     let (here, further, whole): (Vec<u64>, Vec<Vec<Vec<Term>>>, u64) = (Vec.filled(room, 0), [[] for _ in 0..room], 0)

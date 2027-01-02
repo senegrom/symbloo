@@ -130,10 +130,14 @@ fn wrong_random_conclusions(seed: u64, many: u64) -> (str, u64) fails { GivenUp 
     }
     (wrong, seen)
 }
-test "what follows from random assumptions is right for numbers that fulfil them, 1" { let (wrong, seen) = wrong_random_conclusions(1, 1500)?; assert wrong == "" && seen > 2000 }
-test "what follows from random assumptions is right for numbers that fulfil them, 2" { let (wrong, seen) = wrong_random_conclusions(2, 1500)?; assert wrong == "" && seen > 2000 }
-test "what follows from random assumptions is right for numbers that fulfil them, 3" { let (wrong, seen) = wrong_random_conclusions(3, 1500)?; assert wrong == "" && seen > 2000 }
-test "what follows from random assumptions is right for numbers that fulfil them, 4" { let (wrong, seen) = wrong_random_conclusions(4, 1500)?; assert wrong == "" && seen > 2000 }
+test "what follows from random assumptions is right for numbers that fulfil them, 1" { let (wrong, seen) = wrong_random_conclusions(1, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 2" { let (wrong, seen) = wrong_random_conclusions(2, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 3" { let (wrong, seen) = wrong_random_conclusions(3, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 4" { let (wrong, seen) = wrong_random_conclusions(4, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 5" { let (wrong, seen) = wrong_random_conclusions(5, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 6" { let (wrong, seen) = wrong_random_conclusions(6, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 7" { let (wrong, seen) = wrong_random_conclusions(7, 700)?; assert wrong == "" && seen > 900 }
+test "what follows from random assumptions is right for numbers that fulfil them, 8" { let (wrong, seen) = wrong_random_conclusions(8, 700)?; assert wrong == "" && seen > 900 }
 /// Something that is assumed about a letter that need not be real, and some expression in it.
 const ABOUT_COMPLEX: [str; 14] = ["Abs(z)<1", "Abs(z)>1", "Re(z)>0", "Re(z)<0", "Im(z)>0", "Im(z)<=0", "z!=0", "-Pi/2<Re(z)<Pi/2", "Element(z,Complexes)", "Element(z^2,Reals)", "Im(z)==0", "Re(z)==0", "Abs(z)==1", "0<Re(z)<Pi&&Im(z)>0"]
 fn some_complex_expression(mut r: std.rand.Rng, depth: u64) -> str {

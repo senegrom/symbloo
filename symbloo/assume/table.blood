@@ -22,7 +22,7 @@ fn Kernel.held_assumptions(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails
     match k.what(t) {
         ASSUMING if n == 2 => .Some(k.assuming(t)?)
         PIECEWISE if n == 1 || n == 2 => k.piecewise(t)?
-        REFINE if n >= 1 && n <= 3 => .Some(k.refine(t)?)
+        REFINE if n >= 1 && n <= 3 => .Some(if k.entries_held(k.arg(t, 0))? is .Some(x) { k.for_entries(t, x)? } else { k.refine(t)? })
         _ => .None
     }
 }

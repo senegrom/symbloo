@@ -256,7 +256,8 @@ fn Kernel.logic_letters(mut k: Kernel, t: Term) -> Vec<Term> {
 fn Kernel.boolean_variables(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let all = k.logic_letters(t)
     if !all.is_empty() { return .Some(k.make(LIST, all)) }
-    let u = k.evaluate(t)?
+    let v = k.without_sparse(k.evaluate(t)?)?
+    let u = k.as_list(v)
     if k.logic_with_letters(u) is .Some((_, letters)) { return .Some(k.whole(letters.len().to_i64())) }
     .Some(k.make(LIST, k.logic_letters(u)))
 }
