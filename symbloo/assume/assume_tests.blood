@@ -1,0 +1,216 @@
+/// What is assumed, functions in pieces and where functions are defined: against Symja 3.2.0 (`reference.txt`, written by `tools/assume_table.py`), against what its newest version is known to answer (`newest.txt`), and against numbers, whoever says it.
+namespace symbloo
+
+/// What comes out differently in every `of`th part of a table, where an empty line begins anew, without the definitions before it.
+fn assume_other_than(table: str, part: u64, of: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    // An input, why it differs, and what is right here.
+    let others: Map<str, str> = Map.new()
+    for row in rows_of("../assume/differs.txt")? { others.insert(row[0].clone(), row[2].clone()) }
+    let (k, wrong, session) = (Kernel.new(), "", 0u64)
+    for row in rows_of("../assume/$table")? {
+        if row.is_empty() { session += 1; k = Kernel.new(); continue }
+        if table == "reference.txt" { session += 1 }
+        if session % of != part { continue }
+        let value = k.value_of(row[0])
+        if value != row[1] && others.get_cloned(row[0]) != .Some(value.clone()) { wrong.push("${row[0]} is $value, not ${others.get_cloned(row[0]) ?? row[1].clone()}\n") }
+    }
+    wrong
+}
+test "assumptions and cases are what they are in Symja, but for what is listed with a reason, first part" { provide { std.sys.SystemFs } { assert assume_other_than("reference.txt", 0, 3)? == "" } }
+test "assumptions and cases are what they are in Symja, but for what is listed with a reason, second part" { provide { std.sys.SystemFs } { assert assume_other_than("reference.txt", 1, 3)? == "" } }
+test "assumptions and cases are what they are in Symja, but for what is listed with a reason, third part" { provide { std.sys.SystemFs } { assert assume_other_than("reference.txt", 2, 3)? == "" } }
+test "what the newest Symja is known to answer about assumptions comes out, but for what is listed with a reason, first half" { provide { std.sys.SystemFs } { assert assume_other_than("newest.txt", 0, 2)? == "" } }
+test "what the newest Symja is known to answer about assumptions comes out, but for what is listed with a reason, second half" { provide { std.sys.SystemFs } { assert assume_other_than("newest.txt", 1, 2)? == "" } }
+test "each answer about assumptions that is listed with a reason is one to a question of the tables" {
+    provide { std.sys.SystemFs } {
+        let seen: Set<str> = Set.new()
+        for table in ["reference.txt", "newest.txt"] { for row in rows_of("../assume/$table")? { if !row.is_empty() { let _ = seen.insert(row[0].clone()) } } }
+        for row in rows_of("../assume/differs.txt")? { assert "${row[0]} ${row.len() == 3 && !row[1].is_empty() && seen.contains(row[0])}" == "${row[0]} true" }
+    }
+}
+
+/// Whether two values for the same numbers surely differ.
+fn Kernel.differ(mut k: Kernel, x: Term, y: Term) -> bool fails { GivenUp } {
+    if x == y || x == Term.of(INDETERMINATE) || x == Term.of(UNDEFINED) || k.what(x) == DIRECTED_INFINITY && k.len(x) == 0 { return false }
+    if is_truth(x) || is_truth(y) { return is_truth(x) && is_truth(y) || k.notes[x.at.to_u64()].numeric || k.notes[y.at.to_u64()].numeric }
+    if k.what(x) == LIST && k.what(y) == LIST && k.len(x) == k.len(y) { for i in 0..k.len(x) { if k.differ(k.arg(x, i), k.arg(y, i))? { return true } }; return false }
+    let (.Some(u), .Some(v)) = (k.near(x)?, k.near(y)?) else { return false }
+    (u.re - v.re).abs() + (u.im - v.im).abs() > 1.0e-8 * (1.0 + u.re.abs() + u.im.abs()) + 4.0 * (u.off + v.off)
+}
+/// The letters in an expression that have one letter for a name.
+fn Kernel.short_names(mut k: Kernel, t: Term) -> Vec<Term> { [x for x in [k.name(n) for n in ["a", "b", "c", "k", "m", "n", "p", "s", "t", "u", "v", "x", "y", "z"]] if k.has_part(t, x)] }
+/// The numbers in an expression.
+fn Kernel.typed_numbers(mut k: Kernel, t: Term, mut all: Vec<Fraction>) { if k.rational(t) is .Some(q) && q.numerator().bits() < 20 { all.push(q.clone()) } else { for a in k.args(t) { k.typed_numbers(a, mut all) } } }
+/// What is wrong with `y` for an `x` where this is assumed, as far as some of the numbers tell that fulfil it, and for how many it was looked at.
+fn Kernel.wrong_for(mut k: Kernel, x: Term, y: Term, assumed: Term, mut r: std.rand.Rng) -> (str, u64) fails { GivenUp } {
+    let (letters, special, seen): (Vec<Term>, Vec<Fraction>, u64) = (k.short_names(k.make(LIST, [x, assumed])), [Fraction.small(0), Fraction.small(1)], 0)
+    k.typed_numbers(assumed, mut special)
+    k.typed_numbers(x, mut special)
+    for _ in 0..60u64 {
+        if seen > 7 { break }
+        let all: Vec<(Term, Term)> = []
+        for a in letters {
+            // The numbers that were typed and those beside them, whole ones, fractions from -4 to 4, and multiples of Pi
+            let c = special[r.below(special.len())].clone()
+            let q = match r.below(7) { 0 => c, 1 => c.neg(), 2 => c.add(Fraction.small(r.below(3).to_i64() - 1, 7)), 3 => Fraction.small(r.below(13).to_i64() - 6), 4 => Fraction.small(r.below(9).to_i64() - 4, 2), _ => Fraction.small(r.below(25).to_i64() - 12, r.below(3).to_i64() + 1) }
+            all.push((a, if r.below(8) == 0 { k.evaluate(k.multiple(Term.of(PI), q))? } else { k.fraction(q) }))
+        }
+        if k.evaluate(k.fill(assumed, all))? != Term.of(TRUE) { continue }
+        seen += 1
+        let (u, v) = (k.evaluate(k.fill(x, all))?, k.evaluate(k.fill(y, all))?)
+        if k.differ(u, v)? { let at = [k.make(RULE, [a.0, a.1]) for a in all]; return ("${k.write(x)} by ${k.write(assumed)} is not ${k.write(y)}, for ${k.write(k.make(LIST, at))} it is ${k.write(u)}\n", seen) }
+    }
+    ("", seen)
+}
+/// The same for the inputs of a table that assume something, or that give something another form.
+fn wrong_conclusions(table: str, part: u64, of: u64) -> (str, u64) needs { std.sys.Fs } fails { GivenUp, std.sys.IoError, std.Malformed } {
+    let (k, r, wrong, seen, i) = (Kernel.new(), std.rand.seeded(part + 7), "", 0u64, 0u64)
+    for row in rows_of("../assume/$table")? {
+        i += 1
+        if row.is_empty() || i % of != part { continue }
+        let t = k.read(row[0]) catch { Unreadable { .. } => continue }
+        let n = k.len(t)
+        let (x, assumed) = match k.what(t) {
+            REFINE | SIMPLIFY | FULL_SIMPLIFY | FUNCTION_EXPAND | PIECEWISE_EXPAND if n == 2 && k.what(k.arg(t, 1)) != RULE => (k.arg(t, 0), k.arg(t, 1)), ASSUMING if n == 2 => (k.arg(t, 1), k.arg(t, 0))
+            FUNCTION_EXPAND | PIECEWISE_EXPAND if n == 1 => (k.arg(t, 0), Term.of(TRUE)), _ => continue
+        }
+        // One that is assumed inside is not known here, and at -1 a Catalan number is something else than the formula says.
+        if k.has_part(x, Term.of(REFINE)) || k.has_part(x, Term.of(ASSUMING)) || k.has_part(x, Term.of(CATALAN_NUMBER)) { continue }
+        k.set_limits(Limits {})
+        let (y, known) = (k.evaluate(t)?, if k.what(assumed) == LIST { k.make(AND, k.args(assumed)) } else { assumed })
+        // Without an assumption what has to do with a size is only meant for real numbers, which these are.
+        let (said, many) = k.wrong_for(x, y, known, mut r)?
+        seen += many
+        if !said.is_empty() { wrong.push(said) }
+    }
+    (wrong, seen)
+}
+test "what follows from an assumption in the table of Symja is right for numbers that fulfil it, first half" { provide { std.sys.SystemFs } { let (wrong, seen) = wrong_conclusions("reference.txt", 0, 2)?; assert wrong == "" && seen > 2000 } }
+test "what follows from an assumption in the table of Symja is right for numbers that fulfil it, second half" { provide { std.sys.SystemFs } { let (wrong, seen) = wrong_conclusions("reference.txt", 1, 2)?; assert wrong == "" && seen > 2000 } }
+test "what follows from an assumption in the newest answers is right for numbers that fulfil it" { provide { std.sys.SystemFs } { let (wrong, seen) = wrong_conclusions("newest.txt", 0, 1)?; assert wrong == "" && seen > 1000 } }
+
+/// One of these.
+fn one_of(mut r: std.rand.Rng, all: [str]) -> str { all[r.below(all.len)].clone() }
+/// Something that is assumed about a letter, and now and then about two.
+fn some_assumption(mut r: std.rand.Rng, letters: [str]) -> str {
+    let parts: Vec<str> = []
+    for x in letters {
+        let c = r.below(7).to_i64() - 3
+        parts.push(if x == "n" || x == "m" { ["Element($x,Integers)", "Element($x,Integers)&&$x>$c", "Element($x/2,Integers)", "Element(($x-1)/2,Integers)", "Element($x/3,Integers)", "Element(($x+1)/4,Integers)"][r.below(6)].clone() } else { ["$x>0", "$x<0", "$x>=0", "$x<=0", "$x>$c", "$x<$c", "$c<$x<${c + 2}", "$c<=$x<=${c + 1}", "Element($x,Reals)", "$x==$c/2", "$x!=0&&Element($x,Reals)", "$x^2<${c + 4}&&Element($x,Reals)", "Abs($x)>1&&Element($x,Reals)", "-Pi/2<=$x<=Pi/2", "0<=$x<=Pi"][r.below(15)].clone() })
+    }
+    if letters.len > 1 && r.below(3) == 0 { let (x, y) = (letters[0].clone(), letters[1].clone()); parts.push(["$x>$y", "$x+$y>0", "$x*$y>0", "$x<2*$y", "$x^2+$y^2<4", "$x+$y==1", "$x>0||$y>0", "$x>=$y", "$x<=$y+1"][r.below(9)].clone()) }
+    std.text.join(parts, "&&")
+}
+/// Some expression in these letters, whose parts are functions about which an assumption can say something.
+fn some_expression(mut r: std.rand.Rng, letters: [str], depth: u64) -> str {
+    let (x, c) = (letters[r.below(letters.len)].clone(), r.below(5).to_i64() - 2)
+    if depth == 0 { return ["$x", "$x", "$c", "$x+$c", "2*$x", "-$x", "$x/2", "$x^2", "$x-1/2"][r.below(9)].clone() }
+    let (u, v) = (some_expression(mut r, letters, depth - 1), some_expression(mut r, letters, depth - 1))
+    match r.below(36) {
+        0 | 1 | 2 => "Abs($u)", 3 => "Sign($u)", 4 => "Sqrt(($u)^2)", 5 => "Max($u,$v)", 6 => "Min($u,$v)", 7 => "Floor($u)", 8 => "Ceiling($u)", 9 => "Mod($u,2)", 10 => "Sin(($u)*Pi)", 11 => "Cos(($u)*Pi/2)", 12 => "(-1)^($u)"
+        13 => "Re($u)", 14 => "Conjugate(($u)+I*($v))", 15 => "Arg($u)", 16 => "Log(Abs($u))", 17 => "UnitStep($u)", 18 => "(($u)^2)^(1/4)", 19 => "Sqrt($u)*Sqrt($v)", 20 => "(($u)*($v))^(1/3)", 21 => "($u)*($v)", 22 => "($u)+($v)", 23 => "($u)/(($v)^2+1)", 24 => "Abs(($u)+I*($v))", 25 => "Ramp($u)-RealAbs($v)"
+        26 => "Round($u)", 27 => "ArcSin(Sin($u))", 28 => "Log(E^($u))", 29 => "ArcTan(Tan($u))", 30 => "ArcCos(Cos($u))", 31 => "ArcCos($u)", 32 => "Erfc($u)", 33 => "(($u)^(3/2))^(1/3)", 34 => "Cos($u)", _ => "FractionalPart($u)"
+    }
+}
+fn some_letters(mut r: std.rand.Rng) -> Vec<str> { match r.below(6) { 0 | 1 => ["x"], 2 => ["n"], 3 => ["x", "y"], 4 => ["n", "m"], _ => ["x", "n"] } }
+/// What is wrong in many random conclusions, whether one side is as large as another or what an expression becomes, and for how many numbers they were looked at.
+fn wrong_random_conclusions(seed: u64, many: u64) -> (str, u64) fails { GivenUp } {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(seed), "", 0u64)
+    for _ in 0..many {
+        let letters = some_letters(mut r)
+        let (assumed, u) = (some_assumption(mut r, letters), some_expression(mut r, letters, 1 + r.below(2)))
+        let text = match r.below(3) { 0 => "$u${[">", "<", ">=", "<=", "==", "!="][r.below(6)]}${some_expression(mut r, letters, r.below(2))}", 1 => "Element($u,${["Integers", "Reals", "Rationals", "PositiveReals", "NonNegativeReals", "Primes"][r.below(6)]})", _ => u }
+        k.set_limits(Limits {})
+        let (.Ok(x), .Ok(a)) = (try k.read(text), try k.read(assumed)) else { wrong.push("$text or $assumed cannot be read\n"); continue }
+        let y = k.evaluate(k.make(REFINE, [x, a])) catch { GivenUp { .. } => continue }
+        if y == k.evaluate(x)? { continue }
+        let (said, n) = k.wrong_for(x, y, a, mut r)?
+        seen += n
+        wrong.push(said)
+    }
+    (wrong, seen)
+}
+test "what follows from random assumptions is right for numbers that fulfil them, 1" { let (wrong, seen) = wrong_random_conclusions(1, 1500)?; assert wrong == "" && seen > 2000 }
+test "what follows from random assumptions is right for numbers that fulfil them, 2" { let (wrong, seen) = wrong_random_conclusions(2, 1500)?; assert wrong == "" && seen > 2000 }
+test "what follows from random assumptions is right for numbers that fulfil them, 3" { let (wrong, seen) = wrong_random_conclusions(3, 1500)?; assert wrong == "" && seen > 2000 }
+test "what follows from random assumptions is right for numbers that fulfil them, 4" { let (wrong, seen) = wrong_random_conclusions(4, 1500)?; assert wrong == "" && seen > 2000 }
+/// Something that is assumed about a letter that need not be real, and some expression in it.
+const ABOUT_COMPLEX: [str; 14] = ["Abs(z)<1", "Abs(z)>1", "Re(z)>0", "Re(z)<0", "Im(z)>0", "Im(z)<=0", "z!=0", "-Pi/2<Re(z)<Pi/2", "Element(z,Complexes)", "Element(z^2,Reals)", "Im(z)==0", "Re(z)==0", "Abs(z)==1", "0<Re(z)<Pi&&Im(z)>0"]
+fn some_complex_expression(mut r: std.rand.Rng, depth: u64) -> str {
+    if depth == 0 { return ["z", "z", "-z", "2*z", "z^2", "z+1", "I*z", "1/z", "x*z", "x"][r.below(10)].clone() }
+    let (u, v) = (some_complex_expression(mut r, depth - 1), some_complex_expression(mut r, 0))
+    match r.below(25) {
+        0 | 1 => "Abs($u)", 2 => "Sign($u)", 3 | 4 => "Sqrt(($u)^2)", 23 => "(($u)^(3/2))^(1/2)", 5 => "Re($u)", 6 => "Im($u)", 7 => "Conjugate($u)", 8 | 9 => "Arg($u)", 10 | 11 => "Log($u)", 12 => "Log(E^($u))", 13 => "Log(($u)^2)", 14 => "Sqrt($u)*Sqrt($v)", 15 => "(($u)*($v))^(1/3)", 16 => "(($u)^3)^(1/3)"
+        17 => "ArcSin(Sin($u))", 18 => "ArcCos(Cos($u))", 19 => "ArcTan(Tan($u))", 20 => "($u)+Abs($v)^2", 21 => "($u)*Conjugate($v)", 22 => "E^(I*Arg($u))", _ => "Log(($u)*($v))"
+    }
+}
+test "what follows from random assumptions is right for complex numbers that fulfil them" {
+    let (k, r, wrong, seen) = (Kernel.new(), std.rand.seeded(9), "", 0u64)
+    let (x, z) = (k.name("x"), k.name("z"))
+    for _ in 0..3000u64 {
+        let text = some_complex_expression(mut r, 1 + r.below(2))
+        k.set_limits(Limits {})
+        let (t, assumed) = (k.read(text)?, k.read("${ABOUT_COMPLEX[r.below(ABOUT_COMPLEX.len())]}&&${["x>0", "x<0", "Element(x,Reals)"][r.below(3)]}")?)
+        let y = k.evaluate(k.make(REFINE, [t, assumed])) catch { GivenUp { .. } => continue }
+        if y == k.evaluate(t)? { continue }
+        let met = 0u64
+        for _ in 0..80u64 {
+            // On both lines, on the circle, and elsewhere
+            let (a, b) = (Fraction.small(r.below(25).to_i64() - 12, 4), Fraction.small(r.below(25).to_i64() - 12, 4))
+            let at = match r.below(6) { 0 => k.fraction(a), 1 => k.number(.Complex { re: Fraction.small(0), im: b }), 2 => k.number(.Complex { re: Fraction.small(3, 5), im: Fraction.small(-4, 5) }), 3 => k.number(.Complex { re: Fraction.small(-5, 13), im: Fraction.small(12, 13) }), _ => k.number(.Complex { re: a, im: b }) }
+            let all = [(z, at), (x, k.fraction(Fraction.small(r.below(25).to_i64() - 12, 3)))]
+            if met > 7 || k.evaluate(k.fill(assumed, all))? != Term.of(TRUE) { continue }
+            met += 1
+            let (u, v) = (k.evaluate(k.fill(t, all))?, k.evaluate(k.fill(y, all))?)
+            if k.differ(u, v)? { wrong.push("$text by ${k.write(assumed)} is not ${k.write(y)}, for z=${k.write(at)} it is ${k.write(u)}\n"); break }
+        }
+        seen += met
+    }
+    assert wrong == "" && seen > 3000
+}
+test "what follows from assumptions, and what does not, where no table says it" {
+    assert cases_that_are_wrong([
+        // Numbers that are near to each other, decimals, and bounds that come from sums, products and squares
+        ("Refine(a>1/E,a>0.35)", "a>1/E"), ("Refine(a>1/E,a>0.36788)", "True"), ("Refine(x*y>1,x>1&&y>1)", "True"), ("Refine(x*y>2,x>1&&y>1)", "x*y>2"), ("Refine(x^2-2*x+2>0,Element(x,Reals))", "True"), ("Refine(a>c,a>b&&b>c)", "True"), ("Refine(x+y>3,x>1&&y>x)", "x+y>3")
+        ("Refine((x-1)^2+(y-2)^2>3/2,x^2+y^2<=1)", "True"), ("Refine((x-1)^2+(y-2)^2>8/5,x^2+y^2<=1)", "(1-x)^2+(2-y)^2>8/5"), ("Refine(a^2-b^2==0,a+b==0)", "True"), ("Refine(a^2+b^2==0,a+b==0)", "a^2+b^2==0"), ("Refine(a>b,a>=b)", "a>b"), ("Refine(a+1>b,a>=b)", "True")
+        // Whole numbers: nothing is odd only because nobody says that it is even
+        ("Refine(Mod(n,2),Element(n,Integers))", "Mod(n,2)"), ("Refine(Mod(n*(n+1),2),Element(n,Integers))", "0"), ("Refine(Mod(n*(n+2),2),Element(n,Integers))", "Mod(n,2)"), ("Refine(Mod(n^3,2)-Mod(n,2),Element(n,Integers))", "0"), ("Refine(Mod(n^2,2),Element((n-1)/2,Integers))", "1"), ("Refine(Mod(n-I*x,2),Element(n/3,Integers)&&x>1)", "Mod(n-I*x,2)"), ("Refine(Sqrt(n^2),Element(n/2,Integers))", "Abs(n)"), ("Refine(Sin(n*Pi/2),Element(n/2,Integers))", "0"), ("Refine(Cos(n*Pi),Element(n/3,Integers))", "(-1)^(n/3)"), ("Refine(Element(n/2,Integers),Element(n/4,Integers))", "True")
+        ("Refine(Element(n/4,Integers),Element(n/2,Integers))", "n/4∈Integers"), ("Refine(a<b,a<=b&&a!=b)", "True"), ("Refine(n>=3,n>2&&Element(n,Integers))", "True"), ("Refine(n>=3,n>2)", "n>=3"), ("Refine(Floor(n/2),Element((n-1)/2,Integers))", "-1/2+n/2"), ("Refine(Round(n+1/2),Element(n/2,Integers))", "n")
+        // What may be complex keeps its size
+        ("Refine(Sqrt(z^2),z!=0)", "Sqrt(z^2)"), ("Refine(Abs(z)^2,Abs(z)<1)", "Abs(z)^2"), ("Refine(Re(z),Abs(z)<1)", "Re(z)"), ("Refine(Log(a*b),b<0)", "Log(a*b)"), ("Refine((a*b)^c,a<0)", "(a*b)^c"), ("Refine(Sqrt(a)*Sqrt(b),a<0&&b<0)", "-Sqrt(a*b)"), ("Refine(Arg(x*y),x>0)", "Arg(y)"), ("Refine(Arg(x*y),x<0)", "Arg(x*y)")
+        // From assumptions that nobody can fulfil nothing follows, and what is held stays
+        ("Refine(Abs(x),x>1&&x<0)", "Abs(x)"), ("Refine(x>0,x<1&&x>2)", "x>0"), ("Refine(a*y>0,a>0&&y<0&&a*y>0)", "a*y>0"), ("Refine(Abs(x),x>y&&y>z&&z>x&&x<0)", "Abs(x)"), ("Refine(Abs(x),x>=y&&y>=x&&x<0)", "-x"), ("Refine(Abs(y),y==-2&&x==-1&&x+y>0)", "Abs(y)"), ("Refine(Im(x*b),Element(x,Reals)&&b==5/2)", "0"), ("Refine(Mod(3*k+m,2),Element(k,Integers)&&Element((m-1)/2,Integers))", "Mod(1+k,2)"), ("Refine(Hold(Abs(x)),x>0)", "Hold(Abs(x))"), ("Refine(Sum(Abs(k),{k,a,b}),k>0)", "Sum(Abs(k),{k,a,b})"), ("Refine(ConditionalExpression(Sin(2*Pi*C(1)),Element(C(1),Integers)))", "ConditionalExpression(0,C(1)∈Integers)"), ("Refine(Abs(x),x>0||x<-1)", "Abs(x)"), ("Refine(x!=0,x>0||x<-1)", "True")
+        // Huge exponents
+        ("Refine(x^(2^63-1)>0,x>0)", "True"), ("Refine(x^(10^10)>=0,Element(x,Reals))", "True"), ("Refine(Abs(x^(10^10)),x<0)", "x^10000000000"), ("Refine((-1)^(10^10*n),Element(n,Integers))", "1"), ("Refine(Sin(10^30*n*Pi),Element(n,Integers))", "0"), ("Refine(E^(10^10*x)>1,x>0)", "True"), ("Refine(x>10^100,x>10^101)", "True")
+        // Everybody's assumptions, the option instead of them, and letters that a call has for its own
+        ("Assuming(a>0,Solve(x^2==a,x,Reals))", "{{x->-Sqrt(a)},{x->Sqrt(a)}}"), ("Assuming(a>0,Solve(x^2==-a,x,Reals))", "{}"), ("Assuming(t>0,Solve(t^2==16,t,Assumptions->t<2))", "{{t->-4}}"), ("Solve({x^2+y^2==10,x+y==4},{x,y},Assumptions->x>y)", "{{x->3,y->1}}"), ("Assuming(x>0,Integrate(Abs(x),{x,-1,1}))", "1"), ("Assuming(a>0,Limit(a*x,x->Infinity))", "Infinity")
+        ("Limit(a*b*x,x->Infinity,Assumptions->b>0)", "Limit(a*b*x,x->Infinity,Assumptions->b>0)"), ("PowerExpand(Sqrt(x^2),Assumptions->x<0)", "-x"), ("PowerExpand(Sqrt(4*x^2),Assumptions->Element(x,Reals))", "2*Abs(x)"), ("PossibleZeroQ(Sqrt(x^2)-x,Assumptions->x>0)", "True"), ("Simplify(Sqrt(x^2)+Sqrt(y^2),x>0,Assumptions->y>0)", "x+y"), ("Assuming(Element(n,Integers),Sum(Cos(n*Pi)*k,{k,1,3}))", "6*(-1)^n")
+        ("{Assuming(x>0,$$Assumptions),$$Assumptions}", "{x>0,True}"), ("$$Assumptions=x>0;{Refine(Abs(x)),Simplify(Sqrt(x^2))}", "{x,x}"), ("Sum(f,Assumptions->a>0)", "Sum(f,Assumptions->a>0)")
+        ("Sum(q^n,{n,1,Infinity},Assumptions->0<q<1)", "q/(1-q)"), ("Sum(q^n,{n,1,Infinity},Assumptions->q>2)", "Sum(q^n,{n,1,Infinity},Assumptions->q>2)"), ("Sum(3/n^p,{n,1,Infinity},Assumptions->p<1/2)", "Sum(3/n^p,{n,1,Infinity},Assumptions->p<1/2)")
+        // Cases that cannot be
+        ("Simplify(Max(u,v)+Min(u,v),Element({u,v},Reals))", "u+v"), ("Simplify(Max(u,v)-(u+v+Abs(u-v))/2,Element({u,v},Reals))", "0"), ("PiecewiseExpand(Max(x,y)+Min(x,y))", "x+y"), ("PiecewiseExpand(Max(x,y))", "Piecewise({{x,x-y>=0}},y)"), ("{HeavisidePi(2*I),UnitBox(2*I),UnitBox(2)}", "{HeavisidePi(I*2),UnitBox(I*2),0}")
+        // Domains, by more digits than a double has
+        ("Element((7+2*10^-100*I)^(1/3),Reals)", "False"), ("Element(Sqrt(2)+Pi,Algebraics)", "False"), ("Element(Pi+E,Rationals)", "E+Pi∈Rationals"), ("Element({1,x,2},PositiveIntegers)", "x∈Integers&&x>0"), ("Element(10^40+121,Primes)", "True"), ("NotElement(x|3|y,Integers)", "(x|y)∉Integers")
+    ]) == ""
+}
+test "functions in pieces, and functions in terms of others, where no table says it" {
+    assert cases_that_are_wrong([
+        // A slope only where there is one
+        ("D(Piecewise({{t^2*Cos(1/t),t!=0}},0),t)", "Piecewise({{2*t*Cos(1/t)+Sin(1/t),t!=0}},0)"), ("D(Piecewise({{t*Cos(1/t),t!=0}},0),t)", "Piecewise({{Cos(1/t)+Sin(1/t)/t,t!=0}},Indeterminate)"), ("f=Function(Piecewise({{#^2,#<1},{#^3,#<2}},5*#));{f'(1/2),f'(1),f'(3/2),f'(2),f'(3)}", "{1,Indeterminate,27/4,Indeterminate,5}")
+        ("D(Piecewise({{t^3,t!=b}},b^3),t)", "Piecewise({{3*t^2,t!=b}},3*b^2)"), ("D(Piecewise({{x,x^2<=1}},x^2),x)", "Piecewise({{2*x,x<-1},{1,-1<x<1},{2*x,x>1}},Indeterminate)"), ("D(Piecewise({{x^2,x<=b}},0),x)", "Piecewise({{2*x,x<b},{0,x>b}},Indeterminate)"), ("D(ConditionalExpression(Sin(x),x<1),x)", "ConditionalExpression(Cos(x),x<1)")
+        // Integrals whose borders depend on letters, for all real ones
+        ("Integrate(Boole(y>3*x&&y<x^2+2),{y,-Infinity,Infinity})", "Piecewise({{2-3*x+x^2,x<1||x>2}},0)"), ("Integrate(Boole(a^2<=y<=1),{y,-Infinity,Infinity})", "Piecewise({{1-a^2,a>-1&&a<1}},0)"), ("Integrate(x*UnitStep(x-c),{x,-c,2*c})", "3/2*c^2*UnitStep(c)"), ("Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity})/.a->-1", "1"), ("Integrate(UnitStep(x-a)*E^(-x),{x,0,Infinity})/.a->2", "1/E^2")
+        ("Integrate(ConditionalExpression(x^2*c,c>0),{x,0,3})", "ConditionalExpression(9*c,c>0)"), ("Integrate(Max(3,x^3),{x,0,2})", "4+9/4*3^(1/3)"), ("Limit(Piecewise({{3,2*Sin(x^2)>-7}},5),x->-Infinity)", "3"), ("Limit(Mod(x,3,1),x->4,Direction->1)", "4")
+        // Equations and orders with cases in them
+        ("Solve(Piecewise({{3*x,x<2}},x+1)==3,x)", "{{x->1},{x->2}}"), ("Reduce(Ramp(x)>2,x,Reals)", "x>2"), ("Reduce(Piecewise({{x^2,x>0}},-x)>2,x,Reals)", "x<-2||x>Sqrt(2)"), ("Reduce(Boole(x>0)+Boole(x>1)==2,x,Reals)", "x>1"), ("Solve(RealAbs(x)==2,x)", "{{x->-2},{x->2}}"), ("Solve(x^4==16&&NotElement(x,Reals),x)", "{{x->-I*2},{x->I*2}}")
+        // Steps, waves and sums of what holds only sometimes
+        ("{UnitBox(1/2),UnitBox(3/5),UnitTriangle(-1/4),Ramp(-2),RealSign(0),SquareWave(1/2),SawtoothWave(-1/4),TriangleWave(1/4),Unitize(0.0),HeavisidePi(1/2)}", "{1,0,3/4,0,0,-1,3/4,1,0,HeavisidePi(1/2)}"), ("Sin(ConditionalExpression(x,x>0))+ConditionalExpression(y,y<1)", "ConditionalExpression(y+Sin(x),x>0&&y<1)")
+        // Where functions are defined and go on
+        ("FunctionContinuous(Piecewise({{-x,x<0}},x),x)", "True"), ("FunctionContinuous(Piecewise({{1,x<0}},x),x)", "False"), ("FunctionContinuous({Floor(x),0<=x<1},x)", "True"), ("FunctionContinuous({Floor(x),0<x<=1},x)", "False"), ("FunctionContinuous({Tan(x),0<x<2},x)", "False"), ("FunctionContinuous({Tan(x),0<x<3/2},x)", "True"), ("FunctionContinuous(f(x),x)", "FunctionContinuous(f(x),x)")
+        ("FunctionMonotonicity({1/x,x>0},x)", "-1"), ("FunctionMonotonicity({1/x,x!=0},x)", "FunctionMonotonicity({1/x,x!=0},x)"), ("FunctionConvexity(Abs(x),x)", "FunctionConvexity(Abs(x),x)"), ("FunctionConvexity((x^2)^(1/3),x)", "FunctionConvexity((x^2)^(1/3),x)"), ("FunctionDomain(Sign(E^(x^2-1)),x)", "True"), ("FunctionDomain(Sqrt(x^2),x)", "True"), ("FunctionDomain(ArcCoth(Coth(x)),x)/.x->0", "False"), ("FunctionDomain(Infinity,x)", "False"), ("FunctionMonotonicity(x+Sin(x),x)", "1")
+        ("Reduce(x>0&&x<4&&Element(x,Integers))", "x==1||x==2||x==3"), ("Reduce(Element(x,Reals)&&x!=1)", "x<1||x>1"), ("Reduce(1/4<t<3/4||t>7/2,t,Integers)", "t∈Integers&&t>=4"), ("Reduce(x^2>=0&&Element(x,Reals),x)", "x∈Reals")
+        ("FunctionDomain((x^2-2)^x,x)", "(x∈Integers&&x>=-1&&x<=1)||x<-Sqrt(2)||x>=Sqrt(2)"), ("FunctionDomain(Sqrt(x)+x^x,x)", "x>0"), ("FunctionDomain(x^Coth(2-x),x)/.x->2", "False"), ("FunctionRange(Sin(x)*Cos(x),x,y)", "-1/2<=y<=1/2"), ("FunctionRange(x*Abs(x),x,y)", "True"), ("FunctionRange(E^(-x^2),x,y)", "0<y<=1")
+        // Formulas
+        ("FunctionExpand(ProductLog(a*Log(a)),a>0.35)", "ProductLog(a*Log(a))"), ("FunctionExpand(ProductLog(a*Log(a)),a>0.4)", "Log(a)"), ("FunctionExpand(Gamma(x+10^10)/Gamma(x))", "Gamma(10000000000+x)/Gamma(x)"), ("FunctionExpand(Gamma())", "Gamma()"), ("FunctionExpand(f(Haversine(x)))", "f(1/2*(1-Cos(x)))"), ("FunctionExpand(Fibonacci(n))", "((1/2*(1+Sqrt(5)))^n-(2/(1+Sqrt(5)))^n*Cos(n*Pi))/Sqrt(5)"), ("FunctionExpand(Fibonacci(n),Element(n,Integers))", "Fibonacci(n)"), ("FunctionExpand(PolyLog(-2,2*z))", "(2*z+4*z^2)/(1-2*z)^3"), ("FunctionExpand(Hypergeometric2F1(a,b,b,z))", "(1-z)^(-a)"), ("FunctionExpand(BetaRegularized(x,a,1))", "x^a"), ("FunctionExpand(Log(a*b),a>0)", "Log(a)+Log(b)"), ("FunctionExpand(Log(a*b))", "Log(a*b)"), ("FunctionExpand(PolyLog(3,I))", "I*1/32*Pi^3-3/32*Zeta(3)"), ("FunctionExpand(PolyLog(3,I+I/10^12))", "PolyLog(3,I*1000000000001/1000000000000)")
+    ]) == ""
+}

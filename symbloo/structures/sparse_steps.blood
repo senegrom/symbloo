@@ -1,0 +1,117 @@
+/// Large sparse matrices of numbers: their determinant and systems of equations, by the steps of Gauss with only the entries that are not 0.
+namespace symbloo
+
+/// A number that is reckoned with: an exact one or one that knows its right digits, or a double with a bound for its error, as in `reduced_near`. In a matrix they are all of one kind.
+enum Reckoned { Number { x: Number }, Near { x: Near } }
+fn Reckoned.is_nothing(r: Reckoned) -> bool { match r { .Number { x } => x.is_zero(), .Near { x } => x.size() == 0.0 } }
+/// Whether one can divide by it, for which a double has to be larger than its error.
+fn Reckoned.is_sure(r: Reckoned) -> bool { match r { .Number { x } => !x.is_zero(), .Near { x } => x.is_clear() } }
+fn Reckoned.size(r: Reckoned) -> f64 { match r { .Number { x } => x.size(), .Near { x } => x.size() } }
+fn Reckoned.number(r: Reckoned) -> Number { match r { .Number { x } => x.clone(), .Near { x } => x.number() } }
+/// 0 of the same kind.
+fn Reckoned.nothing(r: Reckoned) -> Reckoned { match r { .Number { .. } => .Number { x: .Whole { n: Whole.of(0) } }, .Near { .. } => .Near { x: Near { re: 0.0, off: 0.0 } } } }
+/// `r-a*y`. What is only left because doubles were rounded is nothing.
+fn Reckoned.less(r: Reckoned, a: Reckoned, y: Reckoned) -> Reckoned {
+    match r {
+        .Near { x } => if a is .Near { x: b } && y is .Near { x: c } { .Near { x: x.less(b, c) } } else { r.clone() }
+        .Number { x } => if a is .Number { x: b } && y is .Number { x: c } { .Number { x: x.add(b.mul(c).neg()) } } else { r.clone() }
+    }
+}
+/// `r/p` for a `p` that is sure.
+fn Reckoned.over(r: Reckoned, p: Reckoned) -> Reckoned {
+    match r {
+        .Near { x } => if p is .Near { x: q } { .Near { x: x.over(q) } } else { r.clone() }
+        .Number { x } => if p is .Number { x: q } && !q.is_zero() { .Number { x: x.mul(q.inverse()) } } else { r.clone() }
+    }
+}
+/// A row: its entries that are not 0, each with its column, in order.
+struct SparseRow { cells: Vec<(u64, Reckoned)> }
+/// `a - b*f`, where nothing is left of what becomes 0.
+fn SparseRow.without(a: SparseRow, b: SparseRow, f: Reckoned) -> SparseRow {
+    let (new, i, j): (Vec<(u64, Reckoned)>, u64, u64) = ([], 0, 0)
+    while i < a.cells.len() || j < b.cells.len() {
+        if j >= b.cells.len() || i < a.cells.len() && a.cells[i].0 < b.cells[j].0 { new.push(a.cells[i].clone()); i += 1; continue }
+        let both = i < a.cells.len() && a.cells[i].0 == b.cells[j].0
+        let y = (if both { a.cells[i].1.clone() } else { f.nothing() }).less(f, b.cells[j].1)
+        if !y.is_nothing() { new.push((b.cells[j].0, y)) }
+        if both { i += 1 }
+        j += 1
+    }
+    SparseRow { cells: new }
+}
+/// With decimals the largest entry is the best pivot, with exact numbers the one of the shortest row.
+fn SparseRow.is_better_than(a: SparseRow, b: SparseRow) -> bool { if a.cells[0].1 is .Number { x } && b.cells[0].1 is .Number { x: y } && x.is_exact() && y.is_exact() { a.cells.len() < b.cells.len() } else { a.cells[0].1.size() > b.cells[0].1.size() } }
+/// The rows in the order in which each has its first entry in the next of the `n` columns, and whether an odd number of them has changed places with another one. Nothing if there is no such row for a column, or none whose entry is sure.
+fn Kernel.upper_rows(mut k: Kernel, move rows: Vec<SparseRow>, n: u64) -> Option<(Vec<SparseRow>, bool)> fails { GivenUp } {
+    // For each column the rows that begin there, by their number.
+    let (begin, order, done): (Vec<Vec<u64>>, Vec<u64>, Vec<SparseRow>) = (Vec.filled(n, []), [], [])
+    for i in 0..rows.len() { if !rows[i].cells.is_empty() && rows[i].cells[0].0 < n { begin[rows[i].cells[0].0].push(i) } }
+    for c in 0..n {
+        let here = begin[c].clone()
+        let best: Option<u64> = .None
+        for i in here { if rows[i].cells[0].1.is_sure() && (best is .None || rows[i].is_better_than(rows[best ?? i])) { best = .Some(i) } }
+        let .Some(b) = best else { return .None }
+        let pivot = rows[b].clone()
+        for i in here {
+            if i == b { continue }
+            k.count_step()?
+            let f = rows[i].cells[0].1.over(pivot.cells[0].1)
+            rows[i] = rows[i].without(pivot, f)
+            // What should be 0 and is not quite, for decimals were rounded.
+            if !rows[i].cells.is_empty() && rows[i].cells[0].0 == c { rows[i] = SparseRow { cells: rows[i].cells[1..].to_vec() } }
+            if !rows[i].cells.is_empty() && rows[i].cells[0].0 < n { begin[rows[i].cells[0].0].push(i) }
+        }
+        order.push(b)
+        done.push(pivot)
+    }
+    // Each exchange of two rows turns the sign round.
+    let odd = false
+    for c in 0..n { while order[c] != c { let to = order[c]; if to >= n { return .Some((done, odd)) }; order.swap(c, to); odd = !odd } }
+    .Some((done, odd))
+}
+/// The rows of a square matrix of numbers in which most entries are 0, with those of `beside` behind them. Nothing for a small one, which is quicker without, and if there is something else than numbers.
+fn Kernel.sparse_rows(mut k: Kernel, s: Sparse, beside: Sparse) -> Option<Vec<SparseRow>> {
+    let n = s.sizes[0]
+    if s.sizes.len() != 2 || n != s.sizes[1] || n < 30 || s.places.len() > n.saturating_mul(n) / 4 || n > k.limits.terms || !(k.number_of(s.usual) is .Some(z) && z.is_zero()) { return .None }
+    let (wide, cells) = (if beside.sizes.len() == 2 { beside.sizes[1] } else { 1u64 }, Vec.new<(u64, u64, Number)>())
+    for j in 0..s.places.len() { let .Some(x) = k.number_of(s.values[j]) else { return .None }; if !x.is_zero() { cells.push((s.places[j] / n, s.places[j] % n, x.to_owned())) } }
+    for j in 0..beside.places.len() { let .Some(x) = k.number_of(beside.values[j]) else { return .None }; if !x.is_zero() { cells.push((beside.places[j] / wide, n + beside.places[j] % wide, x.to_owned())) } }
+    // Beside a double only the digits of a double count.
+    let doubles = cells.any({ c => !c.2.is_exact() && !c.2.is_long() })
+    let rows: Vec<SparseRow> = Vec.filled(n, SparseRow { cells: [] })
+    for (i, j, x) in cells {
+        let (re, im) = x.to_f64s()
+        if doubles && !(re.is_finite() && im.is_finite()) { return .None }
+        rows[i].cells.push((j, if doubles { Reckoned.Near { x: Near.of(re, im, 0.0, x.is_real()) } } else { .Number { x: x.clone() } }))
+    }
+    .Some(rows)
+}
+fn Kernel.sparse_determinant(mut k: Kernel, s: Sparse) -> Option<Term> fails { GivenUp } {
+    let .Some(rows) = k.sparse_rows(s, Sparse { sizes: [s.sizes[0]], usual: ZERO, places: [], values: [] }) else { return .None }
+    let exact = s.values.all({ v => !k.is_decimal(v) })
+    let .Some((upper, odd)) = k.upper_rows(move rows, s.sizes[0])? else { return .Some(if exact { ZERO } else { k.double(0.0) }) }
+    let d = Number.Whole { n: Whole.of(if odd { -1 } else { 1 }) }
+    for r in upper { k.count_step()?; d = d.mul(r.cells[0].1.number()) }
+    .Some(k.number(move d))
+}
+/// The solution of `m.x == b`, where `b` is a list of numbers or a matrix. Nothing if there is not exactly one.
+fn Kernel.sparse_solve(mut k: Kernel, m: Sparse, b: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(right) = (if k.sparse_in(b) is .Some(s) { Option.Some(s) } else { k.to_sparse(b, ZERO)? }) else { return .None }
+    if right.sizes.len() > 2 || right.sizes[0] != m.sizes[0] || right.usual != ZERO { return .None }
+    let .Some(rows) = k.sparse_rows(m, right) else { return .None }
+    let (n, wide) = (m.sizes[0], if right.sizes.len() == 2 { right.sizes[1] } else { 1u64 })
+    let .Some((upper, _)) = k.upper_rows(move rows, n)? else { return .None }
+    let x: Vec<Vec<Reckoned>> = Vec.filled(n, [])
+    for i in 0..n {
+        let c = n - 1 - i
+        let pivot = upper[c].cells[0].1.clone()
+        // What stands beside the matrix, without what the unknowns that are found already take of it.
+        let sums: Vec<Reckoned> = Vec.filled(wide, pivot.nothing())
+        for (j, a) in upper[c].cells { if j >= n { sums[j - n] = a.clone() } }
+        for (j, a) in upper[c].cells[1..] { if j < n { k.count_step()?; for w in 0..wide { sums[w] = sums[w].less(a, x[j][w]) } } }
+        x[c] = [y.over(pivot) for y in sums]
+    }
+    let all: Vec<Term> = []
+    for r in x { let row = [k.number(a.number()) for a in r]; all.push(if right.sizes.len() == 2 { k.make(LIST, row) } else { row[0] }) }
+    .Some(k.make(LIST, all))
+}

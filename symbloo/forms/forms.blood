@@ -176,7 +176,7 @@ fn Kernel.factor_list(mut k: Kernel, t: Term, by_powers: bool) -> Option<Term> f
 }
 
 /// `PowerExpand`: what holds for numbers above 0 is taken as true for all: `(a*b)^c` is `a^c*b^c`, `(a^b)^c` is `a^(b*c)`, and the logarithm of a product is a sum. Or only for what is not below 0 by what is known.
-fn Kernel.power_expanded(mut k: Kernel, t: Term, known: Option<Vec<Known>>) -> Term fails { GivenUp } {
+fn Kernel.power_expanded(mut k: Kernel, t: Term, known: Facts) -> Term fails { GivenUp } {
     k.count_step()?
     if !k.is_applied(t) { return t }
     let args = [k.power_expanded(a, known)? for a in k.args(t)]
@@ -195,10 +195,10 @@ fn Kernel.power_expanded(mut k: Kernel, t: Term, known: Option<Vec<Known>>) -> T
     if k.what(u) == LOG && k.len(u) == 1 && (k.what(k.arg(u, 0)) == TIMES || k.counts_as_above(k.arg(u, 0), known)?) { k.log_expanded(k.arg(u, 0), known)? } else { u }
 }
 /// Whether it is not below 0 by what is known, or taken as such because nothing is said about it.
-fn Kernel.counts_as_above(mut k: Kernel, t: Term, known: Option<Vec<Known>>) -> bool fails { GivenUp } { let .Some(all) = known else { return true }; k.range_of(t, all)? is .Some(r) && r.is_above(true) }
-fn Kernel.counts_as_real(mut k: Kernel, t: Term, known: Option<Vec<Known>>) -> bool fails { GivenUp } { let .Some(all) = known else { return true }; k.range_of(t, all)? is .Some(_) }
+fn Kernel.counts_as_above(mut k: Kernel, t: Term, known: Facts) -> bool fails { GivenUp } { known.carefree || k.reach_of(t, known)? is .Some(r) && r.is_above(true) }
+fn Kernel.counts_as_real(mut k: Kernel, t: Term, known: Facts) -> bool fails { GivenUp } { known.carefree || k.reach_of(t, known)? is .Some(_) }
 /// The logarithm of `x`. Of a product at most one factor can be below 0.
-fn Kernel.log_expanded(mut k: Kernel, x: Term, known: Option<Vec<Known>>) -> Term fails { GivenUp } {
+fn Kernel.log_expanded(mut k: Kernel, x: Term, known: Facts) -> Term fails { GivenUp } {
     let terms: Vec<Term> = []
     if k.what(x) == TIMES {
         let left: Vec<Term> = []

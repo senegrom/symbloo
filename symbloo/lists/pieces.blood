@@ -8,7 +8,7 @@ fn Kernel.without_nothing(mut k: Kernel, t: Term) -> Option<Term> { let left = [
 /// `Rest(x)` and `Most(x)`: without the first or the last part.
 fn Kernel.without_end(mut k: Kernel, t: Term) -> Option<Term> {
     let (x, many) = (k.arg(t, 0), k.len(k.arg(t, 0)))
-    if many == 0 { k.say("${k.text_of(k.head(t))}: ${k.shown(x)} has no first and no last part."); return .None }
+    if many == 0 { k.say("${if k.what(t) == REST { "Rest::norest" } else { "Most::nomost" }}: ${k.shown(x)} has no first and no last part."); return .None }
     let args = k.args(x)
     .Some(k.apply(k.head(x), if k.what(t) == REST { args[1..] } else { args[0..many - 1] }))
 }
@@ -27,10 +27,10 @@ fn Kernel.taken(mut k: Kernel, x: Term, which: [Term], drop: bool) -> Option<Ter
     if which.is_empty() { return .Some(x) }
     k.count_step()?
     let there: Option<Vec<u64>> = if k.is_applied(x) { k.places_to_take(k.len(x).to_i64(), which[0]) } else { .None }
-    let .Some(places) = there else { k.say("${if drop { "Drop" } else { "Take" }}: ${k.shown(x)} has no parts ${k.shown(which[0])}."); return .None }
+    let .Some(places) = there else { k.say("${if drop { "Drop::drop" } else { "Take::take" }}: ${k.shown(x)} has no parts ${k.shown(which[0])}."); return .None }
     if drop { let gone = Vec.filled(k.len(x), false); for i in places { gone[i] = true }; places = [i for i in 0..k.len(x) if !gone[i]] }
     let parts: Vec<Term> = []
-    for i in places { let .Some(y) = k.taken(k.arg(x, i), which[1..], drop)? else { return .None }; parts.push(y) }
+    for i in places { let .Some(y) = k.taken(k.entry(x, i), which[1..], drop)? else { return .None }; parts.push(k.part_with(x, i, y)) }
     .Some(k.apply(k.head(x), parts))
 }
 
@@ -39,7 +39,7 @@ fn Kernel.reversed(mut k: Kernel, x: Term, level: i64) -> Term fails { GivenUp }
     if !k.is_applied(x) { return x }
     k.count_step()?
     let args = k.args(x)
-    if level == 1 { args.reverse() } else { for i in 0..args.len() { args[i] = k.reversed(args[i], level - 1)? } }
+    if level == 1 { args.reverse() } else { for i in 0..args.len() { args[i] = k.part_with(x, i, k.reversed(k.entry(x, i), level - 1)?) } }
     k.apply(k.head(x), args)
 }
 /// `x` with each part so many places further to the front, or to the back, round and round, and the parts of these by the next number.
@@ -47,14 +47,14 @@ fn Kernel.rotated(mut k: Kernel, x: Term, by: [i64], back: bool) -> Term fails {
     let args = k.args(x)
     if by.is_empty() || args.is_empty() { return x }
     k.count_step()?
-    for i in 0..args.len() { args[i] = k.rotated(args[i], by[1..], back)? }
+    for i in 0..args.len() { args[i] = k.part_with(x, i, k.rotated(k.entry(x, i), by[1..], back)?) }
     let from = by[0] % args.len().to_i64()
     k.apply(k.head(x), [in_turn(args, if back { i.to_i64() - from } else { i.to_i64() + from }) for i in 0..args.len()])
 }
 /// `Reverse`, `RotateLeft` and `RotateRight`, with a level or a number, or several of them.
 fn Kernel.turned_round(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let x = k.arg(t, 0)
-    if !k.is_applied(x) { k.say("${k.text_of(k.head(t))}: ${k.shown(x)} has no parts."); return .None }
+    if !k.is_applied(x) { k.say("${k.text_of(k.head(t))}::normal: ${k.shown(x)} has no parts."); return .None }
     let .Some(numbers) = k.whole_numbers_in(if k.len(t) == 1 { ONE } else { k.arg(t, 1) }) else { return .None }
     if k.what(t) != REVERSE { return .Some(k.rotated(x, numbers, k.what(t) == ROTATE_RIGHT)?) }
     if numbers.any({ n => n < 1 }) { return .None }
@@ -80,10 +80,46 @@ fn Kernel.with_values(mut k: Kernel, t: Term) -> Term fails { GivenUp } { let ar
 /// `Flatten(x, levels, head)`: `x` with the parts of `head(..)` in its place, and again in these, so many levels deep.
 fn Kernel.flattened(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (args, all): (Vec<Term>, Vec<Term>) = (k.args(k.with_values(t)?), [])
+    if k.is_sparse(args[0]) { return k.of_sparse(k.make(FLATTEN, args))? }
     if !k.is_applied(args[0]) { return .None }
+    if args.len() == 2 && k.what(args[1]) == LIST { return k.flat_by_levels(k.as_list(args[0]), args[1])? }
     let .Some(levels) = (if args.len() == 1 { Option.Some(ENDLESS) } else { k.count_in(args[1]) }) else { return .None }
     k.put_flat(k.args(args[0]), if args.len() == 3 { args[2] } else { k.head(args[0]) }, levels, mut all)?
     .Some(k.apply(k.head(args[0]), all))
+}
+/// `Flatten(x, {{2, 3}, {1}})`: the new first level goes over the levels 2 and 3 of `x` together, the next one over the first, and those that nobody has spoken of come behind them. The lists need not be equally long.
+fn Kernel.flat_by_levels(mut k: Kernel, x: Term, spec: Term) -> Option<Term> fails { GivenUp } {
+    let (groups, used): (Vec<Vec<u64>>, Vec<u64>) = ([], [])
+    let lists: Vec<Term> = if k.args(spec).all({ a => k.what(a) == LIST }) { k.args(spec) } else { [spec] }
+    for g in lists { let .Some(ls) = k.whole_numbers_in(g) else { return .None }; if ls.is_empty() || ls.any({ l => l < 1 || l > 100 || used.contains(l.to_u64()) }) { return .None }; groups.push([l.to_u64() - 1 for l in ls]); for l in ls { used.push(l.to_u64()) } }
+    if groups.is_empty() { return .None }
+    let deepest = used.fold(0u64, { a, b => std.num.max(a, b) })
+    for l in 0..deepest { if !used.contains(l + 1) { groups.push([l]) } }
+    let parts: Vec<(Vec<u64>, Term)> = []
+    let inner = k.without_sparse(x)?
+    if !k.put_with_ways(inner, deepest, [], mut parts)? { k.say("Flatten::fldep: ${k.shown(x)} has not so many levels."); return .None }
+    // By the numbers of the first new level, then by those of the next.
+    let rows: Vec<(Vec<Vec<u64>>, Term)> = []
+    for (way, y) in parts { let keys: Vec<Vec<u64>> = []; for g in groups { keys.push([way[l] for l in g]) }; rows.push((keys, y)) }
+    rows.sort_by({ a, b => let (o, i) = (Ordering.Equal, 0u64); while o is .Equal && i < a.0.len() { o = k.ways_in_order(a.0[i], b.0[i]); i += 1 }; o })
+    .Some(k.lists_by_keys(k.head(x), rows, 0))
+}
+fn Kernel.ways_in_order(k: Kernel, a: Vec<u64>, b: Vec<u64>) -> Ordering { for i in 0..a.len() { if a[i] != b[i] { return a[i].cmp(b[i]) } }; .Equal }
+/// Every part so many levels deep, with the way to it. False if there are not so many.
+fn Kernel.put_with_ways(mut k: Kernel, x: Term, deep: u64, way: Vec<u64>, mut all: Vec<(Vec<u64>, Term)>) -> bool fails { GivenUp } {
+    k.count_step()?
+    if deep == 0 { all.push((way.clone(), x)); return true }
+    if !k.is_applied(x) { return false }
+    for i in 0..k.len(x) { let more = way.clone(); more.push(i); if !k.put_with_ways(k.arg(x, i), deep - 1, more, mut all)? { return false } }
+    true
+}
+/// What has the same key at this level in one list.
+fn Kernel.lists_by_keys(mut k: Kernel, head: Term, rows: [(Vec<Vec<u64>>, Term)], level: u64) -> Term {
+    if rows.len == 0 { return k.apply(head, []) }
+    if level == rows[0].0.len() { return rows[0].1 }
+    let (all, from): (Vec<Term>, u64) = ([], 0)
+    for i in 1..rows.len + 1 { if i == rows.len || rows[i].0[level] != rows[from].0[level] { all.push(k.lists_by_keys(head, rows[from..i], level + 1)); from = i } }
+    k.apply(head, all)
 }
 fn Kernel.put_flat(mut k: Kernel, args: [Term], head: Term, levels: i64, mut all: Vec<Term>) fails { GivenUp } {
     for a in args { k.count_step()?; if levels > 0 && k.is_applied(a) && k.head(a) == head { k.put_flat(k.args(a), head, levels - 1, mut all)? } else { all.push(a) } }
@@ -102,7 +138,7 @@ fn Kernel.partition(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     let (x, .Some(sizes), .Some(steps)) = (k.arg(t, 0), k.whole_numbers_in(k.arg(t, 1)), k.whole_numbers_in(k.arg(t, if k.len(t) > 2 { 2 } else { 1 }))) else { return .None }
     // One step holds for all levels.
     if steps.len() == 1 { steps = [steps[0] for _ in sizes] }
-    if !k.is_applied(x) || steps.len() != sizes.len() || sizes.is_empty() || sizes.any({ n => n < 1 }) || steps.any({ n => n < 1 }) { return .None }
+    if !k.is_applied(x) || k.is_association(x) && sizes.len() > 1 || steps.len() != sizes.len() || sizes.is_empty() || sizes.any({ n => n < 1 }) || steps.any({ n => n < 1 }) { return .None }
     if k.len(t) < 4 { return if k.dimensions(x).len() < sizes.len() { .None } else { .Some(k.blocks(x, sizes, steps, [])?) } }
     let (.Some(ends), n) = (k.whole_numbers_in(k.arg(t, 3)), sizes[0]) else { return .None }
     let (args, more) = (k.args(x), if k.len(t) > 4 { k.args_of(k.arg(t, 4), LIST) } else { k.args(x) })
@@ -115,8 +151,10 @@ fn Kernel.partition(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
         rows.push(k.apply(k.head(x), [if i >= 0 && i < many { args[i.to_u64()] } else { in_turn(more, i) } for i in from..from + n if i >= 0 && i < many || !more.is_empty()]))
         from += steps[0]
     }
-    .Some(k.apply(k.head(x), rows))
+    .Some(k.apply(k.head_around(x), rows))
 }
+/// The head for several pieces of `x`: that of `x`, but a list for those of an association.
+fn Kernel.head_around(k: Kernel, x: Term) -> Term { if k.what(x) == ASSOCIATION { Term.of(LIST) } else { k.head(x) } }
 /// The one at the place `i` if they are repeated without an end, also to the left.
 fn in_turn(all: Vec<Term>, i: i64) -> Term { let many = all.len().to_i64(); all[((i % many + many) % many).to_u64()] }
 /// A place from 1 to `n`, where -1 is the last one.
@@ -125,9 +163,9 @@ fn place_in(i: i64, n: i64) -> Option<i64> { let j = if i < 0 { n + 1 + i } else
 fn Kernel.blocks(mut k: Kernel, x: Term, sizes: Vec<i64>, steps: Vec<i64>, at: Vec<u64>) -> Term fails { GivenUp } {
     k.count_step()?
     if at.len() == sizes.len() { return k.cut_out(x, sizes, at)? }
-    let (all, from): (Vec<Term>, u64) = ([], 0)
-    while from + sizes[at.len()].to_u64() <= k.dimensions(x, sizes.len())[at.len()] { let further = at.clone(); further.push(from); all.push(k.blocks(x, sizes, steps, further)?); from += steps[at.len()].to_u64() }
-    k.apply(k.head(x), all)
+    let (all, from, many): (Vec<Term>, u64, u64) = ([], 0, k.dimensions(x, sizes.len())[at.len()])
+    while from + sizes[at.len()].to_u64() <= many { let further = at.clone(); further.push(from); all.push(k.blocks(x, sizes, steps, further)?); from += steps[at.len()].to_u64() }
+    k.apply(k.head_around(x), all)
 }
 fn Kernel.cut_out(mut k: Kernel, x: Term, sizes: [i64], at: [u64]) -> Term fails { GivenUp } {
     if at.len == 0 { return x }
@@ -137,7 +175,7 @@ fn Kernel.cut_out(mut k: Kernel, x: Term, sizes: [i64], at: [u64]) -> Term fails
 }
 
 /// What happens at some places of an expression.
-@derive(Copy) enum Change { Delete, Insert { x: Term }, Wrap { f: Term } }
+@derive(Copy) enum Change { Delete, Insert { x: Term }, Wrap { f: Term }, Open }
 /// The places in `n`, `{i, j}` and `{{i, j}, {k}}`: each a way from the outside to the inside.
 fn Kernel.ways_in(k: Kernel, t: Term) -> Vec<Vec<Term>> {
     if k.what(t) != LIST { return [[t]] }
@@ -146,42 +184,47 @@ fn Kernel.ways_in(k: Kernel, t: Term) -> Vec<Vec<Term>> {
 /// `x` with the change at all these places, which are counted before anything has changed. Nothing if one of them is not there.
 fn Kernel.changed_at(mut k: Kernel, x: Term, ways: Vec<Vec<Term>>, change: Change) -> Option<Term> fails { GivenUp } {
     k.count_step()?
-    if !k.is_applied(x) { return .None }
-    let (args, head, parts, room) = (k.args(x), k.head(x), Vec.new<Term>(), k.len(x) + (if change is .Insert { .. } { 1 } else { 0 }))
+    if !k.is_applied(x) || change is .Open && k.is_association(x) && ways.any({ w => w.len() < 2 }) { return .None }
+    let (args, head, parts, room, map) = (k.entries(x), k.head(x), Vec.new<Term>(), k.len(x) + (if change is .Insert { .. } { 1 } else { 0 }), k.is_association(x))
     // For each place how often it is meant itself, and the ways that go on from there.
     let (here, further, whole): (Vec<u64>, Vec<Vec<Vec<Term>>>, u64) = (Vec.filled(room, 0), [[] for _ in 0..room], 0)
     let itself = 0u64
     for w in ways {
         if w.is_empty() { itself += 1; continue }
-        if k.small(w[0]) is .Some(0) {
+        if (if change is .Insert { .. } { k.small(w[0]) } else { k.place(k.len(x).to_i64(), w[0]) }) == .Some(0) {
             if w.len() > 1 { let .Some(h) = k.changed_at(head, [w[1..].to_vec()], change)? else { return .None }; head = h } else { whole += 1 }
             continue
         }
-        let places: Vec<u64> = if change is .Wrap { .. } { if k.places_of(x, w[0]) is .Some(all) { all } else { return .None } }
+        let places: Vec<u64> = if map && k.places_by_key(x, w[0]) is .Some(all) { all } else if change is .Wrap { .. } { if k.places_of(x, w[0]) is .Some(all) { all } else { return .None } }
             else if k.place(room.to_i64(), w[0]) is .Some(i) && i > 0 && i.to_u64() <= room { [i.to_u64() - 1] } else { return .None }
         for i in places { if w.len() == 1 { here[i] += 1 } else if i < args.len() { further[i].push(w[1..].to_vec()) } else { return .None } }
     }
+    // An association gets rules, each in the place of the one with its key.
+    let fresh: Vec<Term> = []
+    if map && change is .Insert { x: new } && here.any({ m => m > 0 }) && !k.put_rules([new], mut fresh) { return .Some(x) }
     for i in 0..room {
-        if change is .Insert { x: new } { for _ in 0..here[i] { parts.push(new) } }
+        if change is .Insert { x: new } { for _ in 0..here[i] { if map { for r in fresh { parts.push(r) } } else { parts.push(new) } } }
         if i == args.len() { break }
         let (y, gone) = (args[i], change is .Delete && here[i] > 0)
         if !further[i].is_empty() && !gone { let .Some(z) = k.changed_at(y, further[i], change)? else { return .None }; y = z }
         if change is .Wrap { f } { for _ in 0..here[i] { y = k.apply(f, [y]) } }
-        if !gone { parts.push(y) }
+        // Its parts in its place.
+        if change is .Open && here[i] > 0 && k.is_applied(y) { for a in k.args(y) { parts.push(a) }; continue }
+        if !gone && !(map && fresh.any({ r => k.arg(r, 0) == k.arg(k.arg(x, i), 0) })) { parts.push(if map && whole == 0 { k.part_with(x, i, y) } else { y }) }
     }
     // The place 0 is the head.
-    for _ in 0..whole { match change { .Delete => return .Some(k.make(SEQUENCE, parts)), .Wrap { f } => head = k.apply(f, [head]), .Insert { .. } => return .None } }
+    for _ in 0..whole { match change { .Delete => return .Some(k.make(SEQUENCE, parts)), .Wrap { f } => head = k.apply(f, [head]), _ => return .None } }
     let y = k.apply(head, parts)
     // `{}` is no way at all, so it is about the whole.
-    for _ in 0..itself { match change { .Delete => return .Some(k.make(SEQUENCE, [])), .Wrap { f } => y = k.apply(f, [y]), .Insert { .. } => return .None } }
+    for _ in 0..itself { match change { .Delete => return .Some(k.make(SEQUENCE, [])), .Wrap { f } => y = k.apply(f, [y]), _ => return .None } }
     .Some(y)
 }
-/// `Delete(x, places)`, `Insert(x, y, places)` and `MapAt(f, x, places)`
+/// `Delete(x, places)`, `Insert(x, y, places)`, `MapAt(f, x, places)` and `FlattenAt(x, places)`
 fn Kernel.change_places(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
-    let (x, change) = match k.what(t) { DELETE => (k.arg(t, 0), Change.Delete), INSERT => (k.arg(t, 0), Change.Insert { x: k.arg(t, 1) }), _ => (k.arg(t, 1), Change.Wrap { f: k.arg(t, 0) }) }
+    let (x, change) = match k.what(t) { DELETE => (k.arg(t, 0), Change.Delete), FLATTEN_AT => (k.arg(t, 0), Change.Open), INSERT => (k.arg(t, 0), Change.Insert { x: k.arg(t, 1) }), _ => (k.arg(t, 1), Change.Wrap { f: k.arg(t, 0) }) }
     let where = k.arg(t, k.len(t) - 1)
     if k.what(where) == LIST && k.len(where) == 0 { return .Some(x) }
     let y = k.changed_at(x, k.ways_in(where), change)?
-    if y is .None && k.is_applied(x) { k.say("${k.text_of(k.head(t))}: Part ${k.shown(where)} of ${k.shown(x)} does not exist.") }
+    if y is .None && k.is_applied(x) { k.say("${k.text_of(k.head(t))}::partw: Part ${k.shown(where)} of ${k.shown(x)} does not exist.") }
     y
 }

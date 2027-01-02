@@ -24,6 +24,24 @@ fn Kernel.reduce_on_line(mut k: Kernel, given: Term, x: Term, over_reals: bool) 
     }
     .Some(k.joined_by(OR, cases))
 }
+/// The same for whole numbers: each of them, if they lie between bounds, and else from which one on.
+fn Kernel.reduce_to_whole(mut k: Kernel, given: Term, x: Term) -> Option<Term> fails { GivenUp } {
+    let .Some(spans) = k.spans_where(given, x)? else { return .None }
+    let (ranges, points): (Vec<Term>, Vec<Term>) = ([], [])
+    for s in spans {
+        // The first and the last one in it
+        let (low, high): (Option<Term>, Option<Term>) = (if s.low is .Some(a) { .Some(k.evaluate(if s.with_low { k.make(CEILING, [a]) } else { k.make(PLUS, [k.make(FLOOR, [a]), ONE]) })?) } else { .None }, if s.high is .Some(b) { .Some(k.evaluate(if s.with_high { k.make(FLOOR, [b]) } else { k.make(PLUS, [k.make(CEILING, [b]), MINUS_ONE]) })?) } else { .None })
+        if low is .Some(a) && high is .Some(b) && k.small(k.difference(b, a)?) is .Some(many) && many < 100 { for n in 0..many + 1 { points.push(k.make(EQUAL, [x, k.evaluate(k.make(PLUS, [a, k.whole(n)]))?])) }; continue }
+        let parts: Vec<Term> = []
+        if low is .Some(a) { parts.push(k.make(GREATER_EQUAL, [x, a])) }
+        if high is .Some(b) { parts.push(k.make(LESS_EQUAL, [x, b])) }
+        ranges.push(k.joined_by(AND, parts))
+    }
+    if ranges.is_empty() { return .Some(k.joined_by(OR, points)) }
+    ranges.append_move(points)
+    let (whole, some) = (k.make(ELEMENT, [x, Term.of(INTEGERS)]), k.joined_by(OR, ranges))
+    .Some(if some == Term.of(TRUE) { whole } else { k.make(AND, [whole, some]) })
+}
 /// The places in order between which nothing changes, and whether the conditions hold to the left of all of them, at the first one, between it and the second one, and so on.
 struct Line { places: Vec<Term>, holds: Vec<bool> }
 fn Kernel.along_line(mut k: Kernel, given: Term, x: Term, over_reals: bool) -> Option<Line> fails { GivenUp } {
@@ -85,6 +103,11 @@ fn Kernel.comparisons(k: Kernel, e: Term) -> Vec<(Term, u32, Term)> {
 fn Kernel.add_ends(mut k: Kernel, t: Term, x: Term, mut places: Vec<Term>) -> bool fails { GivenUp } {
     if t == x { return true }
     if !k.has_part(t, x) { return k.is_in_domain(t, Term.of(REALS))? == .Some(true) }
+    if k.what(t) == BOOLE && k.len(t) == 1 { return k.add_places(k.arg(t, 0), x, mut places)? }
+    if k.rows_of(t) is .Some((rows, rest)) {
+        for (value, when) in rows { if !k.add_ends(value, x, mut places)? || !k.add_places(when, x, mut places)? { return false } }
+        return k.add_ends(rest, x, mut places)?
+    }
     for a in k.args(t) { if !k.add_ends(a, x, mut places)? { return false } }
     let a = k.arg(t, 0)
     match k.what(t) {
@@ -92,7 +115,12 @@ fn Kernel.add_ends(mut k: Kernel, t: Term, x: Term, mut places: Vec<Term>) -> bo
         POWER => if k.rational(k.arg(t, 1)) is .Some(q) { q.is_whole() && q.sign() > 0 || k.add_real_zeros(a, x, mut places)? } else { !k.has_part(a, x) && k.sign(a)? == .Some(1) }
         LOG | ABS | SIGN | UNIT_STEP if k.len(t) == 1 => k.add_real_zeros(a, x, mut places)?
         ARC_SIN | ARC_COS => k.add_real_zeros(k.difference(a, ONE)?, x, mut places)? && k.add_real_zeros(k.difference(a, MINUS_ONE)?, x, mut places)?
-        _ => false
+        _ => if k.in_known_steps(t, k.args(t)) is .Some(u) { k.add_ends(u, x, mut places)? } else {
+            let all: Vec<Term> = []
+            if !k.add_places_of(t, [x], .Singular, false, mut all)? { return false }
+            for c in all { if !k.add_places(c, x, mut places)? { return false } }
+            true
+        }
     }
 }
 /// The real zeros of an expression, or all numbers among which they are. False if there is no end of them, or no way to them.
@@ -132,7 +160,8 @@ fn Kernel.holds_at(mut k: Kernel, e: Term, x: Term, at: Term, all_real: bool = f
     for (a, how, b) in k.comparisons(e) {
         let sides: Vec<Term> = []
         for s in [a, b] {
-            if k.has_part(s, x) && k.value_with(s, 30, [(x, at)], 400)? is .None { return .Some(false) }
+            // What has cases has no value for all numbers at once.
+            if k.has_part(s, x) && !k.has_cases(s) && k.value_with(s, 30, [(x, at)], 400)? is .None { return .Some(false) }
             let v = k.evaluate(k.fill(s, [(x, at)]))?
             if k.what(v) == DIRECTED_INFINITY { sides.push(v); continue }
             if !k.notes[v.at.to_u64()].numeric { return .None }

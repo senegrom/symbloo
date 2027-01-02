@@ -54,18 +54,21 @@ fn Kernel.quotient_and_rest(mut k: Kernel, t: Term) -> Option<Term> fails { Give
     // Two that are not known yet are not the same.
     if k.notes[t.at.to_u64()].pattern { return .None }
     if k.is_surely_zero(n)? {
-        k.say("${k.text_of(k.head(t))}: ${k.shown(t)} divides by 0.")
+        k.say("${k.text_of(k.head(t))}::divz: ${k.shown(t)} divides by 0.")
         return match name { MOD => .Some(Term.of(INDETERMINATE)), QUOTIENT => .Some(k.make(DIRECTED_INFINITY, [])), _ => .None }
     }
     if k.what(m) == DIRECTED_INFINITY || k.what(n) == DIRECTED_INFINITY { return k.rest_by_infinity(name, m, n)? }
     if k.number_of(m) is .Some(x) && k.number_of(n) is .Some(y) && k.number_of(d) is .Some(z) {
+        if x.is_far_out() || y.is_far_out() || z.is_far_out() { return .None }
         let (p, q, exact) = (x.to_exact(), y.to_exact(), x.is_exact() && y.is_exact() && z.is_exact())
         let times = p.add(z.to_exact().neg()).mul(q.inverse())
         // The quotient of decimals is rounded, so `1.0/0.1` has 10 in it. But `Mod(1.0, 0.1)` is what is left over of these two exactly, as for all computers, and complex ones go to the nearest whole number anyway.
         let whole = (if exact || name == MOD || !times.exact_sides().1.is_zero() { times } else { times.to_decimal() }).lower_whole()
         let rest = p.add(q.mul(whole).neg())
+        // Of decimals that know their right digits the rest knows them as well.
+        if !exact && ![x, y, z].any({ a => a.is_double() }) { rest = x.add(y.mul(whole).neg()) }
         // Rounded up it would be the first one that is no rest any more: `Mod(-1.0*10^-18, 7)` is 0.0.
-        if !exact { rest = rest.to_decimal(); if rest.cmp_sides(z.to_exact().add(q).to_decimal()) is .Equal { rest = z.to_decimal() } }
+        else if !exact { rest = rest.to_decimal(); if rest.cmp_sides(z.to_exact().add(q).to_decimal()) is .Equal { rest = z.to_decimal() } }
         let (whole, rest) = (k.number(move whole), k.number(rest))
         return .Some(match name { MOD => rest, QUOTIENT => whole, _ => k.make(LIST, [whole, rest]) })
     }
@@ -76,14 +79,15 @@ fn Kernel.quotient_and_rest(mut k: Kernel, t: Term) -> Option<Term> fails { Give
 /// Whether it is 0, though it may not look like it. Doubles say of most that they are not.
 fn Kernel.is_surely_zero(mut k: Kernel, t: Term) -> bool fails { GivenUp } {
     if k.number_of(t) is .Some(n) { return n.is_zero() }
-    k.notes[t.at.to_u64()].numeric && k.near(t)? is .Some(x) && x.size() <= 4.0 * x.off && k.is_equal(t, ZERO)? == .Some(true)
+    k.notes[t.at.to_u64()].numeric && k.near(t)? is .Some(x) && x.size() <= 4.0 * x.off && k.sign_or_zero(t)? == .Some(0)
 }
-/// Of what is finite nothing is taken away by something infinite, and something infinite goes on without an end.
+/// What is finite is all that is left over of itself beside something infinite, on whatever side that is, and something infinite goes on without an end.
 fn Kernel.rest_by_infinity(mut k: Kernel, name: u32, m: Term, n: Term) -> Option<Term> fails { GivenUp } {
     if k.what(m) == DIRECTED_INFINITY { return if name == MOD { .Some(Term.of(INDETERMINATE)) } else if name == QUOTIENT && k.sign(n)? is .Some(s) && s != 0 { .Some(k.make(TIMES, [m, k.whole(s)])) } else { .None } }
-    let (.Some(side), .Some(up)) = (k.sign(m)?, k.side(n)?) else { return .None }
-    if up == 0 || side * up < 0 { return .None }
-    match name { MOD => .Some(m), QUOTIENT => .Some(ZERO), _ => .Some(k.make(LIST, [ZERO, m])) }
+    if k.side(n)? is .None { return .None }
+    if name == MOD { return .Some(m) }
+    if k.sign(m)? is .None { return .None }
+    .Some(if name == QUOTIENT { ZERO } else { k.make(LIST, [ZERO, m]) })
 }
 fn Number.to_exact(a: Number) -> Number { let (re, im) = a.exact_sides(); .Complex { re, im } }
 fn Number.to_decimal(a: Number) -> Number { let (re, im) = a.to_f64s(); if im == 0.0 { .Double { x: re } } else { .DoubleComplex { re, im } } }
@@ -101,7 +105,7 @@ fn Kernel.lower_whole(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } 
 fn Kernel.is_divisible(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp } {
     for i in 1..k.len(t) {
         let (a, b) = (k.arg(t, i - 1), k.arg(t, i))
-        if k.is_surely_zero(b)? { k.say("Divisible: ${k.shown(t)} divides by 0."); return .None }
+        if k.is_surely_zero(b)? { k.say("Divisible::divz: ${k.shown(t)} divides by 0."); return .None }
         let x = k.evaluate(k.make(TIMES, [a, k.make(POWER, [b, MINUS_ONE])]))?
         let whole: Option<bool> = if k.number_of(x) is .Some(n) { let (re, im) = n.exact_sides(); .Some(re.is_whole() && im.is_whole()) }
             else if k.is_surely_not_whole(x)? { .Some(false) } else { .None }
@@ -131,7 +135,7 @@ fn Kernel.power_modulo(mut k: Kernel, t: Term) -> Option<Term> fails { GivenUp }
     if (k.is_complex(x) || k.is_complex(y)) && k.is_number(x) && k.is_number(y) && k.whole_number(k.arg(t, 1)) is .Some(e) { return k.gaussian_power_modulo(k.coefficient(x), e, k.coefficient(y))? }
     let (.Some(a), .Some(e), .Some(m)) = (k.whole_number(x), k.rational(k.arg(t, 1)), k.whole_number(y)) else { return .None }
     if m.sign() <= 0 { return .None }
-    let .Some(power) = a.pow_mod(e.numerator(), m) else { k.say("PowerMod: $a has no inverse modulo $m."); return .None }
+    let .Some(power) = a.pow_mod(e.numerator(), m) else { k.say("PowerMod::ninv: $a has no inverse modulo $m."); return .None }
     if e.is_whole() { return .Some(k.big(power)) }
     // Among small numbers it is soon found.
     for x in 0..std.num.min(m.to_i64() ?? std.i64.MAX, 1 << 12) { k.count_step()?; if Whole.of(x).pow_mod(e.denominator(), m) is .Some(y) && y == power { return .Some(k.whole(x)) } }

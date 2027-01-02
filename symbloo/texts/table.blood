@@ -1,0 +1,124 @@
+/// The functions of texts that are built in, see `eval/built_in.blood`.
+namespace symbloo
+
+/// A function of texts. Some work out something in the middle of a search, and need more of the stack than others, so each counts for three that are inside one another.
+fn Kernel.with_texts(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    let before = k.work.depth
+    let done = try { for _ in 0..3u64 { k.go_down()? }; k.of_texts(t, n)? }
+    k.work.depth = before
+    done?
+}
+/// Texts.
+fn Kernel.of_texts(mut k: Kernel, t: Term, n: u64) -> Option<Term> fails { GivenUp } {
+    match k.what(t) {
+        // Characters, see `letters`
+        STRING_LENGTH if n == 1 => k.length_of_text(t)
+        CHARACTERS if n == 1 => k.characters(t)?
+        CHARACTER_RANGE if n == 2 => k.character_range(t)?
+        LETTER_Q | DIGIT_Q | UPPER_CASE_Q | LOWER_CASE_Q | PRINTABLE_ASCIIQ if n == 1 => k.letters_are(t)
+        PALINDROME_Q if n > 0 => k.is_palindrome(t)
+        TO_UPPER_CASE | TO_LOWER_CASE if n == 1 => k.in_other_case(t)?
+        CAPITALIZE if n == 1 || n == 2 => k.capitalized(t)?
+        DECAPITALIZE if n == 1 => k.capitalized(t)?
+        TO_UNICODE if n == 1 => k.to_unicode(t)?
+
+        // Alphabets, and whole numbers as texts, see `alphabets` and `roman`
+        ALPHABET if n < 2 => k.alphabet(t)
+        LETTER_NUMBER if n == 1 || n == 2 => k.letter_number(t)
+        FROM_LETTER_NUMBER if n == 1 || n == 2 => k.from_letter_number(t)
+        ALPHABETIC_ORDER => k.alphabetic_order(t)
+        ALPHABETIC_SORT if n == 1 || n == 2 => k.alphabetic_sort(t)?
+        REMOVE_DIACRITICS if n == 1 || n == 2 => k.without_accents(t)?
+        INTEGER_STRING if n >= 1 && n <= 3 => k.integer_text(t)?
+        ROMAN_NUMERAL if n == 1 => k.roman_numeral(t)?
+        FROM_ROMAN_NUMERAL if n == 1 => k.from_roman_numeral(t)
+
+        // Pieces of texts, see `pieces`
+        STRING_TAKE | STRING_DROP | STRING_TAKE_DROP if n == 2 => k.take_letters(t)?
+        STRING_PART if n == 2 => k.letters_at(t)
+        STRING_INSERT if n == 3 => k.insert_text(t)?
+        STRING_REPLACE_PART if n == 3 => k.replace_letters(t)?
+        STRING_JOIN => k.join_texts(t)?
+        STRING_REVERSE if n == 1 => k.reversed_text(t)?
+        STRING_REPEAT if n == 2 || n == 3 => k.repeated_text(t)?
+        STRING_ROTATE_LEFT | STRING_ROTATE_RIGHT if n == 1 || n == 2 => k.rotated_text(t)?
+        STRING_PAD_LEFT | STRING_PAD_RIGHT if n >= 1 && n <= 3 => k.padded_text(t)?
+        STRING_RIFFLE if n >= 1 && n <= 3 => k.riffled_text(t)?
+        STRING_PARTITION if n == 2 || n == 3 => k.text_in_parts(t)?
+        INSERT_LINEBREAKS if n == 1 || n == 2 => k.with_line_ends(t)?
+        SNIPPET if n == 1 || n == 2 => k.snippet(t)?
+        TEXT_WORDS | TEXT_SENTENCES if n == 1 => k.words_of_text(t)?
+        CHARACTER_COUNTS | LETTER_COUNTS if n > 0 => k.counts_of_letters(t)?
+
+        // Patterns in texts, see `find`
+        STRING_EXPRESSION if n > 0 => k.joined_pattern(t)?
+        STRING_CASES | STRING_COUNT | STRING_POSITION if n > 1 => k.cases_in_text(t)?
+        STRING_MATCH_Q | STRING_CONTAINS_Q | STRING_FREE_Q | STRING_STARTS_Q | STRING_ENDS_Q if n > 1 => k.asks_text(t)?
+        STRING_REPLACE | STRING_REPLACE_LIST | STRING_DELETE if n > 1 => k.replaced_in_text(t)?
+        STRING_SPLIT if n > 0 && n < 5 => k.split_text(t)?
+        STRING_TRIM if n > 0 && n < 4 => k.trimmed_text(t)?
+        STRING_EXTRACT if n > 1 => k.extracted_text(t)?
+
+        // Two texts or lists, see `alike`
+        EDIT_DISTANCE | DAMERAU_LEVENSHTEIN_DISTANCE if n > 1 => k.edit_distance(t)?
+        HAMMING_DISTANCE if n > 1 => k.hamming_distance(t)
+        LONGEST_COMMON_SEQUENCE | LONGEST_COMMON_SEQUENCE_POSITIONS if n == 2 => k.common_sequence(t)?
+        LONGEST_COMMON_SUBSEQUENCE | LONGEST_COMMON_SUBSEQUENCE_POSITIONS if n == 2 => k.common_run(t)?
+        LONGEST_ORDERED_SEQUENCE if n > 0 => k.ordered_sequence(t)?
+        NEEDLEMAN_WUNSCH_SIMILARITY | SMITH_WATERMAN_SIMILARITY if n > 1 => k.similarity(t)?
+        SEQUENCE_ALIGNMENT if n > 1 => k.alignment(t)?
+
+        // How they are typed, see `escapes`
+        CHARACTER_NAME if n == 1 || n == 2 => k.character_name(t)
+        SYNTAX_Q | SYNTAX_LENGTH if n == 1 => k.syntax_of(t)
+        PRECEDENCE if n == 1 => .Some(k.precedence(t))
+
+        // As somebody reads them, see `told`, and with gaps, see `templates`
+        TEXT_STRING if n > 0 => k.text_string(t)?
+        STRING_FORM if n > 0 => k.string_form(t)?
+        STRING_FORMAT if n == 1 => k.kind_of_text(t)
+        STRING_TEMPLATE if n > 0 => k.template_object(t)
+        XML_TEMPLATE if n > 0 => k.gaps_of_xml(t)?
+        TEMPLATE_APPLY if n > 0 => k.apply_template(t)?
+
+        // Bytes, see `bytes`, `wire` and `packed`
+        TO_CHARACTER_CODE if n == 1 || n == 2 => k.character_codes(t)?
+        FROM_CHARACTER_CODE if n == 1 || n == 2 => k.from_character_codes(t)?
+        BYTE_ARRAY if n == 1 => k.make_bytes(t)?
+        BYTE_ARRAY_Q if n == 1 => .Some(truth(k.bytes_of(k.arg(t, 0)) is .Some(_)))
+        STRING_TO_BYTE_ARRAY if n == 1 || n == 2 => k.text_to_bytes(t)?
+        BYTE_ARRAY_TO_STRING if n == 1 || n == 2 => k.bytes_to_text(t)?
+        BASE_ENCODE | BASE_DECODE if n == 1 || n == 2 => k.bytes_in_base(t)?
+        HASH if n >= 1 && n <= 3 => k.hash_of(t)?
+        BINARY_SERIALIZE if n > 0 => k.binary_form(t)?
+        BINARY_DESERIALIZE if n == 1 => k.binary_form(t)?
+        COMPRESS if n == 1 => k.compressed(t)?
+        UNCOMPRESS if n == 1 || n == 2 => k.uncompressed(t)?
+        COMPRESSED_DATA if n == 1 => k.uncompressed(t)?
+        RAW_COMPRESS | RAW_UNCOMPRESS if n == 1 => k.packed_bytes(t)?
+        // Forms of other programs, see `exchange`
+        EXPORT_STRING if n > 1 => k.exported(t)?
+        IMPORT_STRING if n == 1 || n == 2 => k.imported(t)?
+        EXPORT_BYTE_ARRAY | IMPORT_BYTE_ARRAY if n > 0 => k.exchanged_bytes(t)?
+
+        // Addresses and names of files, see `addresses`
+        URL_ENCODE | URL_DECODE if n > 0 => k.address_text(t)?
+        URL_QUERY_ENCODE | URL_QUERY_DECODE if n > 0 => k.query_text(t)?
+        URL_PARSE if n == 1 || n == 2 => k.parts_of_address(t)?
+        URL_BUILD if n > 0 => k.built_address(t)?
+        FILE_NAME_JOIN if n == 1 => k.file_name(t)?
+        FILE_NAME_TAKE | FILE_NAME_DROP | TO_FILE_NAME if n == 1 || n == 2 => k.file_name(t)?
+
+        // Texts that are read piece by piece, see `streams`
+        STRING_TO_STREAM if n == 1 => k.stream_of_text(t)
+        READ | READ_LINE | SKIP if n > 0 => k.read_stream(t)?
+        READ_LIST if n > 0 => k.read_all(t)?
+        READ_STRING if n > 0 => k.read_up_to(t)?
+        FIND_LIST if n == 2 || n == 3 => k.find_lines(t)?
+        STREAM_POSITION | CLOSE if n == 1 => k.about_stream(t)
+        SET_STREAM_POSITION if n == 2 => k.about_stream(t)
+        STREAMS if n < 2 => k.about_stream(t)
+        FILE_HASH if n == 2 || n == 3 => k.hash_of_stream(t)?
+        _ => .None
+    }
+}

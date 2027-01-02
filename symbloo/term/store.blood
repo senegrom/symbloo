@@ -28,6 +28,8 @@ pub enum Number {
     Text { at: u32 }
     /// `head` with `many` arguments, which begin at `from` in `parts`.
     Apply { head: Term, from: u32, many: u32 }
+    /// An atom that holds something which only its own functions look at, such as a sparse array. Whoever goes through an expression does not see it.
+    Sealed { head: Term, inside: Term }
 }
 
 /// What follows from the parts of an expression, noted when it is made, so that nobody has to go through it for that.
@@ -38,11 +40,15 @@ pub enum Number {
     settled: u64 = 0
     /// Whether that also depends on names that are not in it.
     loose: bool = false
+    /// Whether something was said when that was seen, for it or for a part of it.
+    loud: bool = false
     /// How many names, numbers and texts there are in it, each counted as often as it occurs, and how many calls stand in one another; the largest number also for more.
     size: u32 = 1
     depth: u16 = 0
     /// Whether there is something in it that belongs to patterns, such as `x_`.
     pattern: bool = false
+    /// Whether there is a decimal in it that knows how many of its digits are right.
+    long: bool = false
     /// Whether it is a number, a constant such as `Pi`, or a function of numbers of such ones, as `2+Sqrt(Pi)`.
     numeric: bool = false
 }
@@ -57,6 +63,8 @@ pub struct Kernel {
     /// Where a node is found by its hash: its number and 1, or 0 where there is none. The length is a power of 2, and at most half of it is used.
     places: Vec<u32>
     parts: Vec<Term>
+    /// Where room has been left behind the arguments of a call, and up to where, see `Kernel.longer`.
+    room: Map<u32, u32>
     numbers: Vec<Number>
     texts: Vec<str>
     names: Vec<Name>
@@ -74,12 +82,12 @@ pub const HALF: Term = Term { at: KNOWN + 4 }
 pub const I: Term = Term { at: KNOWN + 5 }
 
 pub fn Kernel.new(limits: Limits = Limits {}) -> Kernel {
-    let k = Kernel { nodes: [], notes: [], hashes: [], places: Vec.filled(4096, 0), parts: [], numbers: [], texts: [], names: [], limits, work: Work {} }
-    // They are their own values, but `Infinity` is short for `DirectedInfinity(1)`, and `Degree` for `Pi/180`.
+    let k = Kernel { nodes: [], notes: [], hashes: [], places: Vec.filled(4096, 0), parts: [], room: Map.new(), numbers: [], texts: [], names: [], limits, work: Work {} }
+    // They are their own values, but `Infinity` is short for `DirectedInfinity(1)`, `Degree` for `Pi/180`, and `$Context`, `$Assumptions` and their relatives are what was chosen.
     for (text, marks) in KNOWN_NAMES {
         let t = k.name(text)
         k.names[k.names.len() - 1].marks = marks
-        k.notes[t.at.to_u64()] = Note { numeric: marks & IS_CONSTANT != 0, settled: if t.at == INFINITY || t.at == COMPLEX_INFINITY || t.at == DEGREE { 0 } else { 1 } }
+        k.notes[t.at.to_u64()] = Note { numeric: marks & IS_CONSTANT != 0, settled: if t.at == INFINITY || t.at == COMPLEX_INFINITY || t.at == DEGREE || is_setting(t.at) || is_system_name(t.at) { 0 } else { 1 } }
     }
     for n in [0i64, 1, -1, 2] { let _ = k.whole(n) }
     let _ = k.number(.Fraction { x: Fraction.small(1, 2) })
@@ -135,6 +143,19 @@ pub fn Kernel.name(mut k: Kernel, text: str) -> Term {
     ZERO
 }
 
+/// Whether there is a name with this text already.
+fn Kernel.has_name(k: Kernel, text: str) -> bool {
+    let hash = stir(1, std.Hash.hash(text))
+    let from = hash
+    while true {
+        let (found, p) = k.next(hash, from)
+        let .Some(t) = found else { return false }
+        if k.nodes[t.at.to_u64()] is .Name { name } && k.names[name.to_u64()].text == text { return true }
+        from = p + 1
+    }
+    false
+}
+
 /// A text, as in `"abc"`.
 pub fn Kernel.text(mut k: Kernel, text: str) -> Term {
     let hash = stir(2, std.Hash.hash(text))
@@ -158,10 +179,11 @@ pub fn Kernel.number(mut k: Kernel, move given: Number) -> Term {
     let y = match move given {
         .Fraction { x } => if x.is_whole() { Number.Whole { n: x.numerator().to_owned() } } else { Number.Fraction { x } }
         .Complex { re, im } => if !im.is_zero() { Number.Complex { re, im } } else if re.is_whole() { Number.Whole { n: re.numerator().to_owned() } } else { Number.Fraction { x: re } }
-        .Long { x } => if x.is_exactly_0() { Number.Whole { n: Whole.of(0) } } else { Number.Long { x } }
-        .LongComplex { re, im } if re.x.is_zero() && im.x.is_zero() && !re.is_exactly_0() => Number.Long { x: Sure { x: Real.small(0), p: std.f64.min(re.p, im.p) } }
-        // An imaginary part of which no digit is right is none, if the real part is off by as much.
-        .LongComplex { re, im } => if !im.x.is_zero() || im.p < re.accuracy() { Number.LongComplex { re, im } } else if re.is_exactly_0() { Number.Whole { n: Whole.of(0) } } else { Number.Long { x: re } }
+        .Long { x } => if x.p == std.f64.INFINITY { return k.number(.Fraction { x: x.x.to_fraction() }) } else { Number.Long { x: x.within(k.work.least_digits, k.work.most_digits) } }
+        .LongComplex { re, im } if re.p == std.f64.INFINITY && im.p == std.f64.INFINITY => return k.number(.Complex { re: re.x.to_fraction(), im: im.x.to_fraction() })
+        .LongComplex { re, im } if re.x.is_zero() && im.x.is_zero() && re.p != std.f64.INFINITY => Number.Long { x: Sure { x: Real.small(0), p: std.f64.min(re.p, im.p) } }
+        // An imaginary part of which no digit is right is none, if the real part is off by as much. A real part that is exact is off by as much then.
+        .LongComplex { re, im } => if !im.x.is_zero() || im.p < re.accuracy() && (re.p != std.f64.INFINITY || re.x.is_zero()) { Number.LongComplex { re: re.within(k.work.least_digits, k.work.most_digits), im: im.within(k.work.least_digits, k.work.most_digits) } } else { Number.Long { x: if re.p == std.f64.INFINITY { Sure.with_accuracy(re.x, im.p) } else { re } } }
         // A part that is 0 has no sign here: `-1.5*I` is the same however it came about.
         .DoubleComplex { re, im } => Number.DoubleComplex { re: re + 0.0, im: im + 0.0 }
         other => other
@@ -181,7 +203,7 @@ pub fn Kernel.number(mut k: Kernel, move given: Number) -> Term {
         let .Some(t) = found else {
             k.work.bits += y.bits()
             k.numbers.push(y.clone())
-            return k.add(.Number { at: k.numbers.len().to_u32() - 1 }, Note { numeric: true, settled: 1 }, hash, p)
+            return k.add(.Number { at: k.numbers.len().to_u32() - 1 }, Note { numeric: true, settled: 1, long: y.is_long() }, hash, p)
         }
         if k.nodes[t.at.to_u64()] is .Number { at } && same(k.numbers[at.to_u64()], y) { return t }
         from = p + 1
@@ -224,20 +246,59 @@ pub fn Kernel.apply(mut k: Kernel, head: Term, args: [Term]) -> Term {
 }
 priv fn Kernel.note_of(k: Kernel, head: Term, args: [Term]) -> Note {
     let h = k.notes[head.at.to_u64()]
-    let n = Note { names: h.names, size: h.size, depth: h.depth, pattern: h.pattern || is_for_patterns(head.at), numeric: head.at < KNOWN && k.marks(head) & IS_NUMERIC_FUNCTION != 0 && !args.is_empty() }
-    for a in args {
-        let m = k.notes[a.at.to_u64()]
-        n.names |= m.names
-        n.size = n.size.saturating_add(m.size)
-        n.depth = std.num.max(n.depth, m.depth)
-        n.pattern = n.pattern || m.pattern
-        n.numeric = n.numeric && m.numeric
-    }
+    let n = Note { names: h.names, size: h.size, depth: h.depth, pattern: h.pattern || is_for_patterns(head.at), long: h.long, numeric: head.at < KNOWN && k.marks(head) & IS_NUMERIC_FUNCTION != 0 && !args.is_empty() }
+    for a in args { n = n.beside(k.notes[a.at.to_u64()]) }
     if n.depth < std.u16.MAX { n.depth += 1 }
     n
 }
+priv fn Note.beside(n: Note, m: Note) -> Note { Note { names: n.names | m.names, size: n.size.saturating_add(m.size), depth: std.num.max(n.depth, m.depth), pattern: n.pattern || m.pattern, long: n.long || m.long, numeric: n.numeric && m.numeric } }
+/// The call `t` with `x` behind its other arguments. Those stay where they are, with some room behind them, so a list that grows one by one takes no more memory than twice or three times its own.
+fn Kernel.longer(mut k: Kernel, t: Term, x: Term) -> Term {
+    let .Apply { head, from, many } = k.nodes[t.at.to_u64()] else { return t }
+    if many < 16 { let args = k.args(t); args.push(x); return k.apply(head, args) }
+    let hash = stir(k.hashes[t.at.to_u64()], x.at.to_u64())
+    let place = hash
+    while true {
+        let (found, p) = k.next(hash, place)
+        let .Some(u) = found else {
+            let (begin, end, last) = (from, from + many, k.parts.len().to_u32())
+            if k.room.remove(end) is .Some(until) { if end + 1 < until { k.room.insert(end + 1, until) }; k.parts[end.to_u64()] = x }
+            else {
+                // All of them once more, with room for half as many.
+                k.parts.append_move(k.args(t))
+                k.parts.push(x)
+                for _ in 0..many / 2 { k.parts.push(ZERO) }
+                begin = last
+                k.room.insert(last + many + 1, k.parts.len().to_u32())
+            }
+            let (n, m) = (k.notes[t.at.to_u64()], k.notes[x.at.to_u64()])
+            let note = n.beside(Note { names: m.names, size: m.size, depth: m.depth.saturating_add(1), pattern: m.pattern, long: m.long, numeric: m.numeric })
+            return k.add(.Apply { head, from: begin, many: many + 1 }, note, hash, p)
+        }
+        if k.what_is_longer(u, t, x) { return u }
+        place = p + 1
+    }
+    ZERO
+}
+priv fn Kernel.what_is_longer(k: Kernel, u: Term, t: Term, x: Term) -> bool { k.is_applied(u) && k.head(u) == k.head(t) && k.len(u) == k.len(t) + 1 && k.arg(u, k.len(t)) == x && k.parts_of(u)[0..k.len(t)] == k.parts_of(t) }
+
+/// An atom with this head that holds `inside`, such as a sparse array with its entries.
+fn Kernel.seal(mut k: Kernel, name: u32, inside: Term) -> Term {
+    let hash = stir(stir(11, name.to_u64()), inside.at.to_u64())
+    let place = hash
+    while true {
+        let (found, p) = k.next(hash, place)
+        let .Some(t) = found else { let n = k.notes[inside.at.to_u64()]; return k.add(.Sealed { head: Term.of(name), inside }, Note { names: n.names, size: n.size, depth: n.depth, long: n.long }, hash, p) }
+        if k.sealed_in(t, name) == .Some(inside) { return t }
+        place = p + 1
+    }
+    ZERO
+}
+/// What such an atom with this head holds, or nothing for anything else.
+fn Kernel.sealed_in(k: Kernel, t: Term, name: u32) -> Option<Term> { if k.nodes[t.at.to_u64()] is .Sealed { head, inside } && head.at == name { .Some(inside) } else { .None } }
+fn Kernel.is_sealed(k: Kernel, t: Term) -> bool { k.nodes[t.at.to_u64()] is .Sealed { .. } }
 fn is_for_patterns(name: u32) -> bool {
-    match name { BLANK | BLANK_SEQUENCE | BLANK_NULL_SEQUENCE | PATTERN | OPTIONAL | PATTERN_TEST | CONDITION | ALTERNATIVES | EXCEPT | REPEATED | REPEATED_NULL | HOLD_PATTERN | VERBATIM => true, _ => false }
+    match name { BLANK | BLANK_SEQUENCE | BLANK_NULL_SEQUENCE | PATTERN | OPTIONAL | PATTERN_TEST | CONDITION | ALTERNATIVES | EXCEPT | REPEATED | REPEATED_NULL | HOLD_PATTERN | VERBATIM | LONGEST | SHORTEST | PATTERN_SEQUENCE | ORDERLESS_PATTERN_SEQUENCE | KEY_VALUE_PATTERN | OPTIONS_PATTERN => true, _ => false }
 }
 
 /// The same for a name that is known: `k.make(PLUS, [a, b])`.
@@ -255,10 +316,10 @@ pub fn Kernel.text_of(k: Kernel, t: Term) -> view str {
 }
 pub fn Kernel.number_of(k: Kernel, t: Term) -> Option<view Number> { if k.nodes[t.at.to_u64()] is .Number { at } { .Some(k.numbers[at.to_u64()]) } else { .None } }
 
-/// The head of `head(...)`. For a number, a text or a name it is what that is, such as `Integer`.
+/// The head of `head(...)`. For a number, a text or a name it is what that is, such as `Integer`, and `SparseArray` for one of these.
 pub fn Kernel.head(k: Kernel, t: Term) -> Term {
     match k.nodes[t.at.to_u64()] {
-        .Apply { head, .. } => head
+        .Apply { head, .. } | .Sealed { head, .. } => head
         .Name { .. } => Term.of(SYMBOL)
         .Text { .. } => Term.of(STRING)
         .Number { at } => Term.of(match k.numbers[at.to_u64()] { .Whole { .. } => INTEGER, .Fraction { .. } => RATIONAL, .Double { .. } | .Long { .. } => REAL, _ => COMPLEX })

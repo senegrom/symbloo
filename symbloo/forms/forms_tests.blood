@@ -119,11 +119,11 @@ test "what Symja 3.2.0 has no answer for, or a wrong one" {
         // What is assumed: bounds, signs, real and whole numbers
         ("Simplify(Sqrt(x^2),x<0)", "-x"), ("Simplify(Sqrt(x^2),Element(x,Reals))", "Abs(x)"), ("Simplify(Sqrt(x^2),Assumptions->x>0)", "x"), ("Simplify(Sqrt(x^2*y),x<0)", "-x*Sqrt(y)"), ("Simplify(Sqrt(x^2-2*x+1),0<x<1)", "1-x"), ("Simplify(Abs(3-2*x),2*x>3)", "-3+2*x"), ("Simplify(Abs(x*z),x<0)", "-x*Abs(z)"), ("Simplify((x^3)^(1/3),x<0)", "(x^3)^(1/3)")
         ("Simplify(Log(x^2),x<0)", "Log(x^2)"), ("Simplify(Log(u)+Log(v)-Log(u*v),u>0)", "0"), ("Simplify(Log(u^2-v^2)-Log(u-v)-Log(u+v),u>v>0)", "0"), ("Simplify(Sqrt(t-2)*Sqrt(t+2)-Sqrt(t^2-4),t>2)", "0"), ("Simplify(1/3*Log(2-z)+1/3*Log((2+z)/(2-z)),0<z<2)", "Log(2+z)/3"), ("Simplify((a^b)^c,a>0&&Element(b,Reals))", "a^(b*c)"), ("Simplify(Log(E^x),Element(x,Reals))", "x")
-        ("Simplify({Sign(x),Arg(x),Im(x+I),Conjugate(x),UnitStep(x)},x<0)", "{-1,Pi,1,x,0}"), ("Simplify({Abs(x),Sign(x),Arg(x)},x>=0)", "{x,Sign(x),Arg(x)}"), ("Simplify({x>0,x<0,x>=2,x==0,x!=0},x>1)", "{True,False,x>=2,False,True}"), ("Simplify(Max(x,y,0),x>y&&x>0)", "x"), ("Simplify(ArcTan(1/y)+ArcTan(y),y<0)", "-Pi/2"), ("Simplify(Sqrt(1-Cos(x)^2),0<x<Pi)", "Sin(x)"), ("Simplify(Sqrt(1-Cos(x)^2),0<x<4)", "Abs(Sin(x))")
+        ("Simplify({Sign(x),Arg(x),Im(x+I),Conjugate(x),UnitStep(x)},x<0)", "{-1,Pi,1,x,0}"), ("Simplify({Abs(x),Sign(x),Arg(x)},x>=0)", "{x,Sign(x),0}"), ("Simplify({x>0,x<0,x>=2,x==0,x!=0},x>1)", "{True,False,x>=2,False,True}"), ("Simplify(Max(x,y,0),x>y&&x>0)", "x"), ("Simplify(ArcTan(1/y)+ArcTan(y),y<0)", "-Pi/2"), ("Simplify(Sqrt(1-Cos(x)^2),0<x<Pi)", "Sin(x)"), ("Simplify(Sqrt(1-Cos(x)^2),0<x<4)", "Abs(Sin(x))")
         ("Simplify({Sin(x),Abs(Sin(x)),Sec(x+n*Pi)},0<x<3&&Element(n,Integers))", "{Sin(x),Sin(x),(-1)^n*Sec(x)}"), ("Simplify(Abs(Sin(x)),0<x<22/7)", "Abs(Sin(x))"), ("Simplify({Sign(1/x^3),Sign(1/x^2),1/x<0},x<0)", "{-1,1,True}"), ("{Simplify(0^x,x>0),Simplify(0^x,x<-1),Simplify(0^x,x>=0)}", "{0,ComplexInfinity,0^x}"), ("Simplify({0<x*y,0<=x*y,Sign(x*y)},x>=0&&y>0)", "{0<x*y,True,Sign(x)}"), ("Simplify({x>0,x>=0},x>=0)", "{x>0,True}")
-        ("Simplify({Sin(n*Pi),Cos(n*Pi),Tan(x+n*Pi),(-1)^(2*n),E^(2*Pi*I*n),Floor(n),Cos((j+n)*Pi)},Element({n,j},Integers))", "{0,(-1)^n,Tan(x),1,1,n,(-1)^(j+n)}"), ("Simplify(Cos(n*Pi/2),Element(n,Integers))", "Cos(1/2*n*Pi)"), ("Simplify({Abs(x)^2,x-y},x==y)", "{Abs(x)^2,x-y}"), ("Simplify({Abs(x*y),Sign(x),x^3>0,Sqrt(x^2)},x==0&&y>0)", "{x*y,Sign(x),False,x}")
+        ("Simplify({Sin(n*Pi),Cos(n*Pi),Tan(x+n*Pi),(-1)^(2*n),E^(2*Pi*I*n),Floor(n),Cos((j+n)*Pi)},Element({n,j},Integers))", "{0,(-1)^n,Tan(x),1,1,n,(-1)^(j+n)}"), ("Simplify(Cos(n*Pi/2),Element(n,Integers))", "Cos(1/2*n*Pi)"), ("Simplify({Abs(x)^2,x-y},x==y)", "{Abs(x)^2,x-y}"), ("Simplify({Abs(x*y),Sign(x),x^3>0,Sqrt(x^2)},x==0&&y>0)", "{0,0,False,0}")
         // Nothing to be done, and nothing that can be
-        ("Together({})", "{}"), ("Factor(0)", "0"), ("Apart(x)", "x"), ("PolynomialQuotient(x,0,x)", "PolynomialQuotient(x,0,x)"), ("PolynomialGCD(Infinity,x)", "PolynomialGCD(Infinity,x)"), ("Factor(Infinity)", "Infinity"), ("Expand(\"a\")", "\"a\"")] {
+        ("Together({})", "{}"), ("Factor(0)", "0"), ("Apart(x)", "x"), ("PolynomialQuotient(x,0,x)", "PolynomialQuotient(x,0,x)"), ("PolynomialGCD(Infinity,x)", "PolynomialGCD(Infinity,x)"), ("Factor(Infinity)", "Infinity"), ("Expand(\"a\")", "a")] {
         let got = k.value_of(text)
         if got != wanted { wrong.push("$text is $got, not $wanted\n") }
     }
@@ -145,7 +145,7 @@ test "what follows from an assumption is right for all numbers that fulfil it" {
                 let rules = [k.make(RULE, [x, k.fraction(Fraction.small(r.below(25).to_i64() - 12, r.below(3).to_i64() + 1))]) for x in letters]
                 let rule = k.make(LIST, rules)
                 let holds = k.evaluate(k.make(REPLACE_ALL, [k.arg(t, 1), rule]))?
-                if fulfilled > 5 || k.with_known(holds, [])? != Term.of(TRUE) { continue }
+                if fulfilled > 5 || k.with_known(holds, Facts {})? != Term.of(TRUE) { continue }
                 fulfilled += 1
                 let (x, y) = (k.evaluate(k.make(REPLACE_ALL, [k.arg(t, 0), rule]))?, k.evaluate(k.make(REPLACE_ALL, [value, rule]))?)
                 let (.Some(u), .Some(v)) = (k.near(x)?, k.near(y)?) else { if x == y || !is_truth(y) || !is_truth(x) { continue }; wrong.push("${row[0]} is not ${k.write(value)}\n"); continue }
@@ -160,9 +160,8 @@ test "what follows from an assumption is right for all numbers that fulfil it" {
 test "powers and logarithms are only taken apart as far as something is known" {
     let k = Kernel.new()
     for (text, assumed, wanted) in [("Log(x*y)", "x<0&&y<0", "Log(x*y)"), ("Log(x*y)", "x>0", "Log(x)+Log(y)"), ("(x*y)^a", "x>0", "x^a*y^a"), ("(x*y)^a", "x<0", "(x*y)^a"), ("(x^2)^a", "x>0", "x^(2*a)"), ("(x^2)^a", "x<0", "(x^2)^a"), ("Log(x^2)", "x<0", "Log(x^2)"), ("(x^I)^a", "x>0", "(x^I)^a")] {
-        let (known, t): (Vec<Known>, Term) = ([], k.evaluate(k.read(text)?)?)
-        k.add_known(k.evaluate(k.read(assumed)?)?, mut known)?
-        assert "$text for $assumed is ${k.write(k.power_expanded(t, .Some(known))?)}" == "$text for $assumed is $wanted"
+        let (known, t) = (k.facts_in(k.evaluate(k.read(assumed)?)?)?, k.evaluate(k.read(text)?)?)
+        assert "$text for $assumed is ${k.write(k.power_expanded(t, known)?)}" == "$text for $assumed is $wanted"
     }
 }
 
